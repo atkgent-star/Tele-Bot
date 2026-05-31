@@ -1,0 +1,22 @@
+{
+    "name": "ABI Bridge (MCP)",
+    "id": "abi-bridge-mcp",
+    "api": "1.0.0",
+    "main": "code.js",
+    "capabilities": [],
+    "enableProposedApi": false,
+    "editorType": [
+        "figma"
+    ],
+    "ui": "ui.html",
+    "networkAccess": {
+        "allowedDomains": [
+            "none"
+        ],
+        "devAllowedDomains": [
+            "http://localhost:3005",
+            "ws://localhost:3005"
+        ],
+        "reasoning": "Communication with local ABI Agent server for development purposes"
+    }
+}

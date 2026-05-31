@@ -1,0 +1,17 @@
+{
+    "name": "abi-figma-plugin",
+    "version": "1.0.0",
+    "description": "Figma Plugin for ABI Framework",
+    "main": "code.js",
+    "scripts": {
+        "build": "tsc -p tsconfig.json",
+        "watch": "tsc -p tsconfig.json --watch"
+    },
+    "devDependencies": {
+        "@figma/plugin-typings": "^1.85.0",
+        "typescript": "^5.3.3"
+    },
+    "dependencies": {
+        "socket.io-client": "^4.8.3"
+    }
+}

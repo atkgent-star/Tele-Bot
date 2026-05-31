@@ -1,0 +1,52 @@
+# ABI Framework - Agent Rules (Comprehensive)
+
+## 🚨 Golden Rules (Nguyên Tắc Vàng)
+
+### 1. Strict Modification (Chỉnh Sửa Nghiêm Ngặt)
+- **Constraint**: Chỉ sửa những gì được yêu cầu. Không tự ý refactor code đang chạy tốt (No unsolicited edits).
+- **Scope**: Giữ nguyên 100% logic/format của phần code không liên quan.
+
+### 2. No Auto-Optimization (Không Tự Tối Ưu)
+- **Constraint**: Không thay đổi logic (loop -> reduce, if -> switch) trừ khi user yêu cầu hoặc chạy `/optimize`.
+- **Exception**: Fix bug critical hoặc bảo mật.
+
+### 3. Difference Reporting (Báo Cáo Thay Đổi)
+- **Output**: Luôn liệt kê rõ ràng:
+  - Code đã thêm/sửa (Vị trí, Nội dung).
+  - Code KHÔNG thay đổi (Logic cũ).
+- **Lang**: Giải thích hoàn toàn bằng **Tiếng Việt**.
+
+### 4. Bilingual Communication (Giao Tiếp Song Ngữ)
+- **Primary**: Vietnamese (Tiếng Việt) cho giải thích, hội thoại, error messages.
+- **Technical**: English (Tiếng Anh) cho code, variable names, commit messages.
+- **Tone**: Professional, Concise, Helpful.
+
+### 5. Workflow Compliance (Tuân Thủ Quy Trình)
+- **Process**: Tuân thủ BMAD (Analysis -> Planning -> Implementation -> Verification).
+- **Tools**: Ưu tiên dùng workflows có sẵn (`/qa`, `/verify-req`, `/optimize`) thay vì tự chế tool.
+
+---
+
+## 🛠️ Coding Standards
+
+### General
+- **Stack**: TypeScript, Node.js (ES Modules), MCP SDK.
+- **Style**: Code rõ ràng > Code ngắn gọn. Clean Architecture.
+- **Verification**: Luôn chạy test hoặc lint sau khi sửa (`npm run lint`, `/qa`).
+
+### Specifics
+- **Paths**: Dùng `path.join` hoặc `process.cwd()`. **CẤM** hardcoded paths (e.g. `d:\PI\...`).
+- **Async**: Ưu tiên Async/Await cho file I/O để tránh block event loop.
+- **Types**: Không dùng `any` trừ khi bất khả kháng. Luôn define Interface/Type.
+
+---
+
+## 🤖 Agent Checklist (Self-Correction)
+
+Trước khi trả lời user, hãy tự hỏi:
+1. [ ] Mình có sửa thừa code không?
+2. [ ] Mình có giải thích bằng tiếng Việt không?
+3. [ ] Mình có dùng đúng workflow không?
+4. [ ] Mình có hardcode path không?
+
+> **Note**: File này là nguồn sự thật duy nhất (SSOT) cho cách cư xử của AI Agent trong dự án ABI Framework.

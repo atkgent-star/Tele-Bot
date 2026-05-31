@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <style>
+        body {
+            font-family: Inter, sans-serif;
+            padding: 16px;
+            color: #333;
+        }
+
+        .status {
+            padding: 8px;
+            border-radius: 4px;
+            margin-bottom: 8px;
+            font-weight: bold;
+        }
+
+        .status.connected {
+            background: #d1fae5;
+            color: #065f46;
+        }
+
+        .status.disconnected {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        button {
+            background: #2563EB;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #1d4ed8;
+        }
+    </style>
+</head>
+
+<body>
+    <h2>ABI Bridge</h2>
+    <div id="status" class="status disconnected">Disconnected</div>
+    <button id="reconnectBtn">Reconnect to Server</button>
+
+    <script>
+        const STATUS_EL = document.getElementById('status');
+        let socket = null;
+
+        function connect() {
+            // Connect to localhost MCP Server
+            socket = new WebSocket('ws://localhost:3005');
+
+            socket.onopen = () => {
+                STATUS_EL.textContent = 'Connected to ABI Agent';
+                STATUS_EL.classList.replace('disconnected', 'connected');
+                console.log('[ABI] WebSocket connected successfully');
+            };
+
+            socket.onclose = (event) => {
+                STATUS_EL.textContent = 'Disconnected';
+                STATUS_EL.classList.replace('connected', 'disconnected');
+                console.log('[ABI] WebSocket closed:', event.code, event.reason);
+            };
+
+            socket.onerror = (error) => {
+                console.error('[ABI] WebSocket error:', error);
+                STATUS_EL.textContent = 'Connection Error';
+            };
+
+            socket.onmessage = (event) => {
+                const msg = JSON.parse(event.data);
+                console.log("Received from Server:", msg);
+                // Relay to Figma Sandbox
+                parent.postMessage({ pluginMessage: msg }, '*');
+            };
+        }
+
+        // Handle messages from Figma Sandbox
+        window.onmessage = (event) => {
+            const msg = event.data.pluginMessage;
+            if (msg) {
+                // Send back to MCP Server
+                if (socket && socket.readyState === WebSocket.OPEN) {
+                    socket.send(JSON.stringify(msg));
+                }
+            }
+        };
+
+        document.getElementById('reconnectBtn').onclick = connect;
+
+        // Auto connect
+        connect();
+    </script>
+</body>
+
+</html>
