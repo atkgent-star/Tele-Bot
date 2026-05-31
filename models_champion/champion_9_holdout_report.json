@@ -1,0 +1,10 @@
+{
+    "model_path": "models\\MB_xgb_vip_ensemble_win_4384000.json",
+    "rules_path": "models\\MB_allocation_rules_win_4384000.json",
+    "test_pnl": 4384000,
+    "holdout_pnl": 3503000,
+    "holdout_bets": 27,
+    "holdout_wins": 9,
+    "holdout_win_rate": 33.3,
+    "holdout_max_dd": 14.1
+}

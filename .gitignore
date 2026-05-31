@@ -1,0 +1,15 @@
+.abi_tmp/
+.venv/
+__pycache__/
+*.pyc
+.env
+.idea/
+.vscode/
+dinhso.db
+*.db
+*.sqlite
+*.pkl
+astro_cache.json
+.abi_cache/
+models/
+*.zip

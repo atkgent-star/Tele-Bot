@@ -1,0 +1,21 @@
+{
+  "evolution_frequency": "weekly",
+  "max_active_models": 300,
+  "max_champion_roster": 150,
+  "ranking_criteria": {
+    "champion": {
+      "min_holdout_pnl": 1500000,
+      "max_drawdown_pct": 25.0,
+      "min_win_rate_pct": 20.0,
+      "min_bets": 50
+    },
+    "contender": {
+      "min_holdout_pnl": 500000,
+      "max_drawdown_pct": 35.0,
+      "min_win_rate_pct": 10.0,
+      "min_bets": 20
+    }
+  },
+  "adaptive_mode": true,
+  "adaptive_recalc_after_n_cycles": 4
+}

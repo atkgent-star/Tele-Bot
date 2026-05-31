@@ -1,0 +1,13 @@
+{
+  "project_name": "Dinh So",
+  "project_type": "python-backend",
+  "created_at": "2026-05-29T15:53:50+07:00",
+  "phase": "initialization",
+  "tech_stack": [
+    "python",
+    "fastapi",
+    "sqlalchemy",
+    "aiosqlite"
+  ],
+  "architecture_pattern": "microservice"
+}

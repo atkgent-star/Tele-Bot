@@ -1,0 +1,43 @@
+{
+  "project_name": "Dinh So",
+  "project_type": "python-backend",
+  "created_at": "2026-05-29T15:53:50+07:00",
+  "phase": "sprint-3-completed",
+  "metadata": {
+    "last_updated": "2026-05-29T19:25:00+07:00",
+    "last_auto_save": "2026-05-29T19:25:00+07:00",
+    "auto_save_count": 2
+  },
+  "tech_stack": [
+    "python",
+    "sqlite",
+    "sqlalchemy",
+    "beautifulsoup4",
+    "httpx",
+    "asyncio",
+    "optuna",
+    "fastapi"
+  ],
+  "architecture_pattern": "Advanced Linear Ensemble (6-Signal Stat + Astro) via Optuna",
+  "implementation": {
+    "completed_stories": [
+      "Task 1.1-1.8: Project Scaffolding & Migration",
+      "Task 2.1-2.8: Core Strategy & Backtest Runner",
+      "Task 3.1: ML Optimizer (Optuna)",
+      "Task 3.2: Advanced Statistical Filter (6 Signals)",
+      "Task 3.3: FastAPI Microservice Gateway",
+      "Task 4.1: Database Schema cho Multi-Engine Astro Cache"
+    ],
+    "in_progress": [
+      "Task 4.2: Astro Aggregator (Vanly Data Labeling)",
+      "Task 4.3: XGBoost ML Pipeline"
+    ],
+    "recent_changes": [
+      "Auto-saved: Hoàn thành Sprint 3. Tuning Lô đạt Win Rate 78.77%, PnL Dương (+180k Units). Chuẩn bị chuyển sang XGBoost."
+    ]
+  },
+  "metrics": {
+    "total_draws_scraped": "730 (in progress)",
+    "current_pnl_baseline": "+180,000 Units (Broad Win Rate 78.77%)"
+  }
+}
