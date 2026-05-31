@@ -63,9 +63,25 @@
 
 ---
 
-## 🔄 Sprint 3: (Giai đoạn 2 - Future Roadmap)
-*Mục tiêu: Sẵn sàng Scale lên 10,000+ Users và đóng gói thương mại.*
-- [ ] Xây dựng `RedisCacheBackend` (Thêm công tắc `.env` để chuyển đổi qua lại với InMemory).
-- [ ] Tích hợp tính năng thanh toán Telegram Stars (Cho phép Host App charge tiền in-app).
-- [ ] Hỗ trợ nhận gửi Media (Ảnh/Audio/File PDF báo cáo).
-- [ ] Đóng gói thành thư viện `pip` nội bộ.
+## 🔄 Sprint 3: Đóng gói Thương Mại & Zero-Trust Security
+*Mục tiêu: Đưa module đạt chuẩn Product-in-a-Box, sẵn sàng cho mọi dự án tích hợp.*
+*Chi tiết: [Sprint Plan](../plans/sprint-3-security-packaging.md)*
+
+### 3.1 Phase 1: Docs & Security Architecture (Master File Updates)
+- [x] T-301: Cập nhật `prd.md` (Thêm NFR-S03, NFR-S04).
+- [x] T-302: Cập nhật `system-design.md` (Thêm ADR-007 Zero-Trust).
+- [x] T-303: Cập nhật `technical-risks.md` (Thêm R6 - Missing Config).
+- [x] T-304: Viết `customization-guide.md` & `troubleshooting.md`.
+- [x] T-305: Nâng cấp `integration-guide.md` v2 (Polling mode, Health Check).
+
+### 3.2 Phase 2: Frontend Security SDK & Settings Template
+- [x] T-311: Tạo `security-sdk.js` (3-Layer: UI Masking + Payload Encryption + Secure Storage).
+- [x] T-312: Tạo `bot-settings.html` (Giao diện cấu hình & đấu nối Bot mẫu).
+- [x] T-313: Viết `frontend-security-guide.md` (Hướng dẫn sử dụng Frontend SDK).
+
+### 3.3 Phase 3: Code Implementation & Đóng gói Foundation
+- [x] T-306: Viết Smoke Test Suite cơ bản.
+- [x] T-307: Viết `README.md` chuẩn SDK.
+- [x] T-308: Thêm Config Validator (`config.py`).
+- [x] T-309: Thêm Version Tracking (`__init__.py` & `CHANGELOG.md`).
+- [x] T-310: Tạo `.env.example` đầy đủ.

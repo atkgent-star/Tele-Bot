@@ -119,6 +119,8 @@
 ### 9.3 Security
 - **NFR-S01**: Bot MUST sanitize inputs to prevent LLM prompt injection.
 - **NFR-S02**: API Keys for Telegram MUST be injected via Environment Variables securely.
+- **NFR-S03 (Zero-Trust Vault)**: Secret keys MUST NOT be exposed or stored in Frontend plain text. Backend MUST act as the sole vault, providing encryption/decryption for outgoing payloads.
+- **NFR-S04 (Config Safety)**: The module MUST perform strict Config Validation at startup and fail-fast if environment variables are missing, instead of failing silently.
 
 ## 10. Data Requirements
 

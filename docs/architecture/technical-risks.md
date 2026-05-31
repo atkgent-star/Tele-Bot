@@ -118,3 +118,14 @@
 **Contingency Plan**:
 - Nếu phát hiện replay → rotate webhook secret token ngay lập tức.
 - Log all rejected requests cho forensics.
+
+---
+
+### 🟡 R6: Missing or Invalid Configuration
+**Scenario**: Host App nhúng module nhưng quên thiết lập `TELEGRAM_BOT_TOKENS` hoặc sai định dạng.
+**Impact**: MEDIUM — Bot không khởi động hoặc hoạt động sai lệch.
+**Likelihood**: HIGH — Rất dễ xảy ra khi dev mới tích hợp.
+**Mitigation**:
+1. Implement `ConfigValidator` (Pydantic Settings) chạy ngay lúc khởi tạo module.
+2. Ném ra exception rõ ràng `MissingConfigurationError` ngay lập tức (Fail-fast).
+3. Đóng gói sẵn file `.env.example` và `README.md` rõ ràng.

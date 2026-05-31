@@ -30,38 +30,52 @@ pip install aiogram fastapi pydantic cryptography
 ### Bước 3: Implement Interface
 Tạo một file triển khai logic (VD: `src/my_bot_handler.py`) kế thừa từ `HostAppInterface` để xử lý logic kinh doanh riêng của dự án. Xem chi tiết code mẫu ở phần 3.
 
-### Bước 4: Khởi Tạo Trong FastAPI Startup
-Nhúng module vào FastAPI App ở file chính (VD: `src/main.py`):
+### Bước 4: Khởi Tạo Bot trong FastAPI (2 Chế Độ)
+
+Bạn có thể chạy Module theo một trong hai mô hình: **Webhook** (Dành cho Production) hoặc **Polling** (Dành cho Dev Local/Dự án đơn giản).
+
+#### Cách A: Chế độ Webhook (Cho Production)
+Nhúng router của Module vào FastAPI App (VD: `src/main.py`):
 ```python
 from fastapi import FastAPI
 from telegram_bot.setup import setup_telegram_module, start_telegram_workers
-from telegram_bot.cache import InMemoryCacheBackend
 from telegram_bot.router import router as telegram_router
-from my_bot_handler import MyHostAppLogic
 import asyncio
 
 app = FastAPI()
-
-# 1. Khởi tạo Logic và Cache
-cache = InMemoryCacheBackend()
-host_logic = MyHostAppLogic()
-
-# 2. Khởi tạo Telegram Module
 dp, registry, broadcast_service = setup_telegram_module(cache, host_logic)
 
-# 3. Kích hoạt Webhook Router của Bot vào FastAPI
+# Kích hoạt Webhook Router của Bot vào FastAPI
 app.include_router(telegram_router)
 
-# 4. Kích hoạt Broadcast Worker chạy ngầm trong Lifespan FastAPI
 @app.on_event("startup")
 async def startup_event():
-    # Đăng ký các Bot Token vào Registry
-    # (Thường lấy danh sách từ biến môi trường TELEGRAM_BOT_TOKENS)
-    tokens = ["token_bot_1", "token_bot_2"]
-    for token in tokens:
-        await registry.register_bot(token)
-        
-    # Kích hoạt Worker ngầm để bốc tin gửi hàng loạt
+    # Đăng ký Bot Token
+    await registry.register_bot("token_bot_1")
+    # Khởi chạy Worker ngầm
+    asyncio.create_task(start_telegram_workers(broadcast_service))
+```
+
+#### Cách B: Chế độ Long-Polling (Cho Local/Dev)
+Polling không cần cấu hình Router hay Mạng mở port. Tiến trình sẽ chủ động kéo tin nhắn về:
+```python
+from fastapi import FastAPI
+from telegram_bot.setup import setup_telegram_module, start_telegram_workers
+from aiogram import Bot
+import asyncio
+
+app = FastAPI()
+dp, registry, broadcast_service = setup_telegram_module(cache, host_logic)
+
+@app.on_event("startup")
+async def startup_event():
+    # 1. Khởi tạo Bot Instance
+    bot = Bot(token="token_bot_1")
+    
+    # 2. Khởi chạy Polling dưới dạng Task ngầm
+    asyncio.create_task(dp.start_polling(bot))
+    
+    # 3. Khởi chạy Broadcast Worker
     asyncio.create_task(start_telegram_workers(broadcast_service))
 ```
 

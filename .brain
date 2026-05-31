@@ -1,11 +1,12 @@
 {
   "project_name": "Reusable Telegram Bot Module",
   "project_type": "python-module",
+  "version": "1.1.0",
   "created_at": "2026-05-31T01:40:00+07:00",
-  "last_updated": "2026-05-31T03:00:00+07:00",
-  "phase": "solution",
+  "last_updated": "2026-05-31T17:50:00+07:00",
+  "phase": "release",
   "total_stories": 6,
-  "total_sprints": 2,
+  "total_sprints": 3,
   "tech_stack": {
     "language": "Python 3.11+",
     "framework": "FastAPI 0.110+",
@@ -22,18 +23,21 @@
     "ADR-003: Dual mode Webhook + Polling",
     "ADR-004: CacheBackend abstraction (Redis/InMemory fallback)",
     "ADR-005: AsyncGenerator cho streaming responses",
-    "ADR-006: Multi-Bot Architecture (Dynamic Tokens)"
+    "ADR-006: Multi-Bot Architecture (Dynamic Tokens)",
+    "ADR-007: Zero-Trust 3-Layer Security (UI Masking, Crypto, Vault)"
   ],
   "critical_risks": [
     "R1: Redis SPOF → Fallback InMemory",
     "R2: Telegram 429 → Debounce + Exponential Backoff",
-    "R3: Race Condition Credit → Idempotency Key"
+    "R3: Race Condition Credit → Idempotency Key",
+    "R6: Missing Configuration → Fail-fast Validator (pydantic-settings)"
   ],
   "epics": {
     "E-001": "Core Architecture & Routing (P0)",
     "E-002": "Identity & Monetization (P0)",
     "E-003": "High-Performance Communication (P0)",
-    "E-004": "Advanced Data & Event Handling (P1)"
+    "E-004": "Advanced Data & Event Handling (P1)",
+    "E-005": "Zero-Trust Security & SDK (P0)"
   },
   "documents_completed": [
     "docs/brainstorm/telegram-bot-reusable-module.md",
@@ -47,12 +51,25 @@
     "docs/architecture/database-schema.md",
     "docs/architecture/api-specification.md",
     "docs/architecture/coding-standards.md",
-    "docs/architecture/technical-risks.md"
+    "docs/architecture/technical-risks.md",
+    "docs/planning/checklist.md",
+    "docs/integration/frontend-security-guide.md",
+    "docs/releases/RELEASE_NOTES_v1.1.0.md"
   ],
-  "next_step": "Hoàn tất Sprint 2. Chờ yêu cầu tiếp theo từ User (Tích hợp hoặc lên kế hoạch Sprint 3)",
+  "learnings": [
+    {
+      "issue": "Hardcoded Token trong .env mâu thuẫn với Frontend UI",
+      "cause": "Config Validator bắt buộc token lúc startup, làm hỏng luồng Dynamic SaaS",
+      "prevention": "Sửa `telegram_bot_tokens` thành `Optional` trong config.py. .env chỉ chứa Master Key giải mã.",
+      "scope": "security/config"
+    }
+  ],
+  "next_step": "Đã release v1.1.0. Sẵn sàng tích hợp sang Host Apps (Dinh So, AI Trading, VanLy).",
   "current_story": "DONE",
   "files_modified": [
-    "docs/integration/integration-guide.md",
-    "src/telegram_bot/examples/example_host_app.py"
+    "src/telegram_bot/config.py",
+    "src/telegram_bot/frontend_templates/security-sdk.js",
+    "src/telegram_bot/frontend_templates/bot-settings.html",
+    "tests/smoke/test_config.py"
   ]
 }

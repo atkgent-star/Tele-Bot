@@ -294,3 +294,7 @@ Polling Mode (Dev/Local):
 ### ADR-005: AsyncGenerator cho streaming
 - **Quyết định**: Host App trả kết quả qua `AsyncGenerator[str, None]`.
 - **Lý do**: Pattern này cho phép Bot nhận tokens liên tục mà không block, phù hợp với mọi loại AI backend (LangChain, OpenAI Streaming, local LLM).
+
+### ADR-007: Zero-Trust Secret Management
+- **Quyết định**: Áp dụng mô hình bảo mật 3 lớp (UI Masking, Payload Encryption, Server-side Vault). API Keys và Bot Tokens BẮT BUỘC lưu trữ ở Backend (thông qua Environment Variables). Frontend chỉ được phép giữ bản Masking (VD: `1234***5678`). Các gói dữ liệu nhạy cảm gửi đi sẽ được mã hóa bằng thuật toán bất đối xứng (RSA/ECC) hoặc AES-GCM.
+- **Lý do**: Ngăn chặn rò rỉ token do tấn công XSS, Screen Scraping hoặc lộ lọt qua Network Sniffing ở phía client. Module nhúng phải thiết lập tiêu chuẩn bảo mật này từ trong trứng nước.

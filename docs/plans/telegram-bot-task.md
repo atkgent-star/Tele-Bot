@@ -11,3 +11,13 @@
 | T-009 | **Media** | Xây dựng File Downloader (Ảnh/Audio sang bytes) | `telegram_bot/services/media.py` | `pytest tests/test_media.py` | TODO |
 | T-010 | **Security** | Circuit Breaker & Global Exception Handler | `telegram_bot/exceptions.py` | `pytest tests/test_exceptions.py` | TODO |
 | T-011 | **Handover** | Đóng gói `setup.py` hoặc Document cấu hình `.env` | `telegram_bot/README.md` | `cat telegram_bot/README.md` | TODO |
+| T-301 | **Planning** | Cập nhật PRD (NFR-S03, NFR-S04) | `docs/planning/prd.md` | `cat prd.md` | DONE |
+| T-302 | **Arch** | Cập nhật System Design (ADR-007) | `docs/architecture/system-design.md` | `cat system-design.md` | DONE |
+| T-303 | **Arch** | Cập nhật Technical Risks (R6) | `docs/architecture/technical-risks.md` | `cat technical-risks.md` | DONE |
+| T-304 | **Docs** | Viết Customization & Troubleshooting Guide | `docs/integration/*.md` | `cat docs/integration/...` | DONE |
+| T-305 | **Docs** | Nâng cấp Integration Guide v2 | `docs/integration/integration-guide.md` | `cat integration-guide.md` | DONE |
+| T-306 | **QA** | Viết Smoke Test Suite | `tests/smoke/test_module.py` | `pytest tests/smoke/` | DONE |
+| T-307 | **DevEx** | Viết README chuẩn SDK | `src/telegram_bot/README.md` | `cat README.md` | DONE |
+| T-308 | **DevEx** | Thêm Config Validator | `src/telegram_bot/config.py` | `pytest tests/test_config.py` | DONE |
+| T-309 | **DevEx** | Thêm Version Tracking | `src/telegram_bot/__init__.py` | `python -c "import..."` | DONE |
+| T-310 | **DevEx** | Tạo `.env.example` | `.env.example` | `cat .env.example` | DONE |
