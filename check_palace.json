@@ -1,0 +1,78 @@
+{
+  "index": 0,
+  "name": "仆役",
+  "isBodyPalace": false,
+  "isOriginalPalace": false,
+  "heavenlyStem": "壬",
+  "earthlyBranch": "寅",
+  "majorStars": [
+    {
+      "name": "天同",
+      "type": "major",
+      "scope": "origin",
+      "brightness": "利",
+      "mutagen": "权"
+    },
+    {
+      "name": "天梁",
+      "type": "major",
+      "scope": "origin",
+      "brightness": "庙",
+      "mutagen": ""
+    }
+  ],
+  "minorStars": [
+    {
+      "name": "地空",
+      "type": "tough",
+      "scope": "origin",
+      "brightness": ""
+    }
+  ],
+  "adjectiveStars": [
+    {
+      "name": "天喜",
+      "type": "flower",
+      "scope": "origin"
+    },
+    {
+      "name": "天官",
+      "type": "adjective",
+      "scope": "origin"
+    },
+    {
+      "name": "截路",
+      "type": "adjective",
+      "scope": "origin"
+    },
+    {
+      "name": "天伤",
+      "type": "adjective",
+      "scope": "origin"
+    }
+  ],
+  "changsheng12": "病",
+  "boshi12": "将军",
+  "jiangqian12": "亡神",
+  "suiqian12": "龙德",
+  "decadal": {
+    "range": [
+      75,
+      84
+    ],
+    "heavenlyStem": "壬",
+    "earthlyBranch": "寅"
+  },
+  "ages": [
+    2,
+    14,
+    26,
+    38,
+    50,
+    62,
+    74,
+    86,
+    98,
+    110
+  ]
+}

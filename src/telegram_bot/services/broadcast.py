@@ -11,6 +11,16 @@ from ..registry import BotRegistry
 
 logger = logging.getLogger(__name__)
 
+from typing import Union, List, Optional
+
+class InternalBroadcastPayload:
+    def __init__(self, bot_token: str, chat_id: Union[int, str], text: str, message_type: MessageType = MessageType.TEXT, media_url: Optional[str] = None):
+        self.bot_token = bot_token
+        self.chat_id = chat_id
+        self.text = text
+        self.message_type = message_type
+        self.media_url = media_url
+
 class BroadcastService:
     def __init__(self, bot_registry: BotRegistry, rate_limit_per_second: int = 25):
         """
@@ -26,10 +36,74 @@ class BroadcastService:
         self.rate_limit_per_second = rate_limit_per_second
         self.sleep_interval = 1.0 / rate_limit_per_second
 
+    def _get_configured_chat_ids(self) -> list:
+        import os
+        import json
+        if os.path.exists("bot_config.json"):
+            try:
+                with open("bot_config.json", "r", encoding="utf-8") as f:
+                    config = json.load(f)
+                    return config.get("TELEGRAM_CHAT_IDS", [])
+            except Exception as e:
+                logger.error(f"Lỗi đọc bot_config.json trong BroadcastService: {e}")
+        return []
+
     async def enqueue(self, payload: BroadcastPayload):
-        """Đẩy tin nhắn vào hàng đợi"""
-        await self.queue.put(payload)
-        logger.debug(f"Đã đưa tin nhắn gửi đến chat {payload.chat_id} vào Queue.")
+        """Đẩy tin nhắn vào hàng đợi từ Webhook/API"""
+        targets = []
+        if isinstance(payload.target, list):
+            targets = payload.target
+        elif payload.target == "all" or payload.target == "Tất cả":
+            targets = self._get_configured_chat_ids()
+        else:
+            targets = [payload.target]
+
+        for chat_id in targets:
+            internal_payload = InternalBroadcastPayload(
+                bot_token=payload.bot_token,
+                chat_id=chat_id,
+                text=payload.message,
+                message_type=MessageType.TEXT
+            )
+            await self.queue.put(internal_payload)
+            logger.debug(f"Đã đưa tin nhắn gửi đến chat {chat_id} vào Queue.")
+
+    async def enqueue_message(self, target: str, message: str, bot_token: Optional[str] = None):
+        """Phương thức hỗ trợ gửi tin nhắn trực tiếp từ DinhSo Engine"""
+        if not bot_token:
+            tokens = list(self.bot_registry._bots.keys())
+            if tokens:
+                bot_token = tokens[0]
+            else:
+                import os
+                import json
+                if os.path.exists("bot_config.json"):
+                    try:
+                        with open("bot_config.json", "r", encoding="utf-8") as f:
+                            config = json.load(f)
+                            bot_token = config.get("TELEGRAM_BOT_TOKENS")
+                    except Exception:
+                        pass
+        
+        if not bot_token:
+            logger.error("Không thể xác định bot_token để gửi broadcast.")
+            return
+
+        targets = []
+        if target == "all" or target == "Tất cả":
+            targets = self._get_configured_chat_ids()
+        else:
+            targets = [target]
+
+        for chat_id in targets:
+            internal_payload = InternalBroadcastPayload(
+                bot_token=bot_token,
+                chat_id=chat_id,
+                text=message,
+                message_type=MessageType.TEXT
+            )
+            await self.queue.put(internal_payload)
+            logger.info(f"Đã hàng đợi tin nhắn gửi đến chat {chat_id}: {message[:30]}...")
 
     async def start_worker(self):
         """Vòng lặp ngầm: Rút tin từ Queue và gửi đi"""

@@ -1,208 +1,305 @@
+import sys
+import os
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '../../')))
+import os
+import json
+import optuna
+import xgboost as xgb
 import pandas as pd
 import numpy as np
-from sklearn.tree import DecisionTreeClassifier, _tree
-from src.strategy.feature_engineer import FeatureEngineer
 import logging
+import time
 
-# ⚙️ BẢNG PHẾ NHÀ CÁI TRUYỀN THỐNG (OFFLINE) - CÓ THỂ THAY ĐỔI
+from src.strategy.random_split_validator import PurgedTimeSeriesSplit
+from src.strategy.ml_brain import MLBrain
+
+logger = logging.getLogger(__name__)
+
+# Giữ lại config phế cũ
 PAYOUT_CONFIG = {
     "MB": {
-        "lo_cost": 23000, 
-        "lo_payout": 80000,
-        "de_cost": 1000, 
-        "de_payout": 70000,
-        "xien2_cost": 1000, 
-        "xien2_payout": 10000,
-    },
-    "MT": {
-        "lo_cost": 14000, 
-        "lo_payout": 70000,
-        "de_cost": 1000, 
-        "de_payout": 70000,
-        "xien2_cost": 1000, 
-        "xien2_payout": 10000,
-    },
-    "MN": {
-        "lo_cost": 14000, 
-        "lo_payout": 70000,
-        "de_cost": 1000, 
-        "de_payout": 70000,
-        "xien2_cost": 1000, 
-        "xien2_payout": 10000,
+        "lo_cost": 23000, "lo_payout": 80000,
+        "de_cost": 1000, "de_payout": 70000,
     }
 }
 
-class EvolutionaryGym:
-    def __init__(self, region="MB", initial_balance=10000000):
-        self.region = region
-        self.config = PAYOUT_CONFIG[region]
-        self.initial_balance = initial_balance
-
-    def extract_rules(self, tree, feature_names):
-        """Trích xuất TẤT CẢ các ngã rẽ thành các Quy luật Tiếng Việt"""
-        tree_ = tree.tree_
-        feature_name = [
-            feature_names[i] if i != _tree.TREE_UNDEFINED else "undefined!"
-            for i in tree_.feature
-        ]
-        rules = []
-
-        def recurse(node, current_rule):
-            if tree_.feature[node] != _tree.TREE_UNDEFINED:
-                name = feature_name[node]
-                threshold = tree_.threshold[node]
-                
-                # Đi xuống cành trái
-                rule_left = current_rule.copy()
-                rule_left.append(f"{name} <= {threshold:.2f}")
-                recurse(tree_.children_left[node], rule_left)
-                
-                # Đi xuống cành phải
-                rule_right = current_rule.copy()
-                rule_right.append(f"{name} > {threshold:.2f}")
-                recurse(tree_.children_right[node], rule_right)
-            else:
-                rules.append(" VÀ ".join(current_rule))
-
-        recurse(0, [])
-        return rules
-
-    def evaluate_rule(self, rule_str, df, target_type="lo"):
-        """Chấm điểm PnL của 1 câu quy luật dựa trên Bảng Phế Offline"""
-        # Chuyển câu luật thành điều kiện lọc Pandas
-        query_str = rule_str.replace(" VÀ ", " and ")
-        
+def get_payout_config(region: str, bookmaker: str = "offline") -> dict:
+    """
+    Trả về cấu hình giá vé (cost) và tiền thưởng (payout) cho từng vùng và từng nhà cái.
+    Đọc từ file payout_config.json ở thư mục gốc nếu tồn tại.
+    """
+    # Cấu hình offline truyền thống làm mặc định
+    config = {
+        "MB": {
+            "lo_cost": 23000, "lo_payout": 80000,
+            "de_cost": 1000, "de_payout": 70000,
+            "de3_cost": 1000, "de3_payout": 400000,
+            "top2_cost": 1000, "top2_payout": 70000,
+            "top3_cost": 1000, "top3_payout": 400000,
+            "match2_cost": 23000, "match2_payout": 80000,
+            "match3_cost": 23000, "match3_payout": 400000,
+            "xien2_cost": 1.0, "xien2_payout": 15.0,
+            "xien3_cost": 1.0, "xien3_payout": 50.0,
+            "combo2_cost": 1.0, "combo2_payout": 15.0,
+            "combo3_cost": 1.0, "combo3_payout": 50.0,
+        },
+        "MT": {
+            "lo_cost": 18000, "lo_payout": 80000,
+            "de_cost": 1000, "de_payout": 70000,
+            "de3_cost": 1000, "de3_payout": 400000,
+            "top2_cost": 1000, "top2_payout": 70000,
+            "top3_cost": 1000, "top3_payout": 400000,
+            "match2_cost": 18000, "match2_payout": 80000,
+            "match3_cost": 18000, "match3_payout": 400000,
+            "xien2_cost": 1.0, "xien2_payout": 15.0,
+            "xien3_cost": 1.0, "xien3_payout": 50.0,
+            "combo2_cost": 1.0, "combo2_payout": 15.0,
+            "combo3_cost": 1.0, "combo3_payout": 50.0,
+        },
+        "MN": {
+            "lo_cost": 16000, "lo_payout": 80000,
+            "de_cost": 1000, "de_payout": 70000,
+            "de3_cost": 1000, "de3_payout": 400000,
+            "top2_cost": 1000, "top2_payout": 70000,
+            "top3_cost": 1000, "top3_payout": 400000,
+            "match2_cost": 16000, "match2_payout": 80000,
+            "match3_cost": 16000, "match3_payout": 400000,
+            "xien2_cost": 1.0, "xien2_payout": 15.0,
+            "xien3_cost": 1.0, "xien3_payout": 50.0,
+            "combo2_cost": 1.0, "combo2_payout": 15.0,
+            "combo3_cost": 1.0, "combo3_payout": 50.0,
+        }
+    }
+    
+    # Cấu hình online (e.g. 1 ăn 99)
+    config_online = {
+        "MB": {
+            "lo_cost": 27000, "lo_payout": 99000,
+            "de_cost": 1000, "de_payout": 99000,
+            "de3_cost": 1000, "de3_payout": 970000,
+            "top2_cost": 1.0, "top2_payout": 70.0,
+            "top3_cost": 1.0, "top3_payout": 400.0,
+            "match2_cost": 27.0, "match2_payout": 80.0,
+            "match3_cost": 23.0, "match3_payout": 400.0,
+            "xien2_cost": 1.0, "xien2_payout": 17.0,
+            "xien3_cost": 1.0, "xien3_payout": 74.0,
+            "combo2_cost": 1.0, "combo2_payout": 15.0,
+            "combo3_cost": 1.0, "combo3_payout": 50.0,
+        },
+        "MT": {
+            "lo_cost": 18000, "lo_payout": 99000,
+            "de_cost": 1000, "de_payout": 99000,
+            "de3_cost": 1000, "de3_payout": 970000,
+            "top2_cost": 1.0, "top2_payout": 70.0,
+            "top3_cost": 1.0, "top3_payout": 400.0,
+            "match2_cost": 18.0, "match2_payout": 80.0,
+            "match3_cost": 18.0, "match3_payout": 400.0,
+            "xien2_cost": 1.0, "xien2_payout": 17.0,
+            "xien3_cost": 1.0, "xien3_payout": 74.0,
+            "combo2_cost": 1.0, "combo2_payout": 15.0,
+            "combo3_cost": 1.0, "combo3_payout": 50.0,
+        },
+        "MN": {
+            "lo_cost": 16000, "lo_payout": 99000,
+            "de_cost": 1000, "de_payout": 99000,
+            "de3_cost": 1000, "de3_payout": 970000,
+            "top2_cost": 1.0, "top2_payout": 70.0,
+            "top3_cost": 1.0, "top3_payout": 400.0,
+            "match2_cost": 16.0, "match2_payout": 80.0,
+            "match3_cost": 16.0, "match3_payout": 400.0,
+            "xien2_cost": 1.0, "xien2_payout": 17.0,
+            "xien3_cost": 1.0, "xien3_payout": 74.0,
+            "combo2_cost": 1.0, "combo2_payout": 15.0,
+            "combo3_cost": 1.0, "combo3_payout": 50.0,
+        }
+    }
+    
+    # 1. Đọc từ file payout_config.json trước
+    payout_file = "payout_config.json"
+    if os.path.exists(payout_file):
         try:
-            subset = df.query(query_str)
-        except Exception:
-            return -1, 0, 0
+            with open(payout_file, "r", encoding="utf-8") as f:
+                json_data = json.load(f)
+                if region in json_data:
+                    r_config = json_data[region]
+                    res = {}
+                    for k, v in r_config.items():
+                        res[k] = v
+                    # map các key tương tự
+                    res["lo_cost"] = r_config.get("match2_cost", 23000)
+                    res["lo_payout"] = r_config.get("match2_payout", 80000)
+                    res["de_cost"] = r_config.get("top2_cost", 1000)
+                    res["de_payout"] = r_config.get("top2_payout", 70000)
+                    res["de3_cost"] = r_config.get("top3_cost", 1000)
+                    res["de3_payout"] = r_config.get("top3_payout", 400000)
+                    
+                    # Điền thêm các key còn thiếu
+                    fallback_base = config_online["MB"] if bookmaker == "online" else config["MB"]
+                    for k, v in fallback_base.items():
+                        if k not in res:
+                            res[k] = v
+                    return res
+        except Exception as e:
+            pass
             
-        if len(subset) == 0:
-            return 0, 0, 0
+    # 2. Fallback nếu không có file hoặc lỗi
+    if bookmaker == "online":
+        return config_online.get(region, config_online["MB"])
+    else:
+        return config.get(region, config["MB"])
 
-        bets = len(subset)
-        wins = 0
-        pnl = 0
+class EvolutionaryGymM3Top:
+    """
+    Tầng 3: Lò Bát Quái (Evolutionary Gym) chuyên dụng cho M3_Top.
+    Sử dụng Optuna để tiến hóa Siêu tham số XGBoost và kích thước Cửa sổ thời gian (Rolling Windows).
+    Đánh giá dựa trên Purged Time-Series Split.
+    """
+    def __init__(self, region="MB"):
+        self.region = region
+        self.config = PAYOUT_CONFIG.get(region, PAYOUT_CONFIG["MB"])
+        self.brain = MLBrain()
+        
+        # Load Parquet Cache
+        data_path = f"docs/data/m3_top_training_matrix_{region}.parquet"
+        if not os.path.exists(data_path):
+            raise FileNotFoundError(f"Không tìm thấy {data_path}. Vui lòng chạy cache_m3_top_parquet.py trước!")
+        
+        logger.info(f"Đang nạp dữ liệu từ Parquet Cache: {data_path}")
+        self.df = pd.read_parquet(data_path)
+        logger.info(f"✅ Nạp thành công: {self.df.shape[0]} dòng, {self.df.shape[1]} cột.")
 
-        if target_type == "lo":
-            # Đánh Lô: Tổng chi phí = Số lệnh đánh * Giá 1 điểm
-            cost = bets * self.config["lo_cost"]
-            # Số nháy trúng (Trúng 2 nháy ăn x2 tiền)
-            total_hits = subset["match_2_hits"].sum()
-            wins = len(subset[subset["match_2_hits"] > 0]) # Số lần lệnh có lãi
-            pnl = (total_hits * self.config["lo_payout"]) - cost
-            
-        elif target_type == "de":
-            # Đánh Đề: Tổng chi phí = Số lệnh đánh * Giá 1 điểm Đề
-            cost = bets * self.config["de_cost"]
-            wins = subset["is_top_2"].sum() # Trúng giải đặc biệt
-            pnl = (wins * self.config["de_payout"]) - cost
+        # Convert string columns to category for XGBoost
+        for col in self.df.select_dtypes(include=['object', 'string']).columns:
+            self.df[col] = self.df[col].astype('category')
 
-        return pnl, bets, wins
-
-    def run(self):
+    def run_evolution(self, n_trials=50):
         print("="*60)
-        print(f"🧬 KHỞI ĐỘNG HỆ THỐNG TIẾN HÓA QUY LUẬT ({self.region})")
+        print(f"🧬 KHỞI ĐỘNG HỆ THỐNG TIẾN HÓA M3_TOP (OPTUNA GYM) - {self.region}")
         print("="*60)
-        
-        print("📥 Bóc tách Nhãn ĐỀ và LÔ...")
-        fe = FeatureEngineer()
-        df_raw = fe.build_dataset(region_code=self.region)
-        
-        # Mã hóa cột String thành 0/1 (Bát tự, Kỳ môn)
-        X_raw = df_raw.drop(columns=['date', 'match_2_hits', 'is_top_2', 'number', 'match_2_hits_next_3_days', 'is_winner'], errors='ignore')
-        X = pd.get_dummies(X_raw)
-        
-        # Gắn lại vào DF để chấm điểm
-        df = pd.concat([X, df_raw[['match_2_hits', 'is_top_2']]], axis=1)
-        
-        # Chia quá khứ / tương lai
-        split_idx = int(len(df) * 0.8)
-        train_df = df.iloc[:split_idx]
-        test_df = df.iloc[split_idx:]
-        
-        print(f"🏋️ Tập Train (Quá khứ): {len(train_df)} mẫu | 🧪 Tập Test (Tương lai): {len(test_df)} mẫu\n")
-        
-        # ===============================================
-        # 1. ĐÀO TẠO & TÌM QUY LUẬT LÔ (BAO LÔ)
-        # ===============================================
-        print("🔍 Đang Khai Phá Quy Luật cho [ LÔ 2 SỐ ]...")
-        clf_lo = DecisionTreeClassifier(max_depth=5, min_samples_leaf=50, random_state=42)
-        y_train_lo = (train_df['match_2_hits'] > 0).astype(int)
-        clf_lo.fit(train_df.drop(columns=['match_2_hits', 'is_top_2'], errors='ignore'), y_train_lo)
-        
-        lo_rules = self.extract_rules(clf_lo, X.columns)
-        
-        # Bộ lọc sinh tồn: Chỉ giữ lại luật có lãi > 0 (Khắc nghiệt)
-        best_lo_rules = []
-        for r in lo_rules:
-            if not r: continue
-            pnl, bets, wins = self.evaluate_rule(r, train_df, "lo")
-            if pnl > 0 and bets > 50: 
-                best_lo_rules.append((r, pnl, bets, wins))
-                
-        best_lo_rules = sorted(best_lo_rules, key=lambda x: x[1], reverse=True)[:3]
-        
-        print(f"🏆 Top 3 Quy luật LÔ sinh lãi cao nhất (Lọc qua phế {self.config['lo_cost']}-{self.config['lo_payout']}):")
-        for i, (r, pnl, bets, wins) in enumerate(best_lo_rules):
-            win_rate = (wins/bets)*100
-            print(f"   L{i+1}: NẾU [ {r} ]")
-            print(f"       => Đánh: {bets} lệnh | Trúng: {wins} ({win_rate:.1f}%) | LÃI: +{pnl:,} VND")
-            
-        # ===============================================
-        # 2. ĐÀO TẠO & TÌM QUY LUẬT ĐỀ (GIẢI ĐẶC BIỆT)
-        # ===============================================
-        print("\n🔍 Đang Khai Phá Quy Luật cho [ ĐỀ (Giải Đặc Biệt) ]...")
-        clf_de = DecisionTreeClassifier(max_depth=5, min_samples_leaf=20, random_state=42)
-        y_train_de = train_df['is_top_2']
-        clf_de.fit(train_df.drop(columns=['match_2_hits', 'is_top_2'], errors='ignore'), y_train_de)
-        
-        de_rules = self.extract_rules(clf_de, X.columns)
-        
-        # Bộ lọc sinh tồn: Chỉ giữ lại luật có lãi > 0
-        best_de_rules = []
-        for r in de_rules:
-            if not r: continue
-            pnl, bets, wins = self.evaluate_rule(r, train_df, "de")
-            if pnl > 0 and bets > 15: # Đề khó trúng nên hạ số lệnh tối thiểu
-                best_de_rules.append((r, pnl, bets, wins))
-                
-        best_de_rules = sorted(best_de_rules, key=lambda x: x[1], reverse=True)[:3]
-        
-        print(f"🏆 Top 3 Quy luật ĐỀ sinh lãi cao nhất (Lọc qua phế 1 ăn 70):")
-        if not best_de_rules:
-            print("   ⚠️ Không tìm thấy quy luật ĐỀ nào có Lãi! Hệ thống tự động từ chối đánh Đề để bảo vệ vốn.")
-        else:
-            for i, (r, pnl, bets, wins) in enumerate(best_de_rules):
-                win_rate = (wins/bets)*100
-                print(f"   Đ{i+1}: NẾU [ {r} ]")
-                print(f"       => Đánh: {bets} lệnh | Trúng: {wins} ({win_rate:.1f}%) | LÃI: +{pnl:,} VND")
 
-        # ===============================================
-        # 3. THỰC CHIẾN TẬP TEST (TƯƠNG LAI)
-        # ===============================================
+        # Lấy danh sách ngày duy nhất
+        unique_dates = np.sort(self.df['date'].unique())
+        
+        def objective(trial):
+            # 1. Tiến hóa Siêu tham số Cửa sổ Thời gian
+            train_window = trial.suggest_int('train_window', 30, 180)
+            predict_window = trial.suggest_int('predict_window', 1, 14)
+            # SỬA LỖI LOGIC: Xác suất Đề (Đặc Biệt/Giải Nhất) chỉ dao động quanh 1-2%.
+            # Nếu để min_proba = 0.5 thì AI sẽ KHÔNG BAO GIỜ DÁM XUỐNG TIỀN.
+            min_proba = trial.suggest_float('min_proba', 0.015, 0.05)
+            
+            # 2. Tiến hóa Siêu tham số XGBoost
+            n_estimators = trial.suggest_int('n_estimators', 50, 200)
+            max_depth = trial.suggest_int('max_depth', 3, 7)
+            learning_rate = trial.suggest_float('learning_rate', 0.01, 0.1)
+            
+            # 3. Kích hoạt Purged Time-Series Split
+            # Chọn 5 điểm Neo (Anchors) ngẫu nhiên làm Test Block
+            splitter = PurgedTimeSeriesSplit(n_splits=5, purge_days=7, min_train_days=180)
+            
+            total_pnl = 0
+            total_bets = 0
+            total_wins = 0
+            
+            try:
+                for train_idx, test_idx in splitter.split(self.df):
+                    # Xác định thời điểm Neo (Anchor)
+                    anchor_date = self.df.iloc[test_idx[0]]['date']
+                    
+                    # Cắt Train Window: Lấy `train_window` ngày ngay trước khoảng Purge
+                    train_block_dates = np.sort(self.df.iloc[train_idx]['date'].unique())
+                    recent_train_dates = train_block_dates[-train_window:]
+                    df_train = self.df[self.df['date'].isin(recent_train_dates)]
+                    
+                    # Cắt Predict Window: Lấy `predict_window` ngày bắt đầu từ Anchor
+                    test_block_dates = np.sort(self.df.iloc[test_idx]['date'].unique())
+                    target_test_dates = test_block_dates[:predict_window]
+                    df_test = self.df[self.df['date'].isin(target_test_dates)]
+                    
+                    if len(df_train) == 0 or len(df_test) == 0:
+                        continue
+                        
+                    # Chuẩn bị dữ liệu cho XGBoost
+                    X_train = df_train.drop(columns=['date', 'match_2_hits', 'is_top_2', 'number'])
+                    y_train = df_train['is_top_2'] # M3_Top dự đoán Đề
+                    
+                    X_test = df_test.drop(columns=['date', 'match_2_hits', 'is_top_2', 'number'])
+                    y_test = df_test['is_top_2']
+                    
+                    model = xgb.XGBClassifier(
+                        n_estimators=n_estimators,
+                        max_depth=max_depth,
+                        learning_rate=learning_rate,
+                        tree_method='hist', # Siêu tốc
+                        enable_categorical=True,
+                        random_state=42,
+                        n_jobs=2
+                    )
+                    model.fit(X_train, y_train)
+                    
+                    # Dự đoán
+                    probas = model.predict_proba(X_test)[:, 1]
+                    
+                    # Giả lập đánh Đề (De)
+                    for i, p in enumerate(probas):
+                        if p >= min_proba:
+                            total_bets += 1
+                            total_pnl -= self.config['de_cost']
+                            if y_test.iloc[i] > 0:
+                                total_wins += 1
+                                total_pnl += self.config['de_payout']
+                                
+            except Exception as e:
+                logger.error(f"Lỗi khi chạy XGBoost Fold: {e}")
+                return -9999999
+                
+            # Hình phạt nếu đánh quá ít lệnh (Tránh Overfitting ngẫu nhiên 1-2 ngày)
+            if total_bets < 10:
+                return -9999999
+                
+            # Trả về PnL tổng của 5 Folds làm Fitness Score cho Optuna
+            return total_pnl
+
+        print("🔄 Bắt đầu chạy Optuna Evolution (Dry Run)...")
+        os.makedirs("models", exist_ok=True)
+        study = optuna.create_study(
+            study_name='m3_top_evolutionary_gym', 
+            storage='sqlite:///models/m3_top_optuna.db', 
+            load_if_exists=True,
+            direction='maximize'
+        )
+        optuna.logging.set_verbosity(optuna.logging.INFO)
+        
+        # Callback lưu ML Brain ngay lập tức khi tìm thấy bộ Gen tốt hơn (Chống mất dữ liệu nếu user ngắt ngang)
+        def save_brain_callback(study_obj, trial):
+            if study_obj.best_trial.number == trial.number:
+                from datetime import datetime
+                self.brain.save_optuna_best_trial("m3_top", {
+                    "pnl": study_obj.best_value,
+                    "params": study_obj.best_params,
+                    "n_trials_run": len(study_obj.trials)
+                }, datetime.now().isoformat())
+                logger.info("🧠 Đã tự động sao lưu Bộ Gen Tối Ưu mới vào ML Brain.")
+                
+        # Chạy thử 5 Trials (Cho Dry Run Task 2.3)
+        study.optimize(objective, n_trials=n_trials, n_jobs=2, callbacks=[save_brain_callback])
+        
+        best_pnl = study.best_value
+        best_params = study.best_params
+        
         print("\n" + "="*60)
-        print("🎮 BÊ QUY LUẬT TỐT NHẤT RA ĐÁNH THỰC TẾ (TẬP TEST OOS)")
-        print("="*60)
-        
-        if best_lo_rules:
-            r, _, _, _ = best_lo_rules[0]
-            pnl, bets, wins = self.evaluate_rule(r, test_df, "lo")
-            print(f"▶️ Bê Luật LÔ số 1 ra đánh:")
-            if bets > 0:
-                print(f"   => Đánh: {bets} lệnh | Trúng: {wins} | PnL: {pnl:,} VND")
-            else:
-                print("   => Quy luật này chưa từng xuất hiện ở Tương lai (Không có lệnh nào được đánh).")
-            
-        if best_de_rules:
-            r, _, _, _ = best_de_rules[0]
-            pnl, bets, wins = self.evaluate_rule(r, test_df, "de")
-            print(f"▶️ Bê Luật ĐỀ số 1 ra đánh:")
-            if bets > 0:
-                print(f"   => Đánh: {bets} lệnh | Trúng: {wins} | PnL: {pnl:,} VND")
-            else:
-                 print("   => Quy luật này chưa từng xuất hiện ở Tương lai (Không có lệnh nào được đánh).")
+        print(f"🌟 TIẾN HÓA HOÀN TẤT. BEST PnL: +{best_pnl:,.0f} VND")
+        print("Bộ Gen Tối Ưu (Best Hyperparameters):")
+        for k, v in best_params.items():
+            print(f"  - {k}: {v}")
 
 if __name__ == "__main__":
-    gym = EvolutionaryGym()
-    gym.run()
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--trials", type=int, default=200,
+                        help="Số vòng tiến hóa Optuna (mặc định 200)")
+    parser.add_argument("--region", type=str, default="MB")
+    args = parser.parse_args()
+    
+    gym = EvolutionaryGymM3Top(region=args.region)
+    gym.run_evolution(n_trials=args.trials)

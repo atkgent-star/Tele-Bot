@@ -1,91 +1,39 @@
+import os
 import json
 import pandas as pd
 from typing import List, Dict, Tuple
 import logging
-from src.data.database import SessionLocal, RegionalAstroCache, DailyDraw, DailyDrawMT, DailyDrawMN, EventFeatureCache
+import datetime
+from src.data.database import SessionLocal, RegionalAstroCache, DailyDraw, DailyDrawMT, DailyDrawMN, EventFeatureCache, UserVLTKSignal, VLTKSignal
+
+from src.strategy.feature_builders.bazi_qimen_builder import BaziQimenBuilder
+from src.strategy.feature_builders.lottery_tech_builder import LotteryTechBuilder
+from src.strategy.feature_builders.macro_builder import MacroBuilder
 
 logger = logging.getLogger(__name__)
 
 class FeatureEngineer:
     """
     Biến đổi dữ liệu Raw từ DB (Thống kê & Huyền học) thành Feature Matrix (X) và Label (y) cho XGBoost.
+    Sử dụng Facade Pattern để gọi các Builder.
     """
-    
-    @staticmethod
-    def get_shadow_pos(num_str: str) -> str:
-        """Positive Shadow (Bóng dương)"""
-        mapping = {'0': '5', '1': '6', '2': '7', '3': '8', '4': '9',
-                   '5': '0', '6': '1', '7': '2', '8': '3', '9': '4'}
-        if not num_str or len(num_str) != 2: return "99"
-        return mapping[num_str[0]] + mapping[num_str[1]]
-
-    @staticmethod
-    def get_shadow_neg(num_str: str) -> str:
-        """Negative Shadow (Bóng âm)"""
-        mapping = {'1': '4', '4': '1', '2': '9', '9': '2', '3': '6', 
-                   '6': '3', '5': '8', '8': '5', '0': '7', '7': '0'}
-        if not num_str or len(num_str) != 2: return "99"
-        return mapping[num_str[0]] + mapping[num_str[1]]
-
-    @staticmethod
-    def get_sub_100(num_str: str) -> str:
-        """Subtract 100 (Số bù) = 100 - X"""
-        try:
-            val = 100 - int(num_str)
-            if val == 100: val = 0 # Bù của 00 là 00
-            return f"{val:02d}"
-        except:
-            return "99"
-
-    @staticmethod
-    def extract_bazi_features(bazi_data: dict) -> dict:
-        """Trích xuất Can Chi Ngày từ Bát tự (One-Hot Encoding sẽ làm ở XGBoost)"""
-        features = {}
-        if not bazi_data:
-            return features
-            
-        # Lấy Can Chi của Ngày (Day Pillar) từ String (VD: "癸卯")
-        day_pillar = bazi_data.get("day", "")
-        if isinstance(day_pillar, str) and len(day_pillar) >= 2:
-            features["bazi_day_stem"] = day_pillar[0] # VD: 癸
-            features["bazi_day_branch"] = day_pillar[1] # VD: 卯
-        else:
-            features["bazi_day_stem"] = "Unknown"
-            features["bazi_day_branch"] = "Unknown"
-            
-        # Lấy Can Chi của Giờ (Hour Pillar) - Tương ứng với giờ xổ số 18:15
-        hour_pillar = bazi_data.get("hour", "")
-        if isinstance(hour_pillar, str) and len(hour_pillar) >= 2:
-            features["bazi_hour_stem"] = hour_pillar[0]
-            features["bazi_hour_branch"] = hour_pillar[1]
-        else:
-            features["bazi_hour_stem"] = "Unknown"
-            features["bazi_hour_branch"] = "Unknown"
-            
-        features["bazi_day_element"] = "Unknown" # Vanly API mới không trả về element trực tiếp
-        
-        return features
-
-    @staticmethod
-    def extract_qimen_features(qimen_data: dict) -> dict:
-        """Trích xuất các yếu tố Kỳ Môn Độn Giáp"""
-        features = {}
-        if not qimen_data:
-            return features
-            
-        # API mới sử dụng juNumber, zhiFuXing, zhiShiMen
-        features["qimen_ju"] = qimen_data.get("juNumber", 0) # Cục số
-        features["qimen_duty_star"] = qimen_data.get("zhiFuXing", "Unknown") # Trực Phù
-        features["qimen_duty_door"] = qimen_data.get("zhiShiMen", "Unknown") # Trực Sử
-        
-        return features
 
     @classmethod
-    def build_dataset(cls, start_date: str = None, region_code: str = "MB") -> pd.DataFrame:
+    def build_dataset(cls, start_date: str = None, end_date: str = None, region_code: str = "MB", mode: str = "train", use_cache: bool = True, skip_m2: bool = False) -> pd.DataFrame:
         """
         Gộp tất cả dữ liệu lại thành 1 DataFrame siêu khổng lồ (365 ngày * 100 số = 36,500 rows)
-        Chỉ lấy data của một miền cụ thể (Mặc định MB)
+        Chỉ lấy data của một miền cụ thể (Mặc định MB).
+        Hỗ trợ filter qua start_date và end_date để tiết kiệm memory.
         """
+        if use_cache:
+            from src.data.feature_cache import FeatureCacheManager
+            cache_mgr = FeatureCacheManager()
+            cache_key = cache_mgr.generate_cache_key(start_date, end_date, region_code, mode)
+            cached_df = cache_mgr.get_cache(cache_key)
+            if cached_df is not None:
+                return cached_df
+                
+        logger.info(f"⏳ [CACHE MISS] Đang truy vấn DB và tính toán Feature Matrix ({region_code}, {mode})...")
         db = SessionLocal()
         
         try:
@@ -113,30 +61,145 @@ class FeatureEngineer:
                         else:
                             draw_dict[date][k] = v
             
-            # 2. Lấy dữ liệu Huyền học (Features X) theo Vùng Miền
-            astro_caches = db.query(RegionalAstroCache).filter(RegionalAstroCache.region == region_code).all()
-            astro_dict = {}
-            for cache in astro_caches:
-                bazi = json.loads(cache.bazi_features) if cache.bazi_features else {}
-                qimen = json.loads(cache.qimen_features) if cache.qimen_features else {}
+            # Lấy trước dữ liệu giải của MT và MN để dùng cho Bleed-over (Chỉ cần thiết khi chạy cho MB)
+            draw_dict_mt = {}
+            draw_dict_mn = {}
+            if region_code == "MB":
+                mt_draws = db.query(DailyDrawMT).all()
+                for draw in mt_draws:
+                    prizes = draw.get_all_prizes() if hasattr(draw, "get_all_prizes") else (json.loads(draw.all_prizes) if draw.all_prizes else {})
+                    draw_dict_mt[draw.date] = prizes
                 
-                features = {}
-                features.update(cls.extract_bazi_features(bazi))
-                features.update(cls.extract_qimen_features(qimen))
-                astro_dict[cache.date] = features
+                mn_draws = db.query(DailyDrawMN).all()
+                for draw in mn_draws:
+                    prizes = draw.get_all_prizes() if hasattr(draw, "get_all_prizes") else (json.loads(draw.all_prizes) if draw.all_prizes else {})
+                    draw_dict_mn[draw.date] = prizes
+
+            # Lấy thư mục data
+            data_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '../../docs/data'))
+
+            # 2. Lấy dữ liệu Huyền học (Features X) theo Vùng Miền TỪ PARQUET
+            astro_path = os.path.join(data_dir, 'regional_astro_cache.parquet')
+            astro_dict = {}
+            if os.path.exists(astro_path):
+                astro_df = pd.read_parquet(astro_path)
+                astro_df = astro_df[astro_df['region'] == region_code]
+                for _, row in astro_df.iterrows():
+                    bazi = json.loads(row['bazi_features']) if isinstance(row['bazi_features'], str) and row['bazi_features'] else {}
+                    qimen = json.loads(row['qimen_features']) if isinstance(row['qimen_features'], str) and row['qimen_features'] else {}
+                    ziwei = json.loads(row['ziwei_features']) if isinstance(row['ziwei_features'], str) and row['ziwei_features'] else {}
+                    
+                    features = {}
+                    features.update(BaziQimenBuilder.extract_bazi_features(bazi))
+                    features.update(BaziQimenBuilder.extract_qimen_features(qimen))
+                    
+                    # Trích xuất 14 Chính tinh của Tử Vi
+                    if "palaces" in ziwei:
+                        if isinstance(ziwei["palaces"], dict):
+                            for p_name, p_data in ziwei["palaces"].items():
+                                for star in p_data.get("major_stars", []):
+                                    features[f"ziwei_{star}_{p_name}"] = 1
+                        elif isinstance(ziwei["palaces"], list):
+                            for p_data in ziwei["palaces"]:
+                                p_name = p_data.get("name", "Unknown")
+                                for star in p_data.get("major_stars", []):
+                                    features[f"ziwei_{star}_{p_name}"] = 1
+                                
+                    astro_dict[row['date']] = features
 
             # Lấy Event News Cache
             event_caches = db.query(EventFeatureCache).all()
-            event_dict = {}
-            for cache in event_caches:
-                try:
-                    event_dict[cache.date] = json.loads(cache.extracted_numbers) if cache.extracted_numbers else {}
-                except:
-                    event_dict[cache.date] = {}
+            event_dict = MacroBuilder.extract_event_features(event_caches)
+
+            m2_path = os.path.join(data_dir, 'table_user_vltk_signals.parquet')
+            user_vltk_dict = {}
+            all_m2_keys = set()
+            if not skip_m2 and os.path.exists(m2_path):
+                m2_df = pd.read_parquet(m2_path)
+                m2_df = m2_df[m2_df['region'] == region_code]
+                for _, row in m2_df.iterrows():
+                    date = row['date']
+                    if date not in user_vltk_dict:
+                        user_vltk_dict[date] = {}
+                        
+                    raw = json.loads(row['signal_list']) if row['signal_list'] else []
+                    sinh_count = 0
+                    khac_count = 0
+                    
+                    if isinstance(raw, dict):
+                        signals_str = sorted(raw.keys())
+                        for k, v in raw.items():
+                            v_str = str(v)
+                            if "SinhXuat" in v_str or "SinhNhap" in v_str:
+                                sinh_count += 1
+                            if "KhacXuat" in v_str or "KhacNhap" in v_str:
+                                khac_count += 1
+                    else:
+                        signals_str = [str(x).zfill(2) for x in raw]
+                        
+                    key = f"m2_{row['user_id_hash']}_{row['engine']}"
+                    all_m2_keys.add(key)
+                    user_vltk_dict[date][key] = signals_str
+                    user_vltk_dict[date][f"{key}_sinh_count"] = sinh_count
+                    user_vltk_dict[date][f"{key}_khac_count"] = khac_count
+                    user_vltk_dict[date][f"{key}_hit_count"] = row['hit_count']
+
+            # Module 3: Lấy VLTK Signals (Autoregressive Feedback) TỪ PARQUET
+            m3_path = os.path.join(data_dir, 'table_vltk_signals.parquet')
+            vltk_dict = {}
+            all_m3_keys = set()
+
+            if os.path.exists(m3_path):
+                m3_df = pd.read_parquet(m3_path)
+                for _, row in m3_df.iterrows():
+                    date = row['date']
+                    if date not in vltk_dict:
+                        vltk_dict[date] = {}
+                        
+                    raw = json.loads(row['signal_list']) if row['signal_list'] else []
+                    if isinstance(raw, dict):
+                        signals_str = sorted(raw.keys())
+                    else:
+                        signals_str = [str(x).zfill(2) for x in raw]
+                        
+                    key = f"m3_{row['engine']}_{row['variant']}"
+                    all_m3_keys.add(key)
+                    vltk_dict[date][key] = signals_str
 
             # Sắp xếp ngày từ cũ đến mới để tính Toán cuốn chiếu (Rolling Window)
             sorted_dates = sorted(draw_dict.keys())
             
+            # HỖ TRỢ INFERENCE: Bổ sung các ngày tương lai từ astro_dict (chưa có KQXS)
+            if sorted_dates:
+                last_draw_date = max(sorted_dates)
+                future_dates = [d for d in astro_dict.keys() if d > last_draw_date]
+                sorted_dates.extend(sorted(future_dates))
+                
+            if mode == 'inference':
+                today_iso = datetime.date.today().isoformat()
+                if today_iso in draw_dict:
+                    # Hôm nay đã xổ số -> Dự báo ngày mai
+                    inference_date = (datetime.date.today() + datetime.timedelta(days=1)).isoformat()
+                else:
+                    # Hôm nay chưa xổ số -> Dự báo hôm nay
+                    inference_date = today_iso
+                
+                if inference_date not in draw_dict:
+                    draw_dict[inference_date] = {} # Dòng trống không có giải
+                if inference_date not in sorted_dates:
+                    sorted_dates.append(inference_date)
+            
+            # Khởi tạo Trending Matrix với shift(1) chống Temporal Leakage
+            all_prizes_dict = {}
+            for date_str in sorted_dates:
+                prizes = draw_dict.get(date_str, {})
+                flat_prizes = []
+                for p_list in prizes.values():
+                    flat_prizes.extend(p_list)
+                all_prizes_dict[date_str] = flat_prizes
+                
+            trending_matrix = LotteryTechBuilder.build_trending_matrix(pd.Series(all_prizes_dict), window=3)
+
             # 2.5 TÍNH TOÁN DỮ LIỆU THỐNG KÊ (GAN, FREQ) CHO TỪNG NGÀY
             # Bắt buộc phải tính dữ liệu của ngày hôm nay bằng cách nhìn vào N ngày TRƯỚC ĐÓ
             stat_features_all_days = {}
@@ -197,9 +260,9 @@ class FeatureEngineer:
                         
                     # Calculate 9 Taxonomy Features based on previous Top_2
                     if prev_de_winner:
-                        shadow_pos = cls.get_shadow_pos(prev_de_winner)
-                        shadow_neg = cls.get_shadow_neg(prev_de_winner)
-                        comp = cls.get_sub_100(prev_de_winner)
+                        shadow_pos = LotteryTechBuilder.get_shadow_pos(prev_de_winner)
+                        shadow_neg = LotteryTechBuilder.get_shadow_neg(prev_de_winner)
+                        comp = LotteryTechBuilder.get_sub_100(prev_de_winner)
                         prev_de_tong = str((int(prev_de_winner[0]) + int(prev_de_winner[1])) % 10)
                         
                         if shadow_pos in daily_stats: daily_stats[shadow_pos]["is_shadow_pos_top_2"] = 1
@@ -221,24 +284,35 @@ class FeatureEngineer:
                 stat_features_all_days[current_date] = daily_stats
                 
                 # Nạp KQXS ngày hôm nay vào Buffer để dùng cho ngày hôm sau
-                prizes = draw_dict[current_date]
+                prizes = draw_dict.get(current_date, {})
                 daily_lo = []
-                today_de = None
+                today_de_full = None # Lưu 5 phân lớp (VD: '12345')
+                
                 for prize_name, p_list in prizes.items():
-                    is_special = ('đặc' in prize_name.lower() or 'đb' in prize_name.lower())
+                    is_special = ('đặc' in prize_name.lower() or 'đb' in prize_name.lower() or 'db' in prize_name.lower())
                     for p in p_list:
                         if len(p) >= 2:
                             last_2 = p[-2:]
                             daily_lo.append(last_2)
                             if is_special:
-                                today_de = last_2
-                history_buffer.append(daily_lo)
-                prev_de_winner = today_de
+                                today_de_full = p # Lấy toàn bộ 5 số
+                
+                if daily_lo:
+                    history_buffer.append(daily_lo)
+                if today_de_full:
+                    # prev_de_winner chỉ lưu 2 số cuối để duy trì feature thống kê cũ
+                    prev_de_winner = today_de_full[-2:]
+                    
+                # Bổ sung 5 phân lớp vào daily_stats để sử dụng cho VLTK ở Layer ngoài (nếu cần export)
+                daily_stats["_top_signal_5d"] = today_de_full if today_de_full else ""
 
             # 3. Tạo Matrix (Mỗi số từ 00-99 là 1 dòng)
             rows = []
+            # FIX B6: Xây bảng tra cứu index một lần, tránh O(n²) sorted_dates.index() trong vòng lặp
+            # (Build index lookup table once to avoid O(n²) .index() call inside loop)
+            date_to_idx = {d: i for i, d in enumerate(sorted_dates)}
             for date_str in sorted_dates:
-                prizes = draw_dict[date_str]
+                prizes = draw_dict.get(date_str, {})
                 
                 daily_lo_counts = {f"{i:02d}": 0 for i in range(100)}
                 khung3_lo_counts = {f"{i:02d}": 0 for i in range(100)}
@@ -246,7 +320,7 @@ class FeatureEngineer:
                 
                 # Tính nháy lô của ngày HIỆN TẠI (Intraday)
                 for prize_name, p_list in prizes.items():
-                    is_special = ('đặc' in prize_name.lower() or 'đb' in prize_name.lower())
+                    is_special = ('đặc' in prize_name.lower() or 'đb' in prize_name.lower() or 'db' in prize_name.lower())
                     for p in p_list:
                         if len(p) >= 2:
                             last_2 = p[-2:]
@@ -255,25 +329,40 @@ class FeatureEngineer:
                                 de_winner = last_2
                                 
                 # Tính nháy lô của 3 NGÀY TIẾP THEO (Khung 3)
-                current_idx = sorted_dates.index(date_str)
+                current_idx = date_to_idx[date_str]  # FIX B6: O(1) thay vì O(n)
                 future_3_dates = sorted_dates[current_idx + 1 : current_idx + 4]
                 for f_date in future_3_dates:
-                    f_prizes = draw_dict[f_date]
+                    f_prizes = draw_dict.get(f_date, {})
                     for p_list in f_prizes.values():
                         for p in p_list:
                             if len(p) >= 2:
                                 khung3_lo_counts[p[-2:]] += 1
                 
+                # ── PREP: 3-digit targets (Sprint 34) ─────────────────────────────────
+                # daily_lo_3_counts: đếm 2-số-cuối của các giải có >= 3 chữ số
+                daily_lo_3_counts = {f"{i:02d}": 0 for i in range(100)}
+                de_winner_3 = None   # 3 số cuối Giải Đặc Biệt (vd: "345")
+                for prize_name, p_list in prizes.items():
+                    is_special = ('đặc' in prize_name.lower() or 'đb' in prize_name.lower() or 'db' in prize_name.lower())
+                    for p in p_list:
+                        if len(p) >= 3:
+                            daily_lo_3_counts[p[-2:]] += 1   # Vẫn map về 00-99
+                            if is_special:
+                                de_winner_3 = p[-3:]          # Lưu 3 số cuối ĐB
+                # ──────────────────────────────────────────────────────────────────────
+
                 # Lấy Astro Features của ngày hôm đó
                 day_features = astro_dict.get(date_str, {})
                 if not day_features:
                     continue # Bỏ qua nếu ngày đó chưa có data Vanly
                 
                 # Tạo 100 dòng cho 100 số (00-99)
+                is_inference_day = 1 if not prizes else 0
                 for num in range(100):
                     num_str = f"{num:02d}"
                     row = {
                         "date": date_str,
+                        "is_inference": is_inference_day,
                         "number": num, # Số từ 0-99
                         "head": num_str[0], # Chạm Đầu (String)
                         "tail": num_str[1], # Chạm Đuôi (String)
@@ -281,23 +370,107 @@ class FeatureEngineer:
                         "is_double": 1 if num_str[0] == num_str[1] else 0, # Kép (0/1)
                         "match_2_hits": daily_lo_counts[num_str], # Số nháy lô Hôm Nay
                         "match_2_hits_next_3_days": khung3_lo_counts[num_str], # Số nháy lô Khung 3 Ngày
-                        "is_top_2": 1 if num_str == de_winner else 0 # Đề
+                        "is_top_2": 1 if num_str == de_winner else 0, # Đề
+                        # ── TARGET COLUMNS V3 (Sprint 34) ─────────────────────────────────────
+                        "match_3_hits": daily_lo_3_counts.get(num_str, 0),
+                        "is_top_3":     1 if (de_winner_3 and de_winner_3[-2:] == num_str and len(de_winner_3) == 3) else 0,
+                        # [DEPRECATED - SPRINT B]: combo_2_hits và combo_3_hits đã bị loại bỏ khỏi vai trò
+                        # ML Label do gây ra lỗi "Train-Serve Skew" (Lãi ảo). 
+                        # Giữ lại tạm thời để không break schema cũ, tuyệt đối không dùng làm target.
+                        "combo_2_hits": 1 if daily_lo_counts.get(num_str, 0) >= 1 else 0,
+                        "combo_3_hits": 1 if daily_lo_counts.get(num_str, 0) >= 2 else 0
+                        # ──────────────────────────────────────────────────────────────────────
                     }
                     
                     # Cờ Báo Mộng / Tin tức Sự kiện
                     day_events = event_dict.get(date_str, {})
                     row["is_in_news"] = 1 if num_str in day_events else 0
                     
+                    # Tính toán Lags
+                    date_lag1 = date_str
+                    date_lag2 = sorted_dates[current_idx - 1] if current_idx >= 1 else None
+                    date_lag3 = sorted_dates[current_idx - 2] if current_idx >= 2 else None
+
+                    # Module 2 Features (Lags, Sinh/Khắc, Hit Rate)
+                    for m2_key in all_m2_keys:
+                        # lag 1
+                        signals_l1 = user_vltk_dict.get(date_lag1, {}).get(m2_key, [])
+                        row[f"{m2_key}_lag1"] = 1 if num_str in signals_l1 else 0
+                        # lag 2
+                        signals_l2 = user_vltk_dict.get(date_lag2, {}).get(m2_key, [])
+                        row[f"{m2_key}_lag2"] = 1 if num_str in signals_l2 else 0
+                        # lag 3
+                        signals_l3 = user_vltk_dict.get(date_lag3, {}).get(m2_key, [])
+                        row[f"{m2_key}_lag3"] = 1 if num_str in signals_l3 else 0
+                        
+                        # count Sinh/Khắc cho ngày hiện tại (Chỉ set 1 lần cho mỗi dòng, nhưng không sao vì data giống nhau cho mọi số)
+                        row[f"{m2_key}_sinh_count"] = user_vltk_dict.get(date_lag1, {}).get(f"{m2_key}_sinh_count", 0)
+                        row[f"{m2_key}_khac_count"] = user_vltk_dict.get(date_lag1, {}).get(f"{m2_key}_khac_count", 0)
+                        
+                        # hit rate 3d (Sử dụng hit count của T-1, T-2, T-3)
+                        hits = 0
+                        for offset in [1, 2, 3]:
+                            if current_idx >= offset:
+                                past_date = sorted_dates[current_idx - offset]
+                                val = user_vltk_dict.get(past_date, {}).get(f"{m2_key}_hit_count", 0)
+                                hits += val if val > 0 else 0
+                        row[f"{m2_key}_hit_rate_3d"] = hits
+                        
+                    # Module 3 Features (Lags)
+                    for m3_key in all_m3_keys:
+                        # lag 1
+                        signals_l1 = vltk_dict.get(date_lag1, {}).get(m3_key, [])
+                        row[f"{m3_key}_lag1"] = 1 if num_str in signals_l1 else 0
+                        # lag 2
+                        signals_l2 = vltk_dict.get(date_lag2, {}).get(m3_key, [])
+                        row[f"{m3_key}_lag2"] = 1 if num_str in signals_l2 else 0
+                        # lag 3
+                        signals_l3 = vltk_dict.get(date_lag3, {}).get(m3_key, [])
+                        row[f"{m3_key}_lag3"] = 1 if num_str in signals_l3 else 0
+                        
                     row.update(day_features)
                     
                     # GHÉP DỮ LIỆU THỐNG KÊ VÀO MA TRẬN 🚀
                     stat_feats = stat_features_all_days.get(date_str, {}).get(num_str, {})
                     row.update(stat_feats)
+
+                    # Bổ sung Trending Score từ Trending Matrix
+                    if date_str in trending_matrix.index:
+                        t_row = trending_matrix.loc[date_str]
+                        row['trending_score'] = t_row[f"dau_{num_str[0]}_trend"] + t_row[f"duoi_{num_str[1]}_trend"]
+                    else:
+                        row['trending_score'] = 0.0
+
+                    # Bổ sung Bleed-over Features từ MN/MT (Chỉ dành cho MB)
+                    is_inference_day = (mode == 'inference') and (date_str == inference_date)
+                    draw_mn = draw_dict_mn.get(date_str, {}) if region_code == "MB" else {}
+                    draw_mt = draw_dict_mt.get(date_str, {}) if region_code == "MB" else {}
+                    
+                    bleed_features = LotteryTechBuilder.safe_bleed_over_inject(draw_mn, draw_mt, is_inference=is_inference_day)
+                    for k, v in bleed_features.items():
+                        row[k] = v
                     
                     rows.append(row)
                     
             df = pd.DataFrame(rows)
+            
+            # Tiết kiệm memory bằng cách cắt những ngày không cần thiết (Giữ nguyên thống kê lịch sử)
+            if start_date:
+                df = df[df['date'] >= start_date]
+            if end_date:
+                df = df[df['date'] <= end_date]
+                
+            # Lọc theo chế độ Train (Bỏ ngày tương lai có nhãn giả) hoặc Inference (Chỉ lấy ngày tương lai)
+            if mode == "train":
+                df = df[df['is_inference'] == 0]
+            elif mode == "inference":
+                df = df[df['is_inference'] == 1]
+                
             logger.info(f"✅ Đã tạo Feature Matrix với {len(df)} dòng dữ liệu.")
+            
+            if use_cache:
+                cache_mgr.save_cache(cache_key, df, start_date, end_date, region_code, mode)
+                
             return df
             
         finally:
@@ -322,8 +495,8 @@ class FeatureEngineer:
                 qimen = json.loads(cache.qimen_features) if cache.qimen_features else {}
                 
                 features = {}
-                features.update(cls.extract_bazi_features(bazi))
-                features.update(cls.extract_qimen_features(qimen))
+                features.update(BaziQimenBuilder.extract_bazi_features(bazi))
+                features.update(BaziQimenBuilder.extract_qimen_features(qimen))
                 astro_dict[cache.date] = features
 
             sorted_dates = sorted(draw_dict.keys())

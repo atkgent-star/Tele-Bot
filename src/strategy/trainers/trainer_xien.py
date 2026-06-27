@@ -6,6 +6,7 @@ import pandas as pd
 import numpy as np
 import warnings
 import sys
+import gc
 from itertools import combinations
 
 sys.stdout.reconfigure(encoding='utf-8')
@@ -13,30 +14,35 @@ warnings.filterwarnings('ignore')
 
 from src.strategy.feature_engineer import FeatureEngineer
 
+from src.strategy.evolutionary_gym import PAYOUT_CONFIG, get_payout_config
+
 class TrainerXien:
     """
-    Luồng 4: Trainer Lô Xiên (Xiên 2)
-    Đánh giá mô hình dựa trên tổ hợp 2 con lô.
-    Phế Online: 1 ăn 17 (Xiên 2). Cost: 10k, Payout: 170k.
+    Luồng 4: Trainer Lô Xiên (Xiên 2 / Xiên 3)
+    Đánh giá mô hình dựa trên tổ hợp 2-3 con lô.
     """
-    def __init__(self, region="MB", mode="xien2"):
+    def __init__(self, region="MB", mode="xien2", bookmaker="offline"):
         self.region = region
         self.mode = mode # xien2, xien3
+        base_config = get_payout_config(region, bookmaker)
+        self.bookmaker = bookmaker
         self.config = {
-            "cost": 10000,
-            "payout": 170000 if mode == "xien2" else 740000,
+            "cost": base_config[f"{mode}_cost"],
+            "payout": base_config[f"{mode}_payout"],
             "n_trials_per_loop": 50,
             "min_pair": 2 if mode == "xien2" else 3
         }
 
-    def start_evolution(self):
+    def start_evolution(self, max_loops=300):
         fe = FeatureEngineer()
         df_raw = fe.build_dataset(region_code=self.region)
         
-        # Target: lo_hits
-        X_raw = df_raw.drop(columns=['lo_hits', 'lo_hits_next_3_days', 'is_de', 'number'])
-        X = pd.get_dummies(X_raw.drop(columns=['date']))
-        y = (df_raw['lo_hits'] > 0).astype(int) 
+        # Target: match_2_hits
+        X_raw = df_raw.drop(columns=['match_2_hits', 'match_2_hits_next_3_days', 'is_top_2', 'number'], errors='ignore')
+        X = X_raw.drop(columns=['date']).copy()
+        for col in X.select_dtypes(include=['object', 'string', 'category']).columns:
+            X[col] = pd.factorize(X[col])[0]
+        y = (df_raw['match_2_hits'] > 0).astype(int) 
         
         # Nhóm theo Ngày (Mỗi ngày đúng 100 dòng)
         dates = df_raw['date'].unique()
@@ -58,16 +64,15 @@ class TrainerXien:
         
         # Lấy mảng Hits thật để tính PnL theo Cặp
         # Reshape thành ma trận (num_days, 100)
-        hits_val_matrix = df_raw.loc[val_mask, 'lo_hits'].values.reshape(len(val_dates), 100)
-        hits_test_matrix = df_raw.loc[test_mask, 'lo_hits'].values.reshape(len(test_dates), 100)
+        hits_val_matrix = df_raw.loc[val_mask, 'match_2_hits'].values.reshape(len(val_dates), 100)
+        hits_test_matrix = df_raw.loc[test_mask, 'match_2_hits'].values.reshape(len(test_dates), 100)
         
         print(f"📦 Dữ liệu Lô Xiên đã chia:")
         print(f"   - Train: {len(train_dates)} ngày")
         print(f"   - Val: {len(val_dates)} ngày")
         print(f"   - Test: {len(test_dates)} ngày")
         
-        loop_counter = 1
-        while True:
+        for loop_counter in range(1, max_loops + 1):
             print(f"\n🔄 --- BẮT ĐẦU VÒNG TIẾN HÓA XIÊN #{loop_counter} ---")
             
             def objective(trial):
@@ -80,7 +85,7 @@ class TrainerXien:
                     'random_state': np.random.randint(0, 10000)
                 }
                 
-                model = xgb.XGBClassifier(**params, eval_metric='logloss')
+                model = xgb.XGBClassifier(**params, eval_metric='logloss', n_jobs=2)
                 model.fit(X_train, y_train)
                 
                 # Predict xác suất cho Val Set
@@ -93,6 +98,7 @@ class TrainerXien:
                 max_pairs_per_day = trial.suggest_int('max_pairs_per_day', 1, 10) # Tránh cược quá nhiều
                 
                 balance = 10000000
+                bets_placed = 0
                 for d in range(len(val_dates)):
                     day_probs = val_probas_matrix[d]
                     day_hits = hits_val_matrix[d]
@@ -112,20 +118,22 @@ class TrainerXien:
                         pairs = pairs[:max_pairs_per_day]
                         
                         for pair in pairs:
+                            bets_placed += 1
                             balance -= self.config["cost"]
                             # Kiểm tra xem TẤT CẢ các số trong cặp có trúng lô không
                             won = all(day_hits[num] > 0 for num in pair)
                             if won:
                                 balance += self.config["payout"]
                                 
-                if balance == 10000000:
-                    return -999999999
+                if bets_placed < 20:
+                    return -99999999
                     
                 return balance - 10000000
             
-            study = optuna.create_study(direction='maximize')
-            optuna.logging.set_verbosity(optuna.logging.WARNING)
-            study.optimize(objective, n_trials=self.config["n_trials_per_loop"], n_jobs=-1)
+            os.makedirs("models", exist_ok=True)
+            study = optuna.create_study(study_name="optuna_trainer_xien", storage="sqlite:///models/optuna_memory.db", load_if_exists=True, direction="maximize")
+            optuna.logging.set_verbosity(optuna.logging.INFO)
+            study.optimize(objective, n_trials=self.config["n_trials_per_loop"], n_jobs=2)
             
             best_trial = study.best_trial
             best_val_pnl = best_trial.value
@@ -134,7 +142,7 @@ class TrainerXien:
             
             if best_val_pnl <= 0:
                 print("   ❌ Model Xiên lỗ ở tập Val. Khởi tạo lại tiến hóa...")
-                loop_counter += 1
+                
                 continue
                 
             print("   ✅ Vượt qua Val. Chuyển sang cọ xát Test Set (OOS)...")
@@ -142,7 +150,7 @@ class TrainerXien:
             best_threshold = best_params.pop('threshold')
             best_max_pairs = best_params.pop('max_pairs_per_day')
             
-            final_model = xgb.XGBClassifier(**best_params, eval_metric='logloss')
+            final_model = xgb.XGBClassifier(**best_params, eval_metric='logloss', n_jobs=2)
             final_model.fit(pd.concat([X_train, X_val]), pd.concat([y_train, y_val]))
             
             test_probas = final_model.predict_proba(X_test)[:, 1].reshape(len(test_dates), 100)
@@ -182,7 +190,10 @@ class TrainerXien:
                 
                 os.makedirs("models", exist_ok=True)
                 model_path = f"models/xgb_{self.mode}_intraday_win_{int(pnl_test)}.json"
-                final_model.save_model(model_path)
+                tmp_path = model_path.replace(".json", "_tmp.json")
+                final_model.save_model(tmp_path)
+                import os
+                os.replace(tmp_path, model_path)
                 
                 config_path = f"models/xgb_{self.mode}_intraday_win_{int(pnl_test)}_config.json"
                 with open(config_path, "w", encoding="utf-8") as f:
@@ -196,8 +207,15 @@ class TrainerXien:
             else:
                 print("   ❌ Overfitting! Lãi ở Val nhưng xịt ở Test. Tiếp tục tiến hóa...\n")
                 
-            loop_counter += 1
+            # Giải phóng RAM chủ động sau mỗi vòng (Phòng tránh OOM)
+            del study
+            gc.collect()
 
 if __name__ == "__main__":
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--loops", type=int, default=300)
+    args = parser.parse_args()
+    
     trainer = TrainerXien(mode="xien2")
-    trainer.start_evolution()
+    trainer.start_evolution(max_loops=args.loops)

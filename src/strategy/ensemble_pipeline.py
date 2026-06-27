@@ -1,5 +1,10 @@
+import os
 import sys
+
+# Đảm bảo Python nhận diện được thư mục gốc của Project để import src.*
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '../../')))
 sys.stdout.reconfigure(encoding='utf-8')
+
 import pandas as pd
 from typing import List, Set
 from src.strategy.feature_engineer import FeatureEngineer
@@ -116,10 +121,10 @@ class EnsemblePipeline:
                 
                 if mode == "intraday":
                     balance -= cost_per_bet
-                    hits = row['lo_hits']
+                    hits = row['match_2_hits']
                 else: # khung3
                     balance -= cost_per_bet * 3 # Ứng 3 ngày
-                    hits = row['lo_hits_next_3_days']
+                    hits = row['match_2_hits_next_3_days']
                     
                 if hits > 0:
                     total_wins += 1

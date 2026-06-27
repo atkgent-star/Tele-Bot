@@ -12,16 +12,17 @@ sys.stdout.reconfigure(encoding='utf-8')
 warnings.filterwarnings('ignore')
 
 from src.strategy.feature_engineer import FeatureEngineer
-from src.strategy.evolutionary_gym import PAYOUT_CONFIG
+from src.strategy.evolutionary_gym import PAYOUT_CONFIG, get_payout_config
 
 class VIPEnsembleTrainer:
     """
     Tầng 4: Lớp huấn luyện VIP tích hợp Tìm kiếm Siêu tham số XGBoost 
     và Quy tắc Phân bổ Vốn Động (3-Tier Kelly/Dynamic Allocation Rules) cho 3 Miền.
     """
-    def __init__(self, region="MB", initial_balance=10000000):
+    def __init__(self, region="MB", initial_balance=10000000, bookmaker="offline"):
         self.region = region
-        self.config = PAYOUT_CONFIG[region]
+        self.bookmaker = bookmaker
+        self.config = get_payout_config(region, bookmaker)
         self.initial_balance = initial_balance
         
         self.stem_elements = {
@@ -117,7 +118,7 @@ class VIPEnsembleTrainer:
         print(f"📉 Đã lọc rác: Từ {len(df)} số xuống còn {len(filtered_df)} số tinh hoa.")
         return filtered_df
 
-    def start_vip_evolution(self):
+    def start_vip_evolution(self, max_loops=300):
         print("="*60)
         print(f"🚀 KHỞI ĐỘNG TIẾN HÓA VIP ENSEMBLE ({self.region}) - PHÂN BỔ VỐN ĐỘNG")
         print("="*60)
@@ -134,7 +135,9 @@ class VIPEnsembleTrainer:
 
         # Feature preparation
         X_raw = df_filtered.drop(columns=['date', 'match_2_hits', 'match_2_hits_next_3_days', 'is_top_2', 'number'], errors='ignore')
-        X = pd.get_dummies(X_raw)
+        X = X_raw.copy()
+        for col in X.select_dtypes(include=['object', 'string', 'category']).columns:
+            X[col] = pd.factorize(X[col])[0]
         y = (df_filtered['match_2_hits'] > 0).astype(int) 
         
         # Split Data (60/20/20)
@@ -156,9 +159,8 @@ class VIPEnsembleTrainer:
         print(f"   - Val (Kiểm định tối ưu vốn): {len(X_val)} mẫu")
         print(f"   - Test (OOS tương lai): {len(X_test)} mẫu")
         
-        loop_counter = 1
-        while True:
-            print(f"\n🔄 --- BẮT ĐẦU VÒNG TIẾN HÓA VIP #{loop_counter} ---")
+        for loop_counter in range(1, max_loops + 1):
+            print(f"\n🔄 --- BẮT ĐẦU VÒNG TIẾN HÓA VIP #{loop_counter}/{max_loops} ---")
             
             # Khởi tạo mô hình nền với siêu tham số ngẫu nhiên một chút
             base_model = xgb.XGBClassifier(
@@ -168,7 +170,8 @@ class VIPEnsembleTrainer:
                 subsample=np.random.uniform(0.6, 1.0), 
                 colsample_bytree=np.random.uniform(0.6, 1.0), 
                 random_state=np.random.randint(0, 10000), 
-                eval_metric='logloss'
+                eval_metric='logloss',
+                n_jobs=2  # Giới hạn 2 Core để chống cháy máy
             )
             base_model.fit(X_train, y_train)
             
@@ -226,15 +229,21 @@ class VIPEnsembleTrainer:
                 # Gated rules:
                 if bets_placed < 50: # Snipe quá ít -> loại
                     return -99999999
-                if pnl <= 0 or max_drawdown > 0.50: # Lỗ hoặc DD > 50% -> loại
+                if max_drawdown > 0.50: # DD > 50% -> loại
                     return -99999999
                     
                 return pnl
             
             print("🔄 Đang tối ưu hóa Quy tắc phân bổ vốn bằng Optuna...")
-            study = optuna.create_study(direction='maximize')
-            optuna.logging.set_verbosity(optuna.logging.WARNING)
-            study.optimize(objective, n_trials=80, n_jobs=-1)
+            os.makedirs("models", exist_ok=True)
+            study = optuna.create_study(
+                study_name=f'optuna_{self.region}_vip_ensemble', 
+                storage='sqlite:///models/optuna_memory.db', 
+                load_if_exists=True,
+                direction='maximize'
+            )
+            optuna.logging.set_verbosity(optuna.logging.INFO)
+            study.optimize(objective, n_trials=80, n_jobs=2) # Giới hạn 2 core
             
             best_val_pnl = study.best_value
             best_params = study.best_params
@@ -380,7 +389,10 @@ class VIPEnsembleTrainer:
                 
                 # 2. Lưu file Model XGBoost
                 model_path = f"models/{model_name}.json"
-                final_model.save_model(model_path)
+                tmp_path = model_path.replace(".json", "_tmp.json")
+                final_model.save_model(tmp_path)
+                import os
+                os.replace(tmp_path, model_path)
                 print(f"💾 Đã lưu Model XGBoost: {model_path}")
                 
                 # 3. Lưu file cấu hình Quy tắc Phân bổ Vốn tương ứng
@@ -395,19 +407,20 @@ class VIPEnsembleTrainer:
                     json.dump(daily_report, f, indent=4, ensure_ascii=False)
                 print(f"📊 Đã xuất Báo cáo Giao dịch Chi tiết Từng Ngày: {report_path}")
                 
-                print("🚀 AI tiếp tục lặp tiến hóa để săn tìm những kỉ lục siêu khủng mới...")
-                time.sleep(3)
+                print("🚀 AI đã lưu xong Model. Chuyển sang chu kỳ làm mát CPU...")
+                time.sleep(5) # Nghỉ 5s cho mát máy
             else:
                 print("   ❌ Overfitting! Lãi ở Val nhưng xịt ở Test. Hủy Model, bắt đầu vòng tiến hóa mới!\n")
-                time.sleep(1)
+                time.sleep(5)
                 
-            loop_counter += 1
+        print("\n✅ HOÀN TẤT QUÁ TRÌNH TIẾN HÓA CỦA LUỒNG. Nhường CPU cho luồng khác!")
 
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser()
     parser.add_argument("--region", type=str, default="MB", choices=["MB", "MT", "MN"])
+    parser.add_argument("--loops", type=int, default=300, help="Số vòng lặp tối đa")
     args = parser.parse_args()
     
     trainer = VIPEnsembleTrainer(region=args.region)
-    trainer.start_vip_evolution()
+    trainer.start_vip_evolution(max_loops=args.loops)

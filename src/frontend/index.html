@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Telegram Bot Cấu Hình (Zero-Trust)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(229, 231, 235, 0.5);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen text-slate-800 font-sans antialiased p-8">
+
+    <div class="max-w-3xl mx-auto">
+        <!-- Header -->
+        <div class="mb-8">
+            <h1 class="text-3xl font-bold text-slate-900">Telegram Bot Integrations</h1>
+            <p class="text-slate-500 mt-2">Quản lý và cấu hình kết nối Bot. Được bảo vệ bởi cơ chế Zero-Trust.</p>
+        </div>
+
+        <!-- Cấu hình Token -->
+        <div class="glass-panel rounded-xl p-6 mb-6">
+            <h2 class="text-xl font-semibold mb-4 border-b pb-2">1. Cấu Hình Bot Token</h2>
+            
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-slate-700 mb-1">API Token (BotFather)</label>
+                <div class="flex relative">
+                    <input type="text" id="botTokenInput" 
+                        class="w-full px-4 py-2 border border-slate-300 rounded-l-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all font-mono text-sm"
+                        placeholder="Ví dụ: 123456789:ABCDefghIJKLmnopQRSTuvwxyz">
+                    <button id="toggleViewBtn" class="px-4 py-2 bg-slate-100 border border-y border-slate-300 text-slate-600 hover:bg-slate-200 transition-colors">
+                        👁️
+                    </button>
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-slate-700 mb-1">Admin Chat ID (Nhận thông báo)</label>
+                <div class="flex relative">
+                    <input type="text" id="chatIdInput" 
+                        class="w-full px-4 py-2 border border-slate-300 rounded-l-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all font-mono text-sm"
+                        placeholder="Ví dụ: 123456789 (Lấy từ @userinfobot)">
+                    <button id="saveBtn" class="px-6 py-2 bg-blue-600 text-white font-medium rounded-r-lg hover:bg-blue-700 transition-colors shadow-sm whitespace-nowrap">
+                        Lưu Cấu Hình
+                    </button>
+                </div>
+                <p class="text-xs text-green-600 mt-2 font-medium flex items-center">
+                    <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+                    Token được bảo vệ bởi lớp UI Masking và Transport Encryption.
+                </p>
+            </div>
+        </div>
+
+        <!-- Trạng thái Kết Nối -->
+        <div class="glass-panel rounded-xl p-6">
+            <h2 class="text-xl font-semibold mb-4 border-b pb-2">2. Trạng Thái Kết Nối</h2>
+            
+            <div class="flex items-center justify-between bg-slate-50 p-4 rounded-lg border border-slate-200 mb-4">
+                <div>
+                    <h3 class="font-medium text-slate-900" id="botNameDisplay">Chưa kết nối</h3>
+                    <p class="text-sm text-slate-500" id="botUsernameDisplay">@username_se_hien_thi_o_day</p>
+                </div>
+                <div class="flex items-center">
+                    <span id="statusIndicator" class="h-3 w-3 rounded-full bg-slate-400 mr-2"></span>
+                    <span id="statusText" class="text-sm font-medium text-slate-600">Offline</span>
+                </div>
+            </div>
+
+            <button id="testConnBtn" class="px-4 py-2 bg-slate-800 text-white font-medium rounded-lg hover:bg-slate-900 transition-colors text-sm w-full">
+                Kiểm Tra Kết Nối
+            </button>
+        </div>
+    </div>
+
+    <!-- Nhúng Security SDK -->
+    <script src="security-sdk.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const input = document.getElementById('botTokenInput');
+            const chatIdInput = document.getElementById('chatIdInput');
+            const toggleBtn = document.getElementById('toggleViewBtn');
+            const saveBtn = document.getElementById('saveBtn');
+            
+            let realToken = "";
+            let isMasked = false;
+
+            // Xử lý Masking
+            toggleBtn.addEventListener('click', () => {
+                if (!realToken && input.value) realToken = input.value;
+                
+                if (isMasked) {
+                    input.value = realToken; // Hiện thật
+                    isMasked = false;
+                } else {
+                    if(input.value) {
+                        realToken = input.value;
+                        input.value = TelegramSecuritySDK.maskSecretKey(realToken); // Che
+                        isMasked = true;
+                    }
+                }
+            });
+
+            // Gõ vào ô thì tắt Masking
+            input.addEventListener('input', () => {
+                isMasked = false;
+                realToken = input.value;
+            });
+
+            // Lưu mật
+            saveBtn.addEventListener('click', async () => {
+                if(!realToken) return alert("Vui lòng nhập token!");
+                const chatId = chatIdInput.value.trim();
+                
+                // Lớp 3: Lưu trữ an toàn
+                TelegramSecuritySDK.secureStore.set("main_bot", realToken);
+                if (chatId) {
+                    localStorage.setItem("tg_chat_id", chatId);
+                }
+                
+                // Mask lại ngay sau khi lưu
+                input.value = TelegramSecuritySDK.maskSecretKey(realToken);
+                isMasked = true;
+
+                // Gửi về backend (API POST /api/bot/config)
+                saveBtn.innerText = "Đang lưu...";
+                saveBtn.disabled = true;
+                try {
+                    const response = await fetch('/api/bot/config', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ token: realToken, chat_id: chatId })
+                    });
+                    
+                    const result = await response.json();
+                    
+                    if (result.success) {
+                        alert(result.message);
+                        document.getElementById('statusText').innerText = "Online";
+                        document.getElementById('statusText').className = "text-sm font-medium text-green-600";
+                        document.getElementById('statusIndicator').className = "h-3 w-3 rounded-full bg-green-500 mr-2";
+                        document.getElementById('botNameDisplay').innerText = "Đã cấu hình thành công";
+                    } else {
+                        alert("Lỗi: " + result.message);
+                    }
+                } catch (e) {
+                    console.error(e);
+                    alert("Lỗi kết nối tới server!");
+                } finally {
+                    saveBtn.innerText = "Lưu Cấu Hình";
+                    saveBtn.disabled = false;
+                }
+            });
+            
+            // Load lại Chat ID
+            const savedChatId = localStorage.getItem("tg_chat_id");
+            if (savedChatId) {
+                chatIdInput.value = savedChatId;
+            }
+            
+            // Nút kiểm tra kết nối
+            document.getElementById('testConnBtn').addEventListener('click', () => {
+                if (document.getElementById('statusText').innerText === "Online") {
+                    alert("Bot đang kết nối tốt!");
+                } else {
+                    alert("Chưa có kết nối, vui lòng nhập và lưu token trước.");
+                }
+            });
+        });
+    </script>
+</body>
+</html>

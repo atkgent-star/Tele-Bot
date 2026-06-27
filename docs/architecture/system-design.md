@@ -8,6 +8,8 @@ tags: [architecture, design, database]
 
 > **[CẬP NHẬT 2026-05-30]**: Hệ thống đang được nâng cấp lên Kiến trúc Đấu trường Đa Luồng 7 Tầng. Chi tiết xem tại: [multi-stream-architecture.md](../stories/multi-stream-architecture.md)
 > **[CẬP NHẬT 2026-05-31]**: Bổ sung Evolution Engine v2 vào Tầng 6. Chi tiết: [evolution-engine-design.md](evolution-engine-design.md)
+> **[CẬP NHẬT 2026-05-31]**: Tích hợp Frontend cấu hình Telegram Bot qua FastAPI StaticFiles: [feature-telegram-bot-ui-plan.md](../stories/feature-telegram-bot-ui-plan.md)
+> **[CẬP NHẬT 2026-06-06]**: Nâng cấp Kiến trúc MLOps v2.0 (Chống Data Leakage, Caching, Ensemble of Ensembles). Chi tiết: [sprint-19-mlops-pipeline-plan.md](../stories/sprint-19-mlops-pipeline-plan.md)
 
 ## 1. High-Level Architecture (Microservice)
 Định Số chạy độc lập bằng Python, giao tiếp với hệ sinh thái qua API:
@@ -74,6 +76,45 @@ erDiagram
         "changed": { "id": 14, "name": "Hỏa Thiên Đại Hữu" }
       },
       "elements": { "day": "Kim", "month": "Hỏa" }
-    }
   }
   ```
+
+## 5. MLOps Architecture v2.0 (Expert Review)
+Hệ thống AI dự báo được chia thành 4 tầng kiến trúc chặt chẽ nhằm chống Data Leakage và tối ưu hóa Portfolio:
+
+```mermaid
+graph TD
+    %% Data Layer
+    subgraph Data Layer
+        P[partition_manifest.json] --> |Khóa 5 năm| H[Holdout Live]
+        P --> |Mở 5 năm| T[Train Pool]
+        T --> PL[PartitionGuardedLoader]
+        H -.-> |Raise Error| PL
+    end
+
+    %% Feature Layer
+    subgraph Feature Engineering
+        PL --> FE[FeatureCacheManager]
+        FE --> |shift 1 - Anti-leakage| F1[Stats: Dormancy, Match pattern]
+        FE --> F2[Vanly: Cyclical Encoding]
+        FE --> F3[Seed Properties]
+    end
+
+    %% ML Level 0
+    subgraph ML Level 0 - Base Learners
+        F1 --> M1[Module 1: Pure Stats + Vanly]
+        F2 --> M1
+        F1 --> M2[Module 2: Autoregressive Seed]
+        F2 --> M2
+        F3 --> M2
+        M1 --> |6 probas| PA1[Module 1 Allocator]
+        M2 --> |6 probas| PA2[Module 2 Allocator]
+    end
+
+    %% ML Level 1
+    subgraph ML Level 1 - Meta Evolution
+        M1 --> |OOF 6 probas| M4[Module 4: Meta-Evolution]
+        M2 --> |OOF 6 probas| M4
+        M4 --> |Stacking XGBoost| Final[Final Consensus Signal]
+    end
+```

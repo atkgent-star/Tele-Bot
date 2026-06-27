@@ -5,12 +5,13 @@ import xgboost as xgb
 import optuna
 import time
 from src.strategy.feature_engineer import FeatureEngineer
-from src.strategy.evolutionary_gym import PAYOUT_CONFIG
+from src.strategy.evolutionary_gym import PAYOUT_CONFIG, get_payout_config
 
 class AutoTrainerL2:
-    def __init__(self, region="MB", initial_balance=10000000):
+    def __init__(self, region="MB", initial_balance=10000000, bookmaker="offline"):
         self.region = region
-        self.config = PAYOUT_CONFIG[region]
+        self.bookmaker = bookmaker
+        self.config = get_payout_config(region, bookmaker)
         self.initial_balance = initial_balance
         self.best_model = None
         self.best_threshold = 0.5
@@ -23,9 +24,11 @@ class AutoTrainerL2:
         fe = FeatureEngineer()
         df_raw = fe.build_dataset(region_code=self.region)
         
-        X_raw = df_raw.drop(columns=['date', 'lo_hits', 'is_de', 'number'])
-        X = pd.get_dummies(X_raw)
-        y = (df_raw['lo_hits'] > 0).astype(int) # Target là trúng Lô
+        X_raw = df_raw.drop(columns=['date', 'match_2_hits', 'match_2_hits_next_3_days', 'is_top_2', 'number'], errors='ignore')
+        X = X_raw.copy()
+        for col in X.select_dtypes(include=['object', 'string', 'category']).columns:
+            X[col] = pd.factorize(X[col])[0]
+        y = (df_raw['match_2_hits'] > 0).astype(int) # Target là trúng Lô
         
         # ---------------------------------------------------------
         # CHIA DATA THÀNH 3 PHẦN TẬP TRUNG (3-WAY TIME-SERIES SPLIT)
@@ -42,9 +45,9 @@ class AutoTrainerL2:
         X_val, y_val = X.iloc[split_1:split_2], y.iloc[split_1:split_2]
         X_test, y_test = X.iloc[split_2:], y.iloc[split_2:]
         
-        # Cần giữ lại lo_hits thực tế để tính Tiền cho chuẩn (kể cả trúng 2, 3 nháy)
-        hits_val = df_raw['lo_hits'].iloc[split_1:split_2].values
-        hits_test = df_raw['lo_hits'].iloc[split_2:].values
+        # Cần giữ lại match_2_hits thực tế để tính Tiền cho chuẩn (kể cả trúng 2, 3 nháy)
+        hits_val = df_raw['match_2_hits'].iloc[split_1:split_2].values
+        hits_test = df_raw['match_2_hits'].iloc[split_2:].values
         
         print(f"📦 Dữ liệu đã chia:")
         print(f"   - Tập Train (Học thuật): {len(X_train)} mẫu")
@@ -63,7 +66,7 @@ class AutoTrainerL2:
                 'colsample_bytree': trial.suggest_float('colsample_bytree', 0.6, 1.0),
                 'objective': 'binary:logistic',
                 'random_state': 42,
-                'n_jobs': -1
+                'n_jobs': 2
             }
             
             # 2. Train mô hình trên tập Train (60%)
@@ -96,7 +99,7 @@ class AutoTrainerL2:
         
         # Cho phép Optuna chạy 50 vòng mỗi đợt. Sau đó test thử OOS. Nếu xịt, chạy tiếp 50 vòng khác!
         loop_counter = 1
-        optuna.logging.set_verbosity(optuna.logging.WARNING)
+        optuna.logging.set_verbosity(optuna.logging.INFO)
         
         while True:
             print(f"\n🔄 --- BẮT ĐẦU VÒNG LẶP TIẾN HÓA #{loop_counter} (50 Trials) ---")
@@ -119,7 +122,7 @@ class AutoTrainerL2:
                 
             # ĐEM MODEL TỐT NHẤT RA THỬ LỬA Ở TẬP TEST (OOS)
             print("   ⚔️ Đang đem Model ra test OOS (Tương lai 2024)...")
-            final_model = xgb.XGBClassifier(**best_params, objective='binary:logistic', random_state=42, n_jobs=-1)
+            final_model = xgb.XGBClassifier(**best_params, objective='binary:logistic', random_state=42, n_jobs=2)
             final_model.fit(X_train, y_train) # Chỉ học Train, không được nhìn Val và Test
             
             test_probas = final_model.predict_proba(X_test)[:, 1]
@@ -150,7 +153,10 @@ class AutoTrainerL2:
                 # Lưu model lại để dùng cho API
                 os.makedirs("models", exist_ok=True)
                 model_path = f"models/xgb_lo2_win_{int(pnl_test)}.json"
-                final_model.save_model(model_path)
+                tmp_path = model_path.replace(".json", "_tmp.json")
+                final_model.save_model(tmp_path)
+                import os
+                os.replace(tmp_path, model_path)
                 print(f"💾 Đã lưu Model Vũ khí tại: {model_path}")
                 
                 # Tiếp tục chạy để tìm con Model xịn hơn nữa!

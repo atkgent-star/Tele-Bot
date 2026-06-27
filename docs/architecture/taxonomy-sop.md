@@ -42,3 +42,20 @@ TUYỆT ĐỐI KHÔNG dùng các từ tiếng Việt như: `lo`, `de`, `cang`, `
 
 ---
 **Quy tắc Cập nhật:** Nếu phát sinh luật chơi mới (ví dụ: Chạm, Tổng, Khung), phải thảo luận để chốt từ vựng tiếng Anh trực quan và bổ sung vào bảng này trước khi code.
+
+---
+
+## 4. Định nghĩa Target Columns ML (Sprint 34 — v3.0)
+
+> Mỗi target column có 2 vai trò khác nhau: **Training Target** (dạy model) và **Inference Strategy** (lúc ra lệnh).
+
+| Target Column | Training Target (Label) | Inference Strategy |
+|---|---|---|
+| `match_2_hits` | Số lần `num_str` xuất hiện trong kết quả ngày đó (Count) | Model dự đoán số nháy nhiều → Top-K đề xuất lô |
+| `is_top_2` | = 1 nếu `num_str` là 2 số cuối Giải ĐB (Binary) | Model dự đoán khả năng trúng Giải ĐB |
+| `match_3_hits` | Số lần `num_str` xuất hiện ở các giải ≥3 chữ số (Count) | Model dự đoán số Match_3 nhiều |
+| `is_top_3` | = 1 nếu 3 số cuối ĐB khớp `num_str` (Binary) | Model dự đoán Top_3 |
+| `combo_2_hits` | = 1 nếu `num_str` nháy **≥ 1 lần** trong ngày (Binary) | Pick top-K từ model → **ghép thành cặp Xiên-2** lúc giao dịch |
+| `combo_3_hits` | = 1 nếu `num_str` nháy **≥ 2 lần** trong ngày (Binary — số "nóng") | Pick top-K từ model → **ghép thành bộ 3 Xiên-3** lúc giao dịch |
+
+**Lưu ý quan trọng:** `combo_2_hits`/`combo_3_hits` là **target training** — model học xem số nào có khả năng nháy. Việc ghép Xiên 2/3 (chọn 2/3 con số cùng đánh) là **bước Inference/Allocation**, không phải label training.

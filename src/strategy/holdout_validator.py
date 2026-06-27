@@ -11,7 +11,7 @@ sys.stdout.reconfigure(encoding='utf-8')
 warnings.filterwarnings('ignore')
 
 from src.strategy.feature_engineer import FeatureEngineer
-from src.strategy.evolutionary_gym import PAYOUT_CONFIG
+from src.strategy.evolutionary_gym import PAYOUT_CONFIG, get_payout_config
 from src.strategy.trainers.trainer_vip_ensemble import VIPEnsembleTrainer
 
 class HoldoutValidator:
@@ -20,13 +20,14 @@ class HoldoutValidator:
     và đem thi đấu trên tập Holdout (Dữ liệu bí mật chưa ai từng chạm tới).
     Chỉ Model nào sống sót mới được phong "Champion" và copy sang models_champion/.
     """
-    def __init__(self, region="MB", initial_balance=10000000, top_n=20):
+    def __init__(self, region="MB", initial_balance=10000000, top_n=20, bookmaker="offline"):
         self.region = region
-        self.config = PAYOUT_CONFIG[region]
+        self.bookmaker = bookmaker
+        self.config = get_payout_config(region, bookmaker)
         self.initial_balance = initial_balance
         self.top_n = top_n
         # Dùng VIPEnsembleTrainer để tái sử dụng logic Vanly Filter
-        self.vip_helper = VIPEnsembleTrainer(region=region)
+        self.vip_helper = VIPEnsembleTrainer(region=region, bookmaker=bookmaker)
 
     def _find_candidate_models(self):
         """Quét kho models/ tìm các cặp (model XGBoost + allocation rules) đã chiến thắng."""
@@ -35,8 +36,10 @@ class HoldoutValidator:
 
         # Tìm tất cả file XGBoost ensemble 
         xgb_files = glob.glob(os.path.join(models_dir, "xgb_ensemble_v2_win_*.json"))
-        # Thêm các file VIP ensemble
+        # Thêm các file VIP ensemble (V1)
         xgb_files += glob.glob(os.path.join(models_dir, f"{self.region}_xgb_vip_ensemble_win_*.json"))
+        # Thêm các file VIP ensemble (V2)
+        xgb_files += glob.glob(os.path.join(models_dir, f"{self.region}_xgb_vip_ensemble_v2_win_*.json"))
         # Thêm các file MT ensemble
         xgb_files += glob.glob(os.path.join(models_dir, f"{self.region}_xgb_ensemble_v2_win_*.json"))
         
@@ -58,8 +61,12 @@ class HoldoutValidator:
             candidate_rules = os.path.join(models_dir, f"allocation_rules_win_{pnl}.json")
             if os.path.exists(candidate_rules):
                 rules_path = candidate_rules
-            # Thử tìm {REGION}_allocation_rules_win_{pnl}.json
-            candidate_rules_v2 = os.path.join(models_dir, f"{self.region}_allocation_rules_win_{pnl}.json")
+            # Thử tìm {REGION}_allocation_rules_win_{pnl}.json (V1)
+            candidate_rules_v1 = os.path.join(models_dir, f"{self.region}_allocation_rules_win_{pnl}.json")
+            if os.path.exists(candidate_rules_v1):
+                rules_path = candidate_rules_v1
+            # Thử tìm {REGION}_allocation_rules_v2_win_{pnl}.json (V2)
+            candidate_rules_v2 = os.path.join(models_dir, f"{self.region}_allocation_rules_v2_win_{pnl}.json")
             if os.path.exists(candidate_rules_v2):
                 rules_path = candidate_rules_v2
                 

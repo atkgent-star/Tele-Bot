@@ -1,0 +1,17 @@
+{
+    "MB": {
+        "region": "MB",
+        "top2_cost": 1.0,
+        "top2_payout": 70.0,
+        "top3_cost": 1.0,
+        "top3_payout": 400.0,
+        "match2_cost": 23.0,
+        "match2_payout": 80.0,
+        "match3_cost": 23.0,
+        "match3_payout": 400.0,
+        "combo2_cost": 2.0,
+        "combo2_payout": 10.0,
+        "combo3_cost": 3.0,
+        "combo3_payout": 48.0
+    }
+}

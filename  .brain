@@ -1,0 +1,184 @@
+{
+  "project_name": "Dinh So",
+  "project_type": "python-backend",
+  "created_at": "2026-05-29T15:53:50+07:00",
+  "phase": "sprint-14-evolution-engine",
+  "metadata": {
+    "last_updated": "2026-06-01T17:00:00+07:00",
+    "last_auto_save": "2026-06-01T17:00:00+07:00",
+    "auto_save_count": 18
+  },
+  "tech_stack": [
+    "python",
+    "sqlite",
+    "sqlalchemy",
+    "beautifulsoup4",
+    "httpx",
+    "asyncio",
+    "optuna",
+    "fastapi",
+    "xgboost",
+    "pandas",
+    "scikit-learn",
+    "apscheduler",
+    "tenacity",
+    "tailwind-css",
+    "html",
+    "react",
+    "vite"
+  ],
+  "architecture_pattern": "Evolutionary RL Gym (Multi-Stream Betting, Metaphysical Momentum Overlay, Centralized SignalDB) with Modular Telegram Bot",
+  "key_documents": {
+    "prd": "docs/planning/prd.md",
+    "checklist": "docs/planning/checklist.md",
+    "directory_structure_sop": "docs/architecture/project-structure-sop.md",
+    "multi_stream_architecture": "docs/stories/multi-stream-architecture.md",
+    "feature_engineering_brief": "docs/brainstorm/feature-engineering-shadows.md",
+    "evolution_engine_sop": "docs/architecture/evolution-engine-sop.md",
+    "telegram_bot_ui_plan": "docs/stories/feature-telegram-bot-ui-plan.md",
+    "dashboard_prd": "docs/planning/dashboard-prd.md",
+    "dashboard_design": "docs/architecture/dashboard-design.md",
+    "dashboard_risks": "docs/architecture/dashboard-technical-risks.md",
+    "performance_analysis": "docs/analysis/features/dinh-so-performance-analysis.md"
+  },
+  "key_files": {
+    "feature_engineer": "src/strategy/feature_engineer.py",
+    "trainers_dir": "src/strategy/trainers/",
+    "holdout_validator": "src/strategy/holdout_validator.py",
+    "train_all_streams": "src/scripts/train_all_streams.py",
+    "ml_inference_runner": "src/scripts/ml_inference_runner.py",
+    "master_engine": "src/dinhso_engine.py",
+    "orchestrator": "src/orchestrator.py",
+    "payout_config": "src/strategy/evolutionary_gym.py",
+    "database": "src/data/database.py",
+    "vanly_client": "src/astro/vanly_client.py",
+    "models_dir": "models/",
+    "champion_models_dir": "models_champion/",
+    "bot_frontend_dir": "src/frontend/",
+    "react_frontend_dir": "src/frontend_app/"
+  },
+  "trainers_inventory": {
+    "trainer_vip_ensemble": {"status": "active", "models_count": 1200, "top_pnl_mb": 9551000, "top_pnl_mt": 574000},
+    "trainer_l2_intraday": {"status": "active", "models_count": 40, "top_pnl": 1192000},
+    "trainer_l2_khung3": {"status": "active", "models_count": 8, "top_pnl": 405000},
+    "trainer_ensemble": {"status": "active", "models_count": 850, "top_pnl": 2589000},
+    "trainer_de": {"status": "active", "models_count": 10, "top_pnl": 0},
+    "trainer_3_cang": {"status": "active", "models_count": 5, "top_pnl": 0},
+    "trainer_xien": {"status": "active", "models_count": 5, "top_pnl": 0},
+    "trainer_l3_cang": {"status": "ready", "models_count": 0, "note": "Kiến trúc 2-Stage: chỉ đoán Tâm Càng (0-9), ghép L2 Champion"}
+  },
+  "implementation": {
+    "completed_stories": [
+      "Sprint 1: Project Scaffolding & Migration (Task 1.1-1.8)",
+      "Sprint 2: Post-Audit Fix (Task 2.1-2.8)",
+      "Sprint 3: Intelligence & ML Tuning (Task 3.1-3.3)",
+      "Sprint 4: Advanced Predictive Architecture (Task 4.1-4.4)",
+      "Sprint 5-8: Evolutionary Gym, Gan Ratio, Alpha Overlay, Super-Ensemble",
+      "Sprint 11: Multi-Stream Trainers, Meta-Optimizer, Avatar Gym, DinhSo Engine",
+      "Sprint 12: DevOps & Hardening (OOM Fix, Thread Blocking, Statistical Illusion, Config Externalize)",
+      "Sprint 13: Cập nhật Feature Engineering và Phân bổ vốn động VIP Ensemble",
+      "Sprint 13.5: Kiểm định rủi ro và tìm kiếm Champion Model qua Holdout Validation",
+      "Sprint 14 - Phase A: Model Report Card, Leaderboard & Archive System",
+      "Sprint 14 - Phase B: Data Scale-up, Walk-Forward Validation, PAYOUT_CONFIG Centralization (Online/Offline)",
+      "Feature: Thêm tính năng Web UI cấu hình Telegram Bot (Zero-Trust)",
+      "Sprint 14 - Phase E (Planning): Thiết kế Kiến trúc và PRD cho Dashboard Control Center (React/Vite)",
+      "Sprint 14 - Phase C: Vá lỗi tiền tố nạp mô hình Inference (ML Inference Runner Mismatch)"
+    ],
+    "in_progress": [
+      "Sprint 14 - Phase C: Auto-Evolution Orchestrator + FastAPI Control Center API",
+      "Sprint 14 - Phase E: Web Dashboard Implementation (src/frontend_app)"
+    ],
+    "recent_changes": [
+      "2026-05-31: Cấu hình Evolution Settings (weekly/monthly) và cơ chế Archive metadata",
+      "2026-05-31: Triển khai Web UI cấu hình Telegram Bot (Zero-Trust) sử dụng FastAPI StaticFiles tại /bot-setup",
+      "2026-06-01: Tạo PRD và System Design cho Frontend Control Center (Phase E)",
+      "2026-06-01: Phát lệnh khởi tạo React/Vite cho Dashboard tại cổng 5174",
+      "2026-06-01: Hoàn thành tài liệu Phân tích Hiệu năng hệ thống Định Số (dinh-so-performance-analysis.md)",
+      "2026-06-01: Vá lỗi tiền tố nạp mô hình trong ml_inference_runner.py, đồng bộ các tiền tố vip_ensemble, top_2_intraday, xien2_intraday, 3cang_intraday, và thêm dự báo Ensemble Vận Lý theo ngày"
+    ]
+  },
+  "decisions": [
+    {
+      "date": "2026-05-30",
+      "decision": "Sử dụng ProcessPoolExecutor cho APScheduler trong dinhso_engine.py",
+      "rationale": "Việc train XGBoost/Optuna ngốn quá nhiều CPU, nếu chạy trên Main Thread sẽ block toàn bộ lịch trình khác."
+    },
+    {
+      "date": "2026-05-30",
+      "decision": "Bổ sung Garbage Collector (gc.collect) vào vòng lặp Optuna",
+      "rationale": "Phòng chống rò rỉ bộ nhớ (Memory Leak / OOM) khi train hàng nghìn cây XGBoost liên tục."
+    },
+    {
+      "date": "2026-05-30",
+      "decision": "Auto-Discovery cho train_all_streams.py thay vì hard-code danh sách luồng",
+      "rationale": "Dùng glob quét trainers/ để tự động scale lên 9, 10 luồng khi thêm file trainer_*.py mới."
+    },
+    {
+      "date": "2026-05-31",
+      "decision": "Chạy Holdout Validator để lọc model vào models_champion/",
+      "rationale": "Chống lại Selection Bias. Các model lãi ở tập Test (20%) vẫn có thể là ăn may, cần test mù trên tập Holdout (15% cuối cùng) để tìm Champion thật."
+    },
+    {
+      "date": "2026-05-31",
+      "decision": "Kiến trúc Lô 3 (L3) tiến hóa từ L2 thay vì đoán 1000 số",
+      "rationale": "Giảm triệt để Search Space. AI sẽ dùng Model Champion L2 để chốt 2 số cuối, sau đó sử dụng một mô hình nhánh chỉ để đoán Tâm Càng (0-9) ghép vào tạo thành L3. Tăng tối đa xác suất trúng."
+    },
+    {
+      "date": "2026-05-31",
+      "decision": "Tạo Frontend cấu hình Telegram Bot với Zero-Trust",
+      "rationale": "Cung cấp cách thức cấu hình bot token an toàn, không cần hardcode vào .env. Token lưu vào backend và cấu hình trực tiếp qua FastAPI endpoint."
+    },
+    {
+      "date": "2026-06-01",
+      "decision": "Chuyển đổi UI cấu hình Telegram Bot từ HTML tĩnh sang React/Vite SPA (Frontend Control Center) ở cổng 5174",
+      "rationale": "Tránh spaghetti code khi mở rộng thêm các tính năng phức tạp như WebSocket Live Logs và Leaderboard của Phase E. Đổi port sang 5174 để tránh xung đột với dự án khác."
+    }
+  ],
+  "learnings": [
+    {
+      "issue": "Ảo giác Thống kê (Statistical Illusion) với Win Rate 50% ảo",
+      "cause": "Bật class_weight='balanced' trong Decision Tree làm bóp méo xác suất thực.",
+      "prevention": "Tuyệt đối không dùng class_weight='balanced' khi cần mô phỏng đặt cược bằng tiền thật.",
+      "scope": "machine_learning/rl_gym"
+    },
+    {
+      "issue": "Nguy cơ sập hệ thống (OOM) do Memory Leak trong Optuna",
+      "cause": "XGBoost tạo ra hàng loạt đối tượng trong RAM và Python không kịp tự giải phóng qua nhiều vòng lặp while True.",
+      "prevention": "Chủ động xóa biến (`del study`) và gọi `gc.collect()` cuối mỗi Trial.",
+      "scope": "architecture/performance"
+    },
+    {
+      "issue": "Thiên kiến chọn lọc (Selection Bias) trong hàng ngàn kết quả Optuna",
+      "cause": "Tạo ra quá nhiều model và test trên 1 tập dữ liệu (Val/Test) sẽ khiến vài model lọt lưới ăn may (Look-ahead bias ảo).",
+      "prevention": "Áp dụng Holdout Validation trên 1 tập OOS 15% hoàn toàn tách biệt. Model nào cháy túi ở Holdout phải bị loại.",
+      "scope": "machine_learning/backtesting"
+    },
+    {
+      "issue": "Multi-Station Noise ở Miền Trung (MT) & Miền Nam (MN)",
+      "cause": "Đánh nhiều đài 1 ngày khiến chi phí (Cost) tăng gấp 2-3 lần. Win rate giảm do nhiễu.",
+      "prevention": "Hệ thống tự động ép Ngưỡng thăm dò (min_proba) lên rất cao (>44% so với 30% của MB). Phải tôn trọng hành vi Conservative này của AI.",
+      "scope": "machine_learning/trading_psychology"
+    },
+    {
+      "issue": "Sập daily pipeline khi chạy Inference do sai tiền tố mô hình",
+      "cause": "ml_inference_runner.py sử dụng cấu trúc tiền tố cũ (xgb_ensemble_v2, xgb_de,...) trong khi các trainer v2 sử dụng tên mới (xgb_vip_ensemble, xgb_top_2_intraday,...) và lưu với tiền tố miền (MB_, MT_).",
+      "prevention": "Đồng bộ hóa toàn bộ tiền tố trong load_best_model và thêm ký tự đại diện wildcard (*) trước tên mô hình để hỗ trợ tìm kiếm linh hoạt.",
+      "scope": "machine_learning/inference"
+    }
+  ],
+  "continuity": {
+    "active_goal": "Hoàn tất Evolution Engine v2 và Dashboard Control Center.",
+    "current_task": "Phát triển giao diện Control Center và Leaderboard.",
+    "just_completed": "Vá lỗi tiền tố nạp mô hình trong ml_inference_runner.py và kiểm định chạy thành công dự báo Ensemble Vận Lý.",
+    "next_actions": [
+      "Phát triển giao diện React (Component TelegramConfig, Leaderboard)",
+      "Kết nối API FastAPI (CORS, WebSocket) để streaming dữ liệu"
+    ]
+  },
+  "metrics": {
+    "total_draws_scraped": "2020 days (MB, MT, MN)",
+    "top_model_vip_ensemble_mb": "+9,551,000 VND (Test Set)",
+    "top_model_vip_ensemble_mt": "+574,000 VND (Test Set)",
+    "db_size": "366 MB (dinhso.db)"
+  }
+}

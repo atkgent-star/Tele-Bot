@@ -46,75 +46,131 @@ async def fetch_vanly_features(target_date: str, region_code: str) -> dict:
         logger.error(f"❌ Error fetching from Vanly for {region_code}: {e}")
         raise e
 
-async def run_astro_aggregator(days: int = 730):
+async def run_astro_aggregator(days: int = 3650):
     """
-    Chạy ngược thời gian để tạo Data Labeling cho Machine Learning.
+    Chạy ngược thời gian để tạo Data Labeling cho Machine Learning offline sử dụng Vanly engine.
     """
+    import os
+    import subprocess
     init_db()
     db = SessionLocal()
     
-    end_date = date.today() + timedelta(days=30) # Tính luôn 30 ngày tương lai để dự báo
+    end_date = date.today() + timedelta(days=365) # Tính luôn 365 ngày tương lai để dự báo (1 năm)
     start_date = end_date - timedelta(days=days)
     
     print("=" * 60)
-    print(f"🔮 BẮT ĐẦU ASTRO AGGREGATOR (DATA LABELING CHO ML)")
+    print(f"🔮 BẮT ĐẦU ASTRO AGGREGATOR OFFLINE BATCH (DATA LABELING CHO ML)")
     print(f"Từ: {start_date} Đến: {end_date}")
     print("=" * 60)
     
     current_date = start_date
-    success = 0
+    inputs_to_calc = []
+    
+    # Lấy nhanh tất cả cache hiện tại dưới dạng set để tránh SQL loop
+    existing_caches = set(
+        db.query(RegionalAstroCache.date, RegionalAstroCache.region)
+          .filter(RegionalAstroCache.ziwei_features.isnot(None))
+          .all()
+    )
     
     while current_date <= end_date:
         date_str = current_date.isoformat()
-        
-        for region_code in REGIONS.keys():
-            # Kiểm tra xem (ngày, miền) này đã cache chưa
-            existing = db.query(RegionalAstroCache).filter(
-                RegionalAstroCache.date == date_str,
-                RegionalAstroCache.region == region_code
-            ).first()
-            
-            if not existing:
-                # Gọi Vanly để lấy feature
-                try:
-                    vanly_data = await fetch_vanly_features(date_str, region_code)
-                except Exception:
-                    vanly_data = None
-                
-                # Sửa lỗi Câm (Silent Failure): Phải kiểm tra cờ success và data_block
-                if vanly_data and vanly_data.get("success") == True:
-                    # Bóc tách và lưu DB theo schema API mới
-                    data_block = vanly_data.get("data", {})
-                    if not data_block or len(data_block.keys()) == 0:
-                        print(f"[{current_date} | {region_code}] ⚠️ Data rỗng, bỏ qua lưu.")
-                        continue
-                    cache_entry = RegionalAstroCache(
-                        date=date_str,
-                        region=region_code,
-                        qimen_features=json.dumps(data_block),
-                        bazi_features=json.dumps(data_block.get("siZhu", {})),
-                        full_astro_matrix=json.dumps({"source": "vanly", "raw": vanly_data})
-                    )
-                    db.add(cache_entry)
-                    db.commit()
-                    success += 1
-                    print(f"[{current_date} | {region_code}] ✅ Đã tạo Feature Matrix.")
-                else:
-                    error_msg = vanly_data.get("error") if vanly_data else "No response"
-                    print(f"[{current_date} | {region_code}] ⚠️ Failed to fetch Vanly: {error_msg}")
-                    # Nếu gặp lỗi hệ thống từ Vanly, có thể cân nhắc dừng luôn hoặc chỉ in ra lỗi.
-                    # Tạm thời cứ print ra để Dev biết.
-            else:
-                print(f"[{current_date} | {region_code}] ⏩ Đã có trong Cache, bỏ qua.")
-            
-            await asyncio.sleep(0.05) # Tránh nghẽn port 5173
-            
+        for region_code, info in REGIONS.items():
+            if (date_str, region_code) not in existing_caches:
+                inputs_to_calc.append({
+                    "date": date_str,
+                    "region": region_code,
+                    "datetimeStr": f"{date_str}T{info['time']}+07:00"
+                })
         current_date += timedelta(days=1)
+        
+    if not inputs_to_calc:
+        print("⏩ Tất cả ngày đã có trong cache. Không có gì cần tính toán.")
+        db.close()
+        return
+
+    print(f"⏳ Cần tính toán {len(inputs_to_calc)} records ngày x miền...")
+    
+    # Ghi danh sách đầu vào ra file JSON tạm
+    os.makedirs(".abi_cache/tmp", exist_ok=True)
+    input_file_path = os.path.abspath(".abi_cache/tmp/batch_inputs.json")
+    with open(input_file_path, "w", encoding="utf-8") as f:
+        json.dump(inputs_to_calc, f, ensure_ascii=False, indent=2)
+        
+    # Gọi Node.js chạy script batch offline
+    ts_script = os.path.abspath("src/scripts/calculate_astro_batch.ts")
+    print("🚀 Đang chạy tính toán hàng loạt qua Node.js (Vanly engine)...")
+    
+    cmd = ["npx", "tsx", ts_script, input_file_path]
+    
+    try:
+        res = subprocess.run(cmd, capture_output=True, text=True, shell=True, encoding="utf-8")
+        if res.returncode != 0:
+            print(f"❌ Script batch trả về lỗi (exit code {res.returncode}):")
+            print(res.stderr)
+            db.close()
+            return
+            
+        results = json.loads(res.stdout)
+    except Exception as e:
+        print(f"❌ Lỗi khi thực hiện tính toán batch: {e}")
+        if 'res' in locals() and res.stderr:
+            print(f"Chi tiết lỗi: {res.stderr}")
+        db.close()
+        return
+        
+    # Ghi kết quả vào SQLite
+    success = 0
+    update_mappings = []
+    new_entries = []
+    
+    # Lấy map ID để update
+    existing_map = {}
+    for row in db.query(RegionalAstroCache.id, RegionalAstroCache.date, RegionalAstroCache.region).all():
+        existing_map[(row.date, row.region)] = row.id
+        
+    for r in results:
+        if r.get("success") and r.get("data"):
+            data_block = r["data"]
+            key = (r["date"], r["region"])
+            if key in existing_map:
+                update_mappings.append({
+                    "id": existing_map[key],
+                    "qimen_features": json.dumps(data_block, ensure_ascii=False),
+                    "bazi_features": json.dumps(data_block.get("siZhu", {}), ensure_ascii=False),
+                    "ziwei_features": json.dumps(data_block.get("ziwei", {}), ensure_ascii=False),
+                    "full_astro_matrix": json.dumps({"source": "vanly-offline", "raw": data_block}, ensure_ascii=False)
+                })
+            else:
+                cache_entry = RegionalAstroCache(
+                    date=r["date"],
+                    region=r["region"],
+                    qimen_features=json.dumps(data_block, ensure_ascii=False),
+                    bazi_features=json.dumps(data_block.get("siZhu", {}), ensure_ascii=False),
+                    ziwei_features=json.dumps(data_block.get("ziwei", {}), ensure_ascii=False),
+                    full_astro_matrix=json.dumps({"source": "vanly-offline", "raw": data_block}, ensure_ascii=False)
+                )
+                new_entries.append(cache_entry)
+            success += 1
+        else:
+            print(f"⚠️ Lỗi tính toán cho ngày {r.get('date')} | {r.get('region')}: {r.get('error')}")
+            
+    if update_mappings:
+        db.bulk_update_mappings(RegionalAstroCache, update_mappings)
+    if new_entries:
+        db.bulk_save_objects(new_entries)
+    db.commit()
+    print(f"💾 Đã lưu/cập nhật thành công {success} records vào database.")
         
     db.close()
     print("=" * 60)
-    print(f"🎉 Hoàn thành Aggregator. Đã lưu mới {success} ngày.")
+    print(f"🎉 Hoàn thành Aggregator Offline. Đã lưu mới {success} ngày.")
 
 if __name__ == "__main__":
-    # Chạy 1825 ngày quá khứ + 30 ngày tương lai
-    asyncio.run(run_astro_aggregator(1855))
+    import argparse
+    parser = argparse.ArgumentParser(description="Astro Aggregator cho Dinh So")
+    parser.add_argument("--days", type=int, default=3650, help="Số ngày cào lùi về quá khứ (Mặc định 3650 ngày = 10 năm)")
+    
+    args = parser.parse_args()
+    # Chạy `days` ngày quá khứ + 365 ngày tương lai
+    asyncio.run(run_astro_aggregator(args.days + 365))

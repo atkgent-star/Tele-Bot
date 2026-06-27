@@ -93,6 +93,7 @@ class RegionalAstroCache(Base):
     region = Column(String(2), index=True) # MB, MN, MT
     bazi_features = Column(Text)
     qimen_features = Column(Text)
+    ziwei_features = Column(Text)
     full_astro_matrix = Column(Text)
     created_at = Column(DateTime, default=datetime.utcnow)
 
@@ -117,6 +118,7 @@ class ModelSignal(Base):
     confidence_score = Column(Float, default=0.0) # Xác suất (probability) do Model xuất ra
     actual_pnl = Column(Float, default=0.0) # Lợi nhuận thực tế (cập nhật sau khi xổ số)
     status = Column(String, default="PENDING") # PENDING, WIN, LOSE
+    tag = Column(String, default="") # Phục vụ M8 và các luồng mở rộng
     created_at = Column(DateTime, default=datetime.utcnow)
 
 class UserAvatar(Base):
@@ -148,6 +150,47 @@ class UserAstroCache(Base):
     date = Column(String(10), index=True)     # YYYY-MM-DD
     raw_vanly_data = Column(Text)             # JSON string chứa data thật từ Vanly
     created_at = Column(DateTime, default=datetime.utcnow)
+
+class VLTKSignal(Base):
+    """Bảng lưu trữ tín hiệu Autoregressive Feedback từ 5 Engine Huyền học (Layer 1B)"""
+    __tablename__ = 'table_vltk_signals'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    date = Column(String(10), index=True) # YYYY-MM-DD
+    engine = Column(String(15), index=True) # 'NUM', 'WX', 'MH', 'IC', 'LS'
+    variant = Column(String(15)) # 'TiênThiên', 'HậuThiên', '5digit'
+    
+    signal_list = Column(Text) # Chuỗi JSON nén, VD: "[12, 34, 56]"
+    confidence = Column(Float, default=0.0) # 0.0 đến 1.0 (Meta-Learner weight)
+    hit_count = Column(Integer, default=-1) # Số lượng tín hiệu hội tụ với KQXS. -1 = Pending
+    created_at = Column(DateTime, default=datetime.utcnow)
+    
+    # Ràng buộc Unique
+    from sqlalchemy import UniqueConstraint
+    __table_args__ = (
+        UniqueConstraint('date', 'engine', 'variant', name='_date_engine_variant_uc'),
+    )
+
+class UserVLTKSignal(Base):
+    """Bảng lưu trữ tín hiệu cá nhân hóa VLTK (Layer 1A) cho từng User và Miền"""
+    __tablename__ = 'table_user_vltk_signals'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id_hash = Column(String, index=True) # Hash UUID
+    date = Column(String(10), index=True) # YYYY-MM-DD
+    region = Column(String(2), index=True) # MB, MT, MN
+    engine = Column(String(15), index=True) # 'BZ-Time', 'QM-Time', 'MH-Time'
+    variant = Column(String(15)) 
+    
+    signal_list = Column(Text) # Chuỗi JSON nén siêu nhẹ
+    confidence = Column(Float, default=0.0)
+    hit_count = Column(Integer, default=-1) # -1 = Pending
+    created_at = Column(DateTime, default=datetime.utcnow)
+    
+    from sqlalchemy import UniqueConstraint
+    __table_args__ = (
+        UniqueConstraint('user_id_hash', 'date', 'region', 'engine', 'variant', name='_user_date_region_engine_variant_uc'),
+    )
 
 
 # Tạo connection (Dùng SQLite cục bộ siêu tốc độ)
@@ -208,5 +251,29 @@ def save_daily_draw(date_str: str, results: dict, region_code: str = "MB"):
     except Exception as e:
         db.rollback()
         logger.error(f"❌ Lỗi khi lưu kết quả ngày {date_str}: {e}")
+    finally:
+        db.close()
+
+def cleanup_old_vltk_signals(days: int = 3):
+    """
+    Garbage Collection: Xóa các tín hiệu nháp (hit_count = -1) cũ hơn X ngày
+    để tránh phình to database (Task 1.2).
+    """
+    db = SessionLocal()
+    try:
+        from datetime import datetime, timedelta
+        cutoff_date = (datetime.utcnow() - timedelta(days=days)).strftime("%Y-%m-%d")
+        
+        deleted = db.query(VLTKSignal).filter(
+            VLTKSignal.hit_count == -1,
+            VLTKSignal.date < cutoff_date
+        ).delete()
+        
+        db.commit()
+        if deleted > 0:
+            logger.info(f"🧹 Đã xóa {deleted} tín hiệu VLTK nháp quá hạn ({days} ngày).")
+    except Exception as e:
+        db.rollback()
+        logger.error(f"❌ Lỗi khi dọn dẹp VLTK Signals: {e}")
     finally:
         db.close()

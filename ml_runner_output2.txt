@@ -1,0 +1,45 @@
+============================================================
+🚀 KHỞI ĐỘNG ML INFERENCE RUNNER (UNIFIED ENGINE)
+============================================================
+📥 Nạp các model từ ModelRegistry...
+✅ Đã nạp thành công: xgb_lo2_win_959000.json
+
+⚡ Đang chạy M3 On-The-Fly Inference...
+DEBUG: Importing M3TopInference
+DEBUG: Instantiating M3TopInference
+DEBUG: Generating tomorrow signals
+============================================================
+🔮 M3_TOP: TIÊN ĐOÁN TƯƠNG LAI & QUẢN TRỊ VỐN (MB)
+============================================================
+🧬 Đã nạp Bộ Gen Tiến Hóa (Ngày 2026-06-16T17:47:57.220317):
+  - Train Window: 176 ngày
+  - Min Confidence: 3.7%
+⏳ Đang huấn luyện On-The-Fly trên dữ liệu 176 ngày gần nhất...
+🎯 Đang dự báo cho ngày: 2026-06-18 (Dựa trên dữ liệu gieo ngày 2026-06-18)
+
+🎯 TÌM THẤY 1 TÍN HIỆU (TÍN HIỆU THÔ):
+  - Number: 55 | Xác suất: 6.3%
+
+🛡️ KÍCH HOẠT VỆ SĨ BẢO VỆ VỐN (META OPTIMIZER)
+  - Capital: 10,000,000 Cost
+  - Drawdown Hệ thống: 0.0%
+  - Streak: 0
+
+💰 ALLOCATE ORDERS:
+  - Allocate luồng TOP_2, Number ['55']: 270,000 Cost (Sử dụng 2.68% vốn)
+  - Total Allocated Cost: 270,000
+DEBUG: M3 completed
+
+⏳ Đang trích xuất Feature Matrix...
+🗓️ Ngày dự báo: 2026-06-18
+
+⚡ Đang chạy Suy luận M1+M2...
+
+⚙️ Đang tính toán Kelly Sizing...
+
+💾 Đang lưu dữ liệu dự báo vào Database...
+✅ Đã lưu kết quả dự báo thành công!
+✅ Đã gửi Telegram report!
+
+💯 Đang tự động chấm điểm cho các ngày có kết quả mới...
+✅ Đã chấm điểm xong 0 tín hiệu PENDING.

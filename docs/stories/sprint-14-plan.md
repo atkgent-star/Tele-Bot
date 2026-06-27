@@ -143,7 +143,7 @@ Phase D (Multi-Stream)
 ## Checklist tổng hợp
 
 - [x] **Phase A**: Model Report Card & Leaderboard
-- [ ] **Phase B**: Data Scale-up 10 năm + Walk-Forward + Random Split
+- [x] **Phase B**: Data Scale-up 10 năm + Walk-Forward + Random Split
 - [ ] **Phase C**: Auto-Evolution Orchestrator
 - [ ] **Phase D**: Multi-Stream Activation (Đề, Càng, Xiên)
 - [ ] **Docs**: Cập nhật `.brain`, `checklist.md` sau mỗi phase

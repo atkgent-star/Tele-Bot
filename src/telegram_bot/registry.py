@@ -2,6 +2,8 @@
 Bot Registry - Nơi quản lý danh sách các Bot (Multi-Bot Architecture)
 """
 from aiogram import Bot
+from aiogram.client.session.aiohttp import AiohttpSession
+import aiohttp
 from typing import Dict, Optional
 
 class BotRegistry:
@@ -13,7 +15,9 @@ class BotRegistry:
     def register(self, token: str) -> Bot:
         """Đăng ký một bot mới hoặc trả về bot đã tồn tại."""
         if token not in self._bots:
-            self._bots[token] = Bot(token=token)
+            session = AiohttpSession()
+            session._connector_init["ssl"] = False
+            self._bots[token] = Bot(token=token, session=session)
         return self._bots[token]
 
     def get_bot(self, token: str) -> Optional[Bot]:

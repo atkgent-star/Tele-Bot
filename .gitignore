@@ -13,3 +13,4 @@ astro_cache.json
 .abi_cache/
 models/
 *.zip
+bot_config.json

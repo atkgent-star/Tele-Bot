@@ -11,7 +11,7 @@ VANLY_API_URL = os.getenv("VANLY_API_URL", "http://localhost:5173/api/metaphysic
 
 async def fetch_qimen(payload: Dict[str, Any], client: httpx.AsyncClient):
     try:
-        response = await client.post(f"{VANLY_API_URL}/qimen", json=payload, timeout=5.0)
+        response = await client.post(f"{VANLY_API_URL}/qimen", json=payload, timeout=30.0)
         response.raise_for_status()
         return response.json()
     except Exception as e:
@@ -20,7 +20,7 @@ async def fetch_qimen(payload: Dict[str, Any], client: httpx.AsyncClient):
 
 async def fetch_fengshui(payload: Dict[str, Any], client: httpx.AsyncClient):
     try:
-        response = await client.post(f"{VANLY_API_URL}/fengshui", json=payload, timeout=5.0)
+        response = await client.post(f"{VANLY_API_URL}/fengshui", json=payload, timeout=30.0)
         response.raise_for_status()
         return response.json()
     except Exception as e:
@@ -29,7 +29,7 @@ async def fetch_fengshui(payload: Dict[str, Any], client: httpx.AsyncClient):
 
 async def fetch_stellium(payload: Dict[str, Any], client: httpx.AsyncClient):
     try:
-        response = await client.post(f"{VANLY_API_URL}/stellium", json=payload, timeout=5.0)
+        response = await client.post(f"{VANLY_API_URL}/stellium", json=payload, timeout=30.0)
         response.raise_for_status()
         return response.json()
     except Exception as e:

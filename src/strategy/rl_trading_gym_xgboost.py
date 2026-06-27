@@ -42,7 +42,7 @@ class XGBoostTradingGym:
             learning_rate=0.05,
             objective='binary:logistic',
             random_state=42,
-            n_jobs=-1
+            n_jobs=2
         )
         # Không dùng scale_pos_weight vì ta cần Xác suất thuần túy (Raw Probability)
         model.fit(X_train, y_train)

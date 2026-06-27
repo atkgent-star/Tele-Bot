@@ -31,8 +31,8 @@ class MetaOptimizer:
         except Exception as e:
             logger.warning(f"Không tìm thấy {config_path}, sử dụng Odds mặc định. Lỗi: {e}")
             self.odds_table = {
-                "de": 98.0,
-                "lo": 3.478,
+                "top_2": 98.0,
+                "match_2": 3.478,
                 "3cang": 959.0,
                 "xien2": 16.0,
                 "xien3": 73.0,
@@ -101,6 +101,27 @@ class MetaOptimizer:
         total_fraction = 0.0
         stream_streaks = stream_streaks or {}
         
+        # Double/Repeat Protection: Lấy kết quả Đề và Lô của 2 ngày gần nhất
+        recent_des = []
+        recent_los = []
+        try:
+            from src.data.database import SessionLocal, DailyDraw
+            db = SessionLocal()
+            draws = db.query(DailyDraw).order_by(DailyDraw.date.desc()).limit(2).all()
+            for draw in draws:
+                if draw.special_prize and len(draw.special_prize) >= 2:
+                    recent_des.append(draw.special_prize[-2:])
+                prizes = draw.get_all_prizes()
+                day_los = []
+                for prize_list in prizes.values():
+                    for p in prize_list:
+                        if len(p) >= 2:
+                            day_los.append(p[-2:])
+                recent_los.append(day_los)
+            db.close()
+        except Exception as e:
+            logger.warning(f"Không thể đọc kết quả gần đây từ DB: {e}")
+
         for sig in signals:
             stream = sig.get("model_name", "lo")
             confidence = sig.get("confidence", 0.0) # Được hiểu là win_rate (p)
@@ -120,8 +141,38 @@ class MetaOptimizer:
                 current_drawdown=current_drawdown
             )
             
-            # Nếu tín hiệu quá nhiễu hoặc Kelly <= 0, bỏ qua
-            if final_f <= 0:
+            # Áp dụng Double/Repeat Protection để tránh cược lại số vừa ra
+            repeat_multiplier = 1.0
+            for num in sig.get("numbers", []):
+                # Chuẩn hóa về string 2 chữ số
+                num_str = str(num).zfill(2)
+                
+                # Với luồng Đề (top_2)
+                if stream == "top_2":
+                    if len(recent_des) > 0 and num_str == recent_des[0]:
+                        # Vừa về Đề hôm qua -> giảm 95% vị thế (gần như veto hoàn toàn)
+                        repeat_multiplier = min(repeat_multiplier, 0.05)
+                        logger.info(f"⚠️ VETO/HẠ VỊ THẾ: Số {num_str} vừa về Đề hôm qua. Giảm Kelly 95%.")
+                    elif len(recent_des) > 1 and num_str == recent_des[1]:
+                        # Vừa về Đề hôm kia -> giảm 50% vị thế
+                        repeat_multiplier = min(repeat_multiplier, 0.5)
+                        logger.info(f"⚠️ VETO/HẠ VỊ THẾ: Số {num_str} vừa về Đề hôm kia. Giảm Kelly 50%.")
+                
+                # Với luồng Lô (match_2)
+                elif stream == "match_2":
+                    if len(recent_los) > 0 and num_str in recent_los[0]:
+                        # Vừa về Lô hôm qua -> giảm 20% vị thế (Lô rơi ngày 1)
+                        repeat_multiplier = min(repeat_multiplier, 0.8)
+                        logger.info(f"⚠️ HẠ VỊ THẾ: Số {num_str} vừa về Lô hôm qua. Giảm Kelly 20%.")
+                    elif len(recent_los) > 1 and num_str in recent_los[1]:
+                        # Vừa về Lô hôm kia -> giảm 10% vị thế (Lô rơi ngày 2)
+                        repeat_multiplier = min(repeat_multiplier, 0.9)
+                        logger.info(f"⚠️ HẠ VỊ THẾ: Số {num_str} vừa về Lô hôm kia. Giảm Kelly 10%.")
+            
+            final_f *= repeat_multiplier
+            
+            # Nếu tỷ trọng cược quá thấp (dưới 0.5% vốn) hoặc <= 0, bỏ qua để tránh lệnh quá nhỏ
+            if final_f < 0.005:
                 continue
                 
             bet_size = bankroll * final_f
@@ -133,14 +184,14 @@ class MetaOptimizer:
                 allocations.append({
                     "stream": stream,
                     "numbers": sig.get("numbers", []),
-                    "kelly_fraction": kelly_f,
-                    "bet_amount": bet_size
+                    "kelly_fraction": final_f,
+                    "position_size": bet_size
                 })
-                total_fraction += kelly_f
+                total_fraction += final_f
                 
-        logger.info(f"Tổng vốn phân bổ: {total_fraction*100:.2f}% Bankroll cho {len(allocations)} lệnh.")
+        logger.info(f"Tổng vốn phân bổ: {total_fraction*100:.2f}% Capital cho {len(allocations)} Orders.")
         return {
-            "total_invested": sum(a["bet_amount"] for a in allocations),
+            "total_invested": sum(a["position_size"] for a in allocations),
             "allocations": allocations
         }
 
@@ -169,12 +220,12 @@ if __name__ == "__main__":
         stream_streaks=streaks,
         current_drawdown=0.25 # Đang bị âm 25% từ đỉnh
     )
-    print("Mô phỏng Phân bổ vốn Kelly (Bankroll: 10,000,000 VND | Drawdown: 25%):")
+    print("Mô phỏng Phân bổ vốn Kelly (Capital: 10,000,000 Cost | Drawdown: 25%):")
     print("--- TRẠNG THÁI PHONG ĐỘ ---")
-    print(" - Luồng ĐỀ: Chuỗi thắng 3 (Được nhồi thêm lệnh)")
-    print(" - Luồng LÔ: Chuỗi thua 4 (Bị bóp giảm lệnh)")
+    print(" - Luồng TOP_2: Chuỗi Hit 3 (Được nhồi thêm Allocate)")
+    print(" - Luồng MATCH_2: Chuỗi Miss 4 (Bị bóp giảm Allocate)")
     print(" - HỆ THỐNG: Đang bị Drawdown 25% (Chuyển sang Half-Kelly toàn hệ thống)")
     print("---------------------------\n")
     for alloc in result["allocations"]:
-        print(f" - Luồng: {alloc['stream'].upper()} | Số: {alloc['numbers']} | Tỷ trọng: {alloc['kelly_fraction']*100:.2f}% | Tiền cược: {alloc['bet_amount']:,.0f} VND")
-    print(f"Tổng cược: {result['total_invested']:,.0f} VND")
+        print(f" - Luồng: {alloc['stream'].upper()} | Number: {alloc['numbers']} | Tỷ trọng: {alloc['kelly_fraction']*100:.2f}% | Allocate Cost: {alloc['position_size']:,.0f}")
+    print(f"Total Allocated Cost: {result['total_invested']:,.0f}")

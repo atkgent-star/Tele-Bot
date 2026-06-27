@@ -10,7 +10,10 @@ from .middlewares.idempotency import IdempotencyMiddleware
 from .middlewares.sanitizer import SanitizerMiddleware
 from .handlers import bot_router
 from .services.broadcast import BroadcastService
-from .router import dp, bot_registry, setup_dependencies
+from .router import setup_dependencies
+
+dp = Dispatcher()
+bot_registry = BotRegistry()
 
 def setup_telegram_module(cache: CacheBackend, host_app: HostAppInterface):
     """
@@ -31,6 +34,8 @@ def setup_telegram_module(cache: CacheBackend, host_app: HostAppInterface):
     dp.callback_query.middleware(AuthMiddleware(cache=cache))
     
     # 2. Đăng ký Router
+    if hasattr(bot_router, "_parent_router"):
+        bot_router._parent_router = None
     dp.include_router(bot_router)
     
     # 3. Khởi tạo Broadcast Service

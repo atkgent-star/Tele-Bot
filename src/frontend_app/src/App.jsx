@@ -1,0 +1,97 @@
+import React, { useState } from 'react';
+import { LayoutDashboard, Settings, Activity, Trophy, Target, Sparkles, ShieldAlert, Ghost, Bot } from 'lucide-react';
+import Overview from './components/Overview';
+import StreamManager from './components/StreamManager';
+import Leaderboard from './components/Leaderboard';
+import ConfigManager from './components/ConfigManager';
+import Grading from './components/Grading';
+import M4MetaLearner from './components/M4MetaLearner';
+import VltkDashboard from './components/VltkDashboard';
+import DefensiveGuards from './components/DefensiveGuards';
+import SwarmGraveyard from './components/SwarmGraveyard';
+import AutoTrainManager from './components/AutoTrainManager';
+
+function App() {
+  const [activeTab, setActiveTab] = useState('overview');
+
+  const navItems = [
+    { id: 'overview',   icon: <LayoutDashboard size={20} />, label: 'Overview' },
+    { id: 'streams',    icon: <Activity size={20} />,        label: 'Streams & Pipelines' },
+    { id: 'leaderboard',icon: <Trophy size={20} />,          label: 'Leaderboard' },
+    { id: 'autotrain',  icon: <Bot size={20} />,             label: 'AutoTrain Manager' },
+    { id: 'graveyard',  icon: <Ghost size={20} />,           label: 'Swarm Graveyard' },
+    { id: 'oracle',     icon: <Sparkles size={20} />,        label: 'VLTK Oracle' },
+    { id: 'guards',     icon: <ShieldAlert size={20} />,     label: 'Defensive Guards' },
+    { id: 'grading',    icon: <Target size={20} />,          label: 'Grading & Analytics' },
+    { id: 'config',     icon: <Settings size={20} />,        label: 'Settings & Tele-Bot' }
+  ];
+
+  const renderContent = () => {
+    switch (activeTab) {
+      case 'overview':    return <Overview />;
+      case 'streams':     return <StreamManager />;
+      case 'leaderboard': return <Leaderboard />;
+      case 'autotrain':   return <AutoTrainManager />;
+      case 'graveyard':   return <SwarmGraveyard />;
+      case 'oracle':      return <VltkDashboard />;
+      case 'guards':      return <DefensiveGuards />;
+      case 'grading':     return <Grading />;
+      case 'config':      return <ConfigManager />;
+      default:            return <Overview />;
+    }
+  };
+
+  return (
+    <div className="flex h-screen bg-[#121214] text-gray-100 font-sans">
+      {/* Sidebar */}
+      <aside className="w-64 bg-[#1a1a1f] border-r border-[#2e2e36] flex flex-col shrink-0">
+        <div className="p-6 border-b border-[#2e2e36]">
+          <h1 className="text-xl font-bold bg-gradient-to-r from-purple-400 to-blue-400 bg-clip-text text-transparent">DestinyQuant</h1>
+          <p className="text-xs text-gray-400 mt-1">v2.0 Evolution Engine</p>
+        </div>
+        
+        <nav className="flex-1 py-4">
+          <ul className="space-y-2 px-3">
+            {navItems.map(item => (
+              <li key={item.id}>
+                <button
+                  onClick={() => setActiveTab(item.id)}
+                  className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200 ${
+                    activeTab === item.id 
+                      ? 'bg-purple-500/10 text-purple-400 font-medium border border-purple-500/20' 
+                      : 'text-gray-400 hover:text-gray-200 hover:bg-[#25252b]'
+                  }`}
+                >
+                  {item.icon}
+                  <span>{item.label}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        
+        <div className="p-4 border-t border-[#2e2e36]">
+          <div className="flex items-center gap-3">
+            <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
+            <span className="text-sm text-gray-400">System Online</span>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <main className="flex-1 flex flex-col overflow-hidden min-w-0">
+        <header className="h-16 border-b border-[#2e2e36] bg-[#1a1a1f]/80 backdrop-blur-sm flex items-center px-8 shrink-0">
+          <h2 className="text-lg font-medium text-gray-200">{navItems.find(i => i.id === activeTab)?.label}</h2>
+        </header>
+        
+        <div className="flex-1 overflow-auto p-8 bg-[#121214]">
+          <div className="max-w-6xl mx-auto w-full">
+            {renderContent()}
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+export default App;

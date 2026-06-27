@@ -1,0 +1,10 @@
+============================================================
+🚀 KHỞI ĐỘNG ML INFERENCE RUNNER (UNIFIED ENGINE)
+============================================================
+📥 Nạp các model từ ModelRegistry...
+✅ Đã nạp thành công: xgb_lo2_win_959000.json
+
+⚡ Đang chạy M3 On-The-Fly Inference...
+E:\GrowMindset\Dinh so\src\scripts\ml_inference_runner.py:247: Pandas4Warning: For backward compatibility, 'str' dtypes are included by select_dtypes when 'object' dtype is specified. This behavior is deprecated and will be removed in a future version. Explicitly pass 'str' to `include` to select them, or to `exclude` to remove them and silence this warning.
+See https://pandas.pydata.org/docs/user_guide/migration-3-strings.html#string-migration-select-dtypes for details on how to write code that works with pandas 2 and 3.
+  for col in X.select_dtypes(include=['object', 'category']).columns:

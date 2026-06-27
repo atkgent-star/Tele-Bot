@@ -18,7 +18,7 @@ class DinhSoBotLogic(HostAppInterface):
         yield f"Nội dung bạn vừa gửi: <i>{user_msg}</i>\n"
         await asyncio.sleep(0.5)
         
-        yield "Hệ thống AI dự báo xổ số/phong thủy đang được tích hợp... 🚀"
+        yield "Hệ thống Định Lượng AI (DestinyQuant) đang sẵn sàng phân tích... 🚀"
 
     async def on_account_link(self, telegram_id: int, uuid_payload: str) -> LinkResult:
         """

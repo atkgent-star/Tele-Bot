@@ -11,12 +11,13 @@ warnings.filterwarnings('ignore')
 
 from src.strategy.feature_engineer import FeatureEngineer
 
-from src.strategy.evolutionary_gym import PAYOUT_CONFIG
+from src.strategy.evolutionary_gym import PAYOUT_CONFIG, get_payout_config
 
 class EnsembleTrainer:
-    def __init__(self, region="MB"):
+    def __init__(self, region="MB", bookmaker="offline"):
         self.region = region
-        self.config = PAYOUT_CONFIG[region]
+        self.bookmaker = bookmaker
+        self.config = get_payout_config(region, bookmaker)
         self.config["n_trials_per_loop"] = 50
         
         self.stem_elements = {
@@ -110,7 +111,9 @@ class EnsembleTrainer:
 
         # Feature preparation
         X_raw = df_filtered.drop(columns=['date', 'match_2_hits', 'match_2_hits_next_3_days', 'is_top_2', 'number'], errors='ignore')
-        X = pd.get_dummies(X_raw)
+        X = X_raw.copy()
+        for col in X.select_dtypes(include=['object', 'string', 'category']).columns:
+            X[col] = pd.factorize(X[col])[0]
         # Target: Intraday (Mô hình chỉ cần dự đoán đúng trong ngày, Khung 3 để user tự đánh)
         y = (df_filtered['match_2_hits'] > 0).astype(int) 
         
@@ -155,21 +158,21 @@ class EnsembleTrainer:
                 threshold = trial.suggest_float('threshold', 0.40, 0.95)
                 
                 balance = 10000000
+                bets_placed = 0
                 for i in range(len(y_val)):
                     if val_probas[i] >= threshold:
+                        bets_placed += 1
                         balance -= self.config["lo_cost"]
                         if hits_val[i] > 0:
                             balance += (hits_val[i] * self.config["lo_payout"])
                 
-                if balance == 10000000:
-                    return -999999999 
-                    
-                pnl = balance - 10000000
-                return pnl
+                if bets_placed < 20:
+                    return -99999999
+                return balance - 10000000
             
             study = optuna.create_study(direction='maximize')
-            optuna.logging.set_verbosity(optuna.logging.WARNING)
-            study.optimize(objective, n_trials=self.config["n_trials_per_loop"], n_jobs=-1)
+            optuna.logging.set_verbosity(optuna.logging.INFO)
+            study.optimize(objective, n_trials=self.config["n_trials_per_loop"], n_jobs=2)
             
             best_trial = study.best_trial
             best_val_pnl = best_trial.value
@@ -214,7 +217,10 @@ class EnsembleTrainer:
                 
                 os.makedirs("models", exist_ok=True)
                 model_path = f"models/{self.region}_xgb_ensemble_v2_win_{int(pnl_test)}.json"
-                final_model.save_model(model_path)
+                tmp_path = model_path.replace(".json", "_tmp.json")
+                final_model.save_model(tmp_path)
+                import os
+                os.replace(tmp_path, model_path)
                 print(f"💾 Đã lưu Model Vũ khí tại: {model_path}")
                 # KHÔNG BREAK NỮA! ĐỂ MÁY HỌC ĐÀO SÂU MÃI MÃI ĐỂ TÌM LỢI NHUẬN KHỦNG HƠN!
                 print("   🚀 Mô hình đã được cất vào kho. AI tiếp tục đào sâu tìm kiếm Kỷ lục mới...")

@@ -6,6 +6,7 @@ import pandas as pd
 import numpy as np
 import warnings
 import sys
+import gc
 
 sys.stdout.reconfigure(encoding='utf-8')
 warnings.filterwarnings('ignore')
@@ -18,7 +19,7 @@ class TrainerNews:
     Dựa vào các báo mộng, sổ mơ, biển số xe, tuổi của Vĩ nhân trên bản tin hàng ngày.
     Mô hình chỉ trade vào những ngày CÓ TIN TỨC.
     """
-    def __init__(self, region="MB"):
+    def __init__(self, region="MB", bookmaker="offline"):
         self.region = region
         self.config = {
             "cost": 23000,
@@ -26,7 +27,7 @@ class TrainerNews:
             "n_trials_per_loop": 50
         }
 
-    def start_evolution(self):
+    def start_evolution(self, max_loops=300):
         fe = FeatureEngineer()
         df_raw = fe.build_dataset(region_code=self.region)
         
@@ -43,10 +44,12 @@ class TrainerNews:
             return
 
         # Prepare Features
-        # Target: lo_hits
-        X_raw = df_filtered.drop(columns=['date', 'lo_hits', 'lo_hits_next_3_days', 'is_de', 'number'])
-        X = pd.get_dummies(X_raw)
-        y = (df_filtered['lo_hits'] > 0).astype(int) 
+        # Target: match_2_hits
+        X_raw = df_filtered.drop(columns=['date', 'match_2_hits', 'match_2_hits_next_3_days', 'is_top_2', 'number'], errors='ignore')
+        X = X_raw.copy()
+        for col in X.select_dtypes(include=['object', 'string', 'category']).columns:
+            X[col] = pd.factorize(X[col])[0]
+        y = (df_filtered['match_2_hits'] > 0).astype(int) 
         
         total_rows = len(df_filtered)
         split_1 = int(total_rows * 0.6)
@@ -56,14 +59,13 @@ class TrainerNews:
         X_val, y_val = X.iloc[split_1:split_2], y.iloc[split_1:split_2]
         X_test, y_test = X.iloc[split_2:], y.iloc[split_2:]
         
-        hits_val = df_filtered['lo_hits'].iloc[split_1:split_2].values
-        hits_test = df_filtered['lo_hits'].iloc[split_2:].values
+        hits_val = df_filtered['match_2_hits'].iloc[split_1:split_2].values
+        hits_test = df_filtered['match_2_hits'].iloc[split_2:].values
         
         print(f"📦 Dữ liệu Event-Driven đã chia:")
         print(f"   - Số ngày có sự kiện: {len(valid_dates)} ngày")
         
-        loop_counter = 1
-        while True:
+        for loop_counter in range(1, max_loops + 1):
             print(f"\n🔄 --- BẮT ĐẦU VÒNG TIẾN HÓA SỰ KIỆN #{loop_counter} ---")
             
             def objective(trial):
@@ -75,28 +77,30 @@ class TrainerNews:
                     'random_state': np.random.randint(0, 10000)
                 }
                 
-                model = xgb.XGBClassifier(**params, eval_metric='logloss')
+                model = xgb.XGBClassifier(**params, eval_metric='logloss', n_jobs=2)
                 model.fit(X_train, y_train)
                 
                 val_probas = model.predict_proba(X_val)[:, 1]
                 threshold = trial.suggest_float('threshold', 0.40, 0.90)
                 
                 balance = 10000000
+                bets_placed = 0
                 for i in range(len(y_val)):
                     if val_probas[i] >= threshold:
+                        bets_placed += 1
                         balance -= self.config["cost"]
                         # Tính số nháy (VD nổ 2 nháy thì x2)
                         if hits_val[i] > 0:
                             balance += self.config["payout"] * hits_val[i]
                 
-                if balance == 10000000:
-                    return -999999999 
-                    
+                if bets_placed < 20:
+                    return -99999999
                 return balance - 10000000
             
-            study = optuna.create_study(direction='maximize')
-            optuna.logging.set_verbosity(optuna.logging.WARNING)
-            study.optimize(objective, n_trials=self.config["n_trials_per_loop"], n_jobs=-1)
+            os.makedirs("models", exist_ok=True)
+            study = optuna.create_study(study_name="optuna_trainer_news", storage="sqlite:///models/optuna_memory.db", load_if_exists=True, direction="maximize")
+            optuna.logging.set_verbosity(optuna.logging.INFO)
+            study.optimize(objective, n_trials=self.config["n_trials_per_loop"], n_jobs=2)
             
             best_trial = study.best_trial
             best_val_pnl = best_trial.value
@@ -105,14 +109,14 @@ class TrainerNews:
             
             if best_val_pnl <= 0:
                 print("   ❌ Model Event lỗ ở tập Val. Khởi tạo lại tiến hóa...")
-                loop_counter += 1
+                
                 continue
                 
             print("   ✅ Vượt qua Val. Chuyển sang cọ xát Test Set (OOS)...")
             best_params = best_trial.params.copy()
             best_threshold = best_params.pop('threshold')
             
-            final_model = xgb.XGBClassifier(**best_params, eval_metric='logloss')
+            final_model = xgb.XGBClassifier(**best_params, eval_metric='logloss', n_jobs=2)
             final_model.fit(pd.concat([X_train, X_val]), pd.concat([y_train, y_val]))
             
             test_probas = final_model.predict_proba(X_test)[:, 1]
@@ -141,7 +145,10 @@ class TrainerNews:
                 
                 os.makedirs("models", exist_ok=True)
                 model_path = f"models/xgb_news_intraday_win_{int(pnl_test)}.json"
-                final_model.save_model(model_path)
+                tmp_path = model_path.replace(".json", "_tmp.json")
+                final_model.save_model(tmp_path)
+                import os
+                os.replace(tmp_path, model_path)
                 
                 config_path = f"models/xgb_news_intraday_win_{int(pnl_test)}_config.json"
                 with open(config_path, "w", encoding="utf-8") as f:
@@ -151,8 +158,15 @@ class TrainerNews:
             else:
                 print("   ❌ Overfitting! Lãi ở Val nhưng xịt ở Test. Tiếp tục tiến hóa...\n")
                 
-            loop_counter += 1
+            # Giải phóng RAM chủ động sau mỗi vòng (Phòng tránh OOM)
+            del study
+            gc.collect()
 
 if __name__ == "__main__":
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--loops", type=int, default=300)
+    args = parser.parse_args()
+    
     trainer = TrainerNews()
-    trainer.start_evolution()
+    trainer.start_evolution(max_loops=args.loops)

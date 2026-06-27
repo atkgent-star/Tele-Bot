@@ -17,7 +17,7 @@ class DeTrainer:
     Luồng 2: Trainer Top_2 Match (Dự báo 2 số cuối Top Sequence)
     Áp dụng Tỷ lệ Online: 1 ăn 99.
     """
-    def __init__(self, region="MB"):
+    def __init__(self, region="MB", bookmaker="offline"):
         self.region = region
         self.config = {
             "top_2_cost": 10000,
@@ -104,7 +104,7 @@ class DeTrainer:
         print(f"📉 Đã loại bỏ rác: Từ {len(df)} số xuống còn {len(filtered_df)} số tinh hoa (Universe Filter).")
         return filtered_df
 
-    def start_evolution(self):
+    def start_evolution(self, max_loops=300):
         fe = FeatureEngineer()
         df_raw = fe.build_dataset(region_code=self.region)
         
@@ -127,7 +127,9 @@ class DeTrainer:
         # Prepare Features
         # Target: is_top_2
         X_raw = df_filtered.drop(columns=['date', 'match_2_hits', 'match_2_hits_next_3_days', 'is_top_2', 'number'])
-        X = pd.get_dummies(X_raw)
+        X = X_raw.copy()
+        for col in X.select_dtypes(include=['object', 'string', 'category']).columns:
+            X[col] = pd.factorize(X[col])[0]
         y = df_filtered['is_top_2'].astype(int) 
         
         # Split Data (Time-series)
@@ -148,8 +150,7 @@ class DeTrainer:
         print(f"   - Val (Kiểm định): {len(X_val)} mẫu")
         print(f"   - Test (OOS): {len(X_test)} mẫu")
         
-        loop_counter = 1
-        while True:
+        for loop_counter in range(1, max_loops + 1):
             print(f"\n🔄 --- BẮT ĐẦU VÒNG TIẾN HÓA TOP_2 #{loop_counter} ---")
             
             def objective(trial):
@@ -176,21 +177,22 @@ class DeTrainer:
                 threshold = trial.suggest_float('threshold', 0.50, 0.99)
                 
                 balance = 10000000
+                bets_placed = 0
                 for i in range(len(y_val)):
                     if val_probas[i] >= threshold:
+                        bets_placed += 1
                         balance -= self.config["top_2_cost"]
                         if hits_val[i] > 0:
                             balance += self.config["top_2_payout"]
                 
-                if balance == 10000000:
-                    return -999999999 
-                    
-                pnl = balance - 10000000
-                return pnl
+                if bets_placed < 50:
+                    return -99999999
+                return balance - 10000000
             
-            study = optuna.create_study(direction='maximize')
-            optuna.logging.set_verbosity(optuna.logging.WARNING)
-            study.optimize(objective, n_trials=self.config["n_trials_per_loop"], n_jobs=-1)
+            os.makedirs("models", exist_ok=True)
+            study = optuna.create_study(study_name="optuna_trainer_de", storage="sqlite:///models/optuna_memory.db", load_if_exists=True, direction="maximize")
+            optuna.logging.set_verbosity(optuna.logging.INFO)
+            study.optimize(objective, n_trials=self.config["n_trials_per_loop"], n_jobs=2)
             
             best_trial = study.best_trial
             best_val_pnl = best_trial.value
@@ -199,7 +201,7 @@ class DeTrainer:
             
             if best_val_pnl <= 0:
                 print("   ❌ Model lỗ ở tập Val. Đập đi xây lại (Amnesia Random Restart)...")
-                loop_counter += 1
+                
                 continue
                 
             print("   ✅ Vượt qua Val. Chuyển sang cọ xát Test Set (OOS)...")
@@ -235,7 +237,10 @@ class DeTrainer:
                 
                 os.makedirs("models", exist_ok=True)
                 model_path = f"models/xgb_top_2_intraday_win_{int(pnl_test)}.json"
-                final_model.save_model(model_path)
+                tmp_path = model_path.replace(".json", "_tmp.json")
+                final_model.save_model(tmp_path)
+                import os
+                os.replace(tmp_path, model_path)
                 
                 # Lưu thêm config (Threshold) đi kèm
                 config_path = f"models/xgb_top_2_intraday_win_{int(pnl_test)}_config.json"
@@ -251,8 +256,13 @@ class DeTrainer:
             del study
             gc.collect()
             
-            loop_counter += 1
+            
 
 if __name__ == "__main__":
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--loops", type=int, default=300)
+    args = parser.parse_args()
+    
     trainer = DeTrainer()
-    trainer.start_evolution()
+    trainer.start_evolution(max_loops=args.loops)

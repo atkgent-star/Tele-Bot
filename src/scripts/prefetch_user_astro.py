@@ -1,15 +1,14 @@
 import os
+import json
+import asyncio
 import datetime
-import random
 from dotenv import load_dotenv
 from cryptography.fernet import Fernet
 from sqlalchemy.orm import Session
-from src.data.database import SessionLocal, SimulatedUser, UserAstroCache, DailyDraw
-import json
-from src.astro.vanly_client import get_vanly_engines_sync
+from src.data.database import SessionLocal, SimulatedUser, UserAstroCache, init_db
+from src.astro.vanly_client import fetch_all_vanly_engines
 
-env_path = ".env"
-load_dotenv(env_path)
+load_dotenv()
 
 def get_key():
     key = os.getenv("SECRET_KEY")
@@ -17,82 +16,108 @@ def get_key():
         raise ValueError("SECRET_KEY không tồn tại. Hãy chạy setup_user_encryption.py trước.")
     return key.encode()
 
-def prefetch_6_years():
+async def fetch_day_regions(current_date, REGIONS, semaphore):
+    """Lấy dữ liệu thiên văn 3 miền của 1 ngày (Chỉ gọi API 1 lần duy nhất cho cả ngày)"""
+    daily_vanly_data = {}
+    tasks = []
+    
+    async def fetch_region(r_code, info):
+        async with semaphore:
+            try:
+                res = await fetch_all_vanly_engines(
+                    year=current_date.year,
+                    month=current_date.month,
+                    day=current_date.day,
+                    hour=info["time"], minute=info["minute"],
+                    lat=info["lat"], lng=info["lng"], tz=7.0,
+                    gender="male", degree=0
+                )
+                return r_code, res
+            except Exception as e:
+                return r_code, {"error": str(e)}
+
+    for r_code, info in REGIONS.items():
+        tasks.append(fetch_region(r_code, info))
+        
+    results = await asyncio.gather(*tasks)
+    for r_code, data in results:
+        daily_vanly_data[r_code] = data
+        
+    return daily_vanly_data
+
+async def prefetch_11_years_async():
+    init_db()
     db: Session = SessionLocal()
     try:
         key = get_key()
-        cipher_suite = Fernet(key)
         
         users = db.query(SimulatedUser).all()
         if not users:
-            print("❌ Không tìm thấy User nào trong DB.")
+            print("⚠️ Chưa có User giả lập. Chạy script tạo user trước.")
             return
             
-        print(f"👥 Đã tải {len(users)} User Giả lập từ DB. Bắt đầu giải mã tạm thời...")
+        print(f"👥 Đã tải {len(users)} User Giả lập từ DB.")
         
-        # Lấy ngày KQXS cũ nhất trong DB để đồng bộ hoàn toàn với dữ liệu cào
-        first_draw = db.query(DailyDraw).order_by(DailyDraw.date.asc()).first()
-        if first_draw:
-            start_date = datetime.datetime.strptime(first_draw.date, "%Y-%m-%d").date()
-        else:
-            # Fallback nếu DB trống
-            start_date = datetime.date(2021, 1, 1)
-            
-        # Dữ liệu tương lai: Hôm nay + 365 ngày (1 năm)
-        end_date = datetime.date.today() + datetime.timedelta(days=365)
-
+        print("🗑️ Đang xóa cache cũ trong bảng UserAstroCache...")
+        db.query(UserAstroCache).delete()
+        db.commit()
+        
+        start_date = datetime.date.today() - datetime.timedelta(days=365)
+        end_date = datetime.date.today() + datetime.timedelta(days=30)
         
         total_days = (end_date - start_date).days + 1
-        print(f"⏳ Tiến hành Pre-fetch dữ liệu Bát Tự cho {total_days} ngày...")
+        print(f"⏳ Tiến hành Pre-fetch TỐI ƯU cho {total_days} ngày x 3 Miền...")
         
-        records_to_insert = []
+        REGIONS = {
+            "MB": {"time": 18, "minute": 15, "lat": 21.0285, "lng": 105.8542}, # Hà Nội
+            "MT": {"time": 17, "minute": 15, "lat": 16.0544, "lng": 108.2022}, # Đà Nẵng
+            "MN": {"time": 16, "minute": 15, "lat": 10.8231, "lng": 106.6297}  # TP.HCM
+        }
         
-        for i in range(total_days):
-            current_date = start_date + datetime.timedelta(days=i)
-            date_str = current_date.strftime("%Y-%m-%d")
+        # Vì tính toán thiên văn trên Node.js là CPU-bound (đơn luồng), 
+        # nên ta giới hạn concurrency vừa phải (5 ngày = 15 requests cùng lúc) để Node.js xử lý tối ưu nhất.
+        semaphore = asyncio.Semaphore(15) 
+        
+        # Gom nhóm 15 ngày để xử lý 1 lần
+        chunk_size = 15 
+        
+        for chunk_start in range(0, total_days, chunk_size):
+            chunk_end = min(chunk_start + chunk_size, total_days)
+            tasks = []
+            dates_in_chunk = []
             
-            for user in users:
-                # 1. Giải mã Ngày sinh để làm Input (Mã hóa trên DB, Giải mã trên RAM)
-                raw_dob_str = cipher_suite.decrypt(user.encrypted_dob.encode()).decode()
-                dob_obj = datetime.datetime.strptime(raw_dob_str, "%Y-%m-%d %H:%M")
+            for i in range(chunk_start, chunk_end):
+                current_date = start_date + datetime.timedelta(days=i)
+                dates_in_chunk.append(current_date)
+                # Chỉ tạo 1 task gọi API cho ngày này
+                tasks.append(fetch_day_regions(current_date, REGIONS, semaphore))
+                    
+            # Chờ gọi API xong cho cả chunk
+            chunk_results = await asyncio.gather(*tasks)
+            
+            # Nhân bản kết quả thu được cho tất cả 5 Users (Vì dữ liệu thiên văn 3 miền là như nhau)
+            cache_entries = []
+            for idx, daily_data in enumerate(chunk_results):
+                current_date = dates_in_chunk[idx]
+                date_str = current_date.strftime("%Y-%m-%d")
+                raw_json = json.dumps(daily_data, ensure_ascii=False)
                 
-                # 2. Gọi API Vanly thực tế (Lấy data thật)
-                # Chú ý: Cần Vanly API đang chạy ở localhost:5173
-                try:
-                    vanly_data = get_vanly_engines_sync(
-                        year=current_date.year,
-                        month=current_date.month,
-                        day=current_date.day,
-                        hour=18, minute=15, # Giờ xổ số
-                        lat=21.0285, lng=105.8542, tz=7.0, # Tọa độ Hà Nội
-                        gender="male", # Default
-                        degree=0
+                for user in users:
+                    cache_entries.append(
+                        UserAstroCache(
+                            user_id_hash=user.user_id_hash,
+                            date=date_str,
+                            raw_vanly_data=raw_json
+                        )
                     )
-                except Exception as api_err:
-                    print(f"⚠️ Lỗi kết nối Vanly API: {api_err}. Đang dùng data rỗng.")
-                    vanly_data = {"error": "API disconnected"}
-                
-                # 3. Ghi dữ liệu thô (JSON) vào Cache để Model tự học (Tiến hóa)
-                cache_entry = UserAstroCache(
-                    user_id_hash=user.user_id_hash,
-                    date=date_str,
-                    raw_vanly_data=json.dumps(vanly_data, ensure_ascii=False)
-                )
-                records_to_insert.append(cache_entry)
-                
-            # Cứ 100 ngày thì commit 1 lần cho nhẹ RAM
-            if i > 0 and i % 100 == 0:
-                db.bulk_save_objects(records_to_insert)
-                db.commit()
-                records_to_insert = []
-                print(f"  -> Đã lưu dữ liệu đến ngày {date_str}")
-                
-        # Commit nốt phần còn dư
-        if records_to_insert:
-            db.bulk_save_objects(records_to_insert)
+            
+            # Lưu hàng loạt vào DB
+            db.bulk_save_objects(cache_entries)
             db.commit()
             
-        print("✅ HOÀN TẤT PRE-FETCH 6 NĂM CHO TẤT CẢ USER!")
+            print(f"[{datetime.datetime.now().strftime('%H:%M:%S')}] 🚀 Đã cào và lưu xong cho cả 5 Users từ ngày {start_date + datetime.timedelta(days=chunk_start)} đến {start_date + datetime.timedelta(days=chunk_end - 1)}...")
+            
+        print("✅ HOÀN TẤT PRE-FETCH 1 NĂM (3 MIỀN) CHO TẤT CẢ USER!")
     except Exception as e:
         db.rollback()
         print(f"❌ Lỗi: {e}")
@@ -100,4 +125,4 @@ def prefetch_6_years():
         db.close()
 
 if __name__ == "__main__":
-    prefetch_6_years()
+    asyncio.run(prefetch_11_years_async())

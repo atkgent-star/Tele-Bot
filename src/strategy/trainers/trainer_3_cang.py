@@ -6,25 +6,25 @@ import pandas as pd
 import numpy as np
 import warnings
 import sys
+import gc
 sys.stdout.reconfigure(encoding='utf-8')
 warnings.filterwarnings('ignore')
 
 from src.strategy.feature_engineer import FeatureEngineer
 
+from src.strategy.evolutionary_gym import PAYOUT_CONFIG, get_payout_config
+
 class Trainer3Cang:
     """
     Luồng 3: Trainer 3 Càng (Dự báo chữ số Hàng Trăm - Càng của Giải Đặc Biệt)
-    Áp dụng Phế Online: Chơi Càng 1 ăn 9.6 (tương đương 3 Càng 1 ăn 960).
     """
-    def __init__(self, region="MB"):
+    def __init__(self, region="MB", bookmaker="offline"):
         self.region = region
-        self.config = {
-            "cang_cost": 10000,
-            "cang_payout": 96000, # 1 ăn 9.6
-            "n_trials_per_loop": 50
-        }
+        self.bookmaker = bookmaker
+        self.config = get_payout_config(region, bookmaker)
+        self.config["n_trials_per_loop"] = 50
 
-    def start_evolution(self):
+    def start_evolution(self, max_loops=300):
         fe = FeatureEngineer()
         df_raw = fe.build_cang_dataset(region_code=self.region)
         
@@ -35,7 +35,9 @@ class Trainer3Cang:
         # Prepare Features
         # Target: is_cang
         X_raw = df_raw.drop(columns=['date', 'is_cang', 'cang_number'])
-        X = pd.get_dummies(X_raw)
+        X = X_raw.copy()
+        for col in X.select_dtypes(include=['object', 'string', 'category']).columns:
+            X[col] = pd.factorize(X[col])[0]
         y = df_raw['is_cang'].astype(int) 
         
         # Split Data (Time-series)
@@ -55,8 +57,7 @@ class Trainer3Cang:
         print(f"   - Val: {len(X_val)} mẫu")
         print(f"   - Test: {len(X_test)} mẫu")
         
-        loop_counter = 1
-        while True:
+        for loop_counter in range(1, max_loops + 1):
             print(f"\n🔄 --- BẮT ĐẦU VÒNG TIẾN HÓA CÀNG #{loop_counter} ---")
             
             def objective(trial):
@@ -72,27 +73,29 @@ class Trainer3Cang:
                     'random_state': np.random.randint(0, 10000)
                 }
                 
-                model = xgb.XGBClassifier(**params, eval_metric='logloss')
+                model = xgb.XGBClassifier(**params, eval_metric='logloss', n_jobs=2)
                 model.fit(X_train, y_train)
                 
                 val_probas = model.predict_proba(X_val)[:, 1]
                 threshold = trial.suggest_float('threshold', 0.10, 0.90)
                 
                 balance = 10000000
+                bets_placed = 0
                 for i in range(len(y_val)):
                     if val_probas[i] >= threshold:
-                        balance -= self.config["cang_cost"]
+                        bets_placed += 1
+                        balance -= self.config["de3_cost"]
                         if hits_val[i] > 0:
-                            balance += self.config["cang_payout"]
+                            balance += self.config["de3_payout"]
                 
-                if balance == 10000000:
-                    return -999999999 
-                    
+                if bets_placed < 20:
+                    return -99999999
                 return balance - 10000000
             
-            study = optuna.create_study(direction='maximize')
-            optuna.logging.set_verbosity(optuna.logging.WARNING)
-            study.optimize(objective, n_trials=self.config["n_trials_per_loop"], n_jobs=-1)
+            os.makedirs("models", exist_ok=True)
+            study = optuna.create_study(study_name="optuna_trainer_3_cang", storage="sqlite:///models/optuna_memory.db", load_if_exists=True, direction="maximize")
+            optuna.logging.set_verbosity(optuna.logging.INFO)
+            study.optimize(objective, n_trials=self.config["n_trials_per_loop"], n_jobs=2)
             
             best_trial = study.best_trial
             best_val_pnl = best_trial.value
@@ -101,14 +104,14 @@ class Trainer3Cang:
             
             if best_val_pnl <= 0:
                 print("   ❌ Model Càng lỗ ở tập Val. Khởi tạo lại tiến hóa...")
-                loop_counter += 1
+                
                 continue
                 
             print("   ✅ Vượt qua Val. Chuyển sang cọ xát Test Set (OOS)...")
             best_params = best_trial.params.copy()
             best_threshold = best_params.pop('threshold')
             
-            final_model = xgb.XGBClassifier(**best_params, eval_metric='logloss')
+            final_model = xgb.XGBClassifier(**best_params, eval_metric='logloss', n_jobs=2)
             final_model.fit(pd.concat([X_train, X_val]), pd.concat([y_train, y_val]))
             
             test_probas = final_model.predict_proba(X_test)[:, 1]
@@ -118,14 +121,14 @@ class Trainer3Cang:
             bets_won = 0
             
             for i in range(len(y_test)):
-                if balance < self.config["cang_cost"]:
+                if balance < self.config["de3_cost"]:
                     break
                 if test_probas[i] >= best_threshold:
                     bets_placed += 1
-                    balance -= self.config["cang_cost"]
+                    balance -= self.config["de3_cost"]
                     if hits_test[i] > 0:
                         bets_won += 1
-                        balance += self.config["cang_payout"]
+                        balance += self.config["de3_payout"]
                         
             pnl_test = balance - 10000000
             print(f"   => Test OOS: Đánh {bets_placed} lệnh Càng, Trúng {bets_won} Càng.")
@@ -137,7 +140,10 @@ class Trainer3Cang:
                 
                 os.makedirs("models", exist_ok=True)
                 model_path = f"models/xgb_3cang_intraday_win_{int(pnl_test)}.json"
-                final_model.save_model(model_path)
+                tmp_path = model_path.replace(".json", "_tmp.json")
+                final_model.save_model(tmp_path)
+                import os
+                os.replace(tmp_path, model_path)
                 
                 config_path = f"models/xgb_3cang_intraday_win_{int(pnl_test)}_config.json"
                 with open(config_path, "w", encoding="utf-8") as f:
@@ -147,8 +153,15 @@ class Trainer3Cang:
             else:
                 print("   ❌ Overfitting! Lãi ở Val nhưng xịt ở Test. Tiếp tục tiến hóa...\n")
                 
-            loop_counter += 1
+            # Giải phóng RAM chủ động sau mỗi vòng (Phòng tránh OOM)
+            del study
+            gc.collect()
 
 if __name__ == "__main__":
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--loops", type=int, default=300)
+    args = parser.parse_args()
+    
     trainer = Trainer3Cang()
-    trainer.start_evolution()
+    trainer.start_evolution(max_loops=args.loops)

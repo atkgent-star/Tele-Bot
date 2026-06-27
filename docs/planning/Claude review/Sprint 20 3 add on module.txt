@@ -1,0 +1,198 @@
+Câu hỏi rất hay — hội đồng sẽ phân tích từ góc độ "những gì 3 module hiện tại đang bỏ sót" rồi đề xuất các flow bổ sung có giá trị thực sự.Trước khi trả lời, hội đồng cần phân tích rõ "lỗ hổng nhận thức" của 3 module hiện tại — vì mỗi đề xuất flow mới phải lấp đúng một blind spot thực sự, không phải thêm cho có.
+
+**3 module hiện tại đang "mù" ở đâu?**
+
+M1 (Thống kê) nhìn thấy: tần suất, chu kỳ, gan — nhưng mù với **ngữ cảnh thị trường toàn cục** (hôm nay thị trường đang ở chế độ nào — chaos hay có quy luật).
+
+M2 (Huyền học) nhìn thấy: năng lượng ngày theo KBs tĩnh — nhưng mù với **phản ứng thực tế của thị trường** với năng lượng đó (hôm qua Thủy vượng mà kết quả có thực sự ra số Thủy không?).
+
+M3 (Trending) nhìn thấy: momentum trong ngày — nhưng mù với **cấu trúc phân phối** (con số 7 đang Trending vì nó thực sự hot, hay vì random fluctuation?).
+
+Từ đó hội đồng đề xuất **3 flow bổ sung** với luận điểm rõ ràng:---
+
+## M5 · Regime Detector — Ưu tiên cao nhất
+
+**Vấn đề cốt lõi:** M1, M2, M3 đều train các agents với giả định rằng "quy luật là ổn định". Nhưng thực tế một chuỗi xổ số có ít nhất 3 chế độ khác nhau — **Trending** (một vài đầu số đang thống trị nhiều ngày liên tiếp), **Ranging** (phân phối đều, không có xu hướng rõ ràng), và **Chaos** (phân phối đột biến bất thường, không nên đánh mạnh). Khi hệ thống đang ở chế độ Chaos mà M1 vẫn bơm full signal, đây là nguồn gốc của những "dây đen" không giải thích được.
+
+**Cơ chế hoạt động:**
+
+Bước 1 — Entropy Scanner đo độ hỗn loạn của chuỗi 27 giải trong N ngày gần nhất bằng Shannon Entropy và KL Divergence so với baseline dài hạn.
+
+Bước 2 — Regime Classifier gán nhãn chế độ hiện tại dựa trên entropy score. Có thể dùng Hidden Markov Model (3 states) hoặc đơn giản hơn là threshold-based rules.
+
+Bước 3 — Regime Gate điều chỉnh `regime_multiplier` mà M4 nhân vào confidence score của từng module. Ví dụ: chế độ Chaos → M3 (Trending) bị tắt gần hoàn toàn vì Trending không có nghĩa gì trong Chaos, M1 (Thống kê dài hạn) được giữ nguyên, tổng stake giảm 50%.
+
+```python
+REGIME_MULTIPLIERS = {
+    # (module, regime) → multiplier
+    ('m1', 'trending'): 0.8,   # M1 kém hơn khi trending rõ
+    ('m1', 'ranging'):  1.2,   # M1 tốt nhất trong ranging
+    ('m1', 'chaos'):    0.5,
+    ('m2', 'trending'): 1.0,
+    ('m2', 'ranging'):  1.0,
+    ('m2', 'chaos'):    0.7,   # Huyền học vẫn có giá trị trong chaos
+    ('m3', 'trending'): 1.5,   # M3 xuất sắc khi trending
+    ('m3', 'ranging'):  0.6,
+    ('m3', 'chaos'):    0.2,   # M3 vô nghĩa trong chaos
+    # Tổng stake multiplier
+    ('total', 'trending'): 1.0,
+    ('total', 'ranging'):  1.0,
+    ('total', 'chaos'):    0.4,  # Giảm 60% vol khi chaos
+}
+
+def compute_regime(history_df: pd.DataFrame,
+                   window: int = 7) -> str:
+    recent = history_df.tail(window)
+    # Shannon entropy của phân phối đầu số
+    digit_counts = recent['dau_digit'].value_counts(normalize=True)
+    entropy = -sum(p * np.log2(p + 1e-9) for p in digit_counts)
+    max_entropy = np.log2(10)  # Tối đa khi phân phối đều
+
+    normalized = entropy / max_entropy
+    if normalized > 0.92:
+        return 'chaos'
+    elif normalized < 0.75:
+        return 'trending'
+    else:
+        return 'ranging'
+```
+
+---
+
+## M6 · Huyền học Feedback Calibrator — Ưu tiên trung bình
+
+**Vấn đề cốt lõi:** M2 dùng Knowledge Base (KBs) tĩnh của 64 Quẻ và Ngũ hành để dự đoán. Nhưng KBs tĩnh giả định rằng "Hỏa vượng → số Hỏa ra nhiều" là một quy luật cố định. Thực tế quy luật này **có thể đúng giai đoạn này nhưng sai giai đoạn khác** — và không ai đang theo dõi điều đó. M6 biến KBs từ tĩnh thành tĩnh + có trọng số động.
+
+**Cơ chế hoạt động:**
+
+Sau mỗi ngày, M6 so sánh "Hôm nay KBs dự đoán Thủy vượng" với "Kết quả thực tế có ra số Thủy không?" và cập nhật `kb_accuracy[thuy]`. Trọng số của từng KB được tính trên rolling window 90 ngày — đủ dài để tránh overfitting theo ngày, đủ ngắn để bắt concept drift.
+
+```python
+class KnowledgeBaseCalibrator:
+    def __init__(self, window: int = 90):
+        self.window = window
+        # Khởi tạo weight = 1.0 cho tất cả (neutral)
+        self.kb_weights = {
+            'kim': 1.0, 'moc': 1.0, 'thuy': 1.0,
+            'hoa': 1.0, 'tho': 1.0,
+            'que_1': 1.0, ...,   # 64 quẻ
+        }
+        self.history = []   # (date, kb_predicted, actual_result)
+
+    def update(self, date: str, kb_predictions: dict,
+               actual_winning_numbers: list):
+        """
+        kb_predictions = {'thuy': 0.8, 'hoa': 0.3, ...}
+        actual_winning_numbers = [23, 45, 67, ...]
+        """
+        record = {'date': date}
+        for kb, predicted_proba in kb_predictions.items():
+            actual_hit = self._check_hit(kb, actual_winning_numbers)
+            record[kb] = {'predicted': predicted_proba, 'hit': actual_hit}
+        self.history.append(record)
+
+        # Cập nhật weights dựa trên rolling window
+        self._recalculate_weights()
+
+    def _recalculate_weights(self):
+        recent = self.history[-self.window:]
+        for kb in self.kb_weights:
+            hits = [r[kb]['hit'] for r in recent if kb in r]
+            if len(hits) >= 14:  # Cần ít nhất 14 ngày data
+                win_rate = sum(hits) / len(hits)
+                # Weight = log-odds ratio so với baseline
+                baseline = 0.35  # Win rate ngẫu nhiên ước tính
+                self.kb_weights[kb] = max(0.1,
+                    min(2.0, win_rate / (baseline + 1e-9)))
+
+    def get_weighted_prediction(self, raw_kb_signal: dict) -> dict:
+        return {
+            kb: signal * self.kb_weights.get(kb, 1.0)
+            for kb, signal in raw_kb_signal.items()
+        }
+```
+
+**Tại sao M6 quan trọng hơn tưởng:** Nếu M6 phát hiện `kb_weights['thuy'] = 0.3` (thấp hơn nhiều so với 1.0), điều này có thể có nghĩa là: hoặc quy luật Thủy đã thay đổi trong giai đoạn này, hoặc KBs gốc đang sai. Đây là thông tin cực kỳ giá trị cho domain expert để review lại KBs.
+
+---
+
+## M7 · Structural Anomaly Detector — Nền tảng an toàn
+
+**Vấn đề cốt lõi:** Toàn bộ hệ thống 6 module giả định rằng phân phối kết quả xổ số hôm nay **tương tự lịch sử**. Nhưng nếu có một sự kiện bất thường — thay đổi quy trình quay thưởng, lỗi hệ thống, hoặc đơn giản là một giai đoạn phân phối dịch chuyển mạnh — tất cả 6 model đang dùng prior sai. M7 là "hệ thống cảnh báo sớm" phát hiện điều này **trước khi** cả hệ thống thua liền tiếp mà không biết tại sao.
+
+**Cơ chế hoạt động:**
+
+```python
+class StructuralAnomalyDetector:
+    def __init__(self, baseline_window: int = 365,
+                 alert_window: int = 14):
+        self.baseline_window = baseline_window
+        self.alert_window = alert_window
+        self.circuit_breaker_active = False
+
+    def compute_drift_score(self, history_df: pd.DataFrame) -> float:
+        """
+        KL Divergence giữa phân phối 14 ngày gần nhất
+        và baseline 365 ngày (bỏ qua 14 ngày gần nhất).
+        """
+        baseline = history_df.iloc[-(self.baseline_window+self.alert_window):
+                                   -self.alert_window]
+        recent   = history_df.iloc[-self.alert_window:]
+
+        # Phân phối số cuối (0-9) trong mỗi window
+        def digit_dist(df):
+            counts = pd.Series(
+                [d % 10 for nums in df['all_numbers'] for d in nums]
+            ).value_counts(normalize=True).reindex(range(10), fill_value=0)
+            return counts.values
+
+        p = digit_dist(baseline) + 1e-9  # Tránh log(0)
+        q = digit_dist(recent)   + 1e-9
+
+        kl_div = float(np.sum(p * np.log(p / q)))
+        return kl_div
+
+    def check_and_alert(self, history_df: pd.DataFrame,
+                        drift_threshold: float = 0.15) -> dict:
+        drift = self.compute_drift_score(history_df)
+        status = {
+            'drift_score': drift,
+            'threshold': drift_threshold,
+            'alert': drift > drift_threshold,
+        }
+
+        if drift > drift_threshold * 2:
+            # Circuit breaker: freeze toàn bộ model,
+            # không execute lệnh cho đến khi drift giảm
+            self.circuit_breaker_active = True
+            status['action'] = 'CIRCUIT_BREAKER_TRIGGERED'
+            status['message'] = (
+                f"Drift score {drift:.3f} >> threshold {drift_threshold}. "
+                f"Toàn bộ model bị freeze. Cần review data pipeline."
+            )
+        elif drift > drift_threshold:
+            status['action'] = 'REDUCE_STAKE_50PCT'
+            status['message'] = (
+                f"Drift score {drift:.3f} > threshold. "
+                f"Giảm stake 50%, tiếp tục theo dõi."
+            )
+        else:
+            self.circuit_breaker_active = False
+            status['action'] = 'NORMAL'
+
+        return status
+```
+
+**Ví dụ thực tế khi M7 có giá trị:** Giả sử tháng 3/2024 cơ quan xổ số thay đổi cách quay thưởng hoặc có lỗi kỹ thuật trong 2 tuần. Toàn bộ M1/M2/M3 sẽ thua liên tiếp mà không hiểu tại sao vì model vẫn dùng prior của 5 năm cũ. M7 phát hiện KL Divergence tăng đột biến ngay từ ngày 3-4 → kích hoạt Circuit Breaker → tránh thiệt hại của 10 ngày còn lại.
+
+---
+
+## So sánh độ ưu tiên và effort
+
+| Module | Blind spot lấp | Effort implement | Impact kỳ vọng | Nên làm khi nào |
+|---|---|---|---|---|
+| M5 · Regime | M1/M2/M3 không biết chế độ thị trường | Trung bình (2-3 ngày) | Cao — giảm thua trong Chaos | Sprint 20, song song M1 |
+| M7 · Anomaly | Không ai phát hiện drift đột ngột | Thấp (1 ngày) | Rất cao về bảo vệ vốn | Sprint 20, làm đầu tiên |
+| M6 · Feedback | KBs M2 tĩnh không học từ thực tế | Cao (phức tạp) | Trung bình | Sprint 21 sau M2 stable |
+
+M7 nên làm trước nhất vì effort thấp nhất mà bảo vệ toàn bộ hệ thống. M5 làm song song với việc build M1. M6 để sau vì phụ thuộc vào M2 đã stable và cần đủ data lịch sử về accuracy của từng KB.
