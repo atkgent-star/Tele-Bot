@@ -4,9 +4,6 @@ from typing import Dict
 from src.data.partition_loader import PartitionGuardedLoader
 from src.data.feature_cache import FeatureCacheManager
 from src.strategy.trainers.trainer_match2 import Match2Trainer
-from src.strategy.trainers.trainer_match3 import Match3Trainer
-from src.strategy.trainers.trainer_top2 import Top2Trainer
-from src.strategy.trainers.trainer_top3 import Top3Trainer
 from src.strategy.trainers.trainer_combo2 import Combo2Trainer
 from src.strategy.trainers.trainer_combo3 import Combo3Trainer
 

@@ -31,7 +31,7 @@ class AutoTrainerL2:
         
     def run_infinite_loop(self, timeout_hours=None):
         print("="*60)
-        print(f"🤖 KHỞI ĐỘNG AUTO-TRAINER VÔ HẠN CHO [LÔ 2 SỐ] - VÙNG: {self.region}")
+        print(f"🤖 KHỞI ĐỘNG AUTO-TRAINER VÔ HẠN CHO [Match 2 SỐ] - VÙNG: {self.region}")
         print("="*60)
         
         fe = FeatureEngineer()
@@ -43,7 +43,7 @@ class AutoTrainerL2:
         
         X_raw = df_safe.drop(columns=['date', 'match_2_hits', 'match_2_hits_next_3_days', 'is_top_2', 'number', 'is_inference'])
         X = pd.get_dummies(X_raw).astype('float32') # Ép kiểu float32 để chống lỗi Check failed: x.has_value() của thuật toán 'hist' và tăng tốc RAM
-        y = (df_safe['match_2_hits'] > 0).astype(int) # Target là trúng Lô
+        y = (df_safe['match_2_hits'] > 0).astype(int) # Target là Hit Match
         
         # ---------------------------------------------------------
         # CHIA DATA TRÊN TẬP AN TOÀN (Không có Holdout)
@@ -120,15 +120,15 @@ class AutoTrainerL2:
             is_bet = (val_probas >= threshold)
             bets = is_bet.sum()
             
-            # Tính tiền: Vốn - (số lần cược * giá lô) + (tổng số nháy trúng * tiền thưởng mỗi nháy)
-            balance = 10000000 - (bets * self.config["lo_cost"]) + (hits_val[is_bet].sum() * self.config["lo_payout"])
+            # Tính tiền: Vốn - (số lần position * giá Match) + (tổng số nháy Hit * tiền thưởng mỗi nháy)
+            balance = 10000000 - (bets * self.config["match2_cost"]) + (hits_val[is_bet].sum() * self.config["match2_payout"])
             
             # LOẠI BỎ BIAS "ÉP GIAO DỊCH" VÀ THRESHOLD TĨNH (< 50 LỆNH).
             # Triết lý ABI: Đứng ngoài thị trường cũng là một vị thế. 
             # - Nếu Model tìm ra Edge -> Trả về Lãi (Balance > 10m) -> Sẽ thành Champion.
             # - Nếu Model lỗ -> Trả về Lỗ (Balance < 10m) -> Trở thành Zombie.
             # - Nếu Model sợ hãi (0 bets) -> Trả về Hòa (10m) -> Không bị phạt lười, nhưng cũng không thể thành Champion nếu có Model khác lãi.
-            # Để tránh Optuna kẹt ở 0 bets giữa 1 rừng cấu hình lỗ, ta thêm 1 phần thưởng vi mô cho việc dám cược thành công, hoặc phạt vi mô nếu vào sai:
+            # Để tránh Optuna kẹt ở 0 bets giữa 1 rừng cấu hình lỗ, ta thêm 1 phần thưởng vi mô cho việc dám position thành công, hoặc phạt vi mô nếu vào sai:
             # Thuần PnL là minh bạch nhất.
             return balance
         
@@ -196,14 +196,14 @@ class AutoTrainerL2:
                 bets_won = 0
                 
                 for i in range(len(y_test)):
-                    if balance < self.config["lo_cost"]:
+                    if balance < self.config["match2_cost"]:
                         break # Cháy túi
                     if test_probas[i] >= threshold_to_test:
                         bets_placed += 1
-                        balance -= self.config["lo_cost"]
+                        balance -= self.config["match2_cost"]
                         if hits_test[i] > 0:
                             bets_won += 1
-                            balance += (hits_test[i] * self.config["lo_payout"])
+                            balance += (hits_test[i] * self.config["match2_payout"])
                             
                 return balance - self.initial_balance, final_model
 
@@ -213,7 +213,7 @@ class AutoTrainerL2:
             print(f"   📊 BÁO CÁO OOS: PnL: {pnl_test:,} VND")
             
             if pnl_test > 0:
-                print("\n🎉 VĨ ĐẠI! CHÚNG TA ĐÃ ĐÁNH SẬP NHÀ CÁI Ở TƯƠNG LAI!")
+                print("\n🎉 VĨ ĐẠI! CHÚNG TA ĐÃ Allocate SẬP NHÀ CÁI Ở TƯƠNG LAI!")
                 print(f"Lợi nhuận ròng: +{pnl_test:,} VND. Vòng lặp tiến hóa hoàn thành xuất sắc!")
                 print(f"⚙️ Siêu tham số chiến thắng: {best_params}")
                 

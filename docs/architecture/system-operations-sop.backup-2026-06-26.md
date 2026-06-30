@@ -44,7 +44,7 @@
 16:00 ──────── ml_inference_runner.py CHẠY THỦ CÔNG (hoặc qua scheduler)
                → Nạp Champion Models → Dự báo → Lưu DB → Gửi Telegram
 
-18:30 ──────── KQ Xổ Số công bố
+18:30 ──────── KQ lottery draw công bố
                → scrape thủ công hoặc scheduler tự cào
 
 ~18:35 ─────── grading_engine.py AUTO-TRIGGER
@@ -160,8 +160,8 @@ POST http://localhost:8888/api/settings/autotrain
 | `m3_match2..combo3` | (tương tự m1) | m3 | ⚠️ Chỉ combo đang chạy |
 | `m8_consensus` | `trainer_m8_consensus.py` | — | ✅ Đang chạy |
 | `m4_meta_evolution` | `train_m4_meta.py` | — | ✅ Đang chạy |
-| `l3_cang` | `trainer_l3_cang.py` | — | ⚠️ Có trong MAP, chưa trong config |
-| `3_cang` | `trainer_3_cang.py` | — | ⚠️ Có trong MAP, chưa trong config |
+| `l3_cang` | `trainer_center_digit.py` | — | ⚠️ Có trong MAP, chưa trong config |
+| `3_cang` | `trainer_top3_legacy.py` | — | ⚠️ Có trong MAP, chưa trong config |
 
 ### 5.3 Round-Robin hoạt động như thế nào?
 

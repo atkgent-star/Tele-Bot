@@ -21,7 +21,7 @@ Sử dụng thư viện AI Tuning (như **Optuna** hoặc **Hyperopt**) để ch
 
 ### 3. Cổng Giao Tiếp (FastAPI Gateway)
 Xây dựng một Backend chuẩn mực công nghiệp để các ứng dụng khác (Web, App, Telegram Bot) có thể gọi lấy số:
-- **Endpoint 1:** `/api/v1/predict` (Trả về 5 con số Lô, Đề VIP hôm nay kèm lý do).
+- **Endpoint 1:** `/api/v1/predict` (Trả về 5 con số Match, Top 2 VIP hôm nay kèm lý do).
 - **Endpoint 2:** `/api/v1/backtest` (Chạy report PnL).
 - **Bảo mật:** Rate Limit, xác thực Token chặn Request rác.
 

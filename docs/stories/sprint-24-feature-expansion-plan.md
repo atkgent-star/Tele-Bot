@@ -366,7 +366,7 @@ Sau khi hoàn thành, Feature Matrix của XGBoost sẽ có các cột MỚI sau
 **Giai đoạn 2 (Sau khi có dữ liệu chạy):** Bổ sung thêm các cột tổng hợp:
 - `m2_{hash}_personal_sinh_count` (int): Tổng số con số thuộc nhóm Sinh Trợ/Sinh Nhập.
 - `m2_{hash}_personal_khac_count` (int): Tổng số con số thuộc nhóm Khắc Xuất/Khắc Nhập.
-- `m2_{hash}_personal_hit_rate_3d` (float): Tần suất trúng giải của rổ cá nhân trong 3 ngày qua.
+- `m2_{hash}_personal_hit_rate_3d` (float): Tần suất Hit giải của rổ cá nhân trong 3 ngày qua.
 
 ---
 

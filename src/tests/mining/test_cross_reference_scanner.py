@@ -17,7 +17,7 @@ def setup_test_files(tmp_path):
     })
     df_signals.to_parquet(signals_file)
     
-    # Tạo dummy KQXS lookup
+    # Tạo dummy draw_result lookup
     kqxs_lookup = {
         "2023-01-01": {"de_2d": "05", "de_3d": "305", "all_lo_2d": ["01", "05", "10", "20"]},
         "2023-01-02": {"de_2d": "99", "de_3d": "999", "all_lo_2d": ["99", "01", "02"]}

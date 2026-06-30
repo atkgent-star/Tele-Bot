@@ -8,7 +8,7 @@ def test_risk_gate_veto_gan():
     res = gate.evaluate_signal("05", 1.0, 16, 0.5)
     assert res.action == RiskAction.VETO
     assert res.final_weight == 0.0
-    assert "Lô Gan" in res.reason
+    assert "Dormant Match" in res.reason
 
 def test_risk_gate_downgrade_overbought():
     gate = DinhSoRiskGate(overbought_threshold=0.85, downgrade_penalty=0.5)

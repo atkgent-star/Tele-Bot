@@ -47,7 +47,7 @@ def run_advanced_backtest():
     print(f"Bao gồm: {', '.join(strategies[:5])}... và các biến thể khác.")
     print("Đang tiến hành Backtest theo TỪNG NĂM...\n")
     
-    variants = ["Match2 (Lô)", "Top2 (Đề)"] # Giới hạn Lô/Đề để báo cáo không bị quá tải
+    variants = ["Match 2 (Intraday)", "Top 2 (Jackpot)"] # Giới hạn Match/Top 2 để báo cáo không bị quá tải
     
     # Cấu trúc lưu trữ: results[year][strategy][variant] = {bets, wins, balance}
     results = defaultdict(lambda: defaultdict(lambda: defaultdict(lambda: {"balance": 0, "bets": 0, "wins": 0})))
@@ -65,23 +65,23 @@ def run_advanced_backtest():
             pool = day_data[day_data[strat] > 0]
             if pool.empty: continue
             
-            # TÍNH PNL CHO LÔ & ĐỀ CỦA CHIẾN LƯỢC NÀY
+            # TÍNH PNL CHO Match & Top 2 CỦA CHIẾN LƯỢC NÀY
             for _, row in pool.iterrows():
-                # --- Match 2 (Lô) ---
-                results[year][strat]["Match2 (Lô)"]["bets"] += 1
-                results[year][strat]["Match2 (Lô)"]["balance"] -= 23000
+                # --- Match 2 (Match) ---
+                results[year][strat]["Match 2 (Intraday)"]["bets"] += 1
+                results[year][strat]["Match 2 (Intraday)"]["balance"] -= 23000
                 hits = row.get('match_2_hits', 0)
                 if hits > 0:
-                    results[year][strat]["Match2 (Lô)"]["wins"] += 1
-                    results[year][strat]["Match2 (Lô)"]["balance"] += hits * 80000
+                    results[year][strat]["Match 2 (Intraday)"]["wins"] += 1
+                    results[year][strat]["Match 2 (Intraday)"]["balance"] += hits * 80000
                     
-                # --- Top 2 (Đề) ---
-                results[year][strat]["Top2 (Đề)"]["bets"] += 1
-                results[year][strat]["Top2 (Đề)"]["balance"] -= 10000
+                # --- Top 2 (Top 2) ---
+                results[year][strat]["Top 2 (Jackpot)"]["bets"] += 1
+                results[year][strat]["Top 2 (Jackpot)"]["balance"] -= 10000
                 is_top2 = row.get('is_top_2', 0)
                 if is_top2 > 0:
-                    results[year][strat]["Top2 (Đề)"]["wins"] += 1
-                    results[year][strat]["Top2 (Đề)"]["balance"] += 700000
+                    results[year][strat]["Top 2 (Jackpot)"]["wins"] += 1
+                    results[year][strat]["Top 2 (Jackpot)"]["balance"] += 700000
 
     # LƯU KẾT QUẢ RA FILE CSV ĐỂ NGƯỜI DÙNG DỄ FILTER/PHÂN TÍCH
     os.makedirs('docs/reports', exist_ok=True)
@@ -122,20 +122,20 @@ def run_advanced_backtest():
     print("🏆 BÁO CÁO PHÂN TÍCH TỔNG HỢP TỰ ĐỘNG TỪ HỆ THỐNG 🏆")
     print("🌟" * 25)
     
-    if 'Match2 (Lô) PnL' not in out_df.columns:
+    if 'Match2 (Match) PnL' not in out_df.columns:
         print("Không đủ dữ liệu PnL để tổng hợp.")
         return
         
-    # 1. Bảng xếp hạng Lợi nhuận All-Time (10 Năm) cho LÔ
-    all_time_pnl_lo = out_df.groupby('Strategy')['Match2 (Lô) PnL'].sum().sort_values(ascending=False)
-    print("\n🥇 TOP CHIẾN LƯỢC LÃI NHẤT (LÔ 2 SỐ) TRONG 10 NĂM QUA:")
+    # 1. Bảng xếp hạng Lợi nhuận All-Time (10 Năm) cho Match
+    all_time_pnl_lo = out_df.groupby('Strategy')['Match2 (Match) PnL'].sum().sort_values(ascending=False)
+    print("\n🥇 TOP CHIẾN LƯỢC LÃI NHẤT (Match 2 SỐ) TRONG 10 NĂM QUA:")
     for rank, (strat, pnl) in enumerate(all_time_pnl_lo.head(3).items(), 1):
         print(f"  {rank}. {strat}: {'+ ' if pnl > 0 else ''}{pnl:,} VND")
         
-    # 1.1 Bảng xếp hạng Lợi nhuận All-Time (10 Năm) cho ĐỀ
-    if 'Top2 (Đề) PnL' in out_df.columns:
-        all_time_pnl_de = out_df.groupby('Strategy')['Top2 (Đề) PnL'].sum().sort_values(ascending=False)
-        print("\n👑 TOP CHIẾN LƯỢC LÃI NHẤT (ĐỀ - ĐẶC BIỆT) TRONG 10 NĂM QUA:")
+    # 1.1 Bảng xếp hạng Lợi nhuận All-Time (10 Năm) cho Top 2
+    if 'Top2 (Top 2) PnL' in out_df.columns:
+        all_time_pnl_de = out_df.groupby('Strategy')['Top2 (Top 2) PnL'].sum().sort_values(ascending=False)
+        print("\n👑 TOP CHIẾN LƯỢC LÃI NHẤT (Top 2 - ĐẶC BIỆT) TRONG 10 NĂM QUA:")
         for rank, (strat, pnl) in enumerate(all_time_pnl_de.head(3).items(), 1):
             print(f"  {rank}. {strat}: {'+ ' if pnl > 0 else ''}{pnl:,} VND")
         
@@ -143,25 +143,25 @@ def run_advanced_backtest():
     print("\n👥 ĐÁNH GIÁ HIỆU QUẢ CỦA M2 (VẬN LÝ CÁ NHÂN):")
     m2_df = out_df[out_df['Strategy'].str.startswith('m2_')]
     if not m2_df.empty:
-        m2_pnl = m2_df.groupby('Strategy')[['Match2 (Lô) PnL', 'Top2 (Đề) PnL']].sum()
-        m2_pnl['Total'] = m2_pnl['Match2 (Lô) PnL'] + m2_pnl['Top2 (Đề) PnL']
+        m2_pnl = m2_df.groupby('Strategy')[['Match2 (Match) PnL', 'Top2 (Top 2) PnL']].sum()
+        m2_pnl['Total'] = m2_pnl['Match2 (Match) PnL'] + m2_pnl['Top2 (Top 2) PnL']
         m2_pnl = m2_pnl.sort_values('Total', ascending=False)
         for strat, row in m2_pnl.iterrows():
             total = row['Total']
-            print(f"  - {strat}: {'+ ' if total > 0 else ''}{total:,} VND (Lô: {row['Match2 (Lô) PnL']:,} | Đề: {row['Top2 (Đề) PnL']:,})")
+            print(f"  - {strat}: {'+ ' if total > 0 else ''}{total:,} VND (Match: {row['Match2 (Match) PnL']:,} | Top 2: {row['Top2 (Top 2) PnL']:,})")
     else:
-        print("  (Chưa có dữ liệu M2 / Hoặc chưa có User nào trúng tín hiệu)")
+        print("  (Chưa có dữ liệu M2 / Hoặc chưa có User nào Hit tín hiệu)")
 
     # 3. Phân tích chi tiết M3 (Các Engine Tâm Linh)
     print("\n🔮 ĐÁNH GIÁ HIỆU QUẢ CỦA TỪNG ENGINE M3:")
     m3_df = out_df[out_df['Strategy'].str.startswith('m3_')]
     if not m3_df.empty:
-        m3_pnl = m3_df.groupby('Strategy')[['Match2 (Lô) PnL', 'Top2 (Đề) PnL']].sum()
-        m3_pnl['Total'] = m3_pnl['Match2 (Lô) PnL'] + m3_pnl['Top2 (Đề) PnL']
+        m3_pnl = m3_df.groupby('Strategy')[['Match2 (Match) PnL', 'Top2 (Top 2) PnL']].sum()
+        m3_pnl['Total'] = m3_pnl['Match2 (Match) PnL'] + m3_pnl['Top2 (Top 2) PnL']
         m3_pnl = m3_pnl.sort_values('Total', ascending=False)
         for strat, row in m3_pnl.iterrows():
             total = row['Total']
-            print(f"  - {strat}: {'+ ' if total > 0 else ''}{total:,} VND (Lô: {row['Match2 (Lô) PnL']:,} | Đề: {row['Top2 (Đề) PnL']:,})")
+            print(f"  - {strat}: {'+ ' if total > 0 else ''}{total:,} VND (Match: {row['Match2 (Match) PnL']:,} | Top 2: {row['Top2 (Top 2) PnL']:,})")
     else:
         print("  (Chưa có dữ liệu M3 / Cần chạy batch engine để sinh dữ liệu)")
         
@@ -189,10 +189,10 @@ def run_advanced_backtest():
                 if pool.empty: continue
                 
                 block_bets = len(pool)
-                # Tính Lô
+                # Tính Match
                 block_lo_hits = pool['match_2_hits'].sum()
                 block_lo_pnl = (block_lo_hits * 80000) - (block_bets * 23000)
-                # Tính Đề
+                # Tính Top 2
                 block_de_hits = pool['is_top_2'].sum()
                 block_de_pnl = (block_de_hits * 700000) - (block_bets * 10000)
                 
@@ -207,9 +207,9 @@ def run_advanced_backtest():
         
         for rank, (strat, score) in enumerate(sorted_robustness[:5], 1):
             win_rate = score["win_blocks"] / 30 * 100
-            print(f"  {rank}. {strat}: CÓ LÃI ở {score['win_blocks']}/30 chu kỳ ({win_rate:.0f}%) | Tổng PnL Monte Carlo (Lô+Đề): {'+' if score['total_pnl']>0 else ''}{score['total_pnl']:,} VND")
+            print(f"  {rank}. {strat}: CÓ LÃI ở {score['win_blocks']}/30 chu kỳ ({win_rate:.0f}%) | Tổng PnL Monte Carlo (Match+Top 2): {'+' if score['total_pnl']>0 else ''}{score['total_pnl']:,} VND")
             
-        print("\n📉 TOP CHIẾN LƯỢC YẾU BÓNG VÍA NHẤT (DỄ GÃY KHI THỊ TRƯỜNG BIẾN ĐỘNG 3 THÁNG):")
+        print("\n📉 TOP CHIẾN LƯỢC YẾU shadow VÍA NHẤT (DỄ GÃY KHI THỊ TRƯỜNG BIẾN ĐỘNG 3 THÁNG):")
         for rank, (strat, score) in enumerate(sorted_robustness[-3:], 1):
             win_rate = score["win_blocks"] / 30 * 100
             print(f"  - {strat}: CHỈ CÓ LÃI ở {score['win_blocks']}/30 chu kỳ ({win_rate:.0f}%) | Tổng PnL Monte Carlo: {score['total_pnl']:,} VND")

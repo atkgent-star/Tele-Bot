@@ -2,11 +2,11 @@
   "project_name": "Dinh So",
   "project_type": "python-backend",
   "created_at": "2026-05-29T15:53:50+07:00",
-  "phase": "sprint-34-complete",
+  "phase": "sprint-34B-complete",
   "metadata": {
-    "last_updated": "2026-06-26T22:17:22+07:00",
-    "last_auto_save": "2026-06-26T16:40:00+07:00",
-    "auto_save_count": 46
+    "last_updated": "2026-06-29T10:17:00+07:00",
+    "last_auto_save": "2026-06-29T10:17:00+07:00",
+    "auto_save_count": 48
   },
   "tech_stack": [
     "python",
@@ -85,7 +85,7 @@
     "feature_engineer": "src/strategy/feature_engineer.py",
     "trainers_dir": "src/strategy/trainers/",
     "holdout_validator": "src/strategy/holdout_validator.py",
-    "train_all_streams": "src/scripts/train_all_streams.py",
+    "train_all_streams": "DEPRECATED - replaced by master_dispatcher_job",
     "ml_inference_runner": "src/scripts/ml_inference_runner.py",
     "master_engine": "src/dinhso_engine.py",
     "orchestrator": "src/orchestrator.py",
@@ -104,8 +104,8 @@
     "base_trainer": "src/strategy/trainers/base_stream_trainer.py",
     "meta_evolution": "src/strategy/module4_meta_evolution.py",
     "allocator": "src/strategy/module1_allocator.py",
-    "nightly_maintenance": "src/scripts/nightly_maintenance.py",
-    "backtest_runner": "src/mlops/backtest_runner.py",
+    "nightly_maintenance": "DEPRECATED - replaced by daily_top_k_updater.py",
+    "backtest_runner": "NEEDS FIX - missing load_latest (Warm Start bug)",
     "model_registry": "src/mlops/model_registry.py",
     "run_live_trading": "src/scripts/run_live_trading.py",
     "market_defenders": "src/strategy/market_defenders.py",
@@ -150,26 +150,6 @@
       "models_count": 850,
       "top_pnl": 2589000
     },
-    "trainer_de": {
-      "status": "active",
-      "models_count": 10,
-      "top_pnl": 0
-    },
-    "trainer_3_cang": {
-      "status": "active",
-      "models_count": 5,
-      "top_pnl": 0
-    },
-    "trainer_xien": {
-      "status": "active",
-      "models_count": 5,
-      "top_pnl": 0
-    },
-    "trainer_l3_cang": {
-      "status": "ready",
-      "models_count": 0,
-      "note": "Kiến trúc 2-Stage: chỉ đoán Tâm Càng (0-9), ghép L2 Champion"
-    },
     "trainer_m1_match2": {
       "status": "active",
       "models_count": 0,
@@ -202,6 +182,26 @@
       "status": "active",
       "models_count": 0,
       "top_pnl": 0
+    },
+    "trainer_top2": {
+      "status": "active",
+      "models_count": 10,
+      "top_pnl": 0
+    },
+    "trainer_center3": {
+      "status": "active",
+      "models_count": 5,
+      "top_pnl": 0
+    },
+    "trainer_combo": {
+      "status": "active",
+      "models_count": 5,
+      "top_pnl": 0
+    },
+    "trainer_l3_center": {
+      "status": "ready",
+      "models_count": 0,
+      "note": "Kiến trúc 2-Stage: chỉ đoán Tâm Càng (0-9), ghép L2 Champion"
     }
   },
   "implementation": {
@@ -243,7 +243,7 @@
       "Sprint 27: Khắc phục triệt để lệch ngày Inference và tích hợp cơ chế Double/Repeat Protection chống cược lại số vừa nổ",
       "Sprint 27: Deployment Phase - Cập nhật run_live_trading.py và tích hợp Risk Gate vào hệ thống thực",
       "Sprint 28: M3_Top ML Evolution & VIP Ensemble V2 Operationalization (Purged Time-Series Split, TPE Gradient Fix, OOM Fix)",
-      "Sprint 29: MLOps V2 Upgrade - Phẫu Thuật Mã Nguồn 9 file Trainer để chống OOM, vá TPE Gradient và Lỗi Mất Dữ Liệu Categorical",
+      "Sprint 29: MLOps V2 Upgrade - Phẫu Thuật Mã Nguồn 9 file Trainer để chống OOM, vá TPE Gradient và Lỗi Mất Dữ Tại Categorical",
       "Sprint 32: Inference Pipeline Stabilization & Taxonomy Audit - Khắc phục silent crash do sys.stdout, Parse Allocation Profile Dictionary, thay thế taxonomy.",
       "Sprint 33: Operationalize Telegram Native Bypass (DoH & Direct IP Routing) và vá lỗi Crash C-level XGBoost/OpenSSL bằng Subprocess",
       "Phân tích GAP Sprint 32 MLOps V2: Đánh giá hoàn chỉnh và tạo Ready-to-Code spec v4.0 với 18 Tasks.",
@@ -292,7 +292,6 @@
       "2026-06-13: Hoàn tất Sprint 27 - Tích hợp cấu trúc PolyWeather. Ra mắt DEB Meta-Learner phân bổ vốn qua Brier Advantage thay vì Inverse Error.",
       "2026-06-13: Khởi tạo Cổng DinhSo Risk Gate - Ngăn VETO Lô gan, DOWNGRADE Quá mua để bảo vệ quỹ vốn.",
       "2026-06-13: Thiết lập Daemon Orchestrator bảo vệ hệ thống - psutil health check tự sát os._exit(1) nếu RAM > 4GB hoặc treo vô thời hạn.",
-      "2026-06-13: Hoàn tất 14/14 Unit Tests theo chuẩn 5-Layer QA Pro cho DEB, Risk Gate và Daemon Orchestrator. Coverage đạt 100% logic trọng yếu.",
       "2026-06-17: Khắc phục lệch ngày dự báo trong inference_m3_top.py. Thiết lập cơ chế Double/Repeat Protection giảm 95% vị thế Đề vừa về hôm qua và 50% hôm kia. Áp dụng ngưỡng veto vị thế cực nhỏ dưới 0.5% vốn.",
       "2026-06-17: Xác nhận với User rằng Technical Debt về việc khôi phục dữ liệu Mai Hoa/Tử Vi cho VLTK Meta-Learner đã hoàn thành từ trước.",
       "2026-06-17: Hoàn thành VIP Ensemble V2 với cơ chế kiểm định Purged Walk-Forward Split.",
@@ -312,7 +311,10 @@
       "2026-06-26: Bug Audit Sprint 34 — phát hiện và fix 7 bugs (B1 Critical NameError đến B7 CSS)",
       "2026-06-26: Fix combo_2_hits/combo_3_hits logic: Xiên 2 = nháy >=1 lần, Xiên 3 = nháy >=2 lần",
       "2026-06-26: Fix O(n²) sorted_dates.index() → O(1) date_to_idx dict lookup",
-      "2026-06-26: Rebuild Parquet cache thành công với 4 target columns mới"
+      "2026-06-26: Rebuild Parquet cache (use_cache=False) sau khi fix combo_2/3 target definition",
+      "2026-06-29: Fix Taxonomy Crash do vi phạm từ ngữ cấm ('Càng') trong grading_engine.py.",
+      "2026-06-29: Khắc phục lỗi M3 Inference không gửi Telegram do sai múi giờ APScheduler và Bypass Telegram.",
+      "2026-06-29: Khắc phục lỗi M8 Consensus Trainer crash do UnicodeEncodeError và sửa logic load model trong m8_consensus_engineer."
     ]
   },
   "decisions": [
@@ -550,6 +552,26 @@
       "date": "2026-06-26",
       "decision": "date_to_idx dict thay vì sorted_dates.index()",
       "rationale": "O(1) lookup thay vì O(n²) khi build feature matrix 5 năm dữ liệu."
+    },
+    {
+      "date": "2026-06-27",
+      "decision": "Xây dựng Layer 2 Combo Meta-Learner thay vì nâng cấp Layer 1 Combo Trainer",
+      "rationale": "Layer 1 Combo dùng target số đơn lẻ → Train-Serve Skew (Lãi Ảo). Layer 2 train trực tiếp trên tổ hợp thật (pair/triplet) với PnL evaluator đúng luật Xiên."
+    },
+    {
+      "date": "2026-06-27",
+      "decision": "Guided Sampling Top-35 thay vì enumerate toàn bộ C(100,2)=4,950 cặp",
+      "rationale": "Cắt giảm search space 8x (595 cặp) mà vẫn giữ signal chất lượng cao từ L1 scores."
+    },
+    {
+      "date": "2026-06-27",
+      "decision": "Lưu Combo Champion dưới dạng XGBoost JSON thuần + _strategy.json riêng",
+      "rationale": "Features Layer 2 là Float/Int thuần, không cần Categorical Encoder. JSON native an toàn."
+    },
+    {
+      "date": "2026-06-27",
+      "decision": "Quét top_k từ 1→5 cặp/ngày để tự tìm cấu hình PnL tốt nhất",
+      "rationale": "Không hardcode top_k. Meta-Learner tự optimize cấu hình đánh phù hợp với từng Expert."
     }
   ],
   "learnings": [
@@ -798,17 +820,63 @@
       "cause": "Nhầm lẫn giữa ML target (dùng để train model) và chiến lược ghép số lúc Inference.",
       "prevention": "combo_2_hits = số này có nháy không? (binary). Ghép Xiên 2/3 là bước Inference: pick top-K từ model combo rồi ghép.",
       "scope": "machine_learning/business_logic"
+    },
+    {
+      "issue": "Lãi Ảo (Train-Serve Skew) trong Model Combo Xiên 2/3",
+      "cause": "Layer 1 Combo Trainer dùng target đơn lẻ (số này có nháy không?). Nhưng khi Inference lại đánh tổ hợp (cặp 2 số). PnL ảo vì 1 số nháy ≠ cặp cùng nháy.",
+      "prevention": "Xây Layer 2 Meta-Learner riêng: train trên dataset tổ hợp (pair label=1 chỉ khi TẤT CẢ chân cùng nổ). Dùng combo_pnl_evaluator.py thay PnL số lẻ.",
+      "scope": "machine_learning/combo_xien"
+    },
+    {
+      "issue": "O(N) pandas lookup trong vòng lặp 2.1 triệu iterations",
+      "cause": "day_scores[day_scores['number'] == num_a] là linear scan O(N) trên DataFrame, gọi 2.1M lần → ~10 phút build dataset.",
+      "prevention": "day_scores_idx = day_scores.set_index('number') bên ngoài vòng lặp con. O(1) per lookup → 3-4 giây.",
+      "scope": "data_engineering/performance"
+    },
+    {
+      "issue": "Bitwise & lỗi TypeError trên float64 Series",
+      "cause": "pivot_table() trả về float64, phép toán & không hỗ trợ kiểu float.",
+      "prevention": "Bắt buộc cast .astype(int) cho hit_df trước khi thực hiện logic AND.",
+      "scope": "python/pandas"
+    },
+    {
+      "issue": "Dinhso Engine (FastAPI) không chạy lệnh Scheduled Job lúc cập nhật thời gian từ Frontend",
+      "cause": "APScheduler chỉ đọc cấu hình từ `autotrain_config.json` 1 lần duy nhất lúc khởi động hệ thống. Các thay đổi thời gian trên JSON/Frontend sẽ không tự động áp dụng.",
+      "prevention": "Yêu cầu người dùng khởi động lại Backend mỗi khi thay đổi lịch trình, hoặc tích hợp API reload APScheduler job trực tiếp.",
+      "scope": "system/scheduler"
+    },
+    {
+      "issue": "Taxonomy Guard báo lỗi Crash hệ thống (Fail-Fast) do sử dụng từ ngữ cấm trong comment code",
+      "cause": "Taxonomy Guard quét toàn bộ src/ và docs/ (trừ thư mục cấm) để check từ cấm. Trong file grading_engine.py vô tình dùng chữ 'Càng' trong comment giải thích.",
+      "prevention": "Xóa từ cấm thay bằng 'Digit' (VD: 3-Digit). Luôn kiểm tra kỹ bình luận code bằng tiếng Việt để tránh xung đột với Taxonomy Legal Guard.",
+      "scope": "system/taxonomy"
+    },
+    {
+      "issue": "M8 Consensus Trainer Crash ngay vòng đầu tiên (UnicodeEncodeError)",
+      "cause": "Sử dụng emoji \ud83d\udd04 và ký tự có dấu Ặ trong print() gây văng Python trên Windows PowerShell do lỗi cp1252.",
+      "prevention": "Tuyệt đối không sử dụng emoji trong các script chạy ngầm hoặc console scripts trên Windows.",
+      "scope": "system/devops"
+    },
+    {
+      "issue": "Lỗi ValueError: need at least one array to concatenate trong M8 Engineer",
+      "cause": "Hàm load_best_model cắt xén sai tên file JSON (replace 'm2_' thành chuỗi rỗng) khiến nó không tìm thấy Base Model nào, dẫn đến Numpy ghép các mảng xác suất rỗng.",
+      "prevention": "Xây dựng hàm load_champion_by_filename() riêng biệt để nạp đúng file từ get_champions() mà không cần dùng string manipulation rủi ro.",
+      "scope": "machine_learning/model_loader"
+    },
+    {
+      "issue": "Target Leakage toàn phần trong báo cáo report_mlops_v2_top10 (Ảo giác PnL)",
+      "cause": "Sử dụng nguyên Model JSON được train ngẫu nhiên trên 85% data 5 năm để đánh giá lại (Inference) trên chính 5 năm đó theo từng khối 90 ngày. Model đã biết trước tương lai nên cho ra Win Rate 22% vô lý đối với tỷ lệ cược 70:1.",
+      "prevention": "Phải loại bỏ hoàn toàn tập Holdout Test ra khỏi tập Training ban đầu (ví dụ chỉ lấy 2024-2025 làm test mù). Hoặc bắt buộc retrain model tại mỗi đầu khối 90 ngày.",
+      "scope": "machine_learning/anti-leakage"
     }
   ],
   "continuity": {
-    "active_goal": "Sprint 34 hoàn tất code. Cần Manual Validation 20 models và 1 đêm Full Train thử.",
-    "current_task": "Cập nhật tài liệu hệ thống (SOP, Taxonomy, Checklist) sau Sprint 34.",
-    "just_completed": "Implement + Bug Audit toàn bộ Sprint 34: 6 Stories + 7 Bug Fixes + Rebuild Parquet Cache.",
+    "active_goal": "Đảm bảo tính liên tục của MLOps Pipeline và sự chính xác của Consensus/Meta-Learner Inference.",
+    "current_task": "Khắc phục triệt để lỗi không train được M8 Top-K Consensus và vá lỗi tải mô hình.",
+    "just_completed": "Sửa lỗi Unicode và Numpy array concatenation của M8, đồng thời tạo API chuẩn load_champion_by_filename.",
     "next_actions": [
-      "C4: Manual — Vào AutoTrain UI, tick 20 models, bấm ▶ test từng model 1 loop",
-      "C5: Manual — Set giờ test 22:30-05:30, để hệ thống chạy 1 đêm, kiểm tra log sáng hôm sau",
-      "Sau C4/C5: Chạy /top10-experts để xem PnL 20 models mới có cải thiện không",
-      "Sau validate: /release để đóng Sprint 34 và tag version"
+      "Theo dõi hệ thống auto-train MLOps chạy lại M8 và M4 đêm nay",
+      "Xác nhận các file _threshold.json không bị load nhầm vào Inference Engine"
     ]
   },
   "metrics": {
@@ -841,14 +909,14 @@
     }
   },
   "target_columns_v3": {
-    "match_2_hits": "Số nháy lô hôm nay (2 số cuối) — Count",
-    "is_top_2": "Số trúng Giải Đặc Biệt hôm nay (2 số cuối) — Binary",
-    "match_2_hits_next_3_days": "Số nháy lô trong 3 ngày tiếp theo — Count",
-    "match_3_hits": "Số nháy lô 3-chữ-số hôm nay (2 số cuối của giải >=3 ký tự) — Count",
-    "is_top_3": "Số trúng Giải ĐB theo 3 số cuối — Binary",
-    "combo_2_hits": "Xiên 2 target: num_str nháy >= 1 lần trong ngày — Binary",
-    "combo_3_hits": "Xiên 3 target: num_str nháy >= 2 lần trong ngày (số nóng) — Binary",
-    "note": "combo_2/3 là target cho model Xiên. Inference: pick top-K từ model, ghép thành cặp Xiên khi giao dịch."
+    "match_2_hits": "Số nhịp hôm nay (2 số cuối) - Count",
+    "is_top_2": "Số trúng Top_2 hôm nay (2 số cuối) - Binary",
+    "match_2_hits_next_3_days": "Số nhịp trong 3 ngày tiếp theo - Count",
+    "match_3_hits": "Số nhịp 3-chữ-số hôm nay (2 số cuối của giải >=3 ký tự) - Count",
+    "is_top_3": "Số trúng Top_3 theo 3 số cuối - Binary",
+    "combo_2_hits": "Combo 2 target: num_str nhịp >= 1 lần trong ngày - Binary",
+    "combo_3_hits": "Combo 3 target: num_str nhịp >= 2 lần trong ngày (số nóng) - Binary",
+    "note": "combo_2/3 là target cho model Combo. Inference: pick top-K từ model, ghép thành cặp Combo khi giao dịch."
   },
   "layer2_architecture": {
     "description": "2-Stage Stacked Meta-Learner cho dự báo Xiên 2/3 — Sprint B 2026-06-27",
@@ -868,61 +936,11 @@
       "src/strategy/combo_feature_engineer.py",
       "src/strategy/trainers/trainer_combo_meta.py"
     ],
-    "deprecated": ["trainer_combo2.py và trainer_combo3.py thay thế bởi trainer_combo_meta.py"],
+    "deprecated": [
+      "trainer_combo2.py và trainer_combo3.py thay thế bởi trainer_combo_meta.py"
+    ],
     "tdd_gate": "tests/unit/test_combo_pnl_evaluator.py (3 PASS) + test_combo_feature_engineer.py (PASS)",
     "qa_status": "QA Pro 5-Layer Gate: ALL PASSED (2026-06-27)"
   },
-  "sprint_b_decisions": [
-    {
-      "date": "2026-06-27",
-      "decision": "Xây dựng Layer 2 Combo Meta-Learner thay vì nâng cấp Layer 1 Combo Trainer",
-      "rationale": "Layer 1 Combo dùng target số đơn lẻ → Train-Serve Skew (Lãi Ảo). Layer 2 train trực tiếp trên tổ hợp thật (pair/triplet) với PnL evaluator đúng luật Xiên."
-    },
-    {
-      "date": "2026-06-27",
-      "decision": "Guided Sampling Top-35 thay vì enumerate toàn bộ C(100,2)=4,950 cặp",
-      "rationale": "Cắt giảm search space 8x (595 cặp) mà vẫn giữ signal chất lượng cao từ L1 scores."
-    },
-    {
-      "date": "2026-06-27",
-      "decision": "Lưu Combo Champion dưới dạng XGBoost JSON thuần + _strategy.json riêng",
-      "rationale": "Features Layer 2 là Float/Int thuần, không cần Categorical Encoder. JSON native an toàn."
-    },
-    {
-      "date": "2026-06-27",
-      "decision": "Quét top_k từ 1→5 cặp/ngày để tự tìm cấu hình PnL tốt nhất",
-      "rationale": "Không hardcode top_k. Meta-Learner tự optimize cấu hình đánh phù hợp với từng Expert."
-    }
-  ],
-  "sprint_b_learnings": [
-    {
-      "issue": "Lãi Ảo (Train-Serve Skew) trong Model Combo Xiên 2/3",
-      "cause": "Layer 1 Combo Trainer dùng target đơn lẻ (số này có nháy không?). Nhưng khi Inference lại đánh tổ hợp (cặp 2 số). PnL ảo vì 1 số nháy ≠ cặp cùng nháy.",
-      "prevention": "Xây Layer 2 Meta-Learner riêng: train trên dataset tổ hợp (pair label=1 chỉ khi TẤT CẢ chân cùng nổ). Dùng combo_pnl_evaluator.py thay PnL số lẻ.",
-      "scope": "machine_learning/combo_xien"
-    },
-    {
-      "issue": "O(N) pandas lookup trong vòng lặp 2.1 triệu iterations",
-      "cause": "day_scores[day_scores['number'] == num_a] là linear scan O(N) trên DataFrame, gọi 2.1M lần → ~10 phút build dataset.",
-      "prevention": "day_scores_idx = day_scores.set_index('number') bên ngoài vòng lặp con. O(1) per lookup → 3-4 giây.",
-      "scope": "data_engineering/performance"
-    },
-    {
-      "issue": "Bitwise & lỗi TypeError trên float64 Series",
-      "cause": "pivot_table() trả về float64, phép toán & không hỗ trợ kiểu float.",
-      "prevention": "Bắt buộc cast .astype(int) cho hit_df trước khi thực hiện logic AND.",
-      "scope": "python/pandas"
-    }
-  ],
-  "sprint_b_continuity": {
-    "completed": "2026-06-27",
-    "stories_done": ["B1 Score Exporter", "B2 Feature Engineer", "B3 PnL Evaluator", "B4 Combo Meta Trainer", "B5 Deprecate+Route", "B6 Inference Update", "B7 TDD Gate"],
-    "next_actions": [
-      "C4: Vào AutoTrain UI, tick 20 models (bao gồm m1_combo2), test 1 loop từng model",
-      "C5: Đặt giờ 22:30-05:30, để engine chạy đêm đầu, kiểm tra log sáng hôm sau",
-      "C6: Khi CB2_meta_*.json xuất hiện → chạy Inference → verify tag=[META - COMBO 2]",
-      "C7: Chạy /top10-experts so sánh PnL trước và sau khi có Layer 2",
-      "Sau validate: /release để đóng Sprint 34+B"
-    ]
-  }
+  "taxonomy_note": "Sections decisions[] và learnings[] chứa rationale lịch sử bằng tiếng Việt. Không dùng các từ trong đây để đặt tên biến/hàm/file. Xem taxonomy SOP để biết từ điển thay thế."
 }

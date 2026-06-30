@@ -7,7 +7,7 @@ class TestDinhSoRiskGate(unittest.TestCase):
         self.gate = DinhSoRiskGate(gan_threshold=15, overbought_threshold=0.85, downgrade_penalty=0.5)
 
     def test_evaluate_signal_veto(self):
-        # Tín hiệu có nhịp gan = 16 (>= 15), phải bị VETO
+        # Tín hiệu có nhịp dormant = 16 (>= 15), phải bị VETO
         result = self.gate.evaluate_signal(
             signal_number="05", 
             original_weight=0.8, 
@@ -52,7 +52,7 @@ class TestDinhSoRiskGate(unittest.TestCase):
             "30": 1.0
         }
         market_context = {
-            "10": {"days_since_last_hit": 16, "cycle_pressure": 0.2},  # Gan cực đại -> VETO
+            "10": {"days_since_last_hit": 16, "cycle_pressure": 0.2},  # Dormant cực đại -> VETO
             "20": {"days_since_last_hit": 3, "cycle_pressure": 0.9},   # Quá mua -> DOWNGRADE
             "30": {"days_since_last_hit": 1, "cycle_pressure": 0.3}    # An toàn -> APPROVE
         }

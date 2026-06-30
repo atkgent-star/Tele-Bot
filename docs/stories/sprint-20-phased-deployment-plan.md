@@ -51,12 +51,12 @@
 ### 4. Tiến hóa M7 (Circuit Breaker bằng Isolation Forest)
 - **Hiện tại**: Đang dùng KL Divergence với threshold cứng = 0.15.
 - **Cơ chế ML**: Nâng cấp M7 sử dụng mô hình phát hiện điểm bất thường **Isolation Forest** hoặc **One-Class SVM**.
-- **Học & Tối ưu**: M7 sẽ học phân phối bình thường của kết quả xổ số trong 1 năm qua. Nếu hôm nay nhà đài đổi lồng cầu hoặc có gian lận, kết quả sinh ra sẽ nằm ở vùng "Outlier" (Điểm dị biệt). Nếu Anomaly Score > 99th percentile, Cầu dao tự ngắt. M7 tiến hóa bằng cách liên tục cập nhật tập dữ liệu bình thường (Normal Data) hàng ngày.
+- **Học & Tối ưu**: M7 sẽ học phân phối bình thường của kết quả lottery draw trong 1 năm qua. Nếu hôm nay nhà đài đổi lồng cầu hoặc có gian lận, kết quả sinh ra sẽ nằm ở vùng "Outlier" (Điểm dị biệt). Nếu Anomaly Score > 99th percentile, Cầu dao tự ngắt. M7 tiến hóa bằng cách liên tục cập nhật tập dữ liệu bình thường (Normal Data) hàng ngày.
 
 ### 5. Tích hợp Nightly Maintenance (Quy trình 11 Bước Bắt Buộc)
 - [x] Đấu nối toàn bộ logic vào `nightly_maintenance.py`.
 - [x] Đây là trái tim của hệ thống, tự tự chạy lúc 18:35 mỗi ngày với **thứ tự 11 bước nghiêm ngặt không được đảo lộn** *(Bắt buộc copy khung hàm `run_nightly_maintenance` từ **Mục 8** của `sprint-20-master-deploy plan-review.md`)*: 
-  1) Load KQXS → 2) M7 Check (Ngắt nếu Anomaly) → 3) Grade Agents → 4) Cập nhật Elo/PRUDEX → 5) M6 Feedback Update → 6) Agent Lifecycle Decision (Kill/Hibernate/Extend) → 7) Sinh Agent bù quân số → 8) Incremental Retrain Models → 9) M5 Regime Retrain (Weekly) → 10) Phase B Readiness Check → 11) Báo cáo Telegram.
+  1) Load draw_result → 2) M7 Check (Ngắt nếu Anomaly) → 3) Grade Agents → 4) Cập nhật Elo/PRUDEX → 5) M6 Feedback Update → 6) Agent Lifecycle Decision (Kill/Hibernate/Extend) → 7) Sinh Agent bù quân số → 8) Incremental Retrain Models → 9) M5 Regime Retrain (Weekly) → 10) Phase B Readiness Check → 11) Báo cáo Telegram.
 
 ---
 

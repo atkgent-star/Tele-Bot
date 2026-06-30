@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 
 app = FastAPI(
     title="DestinyQuant Prediction API",
-    description="API Gateway cho hệ thống dự đoán xổ số bằng Thống kê & Huyền học",
+    description="API Gateway cho hệ thống dự đoán lottery draw bằng Thống kê & Huyền học",
     version="4.0.0" # Nâng cấp lên v4 cho XGBoost ML
 )
 

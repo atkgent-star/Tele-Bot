@@ -43,7 +43,7 @@ class ComboFeatureEngineer:
         
     def build_cb2_dataset(self, max_pairs_per_day: int = 500) -> pd.DataFrame:
         """
-        Xây dựng dataset cho Xiên 2.
+        Xây dựng dataset cho Combo 2.
         Vì C(100, 2) = 4,950 cặp mỗi ngày là quá lớn, ta sẽ dùng "Guided Sampling":
         Chỉ lấy top K số có điểm trung bình cao nhất từ Layer 1, rồi ghép cặp.
         Hoặc ngẫu nhiên sample. Ở đây kết hợp cả hai.

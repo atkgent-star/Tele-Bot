@@ -35,7 +35,7 @@ Khi áp tiêu chí Champion từ brainstorm (PnL>0, DD<30%, WR>35%, Bets>100):
 | WR > 35% | **1/111** | **1%** | 🔴 **GẦN NHƯ KHÔNG MODEL NÀO ĐẠT** |
 | Bets > 100 | 39/111 | 35% | ⚠️ Trung bình — nhiều model quá sniper |
 
-> **Kết luận**: Ngưỡng WR > 35% **quá khắt khe** cho loại hình Lô (match_2). Win Rate thực tế trung bình chỉ 23.1%. Cần **điều chỉnh lại tiêu chí phân hạng** phù hợp với đặc thù xác suất cơ sở (~3.7% cho mỗi số lô 2 chữ số, nhân odds 80/23 ≈ 3.48x).
+> **Kết luận**: Ngưỡng WR > 35% **quá khắt khe** cho loại hình Match (match_2). Win Rate thực tế trung bình chỉ 23.1%. Cần **điều chỉnh lại tiêu chí phân hạng** phù hợp với đặc thù xác suất cơ sở (~3.7% cho mỗi số Match 2 chữ số, nhân odds 80/23 ≈ 3.48x).
 
 **→ ĐỀ XUẤT ĐIỀU CHỈNH TIÊU CHÍ CHAMPION:**
 
@@ -100,7 +100,7 @@ Pearson r = 0.2538  →  TƯƠNG QUAN YẾU
 **VERDICT: TRIỂN KHAI NGAY** ✅
 
 **Lưu ý quan trọng**: Cần **calibrate lại tiêu chí** trước khi code:
-- WR > 35% → hạ xuống **WR > 20%** (phù hợp thực tế Lô MB)
+- WR > 35% → hạ xuống **WR > 20%** (phù hợp thực tế Match MB)
 - Bets > 100 → hạ xuống **Bets > 50** (nhiều model chất lượng snipe ít)
 - Thêm metric mới: **Profit Factor** và **Return/DD Ratio** (Calmar)
 
@@ -120,11 +120,11 @@ Pearson r = 0.2538  →  TƯƠNG QUAN YẾU
 **Rủi ro cần kiểm soát:**
 1. **Model Explosion v2**: Nếu mỗi tuần sinh 50 models mới × 8 modules × 3 regions = **1,200 models/tuần** → Phải có Pruner mạnh
 2. **CPU Budget**: Train 1 model VIP Ensemble ≈ 3-5 phút. 1200 models = **60-100 giờ** → Cần batch scheduling thông minh
-3. **Kích hoạt Đề/Càng/Xiên**: Code có sẵn nhưng cần audit kỹ trước — chưa bao giờ chạy thực tế, có thể có bugs ẩn
+3. **Kích hoạt Top 2/Center Digit/Combo**: Code có sẵn nhưng cần audit kỹ trước — chưa bao giờ chạy thực tế, có thể có bugs ẩn
 
 **Kịch bản khả thi nhất:**
 - Tuần 1-2: Chỉ chạy Intra-Module breeding (VIP × VIP, Ensemble × Ensemble)
-- Tuần 3-4: Mở rộng Cross-Module (VIP DNA → Đề, Càng)
+- Tuần 3-4: Mở rộng Cross-Module (VIP DNA → Top 2, Center Digit)
 - Tuần 5+: Cross-Region (MB DNA → MT, MN)
 
 ---
@@ -180,7 +180,7 @@ Sprint 16 (Tuần 5-6): AUTO-EVOLUTION v1
 
 Sprint 17 (Tuần 7-8): MULTI-STREAM ACTIVATION
 ├── 17.1: Kích hoạt trainer_de.py với adapted DNA
-├── 17.2: Kích hoạt trainer_3_cang.py
+├── 17.2: Kích hoạt trainer_top3_legacy.py
 ├── 17.3: Cross-Region breeding (MB→MT→MN)
 └── 17.4: Telegram Weekly Leaderboard Report
 ```

@@ -27,7 +27,7 @@ Giao diện sẽ tuân theo thiết kế hiện đại (Modern Dark Theme, Glass
    - Thống kê nhanh: Tổng số model (Champions), Tổng PnL hiện tại, Trạng thái hệ thống (Running/Idle).
    - Biểu đồ tăng trưởng PnL tổng thể.
 2. **Quản lý AI Streams (Stream Manager)**:
-   - Danh sách 8 Luồng (Intraday, Top_2, 3 Càng...).
+   - Danh sách 8 Luồng (Intraday, Top_2, 3 Center Digit...).
    - Nút Trigger Pipeline: Start Training, Run Inference, Stop.
 3. **Bảng Xếp Hạng (Leaderboard)**:
    - Bảng danh sách các Champion Models từ `models_champion/`.
@@ -80,4 +80,4 @@ Dựa trên quá trình rà soát Gap, chúng ta bổ sung 3 thiết kế kiến
 3. **Migration Telegram UI**: Đưa chức năng nhập liệu Telegram vào React Component.
 4. **Phát triển Tầng Backend API**: Lập trình bổ sung các API và WebSocket còn thiếu trên `dinhso_engine.py` (Scrape, Train, Config, Logs, Payout).
 5. **API Integration (Frontend)**: Viết service layer kết nối các Component tới FastAPI.
-6. **Testing & Tối ưu hóa**: Đánh giá 3 tính năng nâng cao dựa trên các tiêu chí (Evaluation Criteria) đã đề ra ở mục 6.
+6. **Testing & Tối ưu hóa**: Đánh giá 3 tính năng nâng cao dựa trên các tiêu chí (Evaluation Criteria) đã Top 2 ra ở mục 6.

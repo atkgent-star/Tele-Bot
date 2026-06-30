@@ -130,7 +130,7 @@ final_score = (0.5 * xgb_prob) + (0.3 * consensus_normalized) + (0.2 * expert_ke
 
 **Lấy từ:** NautilusTrader Mục 6.2 — Bayesian Optimization
 
-**Vấn đề hiện tại:** Plan đề cập Optuna nhưng chưa có chi tiết walk-forward integration.
+**Vấn đề hiện tại:** Plan Top 2 cập Optuna nhưng chưa có chi tiết walk-forward integration.
 
 **Thuật toán TPE (Tree-structured Parzen Estimator):**
 - Không quét cạn kiệt như GridSearch (rùa bò)
@@ -173,7 +173,7 @@ study.optimize(objective_match2, n_trials=100)
 
 **Lấy từ:** Polymarket Mục 7 — `iter_batches(batch_size=500000)` kỹ thuật
 
-**Vấn đề tiềm ẩn:** M2 data có 293,235 records × tất cả các ngày × join với KQXS → có thể OOM nếu dùng Pandas thông thường.
+**Vấn đề tiềm ẩn:** M2 data có 293,235 records × tất cả các ngày × join với draw_result → có thể OOM nếu dùng Pandas thông thường.
 
 ```python
 # Trong matrix_cross_reference.py — thay vì load cả file:

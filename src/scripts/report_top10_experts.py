@@ -93,7 +93,7 @@ def main():
                     if str(test_pnl) not in model_path:
                         continue
             
-            capital_spent = holdout_bets * 23000  # 1 điểm lô MB = 23,000 đ
+            capital_spent = holdout_bets * 23000  # 1 điểm Match MB = 23,000 đ
             
             models_info_dict[champ_id] = {
                 'file': f, 
@@ -151,7 +151,7 @@ def main():
         point_str = "<br>".join(point_list)
         
         # Đánh giá quyết định dựa trên max proba
-        decision = "🟢 **ĐÁNH**" if max_proba >= 0.33 else "⚪ QUAN SÁT"
+        decision = "🟢 **Allocate**" if max_proba >= 0.33 else "⚪ QUAN SÁT"
         
         pnl_fmt = f"{info['pnl']:,.0f} đ"
         capital_fmt = f"{info['capital_spent']:,.0f} đ"

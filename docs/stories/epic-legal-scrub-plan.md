@@ -12,35 +12,27 @@ Chuyển đổi từ "Dọn dẹp thủ công" sang **"Kiểm duyệt bằng má
 
 ---
 
-## 3. Các Tác Vụ Cốt Lõi (Execution Tasks)
+## 3. Các Tác Vụ Cốt Lõi & Trình Tự Thực Thi An Toàn
+*(Dựa trên Ma trận Thực thi được Hội đồng Phân tích chuẩn hóa để tránh lỗi Tự Block)*
 
-### 🔴 TASK 1: Xây dựng công cụ Taxonomy Guard
+### Bước 1: 🔴 TASK 1: Xây dựng công cụ Taxonomy Guard
 - **File:** `tools/taxonomy_guard.py`
-- **Mô tả:** Viết một script Python đóng vai trò như một Linter. 
-- **Tính năng:**
-  - Định nghĩa Blacklist Regex (dạng không phân biệt hoa thường): `\b(lô|đề|càng|xiên|bóng|bệt|rơi|đánh|trúng|phế)\b` (bao gồm cả dạng không dấu).
-  - Quét đệ quy toàn bộ thư mục `src/` (tập trung vào `.py`) và `docs/` (tập trung vào `.md`).
-  - Lọc bỏ các file tĩnh không cần thiết (node_modules, v.v.).
-  - Nếu phát hiện vi phạm: In ra Console dòng bị vi phạm, tên file, vị trí cột, và trả về **Exit Code 1** (Error).
-  - Nếu sạch sẽ: Trả về **Exit Code 0** (Pass).
+- **Tính năng:** Linter chứa Blacklist Regex `\b(lô|đề|càng|xiên|bóng|bệt|rơi|trúng|phế|lo|de|cang|xien|danh|trung)\b`. Quét `src/` và `docs/`. Phát hiện vi phạm sẽ in ra lỗi và ném Exit Code 1. (Đây là thước đo độ sạch của hệ thống).
 
-### 🔴 TASK 2: Tích hợp Lưới lọc (Guardrails) vào MLOps Engine
+### Bước 2: 🔴 TASK 3: Thực thi Deep Scrub theo chuẩn Blast Radius
+*Phải dọn dẹp sạch sẽ 250+ vi phạm hiện có TRƯỚC KHI bật Guard.*
+- **Task 3.1 (Rủi ro Cực Cao):** Đổi tên file vật lý (`trainer_xien.py` ➡️ `trainer_combo.py`, `trainer_l3_cang.py` ➡️ `trainer_center_digit.py`). Sửa `TRAINER_SCRIPT_MAP` trong `src/dinhso_engine.py`.
+- **Task 3.2 (Rủi ro Cực Cao):** Áp dụng Backward Compatibility cho cấu hình: `match2_cost = config.get("match2_cost", config.get("lo_cost", 23000))`. Tương tự cho `top2_cost`, `combo_cost`.
+- **Task 3.3 (Rủi ro Cao):** Sửa đồng bộ Dictionary Keys & Test Assertions (VD: `"Match2 (Lô)"` ➡️ `"Match 2 (Intraday)"`, `"Lô Gan"` ➡️ `"Dormant Match"` trong `risk_gate.py` và `test_dinhso_risk_gate.py`).
+- **Task 3.4 (Rủi ro Thấp):** Càn quét thay thế toàn bộ tàn dư tiếng Việt trong Print Logs và Comments bằng thuật ngữ chuẩn tiếng Anh.
+
+### Bước 3: 🔴 TASK 2: Tích hợp Lưới lọc (Guardrails) vào MLOps Engine
 - **File:** `src/dinhso_engine.py` và `src/scripts/ml_inference_runner.py`
-- **Mô tả:** Cài cắm đoạn code gọi `tools/taxonomy_guard.py` vào vị trí **ngay sau khi import thư viện**.
-- **Tính năng:** Nếu Taxonomy Guard trả về Exit Code 1, chương trình sẽ gọi `sys.exit("🚨 FATAL: Taxonomy Violation Detected! System Halted.")`. Đảm bảo không có dòng code "bẩn" nào được đưa vào Production.
+- **Mô tả:** Sau khi codebase ĐÃ SẠCH ở Bước 2, ta mới gắn đoạn script kiểm tra `taxonomy_guard.py` vào đầu Engine. Từ nay về sau, nếu code có từ bẩn, chương trình lập tức `sys.exit`.
 
-### 🔴 TASK 3: Deep Scrub toàn bộ tàn dư hiện tại (Xóa bỏ ảo giác)
-- **File:** `src/strategy/feature_engineer.py`, `src/strategy/trainers/trainer_l3_cang.py`, `trainer_3_cang.py`...
-- **Mô tả:** Chạy thử `taxonomy_guard.py` để lấy danh sách các file đang vi phạm.
-- **Tính năng:** Thay thế toàn bộ thuật ngữ nhạy cảm sang chuẩn MLOps:
-  - `Lô` ➡️ `Match` / `Hit_Volume`
-  - `Đề` ➡️ `Top` / `Jackpot`
-  - `Xiên` ➡️ `Combo`
-  - `Càng` ➡️ `Center_Digit` / `Top_3_Head`
-  - `Đánh/Trúng` ➡️ `Allocate/Hit` / `Win`
-
-### 🔴 TASK 4: Nâng cấp AI System Prompt (Global Rule)
-- **Mô tả:** Đưa **RULE 6: TAXONOMY SHIELD** vào file Global Context của dự án để ép buộc mạng nơ-ron của AI từ chối sinh ra các từ khóa nhạy cảm ngay trước khi Output được tạo ra.
+### Bước 4: 🔴 TASK 4: Nâng cấp AI System Prompt (Global Rule)
+- **Mô tả:** Đưa **RULE 6: TAXONOMY SHIELD** vào file Global Context (`.agent/workflows/abi.md` hoặc .brain). 
+  - Quy định bắt buộc: lô ➡️ match2, đề ➡️ top2, càng ➡️ center_digit, xiên 2 ➡️ combo2, trúng ➡️ hit, lô gan ➡️ dormant_match.
 
 ---
 

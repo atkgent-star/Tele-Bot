@@ -11,7 +11,7 @@ from src.data.feature_cache import FeatureCacheManager
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
 
-STREAM_CONFIGS = ['match2', 'match3', 'top2', 'top3', 'combo2', 'combo3']
+STREAM_CONFIGS = ['match2', 'match3', 'top2', 'top3'] # Bỏ qua combo2, combo3 vì đang ở trạng thái legacy
 
 def pipeline_health_check():
     """
@@ -63,8 +63,8 @@ def pipeline_health_check():
         for module in ['m1', 'm2', 'm3']:
             for stream in STREAM_CONFIGS:
                 # Kiểm tra xem có file pkl nào tồn tại cho nhánh này không
-                # Model Registry lưu theo định dạng: m1_match2_champion.pkl hoặc m1_match2_latest.pkl
-                found = any(f.startswith(f"{module}_{stream}") and f.endswith(".pkl") for f in os.listdir(models_dir))
+                # Kiểm tra xem có file model nào tồn tại cho nhánh này không (MB_m1_match2...json)
+                found = any(f.startswith(f"MB_{module}_{stream}") and (f.endswith(".pkl") or f.endswith(".json")) for f in os.listdir(models_dir))
                 if not found:
                     checks[f'{module}_{stream}'] = False
 

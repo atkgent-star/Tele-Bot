@@ -99,7 +99,7 @@ def objective(trial):
     pnl, total_bets, total_wins, total_days = run_simulation(db, user_hash, draws, weights)
     db.close()
     
-    # Chúng ta muốn tối đa hóa PnL, đồng thời phạt nếu không đánh lệnh nào
+    # Chúng ta muốn tối đa hóa PnL, đồng thời phạt nếu không Allocate lệnh nào
     if total_bets < 100:
         return -999999
         

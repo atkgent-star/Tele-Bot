@@ -12,14 +12,14 @@ def evaluate_combo_pnl(
     win_payout: float
 ) -> Dict:
     """
-    Mô phỏng Virtual Trading đúng luật Xiên cho Combo Meta-Learner.
+    Mô phỏng Virtual Trading đúng luật Combo cho Combo Meta-Learner.
     
     Args:
         val_preds: Điểm dự đoán của Meta-Learner cho mỗi cặp/bộ số.
         pair_labels: Label thực tế (1 = CẢ N CHÂN ĐỀU NỔ, 0 = Xịt).
         val_dates: Ngày dự đoán tương ứng với mỗi dòng.
         pair_indices: Danh sách các cặp/bộ số (vd: [("10", "20"), ...]).
-        top_k: Số lượng vé Xiên chọn ra mỗi ngày (chọn những vé có score cao nhất).
+        top_k: Số lượng vé Combo chọn ra mỗi ngày (chọn những vé có score cao nhất).
         cost_per_ticket: Giá vốn 1 vé (ví dụ 23.0 * N).
         win_payout: Tiền thưởng nếu thắng (ví dụ 170.0).
         

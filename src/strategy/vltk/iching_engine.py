@@ -29,7 +29,7 @@ class IchingEngine:
         hexagram_decimal = int(binary_str, 2) # Giá trị từ 0 đến 63
         
         # Map giá trị hệ 10 ra tập số
-        # VD: Quẻ 63 -> đánh 63, 36, 09 (tổng 9)
+        # VD: Quẻ 63 -> Allocate 63, 36, 09 (tổng 9)
         signals_dict = {}
         
         hex_str = f"{hexagram_decimal:02d}"
@@ -40,7 +40,7 @@ class IchingEngine:
         if reversed_str not in signals_dict:
             signals_dict[reversed_str] = {"s": "So_Lon_Chinh"}
         
-        # Số Bóng mờ (Bitwise NOT của 6 bit)
+        # Số shadow mờ (Bitwise NOT của 6 bit)
         inverse_decimal = hexagram_decimal ^ 63 # Xor 63 lật bit
         inv_str = f"{inverse_decimal:02d}"
         if inv_str not in signals_dict:

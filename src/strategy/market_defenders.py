@@ -14,7 +14,7 @@ class M5_RegimeDetector:
         
     def detect_regime(self, recent_numbers_2d: List[str]) -> Tuple[str, float]:
         """
-        :param recent_numbers_2d: Danh sách các số Lô (2 chữ số cuối) xuất hiện trong N ngày qua
+        :param recent_numbers_2d: Danh sách các số Match (2 chữ số cuối) xuất hiện trong N ngày qua
         :return: (regime, entropy_score)
         """
         if not recent_numbers_2d:

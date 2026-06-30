@@ -68,7 +68,7 @@ async def run_single_trial(params, test_dates):
         broad_preds = top_numbers[:5]
         exact_preds = top_numbers[:2]
         
-        # Xiên 2 (chỉ 1 cặp mạnh nhất, không rải mồi)
+        # Combo 2 (chỉ 1 cặp mạnh nhất, không rải mồi)
         cross_2 = [[broad_preds[0], broad_preds[1]]] if len(broad_preds) >= 2 else []
         
         history_data.append({
@@ -123,7 +123,7 @@ async def objective(trial):
     test_dates = DATES_LIST[150:]
     report = await run_single_trial(params, test_dates)
     
-    # Chỉ tối ưu PnL của Lô (mode sinh lời tốt nhất)
+    # Chỉ tối ưu PnL của Match (mode sinh lời tốt nhất)
     lo_pnl = report["summary"]["broad"]["pnl"]
     return lo_pnl
 
@@ -143,7 +143,7 @@ def run_optimization(n_trials=30):
     print("🏆 KẾT QUẢ TỐI ƯU HÓA")
     print("="*60)
     best = study.best_trial
-    print(f"PnL Lô Tốt Nhất: {best.value:,} Units")
+    print(f"PnL Match Tốt Nhất: {best.value:,} Units")
     print("Bộ tham số:")
     for key, value in best.params.items():
         print(f"  + {key}: {value}")
@@ -158,9 +158,9 @@ def run_optimization(n_trials=30):
     summary = report["summary"]
     
     mode_names = {
-        "broad": "Lô (Broad)",
-        "exact": "Đề (Exact)",
-        "cross_2": "Xiên 2"
+        "broad": "Match (Broad)",
+        "exact": "Top 2 (Exact)",
+        "cross_2": "Combo 2"
     }
     
     for mode_key, mode_title in mode_names.items():

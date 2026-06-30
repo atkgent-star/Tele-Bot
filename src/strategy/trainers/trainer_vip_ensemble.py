@@ -185,7 +185,7 @@ class VIPEnsembleTrainer:
                 tier2_proba = trial.suggest_float('tier2_proba', min_proba, 0.65)
                 tier3_proba = trial.suggest_float('tier3_proba', tier2_proba, 0.95)
                 
-                # Điểm cược cho 3 tier
+                # Điểm position cho 3 tier
                 tier1_pts = trial.suggest_int('tier1_pts', 1, 3)
                 tier2_pts = trial.suggest_int('tier2_pts', 2, 6)
                 tier3_pts = trial.suggest_int('tier3_pts', 5, 15)
@@ -208,14 +208,14 @@ class VIPEnsembleTrainer:
                         
                     if pts > 0:
                         num_stations = self.get_num_stations(dates_val[i])
-                        cost = pts * self.config['lo_cost'] * num_stations
+                        cost = pts * self.config['match2_cost'] * num_stations
                         if balance < cost:
                             continue
                             
                         bets_placed += 1
                         balance -= cost
                         if hits_val[i] > 0:
-                            balance += (hits_val[i] * pts * self.config['lo_payout'])
+                            balance += (hits_val[i] * pts * self.config['match2_payout'])
                             
                     # Tính Drawdown để quản trị rủi ro
                     if balance > max_balance:
@@ -287,14 +287,14 @@ class VIPEnsembleTrainer:
                     
                 if pts > 0:
                     num_stations = self.get_num_stations(dates_test[i])
-                    cost = pts * self.config['lo_cost'] * num_stations
+                    cost = pts * self.config['match2_cost'] * num_stations
                     if balance < cost:
                         break
                     bets_placed += 1
                     balance -= cost
                     if hits_test[i] > 0:
                         bets_won += 1
-                        balance += (hits_test[i] * pts * self.config['lo_payout'])
+                        balance += (hits_test[i] * pts * self.config['match2_payout'])
                 
                 if balance > max_balance:
                     max_balance = balance
@@ -303,7 +303,7 @@ class VIPEnsembleTrainer:
                     max_drawdown = dd
                     
             pnl_test = balance - self.initial_balance
-            print(f"   => Test OOS: Đánh {bets_placed} lệnh, Thắng {bets_won} ({bets_won/max(1, bets_placed)*100:.1f}%)")
+            print(f"   => Test OOS: Allocate {bets_placed} lệnh, Thắng {bets_won} ({bets_won/max(1, bets_placed)*100:.1f}%)")
             print(f"   => Max Drawdown: {max_drawdown*100:.1f}%")
             print(f"   => PnL Tương lai: {pnl_test:,.0f} VND")
             
@@ -318,7 +318,7 @@ class VIPEnsembleTrainer:
                 daily_report = []
                 current_balance = self.initial_balance
                 
-                # Gom nhóm cược theo Ngày
+                # Gom nhóm position theo Ngày
                 grouped_by_date = {}
                 for i in range(len(test_probas)):
                     proba = test_probas[i]
@@ -359,8 +359,8 @@ class VIPEnsembleTrainer:
                     
                     num_stations = self.get_num_stations(date)
                     for bet in day_bets:
-                        cost = int(bet["points"] * self.config['lo_cost'] * num_stations)
-                        payout = int(bet["hits"] * bet["points"] * self.config['lo_payout'])
+                        cost = int(bet["points"] * self.config['match2_cost'] * num_stations)
+                        payout = int(bet["hits"] * bet["points"] * self.config['match2_payout'])
                         day_cost += cost
                         day_payout += payout
                         

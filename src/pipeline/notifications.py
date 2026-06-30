@@ -43,7 +43,7 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
             if main_alloc is not None:
                 kelly_pct = main_alloc * 100
                 if kelly_pct <= 0:
-                    kelly_text = "0.0% (VETO - Không cược)"
+                    kelly_text = "0.0% (VETO - Không position)"
                 else:
                     kelly_vnd = int(main_alloc * INITIAL_BALANCE)
                     kelly_text = f"{kelly_pct:.2f}% vốn (~{kelly_vnd:,}₫)"

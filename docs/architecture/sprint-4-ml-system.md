@@ -22,13 +22,13 @@ graph TD
 ## 3. Data Schema & Feature Engineering
 ### 3.1 Khối lượng dữ liệu (Data Volume)
 - 730 ngày x 100 số = **73,000 samples**.
-- Nhãn (Label `y`): `1` (Trúng Lô), `0` (Trượt).
+- Nhãn (Label `y`): `1` (Hit Match), `0` (Trượt).
 
 ### 3.2 Xử lý Đặc trưng (Feature Extraction)
 1. **Stat Features (Numerical)**:
    - `gan_days`: Số ngày gan (0-30+).
    - `freq_30d`: Tần suất xuất hiện trong 30 ngày (0-15).
-   - `hot_streak`: Chuỗi trúng liên tiếp.
+   - `hot_streak`: Chuỗi Hit liên tiếp.
 2. **Astro Features (Categorical -> One-Hot/Ordinal)**:
    - `bazi_day_stem`: Can ngày (Giáp, Ất... -> 1-10).
    - `bazi_day_branch`: Chi ngày (Tý, Sửu... -> 1-12).

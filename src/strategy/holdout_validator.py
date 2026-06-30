@@ -187,14 +187,14 @@ class HoldoutValidator:
                     
                     if should_bet:
                         num_stations = self.vip_helper.get_num_stations(date_str)
-                        cost = pts * self.config['lo_cost'] * num_stations
+                        cost = pts * self.config['match2_cost'] * num_stations
                         if balance < cost:
                             break
                         bets_placed += 1
                         balance -= cost
                         if hits_holdout[j] > 0:
                             bets_won += 1
-                            balance += (hits_holdout[j] * pts * self.config['lo_payout'])
+                            balance += (hits_holdout[j] * pts * self.config['match2_payout'])
                     
                     if balance > max_balance:
                         max_balance = balance
@@ -205,7 +205,7 @@ class HoldoutValidator:
                 pnl_holdout = balance - self.initial_balance
                 win_rate = bets_won / max(1, bets_placed) * 100
                 
-                print(f"   Lệnh đánh: {bets_placed} | Thắng: {bets_won} ({win_rate:.1f}%)")
+                print(f"   Lệnh Allocate: {bets_placed} | Thắng: {bets_won} ({win_rate:.1f}%)")
                 print(f"   Max Drawdown: {max_drawdown*100:.1f}%")
                 print(f"   PnL Holdout: {pnl_holdout:+,.0f} VND")
                 
@@ -281,7 +281,7 @@ class HoldoutValidator:
                 json.dump(champ, f, indent=4, ensure_ascii=False)
         
         print(f"\n💾 Đã lưu {len(champions)} Champion vào thư mục: {champion_dir}/")
-        print("🎉 Chỉ những Model trong thư mục này mới đáng tin cậy để đánh tiền thật!")
+        print("🎉 Chỉ những Model trong thư mục này mới đáng tin cậy để Allocate tiền thật!")
 
 if __name__ == "__main__":
     import argparse

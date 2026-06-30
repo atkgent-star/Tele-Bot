@@ -18,7 +18,7 @@ class AutoTrainerL2:
         
     def run_infinite_loop(self, max_loops=300):
         print("="*60)
-        print(f"🤖 KHỞI ĐỘNG AUTO-TRAINER VÔ HẠN CHO [LÔ 2 SỐ] - VÙNG: {self.region}")
+        print(f"🤖 KHỞI ĐỘNG AUTO-TRAINER VÔ HẠN CHO [Match 2 SỐ] - VÙNG: {self.region}")
         print("="*60)
         
         fe = FeatureEngineer()
@@ -28,7 +28,7 @@ class AutoTrainerL2:
         X = X_raw.copy()
         for col in X.select_dtypes(include=['object', 'string', 'category']).columns:
             X[col] = pd.factorize(X[col])[0]
-        y = (df_raw['match_2_hits_next_3_days'] > 0).astype(int) # Target là trúng Lô trong 3 ngày tới
+        y = (df_raw['match_2_hits_next_3_days'] > 0).astype(int) # Target là Hit Match trong 3 ngày tới
         
         # ---------------------------------------------------------
         # CHIA DATA THÀNH 3 PHẦN TẬP TRUNG (3-WAY TIME-SERIES SPLIT)
@@ -83,12 +83,12 @@ class AutoTrainerL2:
             for i in range(len(y_val)):
                 if val_probas[i] >= threshold:
                     # Vốn mỗi ngày 23k
-                    balance -= self.config["lo_cost"]
+                    balance -= self.config["match2_cost"]
                     if hits_val[i] > 0:
                         # Ăn theo số nháy thực tế CỦA NGÀY HÔM ĐÓ
-                        balance += (hits_val[i] * self.config["lo_payout"])
+                        balance += (hits_val[i] * self.config["match2_payout"])
             
-            # Nếu không đánh lệnh nào hoặc đánh quá ít (dưới 50 lệnh), coi như chiến lược chết
+            # Nếu không Allocate lệnh nào hoặc Allocate quá ít (dưới 50 lệnh), coi như chiến lược chết
             bets = np.sum(val_probas >= threshold)
             if bets < 50:
                 return -99999999 # Phạt nặng để máy không học thói quen Đứng Ngoài Thị Trường
@@ -135,21 +135,21 @@ class AutoTrainerL2:
             bets_won = 0
             
             for i in range(len(y_test)):
-                if balance < self.config["lo_cost"]:
+                if balance < self.config["match2_cost"]:
                     break # Cháy túi
                 if test_probas[i] >= best_threshold:
                     bets_placed += 1
-                    balance -= self.config["lo_cost"] # Vốn 1 ngày
+                    balance -= self.config["match2_cost"] # Vốn 1 ngày
                     if hits_test[i] > 0:
                         bets_won += 1
-                        balance += (hits_test[i] * self.config["lo_payout"])
+                        balance += (hits_test[i] * self.config["match2_payout"])
                         
             pnl_test = balance - self.initial_balance
             
-            print(f"   📊 BÁO CÁO OOS: Đánh {bets_placed} lệnh | Trúng {bets_won} | PnL: {pnl_test:,} VND")
+            print(f"   📊 BÁO CÁO OOS: Allocate {bets_placed} lệnh | Hit {bets_won} | PnL: {pnl_test:,} VND")
             
             if pnl_test > 0:
-                print("\n🎉 VĨ ĐẠI! CHÚNG TA ĐÃ ĐÁNH SẬP NHÀ CÁI Ở TƯƠNG LAI!")
+                print("\n🎉 VĨ ĐẠI! CHÚNG TA ĐÃ Allocate SẬP NHÀ CÁI Ở TƯƠNG LAI!")
                 print(f"Lợi nhuận ròng (Khung 3): +{pnl_test:,} VND. Vòng lặp tiến hóa hoàn thành xuất sắc!")
                 print(f"⚙️ Siêu tham số chiến thắng: {best_params}")
                 

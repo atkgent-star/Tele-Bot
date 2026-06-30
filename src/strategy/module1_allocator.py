@@ -6,12 +6,12 @@ logger = logging.getLogger(__name__)
 
 # Cấu hình Payout (Tỷ lệ trả thưởng) cho từng nhánh
 PAYOUT_CONFIG = {
-    'match2': 3.6,   # Lô: Bỏ 27k ăn 99k (Tương đương 3.66x)
-    'match3': 3.6,   # Lô khung 3
-    'top2': 99.0,    # Đề: 1 ăn 99
-    'top3': 900.0,   # 3 Càng: 1 ăn 900
-    'combo2': 17.0,  # Xiên 2: 1 ăn 17
-    'combo3': 74.0   # Xiên 3: 1 ăn 74
+    'match2': 3.6,   # Match: Bỏ 27k ăn 99k (Tương đương 3.66x)
+    'match3': 3.6,   # Match khung 3
+    'top2': 99.0,    # Top 2: 1 ăn 99
+    'top3': 900.0,   # 3 Center Digit: 1 ăn 900
+    'combo2': 17.0,  # Combo 2: 1 ăn 17
+    'combo3': 74.0   # Combo 3: 1 ăn 74
 }
 
 class Module1Allocator:
@@ -20,12 +20,12 @@ class Module1Allocator:
     Sử dụng thuật toán Fractional Kelly và Expected Value (EV) để quyết định tỷ trọng vốn cho từng nhánh.
     Tích hợp:
     - Drawdown Protection (Cắt vốn nếu nhánh đó đang thua lỗ liên tục)
-    - Correlation Penalty (Tránh cược quá nhiều vào các nhánh có độ tương quan cao)
+    - Correlation Penalty (Tránh position quá nhiều vào các nhánh có độ tương quan cao)
     """
     
     def __init__(self, kelly_fraction: float = 0.25, max_total_stake: float = 0.15):
         self.kelly_fraction = kelly_fraction # 1/4 Kelly để an toàn
-        self.max_total_stake = max_total_stake # Không đánh quá 15% tổng vốn 1 ngày
+        self.max_total_stake = max_total_stake # Không Allocate quá 15% tổng vốn 1 ngày
         
     def compute_ev(self, proba: float, payout: float) -> float:
         """Tính Giá trị kỳ vọng (EV) = (Xác suất thắng * Payout) - Tiền vốn (1)"""
@@ -34,9 +34,9 @@ class Module1Allocator:
 
     def fractional_kelly(self, proba: float, payout: float, stream_name: str) -> float:
         """
-        Tính tỷ lệ % vốn cược theo Fractional Kelly
+        Tính tỷ lệ % vốn position theo Fractional Kelly
         """
-        # Nếu EV âm, tuyệt đối không cược
+        # Nếu EV âm, tuyệt đối không position
         ev = self.compute_ev(proba, payout)
         if ev <= 0:
             return 0.0
@@ -90,7 +90,7 @@ class Module1Allocator:
                 allocations[stream] = 0.0
                 
         # 2. Correlation Penalty & Normalize
-        # Nếu tổng vốn cược vượt trần, scale xuống đồng đều
+        # Nếu tổng vốn position vượt trần, scale xuống đồng đều
         total_stake = sum(allocations.values())
         if total_stake > self.max_total_stake:
             scale_factor = self.max_total_stake / total_stake

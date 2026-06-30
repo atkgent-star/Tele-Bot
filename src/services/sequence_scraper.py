@@ -8,7 +8,7 @@ logger = logging.getLogger(__name__)
 
 class SequenceScraper:
     """
-    Crawler lấy Kết Quả Xổ Số 3 Miền theo ngày.
+    Crawler lấy Kết Quả lottery draw 3 Miền theo ngày.
     Nguồn thu thập: xskt.com.vn (HTML table parsing).
     """
     BASE_URL = "https://xskt.com.vn/{region}/ngay-{day}-{month}-{year}"

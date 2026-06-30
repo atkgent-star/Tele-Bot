@@ -21,9 +21,9 @@ tags: [brainstorm, ml, evolution, architecture]
 | S2 | **L2 Khung3** | `trainer_l2_khung3.py` | ✅ Active | ~8 | Chỉ MB |
 | S3 | **Ensemble** | `trainer_ensemble.py` | ✅ Active | ~850 | MB. Đang chạy cho MT |
 | S4 | **VIP Ensemble** | `trainer_vip_ensemble.py` | ✅ Active | ~1700+ | MB. 3-Tier Capital. Đang chạy MT |
-| S5 | **Đề (Top_2)** | `trainer_de.py` | ⚠️ Code sẵn | 0 | Chưa chạy thực tế |
-| S6 | **3 Càng** | `trainer_3_cang.py` | ⚠️ Code sẵn | 0 | Chưa chạy thực tế |
-| S7 | **Xiên** | `trainer_xien.py` | ⚠️ Code sẵn | 0 | Chưa chạy thực tế |
+| S5 | **Top 2 (Top_2)** | `trainer_de.py` | ⚠️ Code sẵn | 0 | Chưa chạy thực tế |
+| S6 | **3 Center Digit** | `trainer_top3_legacy.py` | ⚠️ Code sẵn | 0 | Chưa chạy thực tế |
+| S7 | **Combo** | `trainer_combo_legacy.py` | ⚠️ Code sẵn | 0 | Chưa chạy thực tế |
 | S8 | **News NLP** | `trainer_news.py` | ❌ Disabled | 0 | Cần API crawler riêng |
 
 ### 1.2. Vấn đề cốt lõi
@@ -32,7 +32,7 @@ tags: [brainstorm, ml, evolution, architecture]
 |--------|--------|---------|
 | **Model Explosion** | 🔴 Critical | Thư mục `/models/` đã có **2600+ files** (allocation_rules + model JSON) — phần lớn từ VIP Ensemble MB. Không có cơ chế xếp hạng hay pruning |
 | **Thiếu Báo Cáo Tổng Hợp** | 🟡 Major | Output hiện tại chỉ là console log + JSON rời rạc. Không có dashboard hay bảng so sánh giữa các models |
-| **Chỉ 2/8 modules thực sự chạy** | 🟡 Major | Đề, Càng, Xiên, News chưa bao giờ được train thực tế |
+| **Chỉ 2/8 modules thực sự chạy** | 🟡 Major | Top 2, Center Digit, Combo, News chưa bao giờ được train thực tế |
 | **Data chỉ ~5 năm** | 🟡 Major | ~2020 ngày (2020-2025). OOS Test Set ngắn → dễ overfitting |
 | **Không có Walk-Forward** | 🟡 Major | Split cố định 60/20/20. Model "tốt" trên 1 window có thể xịt ở window khác |
 | **Không có Auto-Selection** | 🟢 Minor | Người dùng phải tự chọn model nào triển khai, không có tiêu chí tự động |
@@ -165,7 +165,7 @@ Module `model_leaderboard.py` sẽ quét `/models/` → Tổng hợp → In bả
 │  ├── Cross-Module Breeding:                              │
 │  │   ├── Champion(Ensemble) × Champion(L2) → Hybrid      │
 │  │   ├── Champion(MB) × Champion(MT) → Cross-Region      │
-│  │   └── New Module Combo (VIP + Đề DNA) → Novel         │
+│  │   └── New Module Combo (VIP + Top 2 DNA) → Novel         │
 │  └── Train models mới với DNA lai                        │
 │                                                          │
 │  Phase 4: DEPLOY                                         │
@@ -184,14 +184,14 @@ Module `model_leaderboard.py` sẽ quét `/models/` → Tổng hợp → In bả
 | **Cross-Module** | Champions từ 2 modules khác nhau | Hybrid module | Ensemble DNA + L2 Intraday DNA |
 | **Cross-Region** | Champions từ 2 miền | Model đa miền | MB Champion × MT Champion |
 | **Module Activation** | Champion DNA + Inactive module | Module mới active | VIP DNA → chạy cho trainer_de.py |
-| **Feature Remix** | Champion + Bộ feature khác | Model cùng module, feature mới | Ensemble + Bóng/Rơi features mới |
+| **Feature Remix** | Champion + Bộ feature khác | Model cùng module, feature mới | Ensemble + shadow/Rơi features mới |
 
 #### 2C. Cơ chế "Kích Hoạt Module Ngủ"
 
-Hiện tại `trainer_de.py`, `trainer_3_cang.py`, `trainer_xien.py` đã có code nhưng **chưa bao giờ chạy**. Auto-Evolution sẽ:
+Hiện tại `trainer_de.py`, `trainer_top3_legacy.py`, `trainer_combo_legacy.py` đã có code nhưng **chưa bao giờ chạy**. Auto-Evolution sẽ:
 
 1. Lấy hyperparams từ Top Champion (VD: VIP Ensemble)
-2. Adapt hyperparams cho module target (VD: scale_pos_weight cho Đề)
+2. Adapt hyperparams cho module target (VD: scale_pos_weight cho Top 2)
 3. Chạy module đó với adapted DNA
 4. Đánh giá kết quả → Nếu sinh ra Champion → Thêm vào Production Roster
 
@@ -206,8 +206,8 @@ Hiện tại `trainer_de.py`, `trainer_3_cang.py`, `trainer_xien.py` đã có co
 | Nguồn | Phạm vi | Ưu tiên | Ghi chú |
 |-------|---------|---------|---------|
 | **XSMB (xskt.com.vn)** | 2011-2025 | 🔴 P1 | Scraper hiện tại hỗ trợ |
-| **XSMT (xổ số miền Trung)** | 2011-2025 | 🔴 P1 | Cần adapt parser cho multi-station |
-| **XSMN (xổ số miền Nam)** | 2011-2025 | 🟡 P2 | Cần adapt parser |
+| **XSMT (lottery draw miền Trung)** | 2011-2025 | 🔴 P1 | Cần adapt parser cho multi-station |
+| **XSMN (lottery draw miền Nam)** | 2011-2025 | 🟡 P2 | Cần adapt parser |
 | **Vanly API (Bát tự / Kỳ Môn)** | 2011-2025 | 🟡 P2 | Batch prefetch cho 10-15 năm |
 
 #### 3B. Chiến lược chia data (Thay thế Split cố định)
@@ -253,7 +253,7 @@ Model chỉ được phong **Champion** nếu:
 ```
 ✅ PnL > 0 trên TẤT CẢ Walk-Forward runs (không phải chỉ 1 window)
 ✅ Max Drawdown < 30% trên MỌI window
-✅ Win Rate > 35% (Lô) hoặc > 3% (Đề) trên MỌI window
+✅ Win Rate > 35% (Match) hoặc > 3% (Top 2) trên MỌI window
 ✅ Bets > 100 trên MỌI window
 ✅ Sharpe Ratio > 1.0
 ✅ Profit Factor > 1.5
@@ -275,7 +275,7 @@ Model chỉ được phong **Champion** nếu:
 ### 3.2. Lưu ý quan trọng về Multiple Testing Bias
 
 > **⚠️ CẢNH BÁO**
-> **Với 2600+ models đã sinh, xác suất ít nhất 1 model "trúng" OOS hoàn toàn ngẫu nhiên là RẤT CAO.**
+> **Với 2600+ models đã sinh, xác suất ít nhất 1 model "Hit" OOS hoàn toàn ngẫu nhiên là RẤT CAO.**
 > 
 > Giả sử mỗi model có 50% chance lãi ngẫu nhiên trên OOS:
 > - P(ít nhất 1 lãi trong 2600 models) ≈ 100%
@@ -307,7 +307,7 @@ Model chỉ được phong **Champion** nếu:
 - [ ] **Task 16.2**: Tạo Phase 2 (Select) — Auto-pick Champions, prune Eliminated
 - [ ] **Task 16.3**: Tạo Phase 3 (Breed) — Crossover + Mutation DNA logic
 - [ ] **Task 16.4**: Tích hợp APScheduler — Chạy Auto-Evolution hàng tuần
-- [ ] **Task 16.5**: Kích hoạt modules ngủ (Đề, Càng, Xiên) với adapted DNA
+- [ ] **Task 16.5**: Kích hoạt modules ngủ (Top 2, Center Digit, Combo) với adapted DNA
 
 ### Sprint 17: Advanced Validation & Polish (Could-Have)
 

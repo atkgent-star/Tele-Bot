@@ -131,6 +131,9 @@ class ModelRegistry:
             json_files.extend(_glob.glob(pattern))
 
         if json_files:
+            # Loại bỏ file threshold (chỉ chứa metadata, không phải model XGBoost)
+            json_files = [f for f in json_files if "_threshold" not in f]
+        if json_files:
             # Chọn file có PnL cao nhất từ tên file
             def _pnl(f):
                 try:
@@ -141,10 +144,10 @@ class ModelRegistry:
             try:
                 model = _xgb.Booster()
                 model.load_model(best_json)
-                logger.info(f"✅ [ModelRegistry] Nạp champion: {os.path.basename(best_json)}")
+                logger.info(f"[ModelRegistry] Loaded champion: {os.path.basename(best_json)}")
                 return model
             except Exception as e:
-                logger.warning(f"⚠️ Không load được champion JSON ({best_json}): {e}")
+                logger.warning(f"[ModelRegistry] Cannot load champion JSON ({best_json}): {e}")
 
         # 2. Fallback về pkl cũ
         latest_path = CACHE_DIR / f"{module}_{stream}_latest.pkl"

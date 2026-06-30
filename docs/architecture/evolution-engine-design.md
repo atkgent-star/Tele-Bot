@@ -195,7 +195,7 @@ class EvolutionOrchestrator:
 **Cơ chế**:
 - **Crossover**: Với 2 parents, mỗi hyperparameter lấy ngẫu nhiên từ parent A hoặc B
 - **Mutation**: Nhiễu ±10-20% trên giá trị số, random flip trên giá trị boolean
-- **Adaptation**: Khi Cross-Module, scale lại các tham số cho phù hợp (VD: scale_pos_weight cho Đề khác Lô)
+- **Adaptation**: Khi Cross-Module, scale lại các tham số cho phù hợp (VD: scale_pos_weight cho Top 2 khác Match)
 
 **Interface dự kiến**:
 ```python
@@ -210,7 +210,7 @@ class DNABreeder:
         """Đột biến ±mutation_rate trên mỗi tham số"""
         
     def adapt_for_module(self, dna: dict, target_module: str) -> dict:
-        """Điều chỉnh DNA phù hợp module đích (VD: VIP → Đề)"""
+        """Điều chỉnh DNA phù hợp module đích (VD: VIP → Top 2)"""
         
     def breed_population(self, champions: list, n_offspring=10) -> list[dict]:
         """Sinh n offspring từ pool champions"""
@@ -269,7 +269,7 @@ class DNABreeder:
 [Phase 3: BREED]
   ├── Lấy DNA (hyperparams) từ production_roster
   ├── DNABreeder.crossover() + mutate() → new_dna_configs[]
-  ├── Adapt DNA cho modules chưa chạy (Đề, Càng, Xiên)
+  ├── Adapt DNA cho modules chưa chạy (Top 2, Center Digit, Combo)
   └── Spawn training jobs với new_dna_configs
          │
          ▼

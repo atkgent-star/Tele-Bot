@@ -19,9 +19,9 @@ logger = logging.getLogger(__name__)
 
 def generate_historical_signals():
     """
-    Task 3.1 & 3.2 & 3.3: Chạy lặp 10 năm dữ liệu KQXS để sinh tín hiệu VLTK.
+    Task 3.1 & 3.2 & 3.3: Chạy lặp 10 năm dữ liệu draw_result để sinh tín hiệu VLTK.
     Sử dụng Tín hiệu Top (Giải ĐB 5 số) của ngày T-1 để dự báo ngày T.
-    Sau đó đối chiếu với KQXS ngày T để cập nhật hit_count.
+    Sau đó đối chiếu với draw_result ngày T để cập nhật hit_count.
     """
     # Khởi tạo bảng nếu chưa có (fix lỗi no such table)
     init_db()
@@ -35,7 +35,7 @@ def generate_historical_signals():
         
         # Lấy toàn bộ lịch sử MB
         draws = db.query(DailyDraw).order_by(DailyDraw.date.asc()).all()
-        logger.info(f"📅 Tìm thấy {len(draws)} ngày KQXS MB trong DB.")
+        logger.info(f"📅 Tìm thấy {len(draws)} ngày draw_result MB trong DB.")
         
         engines = [NumerologyEngine, WuxingEngine, LuoshuEngine, MeihuaEngine, IchingEngine]
         signals_to_insert = []
@@ -45,7 +45,7 @@ def generate_historical_signals():
             today = draw.date
             today_prizes = json.loads(draw.all_prizes) if draw.all_prizes else {}
             
-            # Trích xuất tập hợp tất cả các số Lô (2 số cuối) của ngày hôm nay để check Ground Truth
+            # Trích xuất tập hợp tất cả các số Match (2 số cuối) của ngày hôm nay để check Ground Truth
             today_2d = []
             for prize_list in today_prizes.values():
                 for p in prize_list:
@@ -62,7 +62,7 @@ def generate_historical_signals():
                     variant = res.get("variant")
                     
                     # Task 3.3: Tính độ hội tụ (hit_count) bằng cách so khớp với today_2d
-                    # Đếm số lượng tín hiệu dự báo xuất hiện trong bảng KQXS hôm nay
+                    # Đếm số lượng tín hiệu dự báo xuất hiện trong bảng draw_result hôm nay
                     hit_count = sum(1 for s in signals if s in today_2d)
                     
                     sig_record = VLTKSignal(
@@ -100,7 +100,7 @@ def generate_historical_signals():
                         variant=variant,
                         signal_list=json.dumps(signals),
                         confidence=0.0,
-                        hit_count=-1 # Pending, chưa có KQXS
+                        hit_count=-1 # Pending, chưa có draw_result
                     )
                     signals_to_insert.append(sig_record)
             

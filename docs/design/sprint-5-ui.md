@@ -15,7 +15,7 @@ Mỗi số dự đoán (ví dụ: 89) sẽ không chỉ hiển thị số thô n
 - **Color Semantics (Semantic Mapping cho ML Score)**:
   - **Super Hot (>85%)**: `#10B981` (Emerald Green) - Báo hiệu tỷ lệ chốt kèo cao.
   - **Warm (65% - 85%)**: `#F59E0B` (Amber Yellow) - Có thể vào tiền vừa phải.
-  - **Risky (<65%)**: `#EF4444` (Red) - Lời khuyên nên cẩn trọng, không nên đánh lớn.
+  - **Risky (<65%)**: `#EF4444` (Red) - Lời khuyên nên cẩn trọng, không nên Allocate lớn.
 
 ### 2.2 Wireframe UI (Mental Model)
 ```html
@@ -29,7 +29,7 @@ Mỗi số dự đoán (ví dụ: 89) sẽ không chỉ hiển thị số thô n
     <div class="progress-bar-fill bg-green-500 h-2 rounded-full" style="width: 86.2%"></div>
   </div>
   <div class="reason-text text-sm text-gray-500 mt-2">
-    Stat: Lô Gan 15 ngày | Astro: Trực Phù
+    Stat: Dormant Match 15 ngày | Astro: Trực Phù
   </div>
 </div>
 ```

@@ -19,7 +19,7 @@ tags: [prd, sprint-14, evolution, ml]
 ### 1.1. Hiện trạng
 - **111 Champion models** đã qua Holdout Validation (chỉ riêng MB VIP Ensemble)
 - **7,946 files** trong `/models/` chiếm **2.26 GB** — không có cơ chế phân loại, pruning
-- **6/8 modules** (Đề, Càng, Xiên, News, L2 Intraday, L2 Khung3) chưa chạy hoặc chưa được đánh giá đầy đủ
+- **6/8 modules** (Top 2, Center Digit, Combo, News, L2 Intraday, L2 Khung3) chưa chạy hoặc chưa được đánh giá đầy đủ
 - Tương quan Test↔Holdout PnL **yếu** (r=0.25) — chứng minh cần validation mạnh hơn
 - Dữ liệu chỉ **~5 năm** — split cố định 60/20/20 dễ overfitting
 
@@ -53,7 +53,7 @@ tags: [prd, sprint-14, evolution, ml]
 | **Zombie** | 💀⭐⭐ | Holdout PnL ≤ 0 nhưng Test PnL > 0 | → Phân tích overfitting |
 | **Eliminated** | 🗑️⭐ | Holdout PnL ≤ 0 **VÀ** Test PnL < 2,000,000 | → Xóa, giải phóng disk |
 
-> **Lưu ý**: Ngưỡng WR > 20% (không phải 35%) vì WR trung bình thực tế của Lô MB chỉ 23.1% (dữ liệu từ 111 champions).
+> **Lưu ý**: Ngưỡng WR > 20% (không phải 35%) vì WR trung bình thực tế của Match MB chỉ 23.1% (dữ liệu từ 111 champions).
 
 **FR-01.2: Model Report Card (Thẻ Báo cáo)**
 
@@ -74,7 +74,7 @@ Mỗi model phải có file `*_report_card.json` chuẩn hóa chứa:
 **FR-01.3: Bảng Xếp Hạng Tổng Hợp (Leaderboard)**
 
 - Module quét toàn bộ `/models/` + `/models_champion/` → tổng hợp → in bảng xếp hạng
-- Hỗ trợ filter theo: Region (MB/MT/MN), Module (VIP/Ensemble/Đề...), Rank
+- Hỗ trợ filter theo: Region (MB/MT/MN), Module (VIP/Ensemble/Top 2...), Rank
 - Output: CLI table + JSON file + (tương lai) Telegram push
 
 **Acceptance Criteria FR-01:**
@@ -108,7 +108,7 @@ Các kiểu lai ghép:
 | **Intra-Module** | 2 Champions cùng module → model mới cùng module | VIP_MB_win_4730k × VIP_MB_win_7448k |
 | **Cross-Module** | DNA Champion từ module A → adapt sang module B | VIP DNA → trainer_de.py |
 | **Cross-Region** | Champion từ region A → train cho region B | MB Champion DNA → MT |
-| **Module Activation** | Dùng Champion DNA để kích hoạt module chưa chạy | VIP DNA → Đề, Càng, Xiên |
+| **Module Activation** | Dùng Champion DNA để kích hoạt module chưa chạy | VIP DNA → Top 2, Center Digit, Combo |
 | **Feature Remix** | Cùng module, thay đổi bộ features | Ensemble + Shadow features mới |
 
 **FR-02.4: Deploy Phase (Triển khai)**
@@ -117,7 +117,7 @@ Các kiểu lai ghép:
 - Push báo cáo tuần qua Telegram (tương lai)
 
 **FR-02.5: Kích hoạt Modules chưa chạy**
-- `trainer_de.py` (Đề), `trainer_3_cang.py` (3 Càng), `trainer_xien.py` (Xiên) đã có code nhưng chưa chạy
+- `trainer_de.py` (Top 2), `trainer_top3_legacy.py` (3 Center Digit), `trainer_combo_legacy.py` (Combo) đã có code nhưng chưa chạy
 - Auto-Evolution sẽ lấy hyperparams từ Top Champion, adapt cho module target, chạy và đánh giá
 
 **FR-02.6: Chu kỳ tiến hóa có thể cấu hình**
@@ -128,7 +128,7 @@ Các kiểu lai ghép:
 **Acceptance Criteria FR-02:**
 - [ ] AC-02.1: Chạy `python -m src.optimizer.evolution_orchestrator` thực hiện được 4 phases (Evaluate → Select → Breed → Deploy)
 - [ ] AC-02.2: Sau 1 vòng, số models Eliminated bị archive metadata + xóa binary, disk giảm
-- [ ] AC-02.3: Ít nhất 1 module mới (Đề hoặc Càng) được kích hoạt và sinh model
+- [ ] AC-02.3: Ít nhất 1 module mới (Top 2 hoặc Center Digit) được kích hoạt và sinh model
 - [ ] AC-02.4: Có thể tích hợp vào APScheduler, chu kỳ configurable (weekly/monthly)
 - [ ] AC-02.5: File `config/evolution_settings.json` cho phép thay đổi frequency mà không sửa code
 
@@ -139,7 +139,7 @@ Các kiểu lai ghép:
 **Mô tả**: Mở rộng tập dữ liệu lịch sử lên 10-15 năm và thay thế split cố định bằng hệ thống validation đa chiều.
 
 **FR-03.1: Mở rộng dữ liệu (ALL regions)**
-- Cào thêm dữ liệu KQXS **2011-2020** cho **cả 3 miền (MB, MT, MN)** đồng thời
+- Cào thêm dữ liệu draw_result **2011-2020** cho **cả 3 miền (MB, MT, MN)** đồng thời
 - Batch prefetch Vanly API cho dữ liệu Bát tự/Kỳ Môn tương ứng (nếu API hỗ trợ)
 - Target: DB từ ~2,000 ngày → ~5,500 ngày × 3 regions (15 năm mỗi miền)
 
@@ -169,7 +169,7 @@ Flow cho 1 model:
 - Lazy loading khi data > 3GB
 
 **Acceptance Criteria FR-03:**
-- [ ] AC-03.1: DB chứa ≥ 10 năm dữ liệu KQXS cho **cả 3 miền** MB, MT, MN (≥ 3,650 ngày/miền)
+- [ ] AC-03.1: DB chứa ≥ 10 năm dữ liệu draw_result cho **cả 3 miền** MB, MT, MN (≥ 3,650 ngày/miền)
 - [ ] AC-03.2: `WalkForwardValidator` chạy được 5 windows và output kết quả mỗi window
 - [ ] AC-03.3: `RandomTimeSplitValidator` chạy được với random seed và output kết quả
 - [ ] AC-03.4: Model Champion phải pass cả Walk-Forward VÀ Random Time-Split

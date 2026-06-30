@@ -23,11 +23,11 @@ Dựa trên dữ liệu thực nghiệm thu thập từ **111 Champion Models** 
 | **Test PnL** | 3,411,000 VND | 7,478,000 VND | 4,356,820 VND | — | Thể hiện mức trần hiệu năng trong môi trường test tĩnh. |
 | **Holdout Win Rate** | 14.5% | 37.6% | **23.1%** | — | Vượt trội so với xác suất cơ sở của từng số đơn lẻ. |
 | **Max Drawdown (DD)** | 4.8% | 35.4% | **15.0%** | — | **Cực tốt** — Rủi ro được kiểm soát chặt chẽ. |
-| **Số lượng cược (Bets)**| 20 | 432 | 98 | — | Đảm bảo ý nghĩa thống kê của chiến lược. |
+| **Số lượng position (Bets)**| 20 | 432 | 98 | — | Đảm bảo ý nghĩa thống kê của chiến lược. |
 
 ### 1.2. Phát Hiện #1: Nút Thắt Cổ Chai Win Rate (Win Rate Bottleneck)
-*   **Vấn đề:** Tiêu chuẩn Champion ban đầu đặt ra mục tiêu Win Rate (WR) > 35% cho luồng Lô 2 số (`match_2`). Tuy nhiên, dữ liệu thực tế cho thấy **chỉ có 1/111 model (0.9%) đạt ngưỡng này**. Win Rate trung bình thực tế chỉ là **23.1%**.
-*   **Giải thích Toán học:** Tần suất xuất hiện tự nhiên của một con số trong bảng KQXS miền Bắc là khoảng 23.76%. Với tỷ lệ trả thưởng (Odds) rất hấp dẫn từ các nhà cái trực tuyến (ví dụ: 1 ăn 99 hoặc 23 ăn 80, tương đương odds $\approx 3.48x$), hệ thống **không cần WR > 35% để có lãi**. 
+*   **Vấn đề:** Tiêu chuẩn Champion ban đầu đặt ra mục tiêu Win Rate (WR) > 35% cho luồng Match 2 số (`match_2`). Tuy nhiên, dữ liệu thực tế cho thấy **chỉ có 1/111 model (0.9%) đạt ngưỡng này**. Win Rate trung bình thực tế chỉ là **23.1%**.
+*   **Giải thích Toán học:** Tần suất xuất hiện tự nhiên của một con số trong bảng draw_result miền Bắc là khoảng 23.76%. Với tỷ lệ trả thưởng (Odds) rất hấp dẫn từ các nhà cái trực tuyến (ví dụ: 1 ăn 99 hoặc 23 ăn 80, tương đương odds $\approx 3.48x$), hệ thống **không cần WR > 35% để có lãi**. 
 *   **Kết luận:** Chỉ cần một model có WR duy trì ở mức **20% - 25%** nhưng có khả năng chọn lọc trận (selective betting) tốt và quản trị drawdown tốt là đã mang lại PnL dương cực kỳ mạnh mẽ. Việc ép WR > 35% sẽ dẫn đến việc loại bỏ oan các model chất lượng cao hoặc ép Optuna rơi vào bẫy Overfitting để đạt WR ảo.
 
 ### 1.3. Phát Hiện #2: Thiên Kiến Chọn Lọc & Hiện Tượng Overfitting Hệ Thống
@@ -42,7 +42,7 @@ Dựa trên dữ liệu thực nghiệm thu thập từ **111 Champion Models** 
 
 ### 1.4. Điểm Sáng: Quản Trị Rủi Ro Xuất Sắc (Drawdown Control)
 *   **Hiệu quả:** **97% model** giữ được mức sụt giảm tài sản cực đại (Max Drawdown) dưới 30%, với mức trung bình toàn hệ thống cực kỳ an toàn là **15.0%**.
-*   **Ý nghĩa:** Tầng 4 (`meta_optimizer_gym.py`) tích hợp công thức quản lý vốn **Kelly Criterion (Edge / Odds)** kết hợp với cấu hình Odds động trong `odds.json` đã phát huy tác dụng phòng thủ xuất sắc. Hệ thống tự động cắt giảm quy mô đặt cược (Position Sizing) khi xác suất dự báo giảm hoặc độ bất định của thị trường tăng cao.
+*   **Ý nghĩa:** Tầng 4 (`meta_optimizer_gym.py`) tích hợp công thức quản lý vốn **Kelly Criterion (Edge / Odds)** kết hợp với cấu hình Odds động trong `odds.json` đã phát huy tác dụng phòng thủ xuất sắc. Hệ thống tự động cắt giảm quy mô allocate position (Position Sizing) khi xác suất dự báo giảm hoặc độ bất định của thị trường tăng cao.
 
 ---
 
@@ -64,7 +64,7 @@ Trong quá trình huấn luyện hàng nghìn cây XGBoost qua hàng trăm nghì
 *   **Giải pháp vận hành:** Kích hoạt script `cleanup_models.py` hàng tuần để dọn dẹp thư mục `/models/`, chỉ archive các metadata DNA siêu nhẹ (~500 bytes/model) của các model bị loại bỏ và giữ lại duy nhất các Champion thật sự trong `/models_champion/`.
 
 ### 2.3. Quản Lý Concurrency Tránh Lock Database (SQLite Concurrency)
-*   **Vấn đề:** Do sử dụng SQLite (`dinhso.db` dung lượng ~326 MB), việc chạy song song ghi dữ liệu (Scraper cào KQXS hoặc ghi tín hiệu) cùng lúc với các lệnh đọc từ nhiều luồng ML khác dễ dẫn đến lỗi nghiêm trọng `database is locked`.
+*   **Vấn đề:** Do sử dụng SQLite (`dinhso.db` dung lượng ~326 MB), việc chạy song song ghi dữ liệu (Scraper cào draw_result hoặc ghi tín hiệu) cùng lúc với các lệnh đọc từ nhiều luồng ML khác dễ dẫn đến lỗi nghiêm trọng `database is locked`.
 *   **Giải pháp:** 
     *   Bật chế độ **Write-Ahead Logging (WAL)** cho SQLite để hỗ trợ đồng thời nhiều tác vụ đọc và một tác vụ ghi (1 Writer - Many Readers).
     *   Sequencing các background job trong `orchestrator.py` để đảm bảo cào dữ liệu xong xuôi mới bắt đầu huấn luyện và dự đoán, triệt tiêu hoàn toàn xung đột ghi đè dữ liệu.
@@ -80,11 +80,11 @@ graph TD
     A[Sprint 14: Model Report Card] -->|Calibrate Tiêu chí Champion mới| B[Sprint 15: Data Scale-up MB 10Y]
     B -->|Walk-Forward Validation 5-Windows| C[Sprint 16: Auto-Evolution Engine v2]
     C -->|Intra-Module Breeding & Pruning| D[Sprint 17: Multi-Stream Activation]
-    D -->|Chạy đề, xiên, càng & Web Dashboard| E[Hệ thống Vận hành Tự động 100%]
+    D -->|Chạy Top 2, Combo, Center Digit & Web Dashboard| E[Hệ thống Vận hành Tự động 100%]
 ```
 
 ### 3.1. Giai Đoạn 1: Calibrate lại Tiêu Chí Phân Hạng Models (Triển khai ngay)
-Thay đổi tiêu chuẩn lọc Champion để phản ánh đúng thực tế toán học xổ số:
+Thay đổi tiêu chuẩn lọc Champion để phản ánh đúng thực tế toán học lottery draw:
 *   🏆 **Champion:** `Holdout PnL > 1,500,000 VND` **AND** `Max Drawdown < 25%` **AND** `Win Rate > 20%` **AND** `Bets > 50`
 *   🥈 **Contender:** `Holdout PnL > 500,000 VND` **AND** `Max Drawdown < 35%`
 *   💀 **Zombie (Overfit):** `Holdout PnL < 0` nhưng `Test PnL > 0` (Cảnh báo loại bỏ)
@@ -100,11 +100,11 @@ Thay đổi tiêu chuẩn lọc Champion để phản ánh đúng thực tế to
 *   **Pruning tự động:** Tự động loại bỏ các model Zombie khỏi đĩa cứng để duy trì dung lượng lưu trữ an toàn.
 *   **Scheduler tích hợp:** Chạy ngầm định kỳ (Thứ 7 hàng tuần) thông qua `AsyncIOScheduler` của FastAPI.
 
-### 3.4. Giai Đoạn 4: Kích Hoạt Toàn Bộ Các Luồng Đề, Xiên, 3 Càng
+### 3.4. Giai Đoạn 4: Kích Hoạt Toàn Bộ Các Luồng Top 2, Combo, 3 Center Digit
 *   **Cơ sở dữ liệu:** Sau khi có dữ liệu 10 năm, tiến hành kích hoạt và chạy thực nghiệm các module đã code sẵn:
-    *   `trainer_de.py` (Đề 2 số)
-    *   `trainer_xien.py` (Xiên 2/3 với thuật toán chọn cặp Combinatorial Probability)
-    *   `trainer_3_cang.py` và `trainer_l3_cang.py` (Kiến trúc 2 giai đoạn: dự báo L2 Champion kết hợp đoán Tâm Càng).
+    *   `trainer_de.py` (Top 2 2 số)
+    *   `trainer_combo_legacy.py` (Combo 2/3 với thuật toán chọn cặp Combinatorial Probability)
+    *   `trainer_top3_legacy.py` và `trainer_center_digit.py` (Kiến trúc 2 giai đoạn: dự báo L2 Champion kết hợp đoán Tâm Center Digit).
 
 ---
 

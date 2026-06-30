@@ -54,7 +54,7 @@ Mỗi tầng thu hẹp không gian 100 con số (00-99) xuống còn ít hơn:
 
 ### 2.1 Input
 - Dữ liệu lịch sử từ bảng `daily_draws` (tối thiểu 90 ngày, tối ưu 365 ngày).
-- Mỗi ngày có 27 con số (từ DB đến G7), mỗi con số → lấy 2 chữ số cuối → tạo thành "bảng Lô" của ngày đó.
+- Mỗi ngày có 27 con số (từ DB đến G7), mỗi con số → lấy 2 chữ số cuối → tạo thành "bảng Match" của ngày đó.
 
 ### 2.2 Các phương pháp phân tích
 
@@ -75,7 +75,7 @@ Với mỗi số X (00-99):
   
 Ví dụ: Số "78" đã 35 ngày chưa về → gan["78"] = 35
 ```
-- **Ý nghĩa**: Theo Luật Số Lớn, số gan càng cao, xác suất "nổ" càng tăng.
+- **Ý nghĩa**: Theo Luật Số Lớn, số gan Center Digit cao, xác suất "nổ" Center Digit tăng.
 - **Cách dùng**: Lọc các số có gan > ngưỡng (VD: 25 ngày) → Nhóm "Sắp nổ".
 
 #### C. Cặp Nóng/Lạnh (Hot/Cold Classification)
@@ -209,7 +209,7 @@ broad_predictions = [c["number"] for c in sorted_candidates[:5]]
 # Chốt Top 2 cho Exact Match (chỉ lấy 2 số tự tin nhất)
 exact_predictions = [c["number"] for c in sorted_candidates[:2]]
 
-# Xiên 2: Ghép cặp từ Top 4
+# Combo 2: Ghép cặp từ Top 4
 cross_2_predictions = [
     [sorted_candidates[0]["number"], sorted_candidates[1]["number"]],
     [sorted_candidates[2]["number"], sorted_candidates[3]["number"]],
@@ -265,7 +265,7 @@ flowchart TD
     subgraph "OUTPUT"
         N["Top 5 Broad Match"]
         O["Top 2 Exact Match"]
-        P["Xiên 2/3/4"]
+        P["Combo 2/3/4"]
     end
 
     B --> D --> G
@@ -292,7 +292,7 @@ flowchart TD
 |---|---------|-----------|-----------------|
 | Q1 | Trọng số Stat vs Astro | **Backtest quyết định** | Khai báo `WEIGHT_STAT` và `WEIGHT_ASTRO` là Hyperparameter. Backtest quét grid `[0.3, 0.4, 0.5, 0.6, 0.7]` cho mỗi bên → chọn cặp có Win Rate cao nhất |
 | Q2 | Cửa sổ N ngày | **Backtest quyết định** | Khai báo `STAT_WINDOW` là Hyperparameter. Quét `[30, 60, 90, 180, 365]` → chọn giá trị cho PnL cao nhất |
-| Q3 | Ngưỡng Số Gan | **Backtest quyết định** | Khai báo `GAN_THRESHOLD` là Hyperparameter. Quét `[15, 20, 25, 30, 35, 40]`. Ý nghĩa: "số ngày liên tục một con số vắng mặt" — theo Luật Số Lớn, vắng càng lâu thì xác suất quay lại càng cao |
+| Q3 | Ngưỡng Số Gan | **Backtest quyết định** | Khai báo `GAN_THRESHOLD` là Hyperparameter. Quét `[15, 20, 25, 30, 35, 40]`. Ý nghĩa: "số ngày liên tục một con số vắng mặt" — theo Luật Số Lớn, vắng Center Digit lâu thì xác suất quay lại Center Digit cao |
 | Q4 | Bát Tự cá nhân hóa | **Có — Backtest với 1 người** | Nhập thông tin ngày sinh của chủ dự án (Trần Kiên). So sánh Win Rate giữa 2 chế độ: có Bát Tự vs không Bát Tự |
 | Q5 | Triple/Quad Match | **Thuật toán riêng nếu hiệu quả hơn** | Thiết kế 2 nhánh: (A) Ghép từ Broad Match, (B) Phân tích tần suất 3-4 số cuối Alpha Signal lịch sử. Backtest cả 2 → chọn nhánh nào Win Rate cao hơn |
 | Q6 | Event-Driven (Tin tức) | **Cùng Tầng 2 (Boost)** | Tin tức/sự kiện nổi bật → LLM trích xuất con số → cộng Boost Score vào Tầng 2. Cũng cần Backtest hiệu quả (có tin tức vs không tin tức) |
@@ -327,7 +327,7 @@ flowchart TD
 ### Kết quả chốt:
 - **Broad Match**: `45, 89, 78, 34, 01`
 - **Exact Match**: `45, 89`
-- **Xiên 2**: `[45, 89]`, `[78, 34]`
+- **Combo 2**: `[45, 89]`, `[78, 34]`
 - **Confidence**: 0.72 (Cao — vì Thống kê và Huyền học cùng hướng Kim)
 
 ---
@@ -373,6 +373,6 @@ flowchart LR
 | **Max Drawdown** | Chuỗi thua dài nhất liên tiếp | < 15 ngày |
 
 > **Lưu ý quan trọng**: Baseline Broad Match Win Rate khi đánh bừa 5 số ≈ 73%
-> (vì 27 lần quay/ngày × 5 số = xác suất ≥1 trúng rất cao).
+> (vì 27 lần quay/ngày × 5 số = xác suất ≥1 Hit rất cao).
 > Nên metric chính phải là **PnL** (có lãi thật không), không chỉ Win Rate.
 

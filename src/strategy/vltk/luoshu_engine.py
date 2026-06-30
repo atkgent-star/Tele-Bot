@@ -8,7 +8,7 @@ class LuoshuEngine:
     3 5 7
     8 1 6
     (Các cặp đối xung qua Tâm 5 có tổng = 10: 1-9, 2-8, 3-7, 4-6)
-    Số 0 và số 5 sẽ đối xung với nhau (Quy ước riêng của Lô Đề).
+    Số 0 và số 5 sẽ đối xung với nhau (Quy ước riêng của Match Top 2).
     """
     
     OPPOSITES = {
@@ -30,7 +30,7 @@ class LuoshuEngine:
         # 2. Tạo các cặp số từ chuỗi đã dịch
         signals_dict = {}
         
-        # Ghép 2 số liền kề (Bao lô)
+        # Ghép 2 số liền kề (Bao Match)
         for i in range(len(ls_translated) - 1):
             pair = ls_translated[i:i+2]
             signals_dict[pair] = {"s": "Lien_Ke"}

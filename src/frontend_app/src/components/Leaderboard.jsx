@@ -9,6 +9,33 @@ export default function Leaderboard() {
   const [champions, setChampions] = useState([]);
   const [reportDate, setReportDate] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [sortBy, setSortBy] = useState('prudex');
+
+  const sortedChampions = [...champions].sort((a, b) => {
+    if (sortBy === 'prudex') {
+      return (b.prudex_score || 0) - (a.prudex_score || 0);
+    }
+    return (b.net_pnl || 0) - (a.net_pnl || 0);
+  });
+
+  const handleDownloadCSV = (champ) => {
+    if (!champ.daily_pnl_series || champ.daily_pnl_series.length === 0) {
+      alert("Không có dữ liệu PnL series cho model này.");
+      return;
+    }
+    
+    const headers = ["Date", "PnL(VND)"];
+    const rows = champ.daily_pnl_series.map(row => `${row.date},${row.pnl}`);
+    const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows].join("\n");
+    
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement("a");
+    link.setAttribute("href", encodedUri);
+    link.setAttribute("download", `${champ.name}_pnl_report.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
 
   const fetchLeaderboard = async () => {
     setLoading(true);
@@ -52,6 +79,14 @@ export default function Leaderboard() {
           </p>
         </div>
         <div className="flex gap-2">
+          <select 
+            value={sortBy} 
+            onChange={(e) => setSortBy(e.target.value)}
+            className="bg-[#1a1a1f] hover:bg-[#25252b] border border-[#2e2e36] text-white px-3 py-2 rounded-lg text-sm transition-colors outline-none cursor-pointer"
+          >
+            <option value="prudex">Xếp hạng: PRUDEX Score</option>
+            <option value="pnl">Xếp hạng: Net PnL</option>
+          </select>
           <button 
             onClick={fetchLeaderboard}
             disabled={loading}
@@ -71,8 +106,12 @@ export default function Leaderboard() {
             <tr className="bg-[#25252b] text-gray-400 text-xs uppercase font-semibold">
               <th className="py-3 px-6">Rank</th>
               <th className="py-3 px-6">Model ID</th>
+              <th className="py-3 px-6">Chứng nhận</th>
+              <th className="py-3 px-6">Kiếp OOS</th>
+              <th className="py-3 px-6">Sharpe</th>
               <th className="py-3 px-6">Region</th>
               <th className="py-3 px-6">Dự Báo Chốt Số</th>
+              <th className="py-3 px-6">PRUDEX</th>
               <th className="py-3 px-6">Win Rate</th>
               <th className="py-3 px-6">Net PnL (VND)</th>
               <th className="py-3 px-6">Max Drawdown</th>
@@ -81,27 +120,46 @@ export default function Leaderboard() {
           <tbody className="divide-y divide-[#2e2e36]">
             {champions.length === 0 && !loading && (
               <tr>
-                <td colSpan="7" className="py-8 text-center text-gray-500">
+                <td colSpan="11" className="py-8 text-center text-gray-500">
                   Chưa có dữ liệu Leaderboard. Vui lòng chạy lại tiến trình Inference.
                 </td>
               </tr>
             )}
             
-            {champions.map((champ) => (
+            {sortedChampions.map((champ, index) => {
+              const displayRank = index + 1;
+              return (
               <React.Fragment key={champ.name}>
                 <tr 
                   className={`hover:bg-[#25252b]/50 transition-colors cursor-pointer ${expandedRow === champ.name ? 'bg-[#25252b]/30' : ''}`}
                   onClick={() => toggleRow(champ.name)}
                 >
                   <td className="py-4 px-6">
-                    {champ.rank === 1 ? <Medal size={20} className="text-yellow-400" /> :
-                     champ.rank === 2 ? <Medal size={20} className="text-gray-300" /> :
-                     champ.rank === 3 ? <Medal size={20} className="text-orange-400" /> :
-                     <span className="text-gray-500 font-mono pl-1">{champ.rank}</span>}
+                    {displayRank === 1 ? <Medal size={20} className="text-yellow-400" /> :
+                     displayRank === 2 ? <Medal size={20} className="text-gray-300" /> :
+                     displayRank === 3 ? <Medal size={20} className="text-orange-400" /> :
+                     <span className="text-gray-500 font-mono pl-1">{displayRank}</span>}
                   </td>
                   <td className="py-4 px-6 font-mono text-sm text-purple-300 flex items-center gap-2">
                     {champ.name}
                     {expandedRow === champ.name ? <ChevronUp size={16} className="text-gray-500" /> : <ChevronDown size={16} className="text-gray-500" />}
+                  </td>
+                  <td className="py-4 px-6">
+                    {champ.wfo_certified ? (
+                      <span className="px-2 py-1 bg-green-500/20 text-green-400 rounded-full text-xs font-semibold">🟢 WFO Certified</span>
+                    ) : (
+                      <span className="px-2 py-1 bg-orange-500/20 text-orange-400 rounded-full text-xs font-semibold">⚠️ Legacy</span>
+                    )}
+                  </td>
+                  <td className="py-4 px-6">
+                    {champ.wfo_certified ? <span className="font-mono">{champ.n_folds} kiếp</span> : <span className="text-gray-600">—</span>}
+                  </td>
+                  <td className="py-4 px-6">
+                    {champ.wfo_certified ? (
+                      <span className={`font-mono font-semibold ${champ.sharpe_ratio > 0.5 ? 'text-green-400' : 'text-red-400'}`}>
+                        {champ.sharpe_ratio}
+                      </span>
+                    ) : <span className="text-gray-600">—</span>}
                   </td>
                   <td className="py-4 px-6">
                     <span className="bg-gray-800 text-gray-300 text-xs px-2 py-1 rounded">{champ.region}</span>
@@ -115,6 +173,7 @@ export default function Leaderboard() {
                       ))}
                     </div>
                   </td>
+                  <td className="py-4 px-6 text-purple-400 font-bold">{champ.prudex_score || 'N/A'}</td>
                   <td className="py-4 px-6 text-green-400">{typeof champ.win_rate === 'number' ? (champ.win_rate > 1 ? champ.win_rate.toFixed(1) : (champ.win_rate * 100).toFixed(1)) : '0.0'}%</td>
                   <td className={`py-4 px-6 font-semibold ${champ.net_pnl >= 0 ? 'text-green-400' : 'text-red-400'}`}>
                     {champ.net_pnl > 0 ? '+' : ''}{formatVND(champ.net_pnl)}
@@ -124,21 +183,72 @@ export default function Leaderboard() {
                 
                 {expandedRow === champ.name && (
                   <tr className="bg-[#1a1a1f] border-b border-[#2e2e36]">
-                    <td colSpan="7" className="p-0">
-                      <div className="p-6 bg-[#1a1a1f] border-x-4 border-l-purple-500 border-r-transparent grid grid-cols-1 md:grid-cols-2 gap-8 shadow-inner">
-                        <div>
+                    <td colSpan="11" className="p-0">
+                      <div className="p-6 bg-[#1a1a1f] border-x-4 border-l-purple-500 border-r-transparent grid grid-cols-1 md:grid-cols-3 gap-8 shadow-inner">
+                        <div className="col-span-1">
                           <h3 className="text-sm font-semibold text-purple-400 mb-2">PRUDEX Compass</h3>
-                          <PrudexRadarChart />
+                          <PrudexRadarChart data={champ.prudex_details} />
                         </div>
-                        <div>
-                          <XAIReport />
+                        <div className="col-span-1">
+                          <h3 className="text-sm font-semibold text-blue-400 mb-4">Chi Tiết Holdout 5-Năm</h3>
+                          <div className="space-y-3 text-sm text-gray-300">
+                             <div className="flex justify-between border-b border-[#2e2e36] pb-1">
+                               <span>Vốn thực tế cần:</span> 
+                               <span className="font-mono text-red-400">{champ.actual_capital_required ? formatVND(champ.actual_capital_required) : 'N/A'}</span>
+                             </div>
+                             <div className="flex justify-between border-b border-[#2e2e36] pb-1">
+                               <span>Lệnh TB / Ngày:</span> 
+                               <span className="font-mono">{champ.avg_bets_per_day || 'N/A'}</span>
+                             </div>
+                             <div className="flex justify-between border-b border-[#2e2e36] pb-1">
+                               <span>Lệnh đánh / Số trúng:</span> 
+                               <span className="font-mono">{champ.n_bets || 0} / {champ.n_wins || 0}</span>
+                             </div>
+                             <div className="flex justify-between border-b border-[#2e2e36] pb-1">
+                               <span>Chuỗi thắng Max:</span> 
+                               <div className="text-right">
+                                 <span className="font-mono text-green-400">{champ.max_win_streak || 0} ngày</span>
+                                 {champ.max_win_period && champ.max_win_period.start !== "N/A" && (
+                                   <div className="text-[10px] text-gray-500 mt-0.5">
+                                     ({champ.max_win_period.start} ➔ {champ.max_win_period.end})
+                                   </div>
+                                 )}
+                               </div>
+                             </div>
+                             <div className="flex justify-between border-b border-[#2e2e36] pb-1">
+                               <span>Chuỗi thua Max:</span> 
+                               <div className="text-right">
+                                 <span className="font-mono text-red-400">{champ.max_lose_streak || 0} ngày</span>
+                                 {champ.max_lose_period && champ.max_lose_period.start !== "N/A" && (
+                                   <div className="text-[10px] text-gray-500 mt-0.5">
+                                     ({champ.max_lose_period.start} ➔ {champ.max_lose_period.end})
+                                   </div>
+                                 )}
+                               </div>
+                             </div>
+                             <div className="flex justify-between border-b border-[#2e2e36] pb-1">
+                               <span>Lần Win Gần Nhất:</span> 
+                               <span className="font-mono text-green-400">{champ.last_win_date || 'N/A'}</span>
+                             </div>
+                          </div>
+                          
+                          <button 
+                            onClick={(e) => { e.stopPropagation(); handleDownloadCSV(champ); }}
+                            className="mt-4 w-full bg-blue-600 hover:bg-blue-500 text-white py-1.5 rounded text-xs font-semibold transition-colors flex items-center justify-center gap-2"
+                          >
+                            <Download size={14} />
+                            Tải Báo Cáo PnL Lịch Sử (CSV)
+                          </button>
+                        </div>
+                        <div className="col-span-1">
+                          <XAIReport features={champ.xai_features} />
                         </div>
                       </div>
                     </td>
                   </tr>
                 )}
               </React.Fragment>
-            ))}
+            )})}
           </tbody>
         </table>
       </div>

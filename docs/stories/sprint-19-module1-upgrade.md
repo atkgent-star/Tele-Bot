@@ -10,10 +10,10 @@ Quy hoạch lại 8 file trainer cũ thành đúng 6 nhánh mục tiêu. Mỗi n
 | Nhánh (Sub-stream) | Nguồn Gốc File Hiện Tại | Cấu Trúc Tương Lai |
 | :--- | :--- | :--- |
 | **Match 2** | `trainer_l2_intraday.py`, `trainer_vip_ensemble.py` | Gộp và chuẩn hóa thành `trainer_match2.py`. Cung cấp `proba_match2`. |
-| **Match 3** | `trainer_l3_cang.py` | Cập nhật thành `trainer_match3.py`. Nối Data Match 3. Cung cấp `proba_match3`. |
+| **Match 3** | `trainer_center_digit.py` | Cập nhật thành `trainer_match3.py`. Nối Data Match 3. Cung cấp `proba_match3`. |
 | **Top 2** | `trainer_de.py` | Chuẩn hóa thành `trainer_top2.py`. Cung cấp `proba_top2`. |
-| **Top 3** | `trainer_3_cang.py` | Chuẩn hóa thành `trainer_top3.py`. Cung cấp `proba_top3`. |
-| **Combo 2** | `trainer_xien.py` | Chuẩn hóa thành `trainer_combo2.py`. Cung cấp `proba_combo2`. |
+| **Top 3** | `trainer_top3_legacy.py` | Chuẩn hóa thành `trainer_top3.py`. Cung cấp `proba_top3`. |
+| **Combo 2** | `trainer_combo_legacy.py` | Chuẩn hóa thành `trainer_combo2.py`. Cung cấp `proba_combo2`. |
 | **Combo 3** | `trainer_combo3.py` | Chuẩn hóa thành `trainer_combo3.py`. Cung cấp `proba_combo3`. |
 
 ## 2. Xây Dựng Luồng Hội Tụ & Phân Bổ Vốn (Portfolio Allocator)
@@ -22,7 +22,7 @@ Tạo file `src/strategy/module1_allocator.py`
 - **Đầu vào:** Thu thập 6 xác suất `[proba_match2, proba_match3, proba_top2, proba_top3, proba_combo2, proba_combo3]`.
 - **Xử lý:** Tính toán Giá trị Kỳ vọng (Expected Value - EV) cho từng nhánh dựa trên `Payout_Config`. $EV = (Proba \times Payout) - Cost$
 - **Hành động:** Sử dụng Fractional Kelly để rót vốn tự động vào các nhánh có EV dương cao nhất trong ngày.
-- **Đầu ra:** 1 Lệnh đánh duy nhất (The Ultimate Ticket) kết hợp tất cả các rổ.
+- **Đầu ra:** 1 Lệnh Allocate duy nhất (The Ultimate Ticket) kết hợp tất cả các rổ.
 
 ## 3. Đồng Bộ Dữ Liệu (Feature Baseline)
 
@@ -33,4 +33,4 @@ Tinh chỉnh `FeatureEngineer` để xuất ra chung 1 tệp đặc trưng:
 
 ## 4. Kiểm Định Bằng Random Block Subsampling
 
-Toàn bộ **Module 1 (bao gồm cả 6 nhánh + Allocator)** sẽ được Backtest theo cơ chế bốc khối thời gian ngẫu nhiên (Random Block Subsampling) để chứng minh tính hiệu quả của Luồng Hội Tụ so với đánh đơn lẻ.
+Toàn bộ **Module 1 (bao gồm cả 6 nhánh + Allocator)** sẽ được Backtest theo cơ chế bốc khối thời gian ngẫu nhiên (Random Block Subsampling) để chứng minh tính hiệu quả của Luồng Hội Tụ so với Allocate đơn lẻ.

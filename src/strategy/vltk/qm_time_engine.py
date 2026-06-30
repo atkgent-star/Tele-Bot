@@ -61,7 +61,7 @@ class QimenTimeEngine:
                 signals.add(f"{door_num}{star_num}")
                 signals.add(f"{star_num}{door_num}")
                 
-                # Tổ hợp Bóng Âm Dương của Lạc Thư (VD: 1 bóng 6, 2 bóng 7)
+                # Tổ hợp shadow Âm Dương của Lạc Thư (VD: 1 shadow 6, 2 shadow 7)
                 door_shadow = str((int(door_num) + 5) % 10)
                 star_shadow = str((int(star_num) + 5) % 10)
                 

@@ -1,5 +1,5 @@
 # SOP: DestinyQuant Evolution Engine v2
-**Mục tiêu cốt lõi**: Chuẩn hóa quy trình vận hành hệ thống Machine Learning tự tiến hóa (Evolution Engine), đảm bảo loại bỏ Selection Bias, giảm thiểu rác lưu trữ (Disk Space), và liên tục tìm ra các Champion Models để đánh Live.
+**Mục tiêu cốt lõi**: Chuẩn hóa quy trình vận hành hệ thống Machine Learning tự tiến hóa (Evolution Engine), đảm bảo loại bỏ Selection Bias, giảm thiểu rác lưu trữ (Disk Space), và liên tục tìm ra các Champion Models để Allocate Live.
 
 > **[CẬP NHẬT 2026-05-31]** Kiến trúc tự động hóa toàn bộ 5 bước SOP (Phase C): [phase-c-orchestrator-design.md](phase-c-orchestrator-design.md)
 
@@ -12,7 +12,7 @@ Mọi quá trình đào tạo và kiểm định Model phải tuân thủ nghiê
 ### Bước 1: Thu thập Dữ liệu Lớn (Data Scale-up)
 *Chạy định kỳ (hàng tuần hoặc hàng tháng) để cào dữ liệu mới nhất làm Data Labeling.*
 
-1. **Cào Kết quả Xổ số (10-15 năm)**:
+1. **Cào Kết quả lottery draw (10-15 năm)**:
    ```bash
    python -m src.scripts.bulk_scrape --days 3650 --region ALL
    ```
@@ -47,7 +47,7 @@ python scripts\cleanup_models.py
 *(Thư mục `models_archive/` sẽ chứa các metadata nhỏ gọn để AI học lại sai lầm trong tương lai)*
 
 ### Bước 5: Bảng Phong Thần (Model Leaderboard)
-*Xem danh sách các Tướng (Champion) đang giữ phong độ tốt nhất để đem đi đánh tiền thật.*
+*Xem danh sách các Tướng (Champion) đang giữ phong độ tốt nhất để đem đi Allocate tiền thật.*
 ```bash
 python -m src.optimizer.model_leaderboard --top 30
 ```
@@ -55,7 +55,7 @@ python -m src.optimizer.model_leaderboard --top 30
 ### Bước 6: Chấm Điểm Thực Tế & Vòng Lặp Phản Hồi (Real-World Grading Loop)
 *Hàng ngày, hệ thống sẽ tự động dùng Top N Champion Models để đoán số. Vào 18:30 khi có kết quả thực tế, hệ thống sẽ chấm điểm và tính PnL thực tế.*
 1. Lưu số dự đoán (Predicted Numbers) vào CSDL lúc 16:00.
-2. Cào KQXS lúc 18:30.
+2. Cào draw_result lúc 18:30.
 3. Đối chiếu và dán nhãn (HIT/MISS) kèm tiền lời/lỗ thực tế (Real PnL).
 4. Phản hồi kết quả này vào kho dữ liệu Champion để hệ thống biết được model nào đang *thực sự kiếm ra tiền* thay vì chỉ giỏi trên lý thuyết (Holdout).
 

@@ -19,8 +19,8 @@ Quá trình rà soát Codebase đối chiếu với yêu cầu của Sprint 15 �
 
 ### ⚠️ Partial (Hoàn thành một phần)
 - **Task 3.1 (generate_vltk_history.py):**
-  - Yêu cầu/Giải pháp đề xuất: Lặp 10 năm KQXS và dùng `concurrent.futures.ProcessPoolExecutor` để chống thắt cổ chai CPU.
-  - Thực tế: File `generate_vltk_history.py` chỉ chạy vòng lặp tuần tự `for i, draw in enumerate(draws):`. Không hề thấy bóng dáng của xử lý đa luồng (Multiprocessing). Điều này có thể khiến việc generate 10 năm dữ liệu mất quá nhiều thời gian như đã cảnh báo trong phần Rủi Ro.
+  - Yêu cầu/Giải pháp đề xuất: Lặp 10 năm draw_result và dùng `concurrent.futures.ProcessPoolExecutor` để chống thắt cổ chai CPU.
+  - Thực tế: File `generate_vltk_history.py` chỉ chạy vòng lặp tuần tự `for i, draw in enumerate(draws):`. Không hề thấy shadow dáng của xử lý đa luồng (Multiprocessing). Điều này có thể khiến việc generate 10 năm dữ liệu mất quá nhiều thời gian như đã cảnh báo trong phần Rủi Ro.
 
 ### 🔴 Missing (Chưa làm/Bỏ sót)
 - [ ] **Task 1.2 (Garbage Collection TTL):**

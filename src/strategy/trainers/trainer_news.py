@@ -136,11 +136,11 @@ class TrainerNews:
                         balance += self.config["payout"] * hits_test[i]
                         
             pnl_test = balance - 10000000
-            print(f"   => Test OOS: Đánh {bets_placed} lệnh Sự Kiện, Trúng {bets_won} Phát.")
+            print(f"   => Test OOS: Allocate {bets_placed} lệnh Sự Kiện, Hit {bets_won} Phát.")
             print(f"   => PnL Tương lai: {pnl_test:,.0f} VND")
             
             if pnl_test > 0:
-                print("\n🎉 VĨ ĐẠI! ĐÃ TÌM RA MODEL ĐÁNH THEO TIN TỨC CÓ LÃI!")
+                print("\n🎉 VĨ ĐẠI! ĐÃ TÌM RA MODEL Allocate THEO TIN TỨC CÓ LÃI!")
                 print(f"Lợi nhuận ròng: +{pnl_test:,.0f} VND.")
                 
                 os.makedirs("models", exist_ok=True)

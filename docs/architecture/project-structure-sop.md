@@ -12,15 +12,15 @@
 /
 ├── src/
 │   ├── data/                 # Data Layer (Database, Scrapers, Caching)
-│   │   ├── database.py       # Lõi Schema DB (Dữ liệu xổ số & Vận lý)
-│   │   └── crawler/          # Chứa các script cào KQXS
+│   │   ├── database.py       # Lõi Schema DB (Dữ liệu lottery draw & Vận lý)
+│   │   └── crawler/          # Chứa các script cào draw_result
 │   ├── astro/                # Metaphysical Layer (Vận Lý, Kỳ Môn)
 │   │   └── vanly_client.py   # API gọi Vanly & Xử lý Năng lượng
 │   ├── strategy/             # Core Engine (Tính Toán & ML)
-│   │   ├── feature_engineer.py # [QUAN TRỌNG] Nhào nặn dữ liệu (Thống kê + Bóng + Rơi) -> Ma trận XGBoost
+│   │   ├── feature_engineer.py # [QUAN TRỌNG] Nhào nặn dữ liệu (Thống kê + shadow + Rơi) -> Ma trận XGBoost
 │   │   └── trainers/         # [QUAN TRỌNG] Chứa TẤT CẢ các luồng AI Model Training
 │   │       ├── trainer_de.py
-│   │       ├── trainer_3_cang.py
+│   │       ├── trainer_top3_legacy.py
 │   │       └── ...
 │   ├── scripts/              # Command-line Tools & Automation Scripts
 │   │   ├── prefetch_user_astro.py   # Cào dữ liệu Vận lý/Bát tự đưa vào DB
@@ -49,8 +49,8 @@
 
 ## 3. Luồng Hoạt Động Toàn Diện (Full Lifecycle Workflow)
 
-1. **Thu Thập Dữ Liệu (Ingestion):** Chạy các script cào KQXS và `prefetch_user_astro.py` để nạp đầy `dinhso.db` (các bảng `DailyDraw`, `RegionalAstroCache`).
-2. **Nhào Nặn Dữ Liệu (Feature Engineering):** `feature_engineer.py` đọc DB, kết hợp Toán học (Bóng, Rơi, Bù) và Huyền học (Ngũ Hành) tạo thành Ma trận XGBoost.
+1. **Thu Thập Dữ Liệu (Ingestion):** Chạy các script cào draw_result và `prefetch_user_astro.py` để nạp đầy `dinhso.db` (các bảng `DailyDraw`, `RegionalAstroCache`).
+2. **Nhào Nặn Dữ Liệu (Feature Engineering):** `feature_engineer.py` đọc DB, kết hợp Toán học (shadow, Rơi, Bù) và Huyền học (Ngũ Hành) tạo thành Ma trận XGBoost.
 3. **Thêm Luồng AI Mới:** Lập trình viên tạo 1 file `trainer_[name].py` ném vào `src/strategy/trainers/`.
 4. **Khởi Động Train:** Chạy `python -m src.scripts.train_all_streams`. Sinh ra file `.json` vào `/models/`.
 5. **Suy Luận & Đánh Giá (Inference/Backtest):** Chạy `python -m src.scripts.ml_inference_runner`. File này đọc thư mục `/models/` tìm JSON. Nếu luồng nào chưa có JSON, tự động bật cơ chế Fallback (PA1). Kết quả báo cáo có thể xuất ra file MD lưu vào thư mục `/reports/`.

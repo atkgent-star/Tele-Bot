@@ -13,7 +13,7 @@ Theo yêu cầu kích hoạt `/abi review`, hệ thống đã thực hiện phâ
 - **Logic Tính Toán:** Thuật toán tính `Brier Score` và `Brier Advantage` (Lợi thế Brier so với Baseline) được triển khai chính xác. Việc áp dụng Decay Factor ($0.9^k$) giúp hệ thống ưu tiên hiệu suất gần đây.
 - **ReLU Cutoff:** Cơ chế trừng phạt các chuyên gia dự báo kém (`weight = max(0.0, adv)`) hoạt động chuẩn xác. Chuyên gia có lợi thế âm lập tức bị cắt vốn.
 - **Fallback Safety:** Đã xử lý tốt trường hợp không có chuyên gia nào hợp lệ (cắt toàn bộ vốn `deb_probability = 0.0` hoặc dùng Average tĩnh nếu chưa có lịch sử).
-- **💡 Đề xuất tối ưu (Tương lai):** Biến số `baseline_prob=0.27` hiện đang hardcode mặc định cho Lô. Khi triển khai Multi-Stream, cần truyền động (Dynamic) giá trị này từ `PAYOUT_CONFIG` (vd: Đề = 0.01, Lô = 0.27) khi gọi hàm.
+- **💡 Đề xuất tối ưu (Tương lai):** Biến số `baseline_prob=0.27` hiện đang hardcode mặc định cho Match. Khi triển khai Multi-Stream, cần truyền động (Dynamic) giá trị này từ `PAYOUT_CONFIG` (vd: Top 2 = 0.01, Match = 0.27) khi gọi hàm.
 
 ## 2. Module DinhSo Risk Gate (`src/models/dinhso_risk_gate.py`)
 ✅ **Trạng thái:** XUẤT SẮC (Cấu trúc Clean & Clear)

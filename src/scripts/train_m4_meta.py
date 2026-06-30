@@ -10,8 +10,41 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '../.
 from src.data.database import SessionLocal, ModelSignal
 from src.strategy.module4_meta_evolution import MetaEvolutionLearner
 
+import json
+
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("Train-M4-Meta")
+
+def _predict_from_champion_legacy():
+    # Legacy fallback placeholder
+    return pd.DataFrame()
+
+def load_m1_m3_signals(audit_path: str = None) -> pd.DataFrame:
+    """
+    Load signals từ OOS audit log của M1-M3.
+    Backward compatible: nếu audit không có → fallback về champion predict.
+    """
+    if audit_path and os.path.exists(audit_path):
+        # NEW FORMAT: Đọc từ OOS audit (không bias)
+        records = []
+        with open(audit_path) as f:
+            for line in f:
+                try: t = json.loads(line.strip())
+                except: continue
+                if t.get("_type") == "AUDIT_HEADER": continue
+                
+                records.append({
+                    "date":     t.get("date", ""),
+                    "proba":    t.get("proba", 0.0),
+                    "allocated":t.get("allocated", False),
+                    "hit":      t.get("hit", False),
+                    "fold_id":  t.get("fold_id", 0),
+                })
+        return pd.DataFrame(records)
+    else:
+        # LEGACY FORMAT: Predict trực tiếp từ champion (có bias, dùng tạm)
+        logger.warning("⚠️  M4 đang dùng legacy predict — kết quả có Target Leakage!")
+        return _predict_from_champion_legacy()
 
 def train_m4_meta():
     logger.info("🚀 Bắt đầu huấn luyện M4 Meta-Evolution từ Database (MLOps V2)...")

@@ -24,7 +24,7 @@ tags: [plan, sprint-14, tasks]
 | **Tên** | Evolution Engine v2 |
 | **Thời gian dự kiến** | 4 pha (6-8 tuần) |
 | **Chia thành** | Phase A → B → C → D (tuần tự) |
-| **Tiền đề** | Sprint 13 (Feature Engineering) hoàn thành |
+| **Tiền Top 2** | Sprint 13 (Feature Engineering) hoàn thành |
 
 ---
 
@@ -113,14 +113,14 @@ tags: [plan, sprint-14, tasks]
 
 | Task | Mô tả | File target | Dependencies | Estimate |
 |------|-------|------------|--------------|----------|
-| **D.1** | Audit & fix `trainer_de.py` — Kích hoạt module Đề | `src/strategy/trainers/trainer_de.py` | Phase C | 1.5 ngày |
-| **D.2** | Audit & fix `trainer_3_cang.py` — Kích hoạt module 3 Càng | `src/strategy/trainers/trainer_3_cang.py` | Phase C | 1.5 ngày |
-| **D.3** | Audit & fix `trainer_xien.py` — Kích hoạt module Xiên | `src/strategy/trainers/trainer_xien.py` | Phase C | 1.5 ngày |
+| **D.1** | Audit & fix `trainer_de.py` — Kích hoạt module Top 2 | `src/strategy/trainers/trainer_de.py` | Phase C | 1.5 ngày |
+| **D.2** | Audit & fix `trainer_top3_legacy.py` — Kích hoạt module 3 Center Digit | `src/strategy/trainers/trainer_top3_legacy.py` | Phase C | 1.5 ngày |
+| **D.3** | Audit & fix `trainer_combo_legacy.py` — Kích hoạt module Combo | `src/strategy/trainers/trainer_combo_legacy.py` | Phase C | 1.5 ngày |
 | **D.4** | Cross-Region breeding — MB DNA → MT, MN | `dna_breeder.py` | C.3 + D.1-D.3 | 1 ngày |
 | **D.5** | Full integration test — Chạy 1 vòng Evolution hoàn chỉnh | — | D.1-D.4 | 1 ngày |
 
 **Deliverables Phase D:**
-- [ ] Ít nhất 3 modules mới (Đề, Càng, Xiên) sinh được model
+- [ ] Ít nhất 3 modules mới (Top 2, Center Digit, Combo) sinh được model
 - [ ] Cross-Region breeding tạo được model MT/MN từ MB DNA
 - [ ] 1 vòng Evolution end-to-end chạy thành công
 
@@ -145,7 +145,7 @@ Phase D (Multi-Stream)
 - [x] **Phase A**: Model Report Card & Leaderboard
 - [x] **Phase B**: Data Scale-up 10 năm + Walk-Forward + Random Split
 - [ ] **Phase C**: Auto-Evolution Orchestrator
-- [ ] **Phase D**: Multi-Stream Activation (Đề, Càng, Xiên)
+- [ ] **Phase D**: Multi-Stream Activation (Top 2, Center Digit, Combo)
 - [ ] **Docs**: Cập nhật `.brain`, `checklist.md` sau mỗi phase
 - [ ] **QA**: Chạy leaderboard cuối Sprint, so sánh trước/sau
 

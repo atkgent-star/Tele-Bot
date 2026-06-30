@@ -29,7 +29,7 @@ Thay vì gộp chung (Union), ta chẻ tín hiệu của 1 Engine thành 3 cột
 Trích xuất từ Metadata sinh ra ở Phase 1:
 - `m2_personal_sinh_count`: Đếm tổng số con số có tag `SinhXuat` hoặc `SinhNhap` trong ngày.
 - `m2_personal_khac_count`: Đếm tổng số con số có tag `KhacXuat` hoặc `KhacNhap` trong ngày.
-- `m2_personal_hit_rate_3d`: Tần suất trúng giải của rổ cá nhân trong 3 ngày qua (Tạo quán tính tâm lý).
+- `m2_personal_hit_rate_3d`: Tần suất Hit giải của rổ cá nhân trong 3 ngày qua (Tạo quán tính tâm lý).
 
 ### 2.3. Bổ sung Tử Vi (Ziwei)
 Kéo 14 Chính tinh của Tử Vi từ `regional_astro_cache` vào làm Feature (VD: `ziwei_TuVi_TienTrach: 1`).

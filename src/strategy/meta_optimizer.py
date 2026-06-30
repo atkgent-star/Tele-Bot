@@ -23,7 +23,7 @@ class MetaOptimizer:
         """
         self.max_fraction = max_fraction
         
-        # Load bảng tỷ lệ cược (Odds) từ file config
+        # Load bảng tỷ lệ position (Odds) từ file config
         config_path = os.path.join(os.path.dirname(__file__), "config", "odds.json")
         try:
             with open(config_path, "r", encoding="utf-8") as f:
@@ -34,8 +34,8 @@ class MetaOptimizer:
                 "top_2": 98.0,
                 "match_2": 3.478,
                 "3cang": 959.0,
-                "xien2": 16.0,
-                "xien3": 73.0,
+                "combo2": 16.0,
+                "combo3": 73.0,
                 "news": 2.478
             }
         
@@ -45,7 +45,7 @@ class MetaOptimizer:
         f* = p - (q / b)
         :param win_rate: Xác suất thắng (p)
         :param odds: Tỷ lệ ăn (b)
-        :return: Tỷ lệ phần trăm vốn nên cược.
+        :return: Tỷ lệ phần trăm vốn nên position.
         """
         p = win_rate
         q = 1.0 - p
@@ -55,7 +55,7 @@ class MetaOptimizer:
             
         f_star = p - (q / odds)
         
-        # Nếu f* <= 0, tức là lợi thế thuộc về Nhà cái, KHÔNG ĐÁNH (return 0)
+        # Nếu f* <= 0, tức là lợi thế thuộc về Nhà cái, KHÔNG Allocate (return 0)
         if f_star <= 0:
             return 0.0
             
@@ -101,7 +101,7 @@ class MetaOptimizer:
         total_fraction = 0.0
         stream_streaks = stream_streaks or {}
         
-        # Double/Repeat Protection: Lấy kết quả Đề và Lô của 2 ngày gần nhất
+        # Double/Repeat Protection: Lấy kết quả Top 2 và Match của 2 ngày gần nhất
         recent_des = []
         recent_los = []
         try:
@@ -141,37 +141,37 @@ class MetaOptimizer:
                 current_drawdown=current_drawdown
             )
             
-            # Áp dụng Double/Repeat Protection để tránh cược lại số vừa ra
+            # Áp dụng Double/Repeat Protection để tránh position lại số vừa ra
             repeat_multiplier = 1.0
             for num in sig.get("numbers", []):
                 # Chuẩn hóa về string 2 chữ số
                 num_str = str(num).zfill(2)
                 
-                # Với luồng Đề (top_2)
+                # Với luồng Top 2 (top_2)
                 if stream == "top_2":
                     if len(recent_des) > 0 and num_str == recent_des[0]:
-                        # Vừa về Đề hôm qua -> giảm 95% vị thế (gần như veto hoàn toàn)
+                        # Vừa về Top 2 hôm qua -> giảm 95% vị thế (gần như veto hoàn toàn)
                         repeat_multiplier = min(repeat_multiplier, 0.05)
-                        logger.info(f"⚠️ VETO/HẠ VỊ THẾ: Số {num_str} vừa về Đề hôm qua. Giảm Kelly 95%.")
+                        logger.info(f"⚠️ VETO/HẠ VỊ THẾ: Số {num_str} vừa về Top 2 hôm qua. Giảm Kelly 95%.")
                     elif len(recent_des) > 1 and num_str == recent_des[1]:
-                        # Vừa về Đề hôm kia -> giảm 50% vị thế
+                        # Vừa về Top 2 hôm kia -> giảm 50% vị thế
                         repeat_multiplier = min(repeat_multiplier, 0.5)
-                        logger.info(f"⚠️ VETO/HẠ VỊ THẾ: Số {num_str} vừa về Đề hôm kia. Giảm Kelly 50%.")
+                        logger.info(f"⚠️ VETO/HẠ VỊ THẾ: Số {num_str} vừa về Top 2 hôm kia. Giảm Kelly 50%.")
                 
-                # Với luồng Lô (match_2)
+                # Với luồng Match (match_2)
                 elif stream == "match_2":
                     if len(recent_los) > 0 and num_str in recent_los[0]:
-                        # Vừa về Lô hôm qua -> giảm 20% vị thế (Lô rơi ngày 1)
+                        # Vừa về Match hôm qua -> giảm 20% vị thế (Match cold ngày 1)
                         repeat_multiplier = min(repeat_multiplier, 0.8)
-                        logger.info(f"⚠️ HẠ VỊ THẾ: Số {num_str} vừa về Lô hôm qua. Giảm Kelly 20%.")
+                        logger.info(f"⚠️ HẠ VỊ THẾ: Số {num_str} vừa về Match hôm qua. Giảm Kelly 20%.")
                     elif len(recent_los) > 1 and num_str in recent_los[1]:
-                        # Vừa về Lô hôm kia -> giảm 10% vị thế (Lô rơi ngày 2)
+                        # Vừa về Match hôm kia -> giảm 10% vị thế (Match cold ngày 2)
                         repeat_multiplier = min(repeat_multiplier, 0.9)
-                        logger.info(f"⚠️ HẠ VỊ THẾ: Số {num_str} vừa về Lô hôm kia. Giảm Kelly 10%.")
+                        logger.info(f"⚠️ HẠ VỊ THẾ: Số {num_str} vừa về Match hôm kia. Giảm Kelly 10%.")
             
             final_f *= repeat_multiplier
             
-            # Nếu tỷ trọng cược quá thấp (dưới 0.5% vốn) hoặc <= 0, bỏ qua để tránh lệnh quá nhỏ
+            # Nếu tỷ trọng position quá thấp (dưới 0.5% vốn) hoặc <= 0, bỏ qua để tránh lệnh quá nhỏ
             if final_f < 0.005:
                 continue
                 
@@ -202,16 +202,16 @@ if __name__ == "__main__":
     dummy_signals = [
         {"model_name": "de", "confidence": 0.02, "numbers": ["15"]}, # p=2%, b=98 -> f* = 0.02 - 0.98/98 = 0.01
         {"model_name": "lo", "confidence": 0.35, "numbers": ["78", "87"]}, # p=35%, b=2.478
-        {"model_name": "xien2", "confidence": 0.08, "numbers": ["15", "78"]}, # p=8%, b=16
+        {"model_name": "combo2", "confidence": 0.08, "numbers": ["15", "78"]}, # p=8%, b=16
         {"model_name": "3cang", "confidence": 0.001, "numbers": ["415"]}, # Không đủ lợi thế
     ]
     
     # Mô phỏng Chuỗi phong độ (Streaks)
-    # Đề đang vào chuỗi thắng 3 ngày liên tiếp, Lô đang thua 4 ngày.
+    # Top 2 đang vào chuỗi thắng 3 ngày liên tiếp, Match đang thua 4 ngày.
     streaks = {
         "de": 3,
         "lo": -4,
-        "xien2": 0
+        "combo2": 0
     }
     
     result = optimizer.allocate_portfolio(

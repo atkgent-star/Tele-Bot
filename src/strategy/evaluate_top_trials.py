@@ -12,8 +12,8 @@ from src.strategy.random_split_validator import PurgedTimeSeriesSplit
 
 PAYOUT_CONFIG = {
     "MB": {
-        "lo_cost": 23000, "lo_payout": 80000,
-        "de_cost": 1000, "de_payout": 70000,
+        "match2_cost": 23000, "match2_payout": 80000,
+        "top2_cost": 1000, "top2_payout": 70000,
     }
 }
 
@@ -104,20 +104,20 @@ def evaluate_top_5():
             
             for i, p in enumerate(probas):
                 if p >= min_proba:
-                    # Đánh Top_2
+                    # Allocate Top_2
                     t2_orders += 1
-                    t2_cost += config['de_cost']
+                    t2_cost += config['top2_cost']
                     if y_test_top2[i] > 0:
                         t2_hits += 1
-                        t2_pnl += config['de_payout']
+                        t2_pnl += config['top2_payout']
                     
-                    # Đánh Match_2
+                    # Allocate Match_2
                     m2_orders += 1
-                    m2_cost += config['lo_cost']
+                    m2_cost += config['match2_cost']
                     hits = y_test_match2[i]
                     if hits > 0:
                         m2_hits += hits
-                        m2_pnl += config['lo_payout'] * hits
+                        m2_pnl += config['match2_payout'] * hits
                         
         # Trừ đi vốn (Cost) khỏi Payout để ra Net PnL
         m2_net_pnl = m2_pnl - m2_cost
@@ -128,8 +128,8 @@ def evaluate_top_5():
         t2_hit_rate = (t2_hits / t2_orders * 100) if t2_orders > 0 else 0
         
         print(f"🌟 TOP {rank} | Trial {trial.number} | TỔNG PNL: {total_pnl:,.0f} Cost")
-        print(f"   [+] MATCH_2: Vốn Đánh: {m2_cost:,.0f} | Số Lệnh: {m2_orders} | Nháy: {m2_hits} ({(m2_hits/m2_orders)*100 if m2_orders>0 else 0:.1f}%) | PnL M2: {m2_net_pnl:,.0f}")
-        print(f"   [+] TOP_2  : Vốn Đánh: {t2_cost:,.0f} | Số Lệnh: {t2_orders} | Trúng: {t2_hits} ({t2_hit_rate:.1f}%) | PnL T2: {t2_net_pnl:,.0f}")
+        print(f"   [+] MATCH_2: Vốn Allocate: {m2_cost:,.0f} | Số Lệnh: {m2_orders} | Nháy: {m2_hits} ({(m2_hits/m2_orders)*100 if m2_orders>0 else 0:.1f}%) | PnL M2: {m2_net_pnl:,.0f}")
+        print(f"   [+] TOP_2  : Vốn Allocate: {t2_cost:,.0f} | Số Lệnh: {t2_orders} | Hit: {t2_hits} ({t2_hit_rate:.1f}%) | PnL T2: {t2_net_pnl:,.0f}")
         print(f"   [!] Params: Train_Win={train_window}, Pred_Win={predict_window}, Min_Proba={min_proba*100:.1f}%")
         print("-" * 80)
 

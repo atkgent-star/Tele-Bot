@@ -23,7 +23,7 @@ Module M8 đóng vai trò là "Trí tuệ đám đông" (Wisdom of the Crowd), c
 3. **Consensus Matrix Generation:** Triển khai hàm `predict_proba` của các Champions này trên dữ liệu lịch sử 5 năm để tạo Ma trận Đồng thuận (Consensus Matrix).
 4. **Anti-Leakage Training (Random Block 50/50):** 
    - Không sử dụng Time-Series Split 80/20 tuần tự.
-   - Sử dụng **5 năm cho Machine Learning (Train)** và **5 năm để Đánh thật (Holdout/Test)**.
+   - Sử dụng **5 năm cho Machine Learning (Train)** và **5 năm để Allocate thật (Holdout/Test)**.
    - Cả 2 tập này được chia bằng kỹ thuật **Random Block Subsampling** (VD: Nhóm dữ liệu thành các Block 90 ngày, bốc ngẫu nhiên 50% block cho Train, 50% block cho Holdout). Việc này ép mô hình học được tính bất biến vượt thời gian (Time-invariant) thay vì học vẹt theo một chu kỳ liền mạch.
 5. **Quality Gate & Darwinian Evolution:** 
    - M8 sẽ bị đẩy vào máy quét `report_mlops_v2_top10.py` để thi đấu **Monte Carlo (30 block random 90-ngày)**.

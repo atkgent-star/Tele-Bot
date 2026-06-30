@@ -33,7 +33,7 @@ Dựa trên yêu cầu của Product Requirement Document (PRD) tại `docs/stor
 - [x] **TASK 5: Sửa `StreamManager.jsx` (Frontend Taxonomy)**
   - **Vị trí:** `src/frontend_app/src/components/StreamManager.jsx`
   - **Trạng thái:** ✅ PASS
-  - **Ghi chú:** Giao diện frontend đã thay toàn bộ nhãn hiển thị thành `Top 2 (M1/M2)`, `Match 2 (Intraday)` v.v... Loại bỏ hoàn toàn các từ ngữ nhạy cảm như "Đề", "Lô Xiên".
+  - **Ghi chú:** Giao diện frontend đã thay toàn bộ nhãn hiển thị thành `Top 2 (M1/M2)`, `Match 2 (Intraday)` v.v... Loại bỏ hoàn toàn các từ ngữ nhạy cảm như "Top 2", "Combo".
 
 - [x] **TASK 6: Fix Telegram Bot Text**
   - **Vị trí:** `src/telegram_handler.py`
@@ -54,4 +54,4 @@ Dựa trên yêu cầu của Product Requirement Document (PRD) tại `docs/stor
 > "Toàn bộ code base đã tuân thủ 100% tài liệu PRD Sprint 32, không có bất kỳ rủi ro nào về Taxonomy cờ bạc. 
 > Lỗi crash tiềm ẩn của Pipeline (bug liên quan đến buffering khi parse kết quả M3/M4) đã được phòng ngừa tuyệt đối.
 > 
-> **Bước tiếp theo (Next Step):** Hệ thống đã sẵn sàng cho **Sprint 33** (Xóa hoàn toàn config key cũ `lo_cost/de_cost` khỏi 8 Trainers và tích hợp Real-Time Drawdown Tracking)."
+> **Bước tiếp theo (Next Step):** Hệ thống đã sẵn sàng cho **Sprint 33** (Xóa hoàn toàn config key cũ `match2_cost/top2_cost` khỏi 8 Trainers và tích hợp Real-Time Drawdown Tracking)."

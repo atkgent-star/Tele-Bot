@@ -26,6 +26,7 @@ from src.config.m8_constants import (
     M8_MIN_AUC, M8_MIN_BETS, M8_MAX_DRAWDOWN,
     M8_MODEL_PATH,
 )
+from src.pipeline.model_inference import load_champion_by_filename
 
 
 class TrainerM8Consensus(BaseStreamTrainer):
@@ -43,10 +44,9 @@ class TrainerM8Consensus(BaseStreamTrainer):
         self,
         df_historical: pd.DataFrame,
         model_loader_fn,
-    ) -> tuple[pd.DataFrame, pd.DataFrame, pd.Series]:
+    ) -> tuple[pd.DataFrame, pd.DataFrame]:
         """
-        Trả về (X, y, block_ids) sẵn sàng cho train.
-        block_ids bắt buộc để GroupShuffleSplit không chia nhỏ block.
+        Trả về (X, y) sẵn sàng cho train.
         """
         champion_ids_m2 = get_champions(K=M8_TOP_K_M2, stream_type="m2")
         champion_ids_t2 = get_champions(K=M8_TOP_K_T2, stream_type="t2")
@@ -58,47 +58,40 @@ class TrainerM8Consensus(BaseStreamTrainer):
             model_loader_fn=model_loader_fn,
         )
 
-        block_ids = assign_block_ids(df_historical, block_size_days=M8_BLOCK_SIZE_DAYS)
-        return X, y, block_ids
+        return X, y
 
     # ─────────────────────────────────────────
-    # STEP 2: Block Random Split 50/50
+    # STEP 2: Block Random Split 50/50 -> Walk-Forward Split
     # ─────────────────────────────────────────
 
     def split_data(
         self,
         X: pd.DataFrame,
         y: pd.DataFrame,
-        block_ids: pd.Series,
+        df_historical: pd.DataFrame,
     ) -> tuple:
         """
-        Dùng GroupShuffleSplit để đảm bảo cả block nằm trọn trong train hoặc val.
-        KHÔNG dùng TimeSeriesSplit ở đây — đây là Random Block split.
+        Dùng WFOSplitter để tránh target leakage.
+        Lấy fold cuối cùng (gần nhất) làm validation.
         """
-        gss = GroupShuffleSplit(
-            n_splits=1,
-            train_size=M8_TRAIN_RATIO,
-            random_state=M8_RANDOM_SEED,
-        )
-
-        train_idx, val_idx = next(gss.split(X, y, groups=block_ids))
+        from src.strategy.wfo_splitter import WFOSplitter
+        
+        splitter = WFOSplitter(n_folds=5, val_window_days=365, gap_days=16, min_train_days=180)
+        folds = list(splitter.split(df_historical))
+        if not folds:
+            raise ValueError("Không đủ dữ liệu cho WFO Folds.")
+            
+        last_fold = folds[-1]
+        
+        train_idx = last_fold.train_idx
+        val_idx = last_fold.val_idx
 
         X_train = X.iloc[train_idx]
         X_val   = X.iloc[val_idx]
         y_train = y.iloc[train_idx]
         y_val   = y.iloc[val_idx]
 
-        # Kiểm tra không overlap
-        train_blocks = set(block_ids.iloc[train_idx])
-        val_blocks   = set(block_ids.iloc[val_idx])
-        overlap = train_blocks & val_blocks
-        assert len(overlap) == 0, (
-            f"Block overlap detected: {overlap}. "
-            "GroupShuffleSplit không hoạt động đúng."
-        )
-
-        print(f"[M8 TRAINER] Split: train={len(X_train)} rows ({len(train_blocks)} blocks), "
-              f"val={len(X_val)} rows ({len(val_blocks)} blocks)")
+        print(f"[M8 TRAINER] WFO Split: train={len(X_train)} rows, val={len(X_val)} rows (OOS)")
         print(f"[M8 TRAINER] Train pos rates: "
               f"match_2={y_train['match_2_hits'].mean():.3f}, "
               f"top_2={y_train['is_top_2'].mean():.3f}")
@@ -264,24 +257,27 @@ class TrainerM8Consensus(BaseStreamTrainer):
         from src.strategy.feature_engineer import FeatureEngineer
         
         if model_loader_fn is None:
-            # Default: dùng hàm load champion từ hệ thống
-            from src.pipeline.model_inference import load_best_model
+            # Default loader: nạp model bằng tên file đầy đủ từ models_champion/
+            # get_champions() trả về tên file ngưyên vẹn, ví dụ: 'MB_m2_match2_win_362050.json'
+            # load_champion_by_filename() dùng tên file đó để tìm trực tiếp trong models_champion/
             def default_loader(name):
-                booster = load_best_model(name.replace("m1_", "").replace("m2_", ""))
-                if booster is None: return None
-                class _W:
+                booster = load_champion_by_filename(name)
+                if booster is None:
+                    return None
+                class _BoosterWrapper:
                     def __init__(self, b): self._b = b
                     def predict_proba(self, X):
                         import xgboost as xgb, numpy as np
                         p = self._b.predict(xgb.DMatrix(X))
-                        return np.column_stack([1-p, p])
-                return _W(booster)
+                        return np.column_stack([1 - p, p])
+                return _BoosterWrapper(booster)
             model_loader_fn = default_loader
 
         checkpoint_path = M8_MODEL_PATH
 
         if os.path.exists(checkpoint_path):
-            print(f"♻️ Đã tìm thấy model cũ tại {checkpoint_path}. Có thể dùng để Inference.")
+            print(f"[INFO] Found existing M8 model at {checkpoint_path}. Available for Inference.")
+
 
         if loops <= 0:
             return True
@@ -290,9 +286,9 @@ class TrainerM8Consensus(BaseStreamTrainer):
         df_full = fe.build_dataset(region_code="MB", use_cache=True)
 
         for i in range(loops):
-            print(f"\n🔄 ===== M8 VÒNG LẶP #{i+1}/{loops} ====")
-            X, y, block_ids = self.prepare_m8_features(df_full, model_loader_fn)
-            X_train, X_val, y_train, y_val = self.split_data(X, y, block_ids)
+            print(f"\n===== M8 VÒNG LẶP #{i+1}/{loops} ====")
+            X, y = self.prepare_m8_features(df_full, model_loader_fn)
+            X_train, X_val, y_train, y_val = self.split_data(X, y, df_full)
             
             # Gán model train được vào self.model
             model = self.train(X_train, y_train, X_val, y_val)
@@ -300,9 +296,9 @@ class TrainerM8Consensus(BaseStreamTrainer):
             
             promoted = self.promote_if_qualified(model, metrics)
             if promoted:
-                print(f"🎉 Vòng lặp {i+1} thành công. M8 Model đã được cập nhật!")
+                print(f"Vòng lặp {i+1} thành công. M8 Model đã được cập nhật!")
             else:
-                print(f"⚠️ Vòng lặp {i+1} không đủ tiêu chuẩn Promote.")
+                print(f"[WARNING] Vòng lặp {i+1} không đủ tiêu chuẩn Promote.")
         
         return True
 if __name__ == '__main__':

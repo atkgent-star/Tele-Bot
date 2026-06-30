@@ -26,7 +26,7 @@ def get_cpu_usage():
 
 def main():
     print("==================================================")
-    print("🚀 KHỞI ĐỘNG AUTO-TRAINER: 18+ MODELS (M1, M2, M3)")
+    print("[START] KHOI DONG AUTO-TRAINER: 18+ MODELS (M1, M2, M3)")
     print("==================================================")
     
     # Định nghĩa 18 tổ hợp module và stream (MLOps V2)
@@ -51,7 +51,7 @@ def main():
         "cmd": [sys.executable, "-m", "src.strategy.module4_meta_evolution"]
     })
             
-    print(f"🔍 Đã lên lịch {len(tasks)} tiến trình huấn luyện (Gồm M1-M3, M8 và M4).")
+    print(f"[INFO] Da len lich {len(tasks)} tien trinh huan luyen (Gom M1-M3, M8 va M4).")
     
     # Cấu hình thời gian chạy: Chạy ngay lập tức trong 40 phút từ thời điểm gọi
     now = datetime.datetime.now()
@@ -59,8 +59,8 @@ def main():
     seconds_to_wait = duration_minutes * 60
     target_time = now + datetime.timedelta(minutes=duration_minutes)
     
-    print(f"⏰ Hẹn giờ chạy: {duration_minutes} phút từ bây giờ.")
-    print(f"   Thời điểm TỰ ĐỘNG TẮT: {target_time.strftime('%Y-%m-%d %H:%M:%S')}")
+    print(f"[TIME] Hen gio chay: {duration_minutes} phut tu bay gio.")
+    print(f"   Thoi diem TU DONG TAT: {target_time.strftime('%Y-%m-%d %H:%M:%S')}")
     
     # Cấu hình CPU: Tối đa 60%
     # Mỗi tiến trình Trainer đã được code giới hạn n_jobs (dùng ~4 core)
@@ -68,7 +68,7 @@ def main():
     MAX_CPU_PERCENT = 60.0
     CONCURRENT_PROCESSES = 1 # Chạy từng luồng một để giữ CPU ổn định
     
-    print(f"⚙️ Giới hạn CPU: ~{MAX_CPU_PERCENT}% (Chạy {CONCURRENT_PROCESSES} luồng song song)")
+    print(f"[CONFIG] Gioi han CPU: ~{MAX_CPU_PERCENT}% (Chay {CONCURRENT_PROCESSES} luong song song)")
     print("--------------------------------------------------\n")
     
     active_processes = []
@@ -81,7 +81,7 @@ def main():
             # Kiểm tra thời gian
             elapsed = time.time() - start_time
             if elapsed >= seconds_to_wait:
-                print("\n🌅 BÁO THỨC: Đã hết 3 giờ huấn luyện! Tự động dừng tất cả...")
+                print("\n[ALARM] Het gio huan luyen! Tu dong dung tat ca...")
                 break
                 
             # Dọn dẹp các process đã xong
@@ -96,7 +96,7 @@ def main():
                 if task_index < len(tasks):
                     task_info = tasks[task_index]
                     
-                    print(f"▶️ Kích hoạt: {task_info['name']} | CPU hiện tại: {current_cpu}%")
+                    print(f"[RUN] Kich hoat: {task_info['name']} | CPU hien tai: {current_cpu}%")
                     
                     # Chạy process dưới mức ưu tiên thấp để không gây lag máy
                     creationflags = 0x00004000 if os.name == 'nt' else 0 # BELOW_NORMAL_PRIORITY_CLASS
@@ -107,7 +107,7 @@ def main():
                 else:
                     # Đã spawn hết các tasks, nếu tất cả chạy xong thì loop lại từ đầu
                     if len(active_processes) == 0:
-                        print("🔄 Đã hoàn thành 1 vòng toàn bộ hệ thống. Lặp lại vòng mới...")
+                        print("[LOOP] Da hoan thanh 1 vong toan bo he thong. Lap lai vong moi...")
                         task_index = 0
                         time.sleep(5)
             
@@ -118,7 +118,7 @@ def main():
                 time.sleep(2)
                 
     except KeyboardInterrupt:
-        print("\n🛑 Đang tắt toàn bộ hệ thống theo yêu cầu của User...")
+        print("\n[STOP] Dang tat toan bo he thong theo yeu cau cua User...")
     
     # Dọn dẹp
     for p in active_processes:
@@ -127,7 +127,7 @@ def main():
         except:
             pass
             
-    print("✅ Hoàn tất dọn dẹp tiến trình. Kết thúc quá trình huấn luyện.")
+    print("[DONE] Hoan tat don dep tien trinh. Ket thuc qua trinh huan luyen.")
 
 if __name__ == "__main__":
     main()

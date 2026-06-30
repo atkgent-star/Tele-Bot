@@ -37,9 +37,9 @@
    - Fix: Bổ sung thư viện `tenacity` (@retry) vào các request HTTP.
    - Priority: P2
 
-4. **Trọng số Hardcoded trong Bảng Odds (Tỷ lệ cược)**
+4. **Trọng số Hardcoded trong Bảng Odds (Tỷ lệ position)**
    - File: `src/strategy/meta_optimizer.py:20`
-   - Vấn đề: Bảng `odds_table` đang được code cứng. Nhà cái có thể thay đổi phế theo thời gian.
+   - Vấn đề: Bảng `odds_table` đang được code cứng. Nhà cái có thể thay đổi fee theo thời gian.
    - Fix: Nên chuyển bảng Odds này ra file cấu hình `.env` hoặc bảng `app_configs` trong Database.
    - Priority: P2
 
@@ -72,7 +72,7 @@
 
 ## 📊 Trend Analysis (Kiến trúc)
 Hệ thống vừa trải qua một cuộc đại tu kiến trúc cực lớn (từ Đơn luồng sang Đấu trường Đa Luồng 7 Tầng).
-- **Tính đóng gói (Encapsulation):** Tuyệt vời. Lô, Đề, 3 Càng không dẫm chân lên nhau. Tách bạch hoàn toàn giữa Data Generation (Tầng 1-2) và Trading Execution (Tầng 4-5).
+- **Tính đóng gói (Encapsulation):** Tuyệt vời. Match, Top 2, 3 Center Digit không dẫm chân lên nhau. Tách bạch hoàn toàn giữa Data Generation (Tầng 1-2) và Trading Execution (Tầng 4-5).
 - **Anti-Fragile (Chống vỡ vụn):** Đã bổ sung Kelly Criterion, giới hạn rủi ro cháy tài khoản xuống gần như bằng 0.
 
 **Đánh giá tổng quan: SẴN SÀNG CHO MÔI TRƯỜNG LIVE TRADING!** 📈

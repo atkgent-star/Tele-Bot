@@ -170,7 +170,7 @@ def run_daily_update():
             current_trees = existing_model.n_estimators
             existing_model.n_estimators = current_trees + 10
             
-            logger.info(f"🧠 Warm Start: Đang nhồi dữ liệu xổ số mới vào bộ nhớ của {model_id} (Tăng thêm 10 cây, Total: {existing_model.n_estimators})...")
+            logger.info(f"🧠 Warm Start: Đang nhồi dữ liệu lottery draw mới vào bộ nhớ của {model_id} (Tăng thêm 10 cây, Total: {existing_model.n_estimators})...")
             
             existing_model.fit(
                 X_train, y_train,

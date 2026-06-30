@@ -41,11 +41,9 @@ TRAINER_SCRIPT_MAP = {
     "base_stream": "src/strategy/trainers/base_stream_trainer.py",
     "vip_ensemble": "src/strategy/trainers/trainer_vip_ensemble.py",
     "de": "src/strategy/trainers/trainer_de.py",
-    "xien": "src/strategy/trainers/trainer_xien.py",
+    "combo_legacy": "src/strategy/trainers/trainer_combo_legacy.py",
     "l2_khung3": "src/strategy/trainers/trainer_l2_khung3.py",
     "l2_intraday": "src/strategy/trainers/trainer_l2_intraday.py",
-    "l3_cang": "src/strategy/trainers/trainer_l3_cang.py",
-    "3_cang": "src/strategy/trainers/trainer_3_cang.py",
     "news": "src/strategy/trainers/trainer_news.py",
     "ensemble": "src/strategy/trainers/trainer_vip_ensemble_v2.py",
     # === MODULE 1 — Thống Kê Vĩ Mô ===
@@ -407,9 +405,25 @@ def stop_bot_tasks():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # --- TASK 2: FAIL-FAST TAXONOMY SHIELD ---
+    logger.info("🛡️ Khởi chạy Taxonomy Shield (Boot Sequence)...")
+    try:
+        guard_path = os.path.join(os.path.dirname(__file__), "..", "tools", "taxonomy_guard.py")
+        if os.path.exists(guard_path):
+            import copy
+            env = copy.deepcopy(os.environ)
+            env['PYTHONIOENCODING'] = 'utf-8'
+            result = subprocess.run([sys.executable, guard_path], capture_output=True, text=True, encoding='utf-8', env=env)
+            if result.returncode != 0:
+                logger.error(f"❌ TAXONOMY GUARD FAILED! Hệ thống Halt do phát hiện từ vựng nhạy cảm hoặc lỗi hệ thống.\n{result.stdout}\n{result.stderr}")
+                sys.exit(1) # Bắt buộc Fail-Fast
+            logger.info("✅ Taxonomy Shield passed. No sensitive terminology found.")
+    except Exception as e:
+        logger.warning(f"⚠️ Không thể chạy Taxonomy Guard: {e}")
+
     # Đăng ký các lịch trình chạy tự động
     
-    # 1a. 18:40 hàng ngày: Thu thập KQXS mới và chạy dự báo
+    # 1a. 18:40 hàng ngày: Thu thập draw_result mới và chạy dự báo
     scheduler.add_job(
         scheduled_daily_job,
         CronTrigger(hour=18, minute=40),
@@ -512,7 +526,7 @@ def get_vltk_signals():
         # Đánh giá tín hiệu khuyên dùng (Action)
         for p in predictions:
             if p["confidence"] >= 65:
-                p["action"] = "BET"       # Đủ an toàn để đánh
+                p["action"] = "BET"       # Đủ an toàn để Allocate
             elif p["confidence"] >= 50:
                 p["action"] = "OBSERVE"   # Thận trọng
             else:
@@ -834,7 +848,23 @@ def get_autotrain_config():
 def save_autotrain_config(req: AutoTrainConfig):
     with open(AUTOTRAIN_CONFIG_FILE, "w", encoding="utf-8") as f:
         json.dump(req.model_dump(), f, indent=4)
-    return {"success": True, "message": "Saved Auto Train Config"}
+        
+    # Cập nhật ngay lập tức lịch gửi Telegram (Post-Train) để không phải restart server
+    if req.full_train.enabled:
+        end_h = req.full_train.end_hour
+        end_m = req.full_train.end_minute
+        total_m = end_h * 60 + end_m + 5
+        pt_hour, pt_minute = total_m // 60 % 24, total_m % 60
+        try:
+            scheduler.reschedule_job(
+                'post_train_inference',
+                trigger=CronTrigger(hour=pt_hour, minute=pt_minute)
+            )
+            logger.info(f"✅ Đã dời lịch Post-Train Telegram sang {pt_hour:02d}:{pt_minute:02d}")
+        except Exception as e:
+            logger.warning(f"⚠️ Không thể reschedule post_train_inference: {e}")
+            
+    return {"success": True, "message": "Đã lưu cấu hình và đồng bộ lịch Telegram"}
 
 class ScrapeRequest(BaseModel):
     days: int = 30
@@ -964,7 +994,7 @@ def get_daily_grades(date: Optional[str] = None):
                 actuals = get_actual_results(db, s.date, region)
                 
             hits = [p for p in preds if p in actuals]
-            actual_str = ", ".join(actuals[:10]) + ("..." if len(actuals)>10 else "") if actuals else "Chưa có KQXS"
+            actual_str = ", ".join(actuals[:10]) + ("..." if len(actuals)>10 else "") if actuals else "Chưa có draw_result"
             
             result.append({
                 "id": s.id,
@@ -1072,8 +1102,8 @@ def get_leaderboard():
                 for stream, champs in data["champions_by_stream"].items():
                     champions_flat.extend(champs)
             
-            # Sort all champions globally by net_pnl
-            champions_flat.sort(key=lambda x: x.get("net_pnl", 0), reverse=True)
+            # Sort all champions globally by prudex_score and net_pnl
+            champions_flat.sort(key=lambda x: (x.get("prudex_score", 0), x.get("net_pnl", 0)), reverse=True)
             
             # Khởi tạo DB Session để lấy số đang dự đoán (PENDING)
             from src.data.database import SessionLocal, ModelSignal

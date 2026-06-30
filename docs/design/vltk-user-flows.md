@@ -36,7 +36,7 @@ Mô tả luồng chạy ngầm của Pipeline khi VLTK được nhúng vào hệ
 
 ```mermaid
 graph TD
-    Z1[Scheduler Trigger 23:00] --> Z2[Lấy KQXS Top 5 số của T-1]
+    Z1[Scheduler Trigger 23:00] --> Z2[Lấy draw_result Top 5 số của T-1]
     Z2 --> Z3[Gọi 5 Engines sinh tín hiệu nháp]
     Z3 --> Z4[Ghi vào DB table_vltk_signals]
     Z4 --> Z5[Meta-Learner đánh giá Trọng số]

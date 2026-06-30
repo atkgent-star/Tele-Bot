@@ -41,13 +41,13 @@
 **REQ-F-004**: System SHALL connect to a WebSocket endpoint to stream real-time logs.
 **REQ-F-005**: System SHALL provide forms to modify system-level parameters dynamically:
 - **Daily Cron Schedule**: Hours/minutes for nightly automation triggers.
-- **Payout Configurations**: Dynamic editing of `de_cost`, `de_payout`, `de3_cost`, `de3_payout` across MB, MT, MN.
+- **Payout Configurations**: Dynamic editing of `top2_cost`, `top2_payout`, `top3_cost`, `top3_payout` across MB, MT, MN.
 **REQ-F-006**: System SHALL implement a Real-World Grading Dashboard (Chấm điểm thực tế):
 - Configuration for "Top N Models" and "Ensemble Strategy" (Union/Intersection).
 - Dynamic grading table showing hit/miss status and real PnL based on daily actual lotto results.
 **REQ-F-007**: System SHALL display the latest Inference predictions ("Dự báo hôm nay"):
 - Backend MUST persist AI predictions to `ModelSignal` table.
-- Frontend MUST display the Top predictions from Lô, Đề, and Ensemble directly on the UI.
+- Frontend MUST display the Top predictions from Match, Top 2, and Ensemble directly on the UI.
 
 ### Data Validation Rules
 - **Telegram Token**: Must match Regex format `^[0-9]+:[a-zA-Z0-9_-]+$`.
@@ -60,7 +60,7 @@
 ### Luồng Nghiệp Vụ
 1. **Truy cập Dashboard**: Người dùng vào trang chủ, xem ngay thống kê PnL và Leaderboard.
 2. **Cấu hình Bot & Mạng lưới Chat IDs**: Người dùng vào tab Settings -> Bot Config, nhập Token và danh sách nhiều Chat ID. Hệ thống mã hóa thông qua `security-sdk.js`.
-3. **Thay đổi tham số Vận hành**: Cho phép điều chỉnh giờ cào số hàng ngày (setup giờ) và bảng giá Payout (`de3_cost`, `de3_payout`) tùy chỉnh theo từng đài.
+3. **Thay đổi tham số Vận hành**: Cho phép điều chỉnh giờ cào số hàng ngày (setup giờ) và bảng giá Payout (`top3_cost`, `top3_payout`) tùy chỉnh theo từng đài.
 4. **Điều khiển AI & Task Runner**: Người dùng có thể click kích hoạt:
    - "Scrape Data" (Cào số tự chọn số ngày và miền).
    - "Retrain AI" (Huấn luyện lại AI với số vòng Optuna tùy chỉnh).

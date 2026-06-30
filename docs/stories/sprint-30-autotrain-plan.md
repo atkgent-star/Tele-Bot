@@ -65,12 +65,12 @@ Thay vì các Trainer tự chạy vòng lặp vô hạn `while True`, chúng s�
   const initialStreams = [
     { id: 'base_stream', name: 'Base Stream (Can Chi/Tứ Trụ)' },
     { id: 'vip_ensemble', name: 'VIP Ensemble Alpha' },
-    { id: 'de', name: 'Đề M1/M2' },
-    { id: 'xien', name: 'Lô Xiên 2/3' },
-    { id: 'l2_khung3', name: 'Lô 2 Số - Khung 3' },
-    { id: 'l2_intraday', name: 'Lô 2 Số - Intraday' },
-    { id: 'l3_cang', name: 'Lô 3 - Tâm Càng' },
-    { id: '3_cang', name: 'Đề 3 Càng' },
+    { id: 'de', name: 'Top 2 M1/M2' },
+    { id: 'xien', name: 'Combo 2/3' },
+    { id: 'l2_khung3', name: 'Match 2 Số - Khung 3' },
+    { id: 'l2_intraday', name: 'Match 2 Số - Intraday' },
+    { id: 'l3_cang', name: 'Match 3 - Tâm Center Digit' },
+    { id: '3_cang', name: 'Top 2 3 Center Digit' },
     { id: 'news', name: 'News Event-Driven' },
     { id: 'ensemble', name: 'Ensemble Alpha' }
   ];
@@ -90,7 +90,7 @@ Thay vì các Trainer tự chạy vòng lặp vô hạn `while True`, chúng s�
 
 ### Manual Verification
 1. Truy cập vào giao diện Dashboard React.
-2. Tại phần "Auto Train Scheduler", cấu hình `Start = Giờ hiện tại` và `End = Giờ hiện tại + 1`. Chọn mô hình "VIP Ensemble" và "Đề". Nhấn Lưu.
+2. Tại phần "Auto Train Scheduler", cấu hình `Start = Giờ hiện tại` và `End = Giờ hiện tại + 1`. Chọn mô hình "VIP Ensemble" và "Top 2". Nhấn Lưu.
 3. Giám sát Terminal Backend, sẽ thấy thông báo Master Dispatcher tự động kích hoạt 2 tiến trình con `--trials 20`.
 4. Đợi các tiến trình chạy xong 20 vòng (khoảng 1-2 phút). Sau khi tiến trình tắt (nhả RAM), Master Dispatcher sẽ nhận diện tiến trình vừa tắt và ngay lập tức "bơm" tiếp lượt thứ 2.
 5. Sửa `End = Giờ hiện tại` để làm khung giờ bị hết hạn.

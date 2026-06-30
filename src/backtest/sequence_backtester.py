@@ -27,7 +27,7 @@ class SequenceBacktester:
     COST_PER_QUAD = 1000
     REWARD_PER_QUAD = 8800000
     
-    # Cross Matches (Xiên 2, 3, 4) - Tính theo 1 điểm (10,000 Units)
+    # Cross Matches (Combo 2, 3, 4) - Tính theo 1 điểm (10,000 Units)
     COST_PER_CROSS = 10000
     REWARD_CROSS_2 = 100000  # 1 ăn 10
     REWARD_CROSS_3 = 400000  # 1 ăn 40
@@ -141,12 +141,12 @@ class SequenceBacktester:
     @classmethod
     def evaluate_cross_match(cls, combo_size: int, predictions: List[List[str]], daily_results: Dict[str, List[str]]) -> Dict[str, Any]:
         """
-        Đánh giá Cross Match (Xiên 2, Xiên 3, Xiên 4).
+        Đánh giá Cross Match (Combo 2, Combo 3, Combo 4).
         Args:
             combo_size: 2, 3, hoặc 4.
-            predictions: List các bộ xiên. VD xiên 2: [['12', '34'], ['56', '78']]
+            predictions: List các bộ Combo. VD Combo 2: [['12', '34'], ['56', '78']]
         """
-        actual_lo = set(cls.extract_lo(daily_results)) # Xiên chỉ cần xuất hiện 1 lần là được tính
+        actual_lo = set(cls.extract_lo(daily_results)) # Combo chỉ cần xuất hiện 1 lần là được tính
         
         reward_map = {2: cls.REWARD_CROSS_2, 3: cls.REWARD_CROSS_3, 4: cls.REWARD_CROSS_4}
         reward = reward_map.get(combo_size, 0)
@@ -194,23 +194,23 @@ class SequenceBacktester:
                 stats[mode]["total_revenue"] += res["total_revenue"]
                 day_report[mode] = res
             
-            # Broad Match (Lô)
+            # Broad Match (Match)
             if "broad_matches" in day and day["broad_matches"]:
                 update_stats("broad", cls.evaluate_lo(day["broad_matches"], results))
                 
-            # Exact Match (Đề)
+            # Exact Match (Top 2)
             if "exact_matches" in day and day["exact_matches"]:
                 update_stats("exact", cls.evaluate_de(day["exact_matches"], results))
                 
-            # Triple (3 Càng)
+            # Triple (3 Center Digit)
             if "triple_matches" in day and day["triple_matches"]:
                 update_stats("triple", cls.evaluate_triple_match(day["triple_matches"], results))
                 
-            # Quad (4 Càng)
+            # Quad (4 Center Digit)
             if "quad_matches" in day and day["quad_matches"]:
                 update_stats("quad", cls.evaluate_quad_match(day["quad_matches"], results))
                 
-            # Cross (Xiên)
+            # Cross (Combo)
             if "cross_matches_2" in day and day["cross_matches_2"]:
                 update_stats("cross_2", cls.evaluate_cross_match(2, day["cross_matches_2"], results))
                 

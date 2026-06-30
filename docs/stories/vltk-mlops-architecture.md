@@ -6,7 +6,7 @@
 
 ### 1. Module 1: Ensemble Thống Kê + Vạn Lý Cơ Bản
 - **Dữ liệu**: Kéo từ `DailyDraw` và `RegionalAstroCache`.
-- **Features**: Tập trung vào Thống kê tần suất (Gan, Nhịp, Bóng số) kết hợp các yếu tố Vạn Lý cơ bản (Thiên Can, Địa Chi, Tiết Khí).
+- **Features**: Tập trung vào Thống kê tần suất (Gan, Nhịp, shadow số) kết hợp các yếu tố Vạn Lý cơ bản (Thiên Can, Địa Chi, Tiết Khí).
 - **Mục tiêu**: Tìm kiếm các con số đang có "đà" (Momentum) tốt theo góc nhìn xác suất cổ điển.
 
 ### 2. Module 2: Personalized VLTK (Cá nhân hóa)

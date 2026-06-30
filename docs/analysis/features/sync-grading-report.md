@@ -7,15 +7,15 @@
 
 ## 1. Kết Quả Đồng Bộ Hóa Trạng Thái Tín Hiệu (Table Model Signals)
 
-Hệ thống đã tự động phát hiện và chấm điểm thành công cho các ngày bị kẹt trạng thái `PENDING` trước đó ngay khi có dữ liệu KQXS thực tế trong bảng `daily_draws`.
+Hệ thống đã tự động phát hiện và chấm điểm thành công cho các ngày bị kẹt trạng thái `PENDING` trước đó ngay khi có dữ liệu draw_result thực tế trong bảng `daily_draws`.
 
 Dưới đây là chi tiết trạng thái sau đồng bộ:
 
 | Ngày | Mô hình | Số dự báo | Trạng thái | PnL thực tế | Ghi chú |
 | :---: | :--- | :---: | :---: | :---: | :--- |
-| **04/06/2026** | `xgb_lo2` | `["00", "01", "02"]` | `PENDING` | `0.0` | Chờ KQXS ngày 04/06 |
-| **04/06/2026** | `xgb_top_2_intraday` | `["00", "01", "02"]` | `PENDING` | `0.0` | Chờ KQXS ngày 04/06 |
-| **04/06/2026** | `xgb_vip_ensemble` | `["89", "39", "86", "59", "04"]` | `PENDING` | `0.0` | Chờ KQXS ngày 04/06 |
+| **04/06/2026** | `xgb_lo2` | `["00", "01", "02"]` | `PENDING` | `0.0` | Chờ draw_result ngày 04/06 |
+| **04/06/2026** | `xgb_top_2_intraday` | `["00", "01", "02"]` | `PENDING` | `0.0` | Chờ draw_result ngày 04/06 |
+| **04/06/2026** | `xgb_vip_ensemble` | `["89", "39", "86", "59", "04"]` | `PENDING` | `0.0` | Chờ draw_result ngày 04/06 |
 | **03/06/2026** | `xgb_lo2` | `["00", "01", "02"]` | `LOSE` | `-3.0` | Đã chấm điểm |
 | **03/06/2026** | `xgb_top_2_intraday` | `["00", "01", "02"]` | `LOSE` | `-3.0` | Đã chấm điểm |
 | **03/06/2026** | `xgb_vip_ensemble` | `["89", "99", "59", "55", "90"]` | `LOSE` | `-5.0` | Đã chấm điểm |
@@ -24,7 +24,7 @@ Dưới đây là chi tiết trạng thái sau đồng bộ:
 | **02/06/2026** | `xgb_vip_ensemble` | `["30", "59", "79", "99", "69"]` | `WIN` | `+105.0` | Đã chấm điểm |
 
 > [!NOTE]
-> Mô hình `xgb_vip_ensemble` vào ngày **02/06/2026** đạt lợi nhuận cực tốt với **+105.0 điểm (VND)** nhờ trúng thưởng thực tế từ các con số được đề xuất, chứng minh tính chính xác của Grading Engine mới.
+> Mô hình `xgb_vip_ensemble` vào ngày **02/06/2026** đạt lợi nhuận cực tốt với **+105.0 điểm (VND)** nhờ Hit thưởng thực tế từ các con số được đề xuất, chứng minh tính chính xác của Grading Engine mới.
 
 ---
 
@@ -43,7 +43,7 @@ Dưới đây là chi tiết trạng thái sau đồng bộ:
             print(f"❌ Lỗi khi tự động chấm điểm: {e}")
 ```
 
-Bất kỳ khi nào pipeline dự báo chạy (hàng ngày hoặc chạy thủ công), Grading Engine sẽ quét toàn bộ các ngày đang `PENDING` và đối chiếu với KQXS mới nhất để cập nhật ngay lập tức.
+Bất kỳ khi nào pipeline dự báo chạy (hàng ngày hoặc chạy thủ công), Grading Engine sẽ quét toàn bộ các ngày đang `PENDING` và đối chiếu với draw_result mới nhất để cập nhật ngay lập tức.
 
 ---
 

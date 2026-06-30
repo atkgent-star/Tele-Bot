@@ -37,7 +37,7 @@ class FeatureEngineer:
         db = SessionLocal()
         
         try:
-            # 1. Lấy kết quả xổ số (Label Y) theo Vùng Miền
+            # 1. Lấy kết quả lottery draw (Label Y) theo Vùng Miền
             if region_code == "MB":
                 draws = db.query(DailyDraw).all()
             elif region_code == "MT":
@@ -169,7 +169,7 @@ class FeatureEngineer:
             # Sắp xếp ngày từ cũ đến mới để tính Toán cuốn chiếu (Rolling Window)
             sorted_dates = sorted(draw_dict.keys())
             
-            # HỖ TRỢ INFERENCE: Bổ sung các ngày tương lai từ astro_dict (chưa có KQXS)
+            # HỖ TRỢ INFERENCE: Bổ sung các ngày tương lai từ astro_dict (chưa có draw_result)
             if sorted_dates:
                 last_draw_date = max(sorted_dates)
                 future_dates = [d for d in astro_dict.keys() if d > last_draw_date]
@@ -178,10 +178,10 @@ class FeatureEngineer:
             if mode == 'inference':
                 today_iso = datetime.date.today().isoformat()
                 if today_iso in draw_dict:
-                    # Hôm nay đã xổ số -> Dự báo ngày mai
+                    # Hôm nay đã lottery draw -> Dự báo ngày mai
                     inference_date = (datetime.date.today() + datetime.timedelta(days=1)).isoformat()
                 else:
-                    # Hôm nay chưa xổ số -> Dự báo hôm nay
+                    # Hôm nay chưa lottery draw -> Dự báo hôm nay
                     inference_date = today_iso
                 
                 if inference_date not in draw_dict:
@@ -283,7 +283,7 @@ class FeatureEngineer:
                 
                 stat_features_all_days[current_date] = daily_stats
                 
-                # Nạp KQXS ngày hôm nay vào Buffer để dùng cho ngày hôm sau
+                # Nạp draw_result ngày hôm nay vào Buffer để dùng cho ngày hôm sau
                 prizes = draw_dict.get(current_date, {})
                 daily_lo = []
                 today_de_full = None # Lưu 5 phân lớp (VD: '12345')
@@ -318,7 +318,7 @@ class FeatureEngineer:
                 khung3_lo_counts = {f"{i:02d}": 0 for i in range(100)}
                 de_winner = None
                 
-                # Tính nháy lô của ngày HIỆN TẠI (Intraday)
+                # Tính match_hit Match của ngày HIỆN TẠI (Intraday)
                 for prize_name, p_list in prizes.items():
                     is_special = ('đặc' in prize_name.lower() or 'đb' in prize_name.lower() or 'db' in prize_name.lower())
                     for p in p_list:
@@ -328,7 +328,7 @@ class FeatureEngineer:
                             if is_special:
                                 de_winner = last_2
                                 
-                # Tính nháy lô của 3 NGÀY TIẾP THEO (Khung 3)
+                # Tính match_hit Match của 3 NGÀY TIẾP THEO (Khung 3)
                 current_idx = date_to_idx[date_str]  # FIX B6: O(1) thay vì O(n)
                 future_3_dates = sorted_dates[current_idx + 1 : current_idx + 4]
                 for f_date in future_3_dates:
@@ -368,9 +368,9 @@ class FeatureEngineer:
                         "tail": num_str[1], # Chạm Đuôi (String)
                         "sum_2": str((int(num_str[0]) + int(num_str[1])) % 10), # Tổng (String)
                         "is_double": 1 if num_str[0] == num_str[1] else 0, # Kép (0/1)
-                        "match_2_hits": daily_lo_counts[num_str], # Số nháy lô Hôm Nay
-                        "match_2_hits_next_3_days": khung3_lo_counts[num_str], # Số nháy lô Khung 3 Ngày
-                        "is_top_2": 1 if num_str == de_winner else 0, # Đề
+                        "match_2_hits": daily_lo_counts[num_str], # Số match_hit Match Hôm Nay
+                        "match_2_hits_next_3_days": khung3_lo_counts[num_str], # Số match_hit Match Khung 3 Ngày
+                        "is_top_2": 1 if num_str == de_winner else 0, # Top 2
                         # ── TARGET COLUMNS V3 (Sprint 34) ─────────────────────────────────────
                         "match_3_hits": daily_lo_3_counts.get(num_str, 0),
                         "is_top_3":     1 if (de_winner_3 and de_winner_3[-2:] == num_str and len(de_winner_3) == 3) else 0,
@@ -442,18 +442,23 @@ class FeatureEngineer:
                         row['trending_score'] = 0.0
 
                     # Bổ sung Bleed-over Features từ MN/MT (Chỉ dành cho MB)
-                    is_inference_day = (mode == 'inference') and (date_str == inference_date)
+                    is_infer_day_bool = (mode == 'inference') and (date_str == inference_date)
                     draw_mn = draw_dict_mn.get(date_str, {}) if region_code == "MB" else {}
                     draw_mt = draw_dict_mt.get(date_str, {}) if region_code == "MB" else {}
                     
-                    bleed_features = LotteryTechBuilder.safe_bleed_over_inject(draw_mn, draw_mt, is_inference=is_inference_day)
+                    bleed_features = LotteryTechBuilder.safe_bleed_over_inject(draw_mn, draw_mt, is_inference=is_infer_day_bool)
                     for k, v in bleed_features.items():
                         row[k] = v
                     
                     rows.append(row)
                     
+            if not rows:
+                return pd.DataFrame()
+                
             df = pd.DataFrame(rows)
-            
+            if df.empty or 'date' not in df.columns:
+                return pd.DataFrame()
+                
             # Tiết kiệm memory bằng cách cắt những ngày không cần thiết (Giữ nguyên thống kê lịch sử)
             if start_date:
                 df = df[df['date'] >= start_date]
@@ -477,10 +482,151 @@ class FeatureEngineer:
             db.close()
 
     @classmethod
+    def build_3digit_dataset(cls, start_date: str = None, end_date: str = None, region_code: str = "MB", mode: str = "train", use_cache: bool = True) -> pd.DataFrame:
+        """
+        Xây dựng Dataset 1000 dòng/ngày cho 3-digit (000-999).
+        Phục vụ cho luồng M3/Top3 Unified Ranker.
+        """
+        from src.data.feature_cache import FeatureCacheManager
+        cache_mgr = FeatureCacheManager()
+        cache_key = f"3digit_{region_code}_{mode}"
+        
+        if use_cache:
+            cached_df = cache_mgr.get_cache(cache_key)
+            if cached_df is not None:
+                if 'is_top_3' in cached_df.columns and 'match_3_hits' in cached_df.columns:
+                    return cached_df
+                else:
+                    logger.warning("Cache 3digit cũ thiếu cột target, rebuild lại...")
+                    
+        db = SessionLocal()
+        
+        try:
+            # Lấy data xs
+            draws = db.query(DailyDraw).all()
+            draw_dict = {draw.date: draw.get_all_prizes() for draw in draws}
+            
+            # Lấy astro fallback
+            astro_caches = db.query(RegionalAstroCache).filter(RegionalAstroCache.region == region_code).all()
+            astro_dict = {}
+            for cache in astro_caches:
+                bazi = json.loads(cache.bazi_features) if cache.bazi_features else {}
+                qimen = json.loads(cache.qimen_features) if cache.qimen_features else {}
+                features = {}
+                features.update(BaziQimenBuilder.extract_bazi_features(bazi))
+                features.update(BaziQimenBuilder.extract_qimen_features(qimen))
+                astro_dict[cache.date] = features
+
+            sorted_dates = sorted(draw_dict.keys())
+            
+            # Xử lý inference date
+            import datetime
+            if mode == 'inference':
+                today_iso = datetime.date.today().isoformat()
+                if today_iso in draw_dict:
+                    inference_date = (datetime.date.today() + datetime.timedelta(days=1)).isoformat()
+                else:
+                    inference_date = today_iso
+                    
+                if inference_date not in sorted_dates:
+                    sorted_dates.append(inference_date)
+                    draw_dict[inference_date] = {}
+
+            # Lấy features vĩ mô/macro/astro từ base_df
+            fe = cls()
+            base_df = fe.build_dataset(start_date=start_date, end_date=end_date, region_code=region_code, mode=mode, use_cache=True)
+            
+            base_features = {}
+            if not base_df.empty:
+                exclude_cols = ['head', 'tail', 'sum_2', 'is_double', 'match_2_hits', 'match_2_hits_next_3_days', 
+                                'is_top_2', 'match_3_hits', 'is_top_3', 'combo_2_hits', 'combo_3_hits', 
+                                'is_in_news', 'trending_score']
+                for col in base_df.columns:
+                    if col.startswith('m2_') or col.startswith('m3_'):
+                        exclude_cols.append(col)
+
+                keep_cols = [c for c in base_df.columns if c not in exclude_cols]
+                
+                # Group by date and map number -> features
+                for date_val, group in base_df[keep_cols].groupby('date'):
+                    base_features[date_val] = group.set_index('number').to_dict('index')
+
+            rows = []
+            
+            for date_str in sorted_dates:
+                prizes = draw_dict.get(date_str, {})
+                match3_counts = {f"{i:03d}": 0 for i in range(1000)}
+                de_winner_3 = None
+                
+                for prize_name, p_list in prizes.items():
+                    is_special = ('đặc' in prize_name.lower() or 'đb' in prize_name.lower() or 'db' in prize_name.lower())
+                    for p in p_list:
+                        if len(p) >= 3:
+                            match3_counts[p[-3:]] += 1
+                            if is_special:
+                                de_winner_3 = p[-3:]
+                                
+                for num in range(1000):
+                    num_str = f"{num:03d}"
+                    last2_int = int(num_str[1:])
+                    
+                    row = {
+                        "date": date_str,
+                        "number_3d": num,
+                        "center": num_str[0],
+                        "center_feat": num_str[0],
+                        "last2": num_str[1:],
+                        "is_inference": 1 if not prizes else 0,
+                        "match_3_hits": match3_counts[num_str],
+                        "is_top_3": 1 if num_str == de_winner_3 else 0,
+                    }
+                    
+                    last2_features = base_features.get(date_str, {}).get(last2_int, {})
+                    if not last2_features:
+                        last2_features = astro_dict.get(date_str, {})
+                        
+                    for k, v in last2_features.items():
+                        if k not in row:
+                            row[k] = v
+                            
+                    rows.append(row)
+                    
+            if not rows:
+                return pd.DataFrame()
+                
+            df = pd.DataFrame(rows)
+            if df.empty or 'date' not in df.columns:
+                return pd.DataFrame()
+            
+            for col in df.columns:
+                if df[col].dtype == 'float64':
+                    df[col] = df[col].astype('float32')
+            
+            if start_date:
+                df = df[df['date'] >= start_date]
+            if end_date:
+                df = df[df['date'] <= end_date]
+                
+            if mode == "train":
+                df = df[df['is_inference'] == 0]
+            elif mode == "inference":
+                df = df[df['is_inference'] == 1]
+                
+            logger.info(f"✅ Đã tạo 3-Digit Feature Matrix với {len(df)} dòng.")
+            
+            if use_cache:
+                cache_mgr.save_cache(cache_key, df, start_date, end_date, region_code, mode)
+                
+            return df
+            
+        finally:
+            db.close()
+
+    @classmethod
     def build_cang_dataset(cls, start_date: str = None, region_code: str = "MB") -> pd.DataFrame:
         """
-        Tạo Data Matrix cho Càng (Hàng trăm), gồm 10 số (0-9).
-        Phục vụ cho luồng 3 Càng.
+        Tạo Data Matrix cho Center Digit (Hàng trăm), gồm 10 số (0-9).
+        Phục vụ cho luồng 3 Center Digit.
         """
         db = SessionLocal()
         
@@ -506,7 +652,7 @@ class FeatureEngineer:
                 prizes = draw_dict[date_str]
                 cang_winner = None
                 
-                # Tìm Càng của giải Đặc Biệt
+                # Tìm Center Digit của giải Đặc Biệt
                 for prize_name, p_list in prizes.items():
                     if 'đặc' in prize_name.lower() or 'đb' in prize_name.lower():
                         for p in p_list:
@@ -531,7 +677,7 @@ class FeatureEngineer:
                     rows.append(row)
                     
             df = pd.DataFrame(rows)
-            logger.info(f"✅ Đã tạo Càng Feature Matrix với {len(df)} dòng dữ liệu.")
+            logger.info(f"✅ Đã tạo Center Digit Feature Matrix với {len(df)} dòng dữ liệu.")
             return df
             
         finally:

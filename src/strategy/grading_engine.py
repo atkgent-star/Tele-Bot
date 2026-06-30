@@ -21,33 +21,33 @@ def load_payout_config():
         }
     }
 
-def get_actual_results(db, date_str, region):
-    """Lấy số đề (2 số cuối giải ĐB) của một miền trong một ngày"""
+def get_actual_results(db, date_str, region, digits=2):
+    """Lấy số Top (cuối giải ĐB) của một miền trong một ngày"""
     try:
         if region == "MB":
             draw = db.query(DailyDraw).filter(DailyDraw.date == date_str).first()
             if draw and draw.special_prize:
-                return [draw.special_prize[-2:]]
+                return [draw.special_prize[-digits:]]
         elif region == "MT":
             draw = db.query(DailyDrawMT).filter(DailyDrawMT.date == date_str).all()
             results = []
             for d in draw:
                 if d.special_prize:
-                    results.append(d.special_prize[-2:])
+                    results.append(d.special_prize[-digits:])
             return results
         elif region == "MN":
             draw = db.query(DailyDrawMN).filter(DailyDrawMN.date == date_str).all()
             results = []
             for d in draw:
                 if d.special_prize:
-                    results.append(d.special_prize[-2:])
+                    results.append(d.special_prize[-digits:])
             return results
     except Exception as e:
-        logger.error(f"Lỗi khi đọc KQXS Đề {region} ngày {date_str}: {e}")
+        logger.error(f"Lỗi khi đọc draw_result Top 2 {region} ngày {date_str}: {e}")
     return []
 
-def get_actual_lo_results(db, date_str, region):
-    """Lấy toàn bộ các số lô (2 số cuối của tất cả các giải) trong ngày để tính số nháy"""
+def get_actual_lo_results(db, date_str, region, digits=2):
+    """Lấy toàn bộ các số Match (số cuối của tất cả các giải) trong ngày để tính số nháy"""
     try:
         if region == "MB":
             draw = db.query(DailyDraw).filter(DailyDraw.date == date_str).first()
@@ -58,8 +58,8 @@ def get_actual_lo_results(db, date_str, region):
                     for key, num_list in prizes.items():
                         if isinstance(num_list, list):
                             for p in num_list:
-                                if p and len(p) >= 2:
-                                    results.append(p[-2:])
+                                if p and len(p) >= digits:
+                                    results.append(p[-digits:])
                     return results
                 except Exception as e:
                     logger.error(f"Lỗi parse all_prizes MB: {e}")
@@ -74,12 +74,12 @@ def get_actual_lo_results(db, date_str, region):
                             for key, num_list in prizes.items():
                                 if isinstance(num_list, list):
                                     for p in num_list:
-                                        if p and len(p) >= 2:
-                                            results.append(p[-2:])
+                                        if p and len(p) >= digits:
+                                            results.append(p[-digits:])
                         elif isinstance(prizes, list):
                             for p in prizes:
-                                if isinstance(p, str) and len(p) >= 2:
-                                    results.append(p[-2:])
+                                if isinstance(p, str) and len(p) >= digits:
+                                    results.append(p[-digits:])
                     except Exception as e:
                         logger.error(f"Lỗi parse all_prizes MT: {e}")
             return results
@@ -94,17 +94,17 @@ def get_actual_lo_results(db, date_str, region):
                             for key, num_list in prizes.items():
                                 if isinstance(num_list, list):
                                     for p in num_list:
-                                        if p and len(p) >= 2:
-                                            results.append(p[-2:])
+                                        if p and len(p) >= digits:
+                                            results.append(p[-digits:])
                         elif isinstance(prizes, list):
                             for p in prizes:
-                                if isinstance(p, str) and len(p) >= 2:
-                                    results.append(p[-2:])
+                                if isinstance(p, str) and len(p) >= digits:
+                                    results.append(p[-digits:])
                     except Exception as e:
                         logger.error(f"Lỗi parse all_prizes MN: {e}")
             return results
     except Exception as e:
-        logger.error(f"Lỗi khi đọc KQXS Bao Lô {region} ngày {date_str}: {e}")
+        logger.error(f"Lỗi khi đọc draw_result Bao Match {region} ngày {date_str}: {e}")
     return []
 
 def evaluate_daily_predictions(target_date: Optional[str] = None):
@@ -140,21 +140,34 @@ def evaluate_daily_predictions(target_date: Optional[str] = None):
                 region = signal.region or "MB"
                 model_name = signal.model_name.lower()
                 
-                # Phân biệt Lô, Đề, Ba Càng, Xiên
-                is_lo = any(k in model_name for k in ["match_2", "match2", "ensemble", "lo2", "khung3", "intraday", "m4_meta"])
-                is_de = any(k in model_name for k in ["top_2", "top2", "intraday_de"])
-                is_3cang = any(k in model_name for k in ["top_3", "top3", "3cang", "3_cang", "l3_cang"])
-                is_xien = any(k in model_name for k in ["combo_2", "combo_3", "combo2", "combo3", "xien"])
+                # ── Phân loại stream theo 4 flag độc lập ──────────────────────────
+                # is_match2 : Match2 (2 chữ số cuối, tính số nháy)
+                is_match2  = any(k in model_name for k in ["match_2", "match2", "ensemble", "lo2", "khung3", "intraday", "m4_meta"])
+                # is_match3 : Match3 (3 chữ số cuối, tính số nháy)
+                is_match3  = any(k in model_name for k in ["match_3", "match3"])
+                # is_top2   : Top2 (2 chữ số cuối giải ĐB)
+                is_top2    = any(k in model_name for k in ["top_2", "top2", "intraday_de"])
+                # is_top3   : Top3 / 3-Digit (3 chữ số cuối giải ĐB)
+                is_top3    = any(k in model_name for k in ["top_3", "top3", "3cang", "3_cang", "l3_cang"])
+                # Combo và M8 giữ nguyên
+                is_xien    = any(k in model_name for k in ["combo_2", "combo_3", "combo2", "combo3", "xien"])
                 is_m8_combo = "m8_consensus" in model_name
-                
-                if is_lo:
-                    actuals = get_actual_lo_results(db, date_str, region)
+                # ─────────────────────────────────────────────────────────────────
+
+                # Lấy kết quả thực tế với đúng số chữ số
+                if is_match3:
+                    actuals = get_actual_lo_results(db, date_str, region, digits=3)
+                elif is_match2:
+                    actuals = get_actual_lo_results(db, date_str, region, digits=2)
+                elif is_top3:
+                    actuals = get_actual_results(db, date_str, region, digits=3)
                 else:
-                    actuals = get_actual_results(db, date_str, region)
-                
+                    # Top2, Combo, M8 → 2 chữ số
+                    actuals = get_actual_results(db, date_str, region, digits=2)
+
                 if not actuals:
-                    continue # Chưa có KQXS thực tế
-                
+                    continue  # Chưa có draw_result thực tế
+
                 try:
                     raw = json.loads(signal.predicted_numbers)
                     if isinstance(raw, list) and len(raw) > 0 and isinstance(raw[0], dict):
@@ -164,56 +177,57 @@ def evaluate_daily_predictions(target_date: Optional[str] = None):
                             preds.extend([str(n) for n in nums])
                     else:
                         preds = [str(x) for x in raw] if isinstance(raw, list) else [str(raw)]
-                except:
+                except Exception:
                     preds = [str(signal.predicted_numbers)]
 
-                # Ánh xạ cấu hình cost và payout tùy theo loại
+                # Ánh xạ cấu hình cost & payout tùy theo stream
                 payouts = payout_config.get(region, payout_config["MB"])
-                
-                if is_lo:
-                    cost_per_num = payouts.get("match2_cost", 27.0)
+
+                if is_match3:
+                    # Match3 dùng payout của match2 vì cùng kiểu đặt nháy
+                    cost_per_num   = payouts.get("match2_cost", 27.0)
                     reward_per_num = payouts.get("match2_payout", 80.0)
-                elif is_3cang:
-                    cost_per_num = payouts.get("top3_cost", 1.0)
+                elif is_match2:
+                    cost_per_num   = payouts.get("match2_cost", 27.0)
+                    reward_per_num = payouts.get("match2_payout", 80.0)
+                elif is_top3:
+                    cost_per_num   = payouts.get("top3_cost", 1.0)
                     reward_per_num = payouts.get("top3_payout", 400.0)
                 elif is_xien or is_m8_combo:
-                    cost_per_num = payouts.get("combo2_cost", 1.0)
+                    cost_per_num   = payouts.get("combo2_cost", 1.0)
                     reward_per_num = payouts.get("combo2_payout", 15.0)
-                    # Xử lý riêng cho combo3/4 nếu có stream được lưu trong m8_consensus
                     if is_m8_combo and isinstance(raw, list) and len(raw) > 0 and isinstance(raw[0], dict):
                         stream = raw[0].get("stream", "combo_2")
                         if stream == "combo_3":
                             reward_per_num = payouts.get("combo3_payout", 74.0)
                         elif stream == "combo_4":
                             reward_per_num = 250.0  # fallback
-                else: # Đề (mặc định)
-                    cost_per_num = payouts.get("top2_cost", 1.0)
+                else:  # Top2 mặc định
+                    cost_per_num   = payouts.get("top2_cost", 1.0)
                     reward_per_num = payouts.get("top2_payout", 67.0)
 
-                # Đối với Lô, tính số nháy thực tế trúng
-                if is_lo:
-                    total_hits = 0
-                    for p in preds:
-                        # Đếm số lần số p xuất hiện trong danh sách kết quả lô
-                        total_hits += actuals.count(p)
-                    
-                    total_cost = len(preds) * cost_per_num
+                # Tính kết quả PnL theo loại stream
+                if is_match2 or is_match3:
+                    # Match: đếm số nháy thực tế
+                    total_hits = sum(actuals.count(p) for p in preds)
+                    total_cost   = len(preds) * cost_per_num
                     total_reward = total_hits * reward_per_num
                     net_pnl = total_reward - total_cost
-                    is_win = total_hits > 0
+                    is_win  = total_hits > 0
                 elif is_m8_combo:
-                    # Với combo (xiên), tất cả các số trong combo phải về
-                    hits = [p for p in preds if p in actuals]
+                    # Combo: tất cả số trong combo phải về mới thắng
+                    hits   = [p for p in preds if p in actuals]
                     is_win = len(hits) == len(preds) and len(preds) > 0
-                    total_cost = cost_per_num  # 1 combo = 1 unit cost
+                    total_cost   = cost_per_num
                     total_reward = reward_per_num if is_win else 0.0
-                    net_pnl = total_reward - total_cost
+                    net_pnl      = total_reward - total_cost
                 else:
+                    # Top2, Top3, Xien: chỉ cần 1 số về là thắng
                     hits = [p for p in preds if p in actuals]
-                    total_cost = len(preds) * cost_per_num
+                    total_cost   = len(preds) * cost_per_num
                     total_reward = len(hits) * reward_per_num
-                    net_pnl = total_reward - total_cost
-                    is_win = len(hits) > 0
+                    net_pnl  = total_reward - total_cost
+                    is_win   = len(hits) > 0
 
                 signal.actual_pnl = net_pnl
                 signal.status = "WIN" if is_win else "LOSE"

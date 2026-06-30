@@ -30,8 +30,8 @@ Dựa trên bản Đánh giá chuyên sâu (Expert Review) từ Hội đồng ML
    - Implement Expected Value (EV) = $(Proba \times Payout) - Cost$.
    - **Fractional Kelly** (1/4 Kelly) với trần rủi ro (Hard Cap 8%).
    - **Feedback Loop**: Cập nhật trọng số theo ROI thực tế 7 ngày gần nhất.
-   - **Correlation Penalty**: Phạt các nhánh có độ tương quan trúng/trật quá cao.
-   - **Drawdown Protection**: Tự động giảm mức cược nếu thua liên tiếp.
+   - **Correlation Penalty**: Phạt các nhánh có độ tương quan Hit/trật quá cao.
+   - **Drawdown Protection**: Tự động giảm mức position nếu thua liên tiếp.
 
 ## Tuần 3: Trí nhớ MLOps, Backtest & Auto-Pipeline
 > Mục tiêu: Giảm thiểu thời gian tính toán lặp lại và đóng gói quy trình vận hành Đêm.

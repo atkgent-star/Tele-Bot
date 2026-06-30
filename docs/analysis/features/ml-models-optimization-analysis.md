@@ -31,7 +31,7 @@ Qua khảo sát mã nguồn các bộ huấn luyện (trainers), hệ thống đ
 
 ## 2. Giải Pháp Cải Tiến Cho Các Nhóm Mô Kinh
 
-Chúng ta có tổng cộng 24 luồng mô hình ML (gồm 18 luồng mô hình cơ sở của M1/M2/M3 cho 6 mục tiêu dự báo, kết hợp với các mô hình chuyên biệt như VIP Ensemble, Đề, Xiên, Khung 3, 3 Càng). 
+Chúng ta có tổng cộng 24 luồng mô hình ML (gồm 18 luồng mô hình cơ sở của M1/M2/M3 cho 6 mục tiêu dự báo, kết hợp với các mô hình chuyên biệt như VIP Ensemble, Top 2, Combo, Khung 3, 3 Center Digit). 
 
 Dưới đây là các giải pháp cải tiến cụ thể:
 
@@ -49,11 +49,11 @@ Dưới đây là các giải pháp cải tiến cụ thể:
     2.  **Sử dụng `tree_method='hist'`**: Thêm `'tree_method': 'hist'` vào cấu hình của `xgb.XGBClassifier` ở dòng 164.
     3.  **Optuna Pruning**: Tích hợp cơ chế dừng sớm (`optuna.pruners.MedianPruner`) để khai tử các trial phân bổ vốn có PnL âm hoặc Drawdown quá cao ngay từ những bước đầu.
 
-### Nhóm 3: Mô hình nuôi Khung 3 Ngày & Mô hình Đề chuyên biệt
+### Nhóm 3: Mô hình nuôi Khung 3 Ngày & Mô hình Top 2 chuyên biệt
 *   **Tệp tin liên quan**: `trainer_l2_khung3.py`, `trainer_de.py`.
 *   **Đề xuất cải tiến**:
-    1.  **Thay thế eval_metric**: Đổi `eval_metric` sang `aucpr` (Precision-Recall AUC) thay vì `auc` thông thường để giải quyết triệt để hiện tượng mất cân bằng nhãn cực độ (chỉ 1/100 cơ hội nổ cho mỗi số Đề).
-    2.  **Giới hạn số lượng cột phân loại**: Chỉ giữ lại các can chi ngày và trực sử Kỳ Môn, loại bỏ các cột Tử Vi thưa (sparse) không mang lại thông tin hữu ích cho mục tiêu dự báo Đề/Khung.
+    1.  **Thay thế eval_metric**: Đổi `eval_metric` sang `aucpr` (Precision-Recall AUC) thay vì `auc` thông thường để giải quyết triệt để hiện tượng mất cân bằng nhãn cực độ (chỉ 1/100 cơ hội nổ cho mỗi số Top 2).
+    2.  **Giới hạn số lượng cột phân loại**: Chỉ giữ lại các can chi ngày và trực sử Kỳ Môn, loại bỏ các cột Tử Vi thưa (sparse) không mang lại thông tin hữu ích cho mục tiêu dự báo Top 2/Khung.
 
 ---
 

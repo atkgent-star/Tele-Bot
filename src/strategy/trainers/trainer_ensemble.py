@@ -114,7 +114,7 @@ class EnsembleTrainer:
         X = X_raw.copy()
         for col in X.select_dtypes(include=['object', 'string', 'category']).columns:
             X[col] = pd.factorize(X[col])[0]
-        # Target: Intraday (Mô hình chỉ cần dự đoán đúng trong ngày, Khung 3 để user tự đánh)
+        # Target: Intraday (Mô hình chỉ cần dự đoán đúng trong ngày, Khung 3 để user tự Allocate)
         y = (df_filtered['match_2_hits'] > 0).astype(int) 
         
         # Split Data
@@ -126,7 +126,7 @@ class EnsembleTrainer:
         X_val, y_val = X.iloc[split_1:split_2], y.iloc[split_1:split_2]
         X_test, y_test = X.iloc[split_2:], y.iloc[split_2:]
         
-        # PnL Gym vẫn đánh Day-by-day (Thực chiến Intraday) để tránh cháy túi
+        # PnL Gym vẫn Allocate Day-by-day (Thực chiến Intraday) để tránh cháy túi
         hits_val = df_filtered['match_2_hits'].iloc[split_1:split_2].values
         hits_test = df_filtered['match_2_hits'].iloc[split_2:].values
         
@@ -162,9 +162,9 @@ class EnsembleTrainer:
                 for i in range(len(y_val)):
                     if val_probas[i] >= threshold:
                         bets_placed += 1
-                        balance -= self.config["lo_cost"]
+                        balance -= self.config["match2_cost"]
                         if hits_val[i] > 0:
-                            balance += (hits_val[i] * self.config["lo_payout"])
+                            balance += (hits_val[i] * self.config["match2_payout"])
                 
                 if bets_placed < 20:
                     return -99999999
@@ -198,17 +198,17 @@ class EnsembleTrainer:
             bets_won = 0
             
             for i in range(len(y_test)):
-                if balance < self.config["lo_cost"]:
+                if balance < self.config["match2_cost"]:
                     break
                 if test_probas[i] >= best_threshold:
                     bets_placed += 1
-                    balance -= self.config["lo_cost"]
+                    balance -= self.config["match2_cost"]
                     if hits_test[i] > 0:
                         bets_won += 1
-                        balance += (hits_test[i] * self.config["lo_payout"])
+                        balance += (hits_test[i] * self.config["match2_payout"])
                         
             pnl_test = balance - 10000000
-            print(f"   => Test OOS: Đánh {bets_placed} lệnh, Thắng {bets_won} lệnh.")
+            print(f"   => Test OOS: Allocate {bets_placed} lệnh, Thắng {bets_won} lệnh.")
             print(f"   => PnL Tương lai: {pnl_test:,.0f} VND")
             
             if pnl_test > 0:

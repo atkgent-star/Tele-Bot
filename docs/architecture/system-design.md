@@ -48,7 +48,7 @@ erDiagram
         string hexagram_mutual "Quẻ Hỗ"
         string hexagram_changed "Quẻ Biến"
         string predicted_numbers "Array các số dự đoán"
-        boolean is_correct "Trúng hay trượt"
+        boolean is_correct "Hit hay trượt"
         float confidence_score "Điểm ML"
         timestamp created_at
     }

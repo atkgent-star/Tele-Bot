@@ -1,7 +1,7 @@
 # Brief: Matrix Cross-Reference & Multi-Target Expert Discovery
 
 **Metadata:**
-- **Mục tiêu cốt lõi:** Quét đối chiếu rổ số từ Matrix (10 Engines × 10 năm) với KQXS thực tế → Phát hiện pattern trúng theo từng Target (Top2, Match2, Top3, Combo2, Combo3, Combo4) → Xây dựng Expert chuyên biệt → Backtest & ML trên dữ liệu mù
+- **Mục tiêu cốt lõi:** Quét đối chiếu rổ số từ Matrix (10 Engines × 10 năm) với draw_result thực tế → Phát hiện pattern Hit theo từng Target (Top2, Match2, Top3, Combo2, Combo3, Combo4) → Xây dựng Expert chuyên biệt → Backtest & ML trên dữ liệu mù
 - **Ngày tạo:** 2026-06-11
 - **Liên kết:** [Sprint 24 Phase 2](../stories/sprint-24-phase2-feature-engineering-plan.md) | [Feature Expansion](feature-expansion-avatar-engines.md)
 
@@ -14,7 +14,7 @@
 | Engine | Variant | Input | Rổ Số / Ngày | Tính Chất |
 |--------|---------|-------|--------------|-----------|
 | **NUM** (Thần Số) | 5digit | Giải ĐB D-1 (5 số) | ~11 số | Tổng rút gọn bằng Core Number |
-| **WX** (Ngũ Hành) | BongDuong | Giải ĐB D-1 | ~6 số | Bóng Dương, Bóng Dominant |
+| **WX** (Ngũ Hành) | BongDuong | Giải ĐB D-1 | ~6 số | shadow Dương, shadow Dominant |
 | **LS** (Lạc Thư) | DoiXung | Giải ĐB D-1 | ~6 số | Đối xứng Lạc Thư |
 | **MH** (Mai Hoa) | TienThien | Giải ĐB D-1 | ~8-12 số | Quái Thượng/Hạ, Ghép Quẻ, Hào Động |
 | **IC** (Kinh Dịch) | 6Hao | Giải ĐB D-1 | ~8 số | 6 Hào biến |
@@ -33,7 +33,7 @@
 
 **Signal format (List/Dict):** `["01", "04", "06", ...]` hoặc `{"01": {"source": "Bản mệnh Thủy", "type": "Sinh Trợ"}, ...}`
 
-### 📊 Lớp KQ — Kết Quả Xổ Số (3,650 ngày × 27 giải MB)
+### 📊 Lớp KQ — Kết Quả lottery draw (3,650 ngày × 27 giải MB)
 
 | Dữ liệu | Chi tiết |
 |----------|----------|
@@ -48,26 +48,26 @@
 ### ❌ Vấn Đề: Chưa Đối Chiếu Đa Mục Tiêu (Multi-Target)
 
 Hiện tại hệ thống chỉ đối chiếu đơn giản:
-- `hit_count` = Đếm số lượng con số trùng khớp với **tất cả 27 lô** (Match2 only)
+- `hit_count` = Đếm số lượng con số trùng khớp với **tất cả 27 Match** (Match2 only)
 - **CHƯA CÓ** đối chiếu riêng cho từng Target cụ thể:
 
-| Target | Ý nghĩa | Cách đánh | Xác suất baseline |
+| Target | Ý nghĩa | Cách Allocate | Xác suất baseline |
 |--------|---------|-----------|-------------------|
-| **Top2** | 2 số cuối Giải ĐB | Đề | 1/100 |
-| **Match2** | 2 số cuối tất cả giải | Bao Lô | 27/100 (MB) |
-| **Top3** | 3 số cuối Giải ĐB | 3 Càng | 1/1000 |
-| **Match3** | 3 số cuối tất cả giải | Bao 3 Càng | 27/1000 |
-| **Combo2** | 2 con lô cùng nổ | Xiên 2 | ~4.8% (MB) |
-| **Combo3** | 3 con lô cùng nổ | Xiên 3 | ~1.2% |
-| **Combo4** | 4 con lô cùng nổ | Xiên 4 | ~0.3% |
+| **Top2** | 2 số cuối Giải ĐB | Top 2 | 1/100 |
+| **Match2** | 2 số cuối tất cả giải | Bao Match | 27/100 (MB) |
+| **Top3** | 3 số cuối Giải ĐB | 3 Center Digit | 1/1000 |
+| **Match3** | 3 số cuối tất cả giải | Bao 3 Center Digit | 27/1000 |
+| **Combo2** | 2 con Match cùng nổ | Combo 2 | ~4.8% (MB) |
+| **Combo3** | 3 con Match cùng nổ | Combo 3 | ~1.2% |
+| **Combo4** | 4 con Match cùng nổ | Combo 4 | ~0.3% |
 
 ### ❓ Câu Hỏi Cốt Lõi Cần Trả Lời
 
-> **Với mỗi ngày T0, đối chiếu Matrix (rổ số từ 10 engines) với KQXS thực tế → Phát hiện:**
-> 1. Engine nào có tỷ lệ trúng **Top2** cao nhất? Khi nào?
-> 2. Engine nào chuyên **Match2** (lô) tốt nhất? Mùa nào?
-> 3. Khi 2+ Engine **đồng thuận** (cùng chốt 1 số) → tỷ lệ trúng tăng bao nhiêu?
-> 4. Số **nằm trong rổ** trúng Top2 thì nó có tính chất gì? (Sinh/Khắc? Bóng? Core Num?)
+> **Với mỗi ngày T0, đối chiếu Matrix (rổ số từ 10 engines) với draw_result thực tế → Phát hiện:**
+> 1. Engine nào có tỷ lệ Hit **Top2** cao nhất? Khi nào?
+> 2. Engine nào chuyên **Match2** (Match) tốt nhất? Mùa nào?
+> 3. Khi 2+ Engine **đồng thuận** (cùng chốt 1 số) → tỷ lệ Hit tăng bao nhiêu?
+> 4. Số **nằm trong rổ** Hit Top2 thì nó có tính chất gì? (Sinh/Khắc? shadow? Core Num?)
 > 5. Tìm ra **tổ hợp Combo** (2-3-4 con) từ Matrix có tỷ lệ nổ cao nhất
 > 6. Quy luật thay đổi ra sao theo thời gian? (Regime Shift)
 
@@ -77,28 +77,28 @@ Hiện tại hệ thống chỉ đối chiếu đơn giản:
 
 ### 🔬 3.1. Multi-Target Grading Engine
 
-**Với mỗi ngày T0, mỗi engine, mỗi rổ số → Đối chiếu với KQXS và gán nhãn:**
+**Với mỗi ngày T0, mỗi engine, mỗi rổ số → Đối chiếu với draw_result và gán nhãn:**
 
 ```python
 # Pseudo-code
 for date in all_dates:
-    kqxs = get_kqxs(date)         # KQXS thực tế
-    de_2d = kqxs['DB'][-2:]       # 2 số cuối Giải ĐB
-    de_3d = kqxs['DB'][-3:]       # 3 số cuối Giải ĐB
-    all_lo = extract_all_2d(kqxs) # 27 cặp lô (MB)
-    all_3d = extract_all_3d(kqxs) # 27 bộ 3 số
+    draw_result = get_kqxs(date)         # draw_result thực tế
+    de_2d = draw_result['DB'][-2:]       # 2 số cuối Giải ĐB
+    de_3d = draw_result['DB'][-3:]       # 3 số cuối Giải ĐB
+    all_lo = extract_all_2d(draw_result) # 27 cặp Match (MB)
+    all_3d = extract_all_3d(draw_result) # 27 bộ 3 số
     
     for engine in all_engines:
         basket = get_signals(engine, date)  # Rổ số Matrix
         
         # === GRADING ĐA MỤC TIÊU ===
         hit_top2   = 1 if de_2d in basket else 0
-        hit_match2 = count(basket ∩ all_lo)            # Số nháy lô
+        hit_match2 = count(basket ∩ all_lo)            # Số match_hit Match
         hit_top3   = 1 if de_3d in basket_3d else 0    # (Mở rộng basket sang 3 số)
         
         # Combo: Chọn tất cả cặp 2,3,4 từ basket ∩ all_lo
         lo_hits = basket ∩ all_lo
-        combo2_count = C(len(lo_hits), 2)  # Số tổ hợp Xiên 2 thành công
+        combo2_count = C(len(lo_hits), 2)  # Số tổ hợp Combo 2 thành công
         combo3_count = C(len(lo_hits), 3)
         combo4_count = C(len(lo_hits), 4)
 ```
@@ -119,7 +119,7 @@ for date in all_dates:
 
 ### 🔬 3.2. Cross-Engine Consensus Analysis (Phân Tích Đồng Thuận)
 
-Khi **2+ Engine cùng chốt 1 con số** → tỷ lệ trúng có tăng?
+Khi **2+ Engine cùng chốt 1 con số** → tỷ lệ Hit có tăng?
 
 ```
 Ví dụ ngày 2026-06-01:
@@ -128,7 +128,7 @@ Ví dụ ngày 2026-06-01:
 - BZ báo:  [01, 04, 06, 09, 10, 03, 16, ...]  ← 03 trùng!
 
 → Số 03 được 3 Engine đồng thuận (consensus = 3)
-→ KQXS: Giải ĐB = x...03 → TRÚNG ĐỀ!
+→ draw_result: Giải ĐB = x...03 → Hit Top 2!
 
 Thống kê:
 ┌──────────────────┬────────┬────────┬─────────┐
@@ -141,20 +141,20 @@ Thống kê:
 └──────────────────┴────────┴────────┴─────────┘
 ```
 
-### 🔬 3.3. Signal Property Analysis (Phân Tích Tính Chất Trúng)
+### 🔬 3.3. Signal Property Analysis (Phân Tích Tính Chất Hit)
 
-Khi 1 số **trúng giải**, phân tích ngược: nó nằm trong engine nào? Với metadata gì?
+Khi 1 số **Hit giải**, phân tích ngược: nó nằm trong engine nào? Với metadata gì?
 
 ```
-Ví dụ: Ngày T0, Đề nổ số 48
+Ví dụ: Ngày T0, Top 2 nổ số 48
 → Truy vấn ngược Matrix:
   - NUM: ✅ Có ("48" → s: "Core_Num", core_number=3)
   - MH: ❌ Không
   - BZ-Personal (User Thủy): ✅ Có ("48" → type: "KhacXuat")
   - QM-Time: ❌ Không
 
-→ Insight: Số 48 trúng Đề có đặc tính "Core_Num + KhacXuat"
-→ Câu hỏi: Tỷ lệ số có đồng thời Core_Num VÀ KhacXuat nổ Đề là bao nhiêu?
+→ Insight: Số 48 Hit Top 2 có đặc tính "Core_Num + KhacXuat"
+→ Câu hỏi: Tỷ lệ số có đồng thời Core_Num VÀ KhacXuat nổ Top 2 là bao nhiêu?
 ```
 
 ### 🔬 3.4. Temporal Pattern Analysis (Quy Luật Biến Đổi Theo Thời Gian)
@@ -162,7 +162,7 @@ Ví dụ: Ngày T0, Đề nổ số 48
 Chia 10 năm thành window, phân tích:
 
 ```
-Engine MH (Mai Hoa) — Hit Rate cho Top2 (Đề):
+Engine MH (Mai Hoa) — Hit Rate cho Top2 (Top 2):
 ┌──────────────┬───────────┬──────────┬──────────┐
 │ Window       │ Total Signals │ Top2 Hits │ Hit Rate │
 ├──────────────┼───────────┼──────────┼──────────┤
@@ -186,20 +186,20 @@ Sau khi quét đối chiếu 10 năm, tự động sinh Expert:
 
 | Expert ID | Tên | Chiến Lược | Target |
 |-----------|-----|------------|--------|
-| EXP_MH_TOP2 | "Mai Hoa Đề" | Chỉ lấy số từ MH, đánh Đề | Top2 |
-| EXP_NUM_MATCH2 | "Thần Số Lô" | Chỉ lấy số từ NUM, đánh Lô | Match2 |
-| EXP_CONSENSUS3_MATCH2 | "Đồng Thuận 3+" | Chỉ đánh số có ≥3 Engine đồng thuận | Match2 |
-| EXP_BZ_SINH_TOP2 | "Bát Tự Sinh Đề" | Chỉ đánh số có tag "SinhXuat" từ BZ-Personal | Top2 |
-| EXP_MH_NUM_COMBO2 | "Mai Hoa + Thần Số Xiên" | Lấy giao 2 rổ MH∩NUM, đánh Combo2 | Combo2 |
+| EXP_MH_TOP2 | "Mai Hoa Top 2" | Chỉ lấy số từ MH, Allocate Top 2 | Top2 |
+| EXP_NUM_MATCH2 | "Thần Số Match" | Chỉ lấy số từ NUM, Allocate Match | Match2 |
+| EXP_CONSENSUS3_MATCH2 | "Đồng Thuận 3+" | Chỉ Allocate số có ≥3 Engine đồng thuận | Match2 |
+| EXP_BZ_SINH_TOP2 | "Bát Tự Sinh Top 2" | Chỉ Allocate số có tag "SinhXuat" từ BZ-Personal | Top2 |
+| EXP_MH_NUM_COMBO2 | "Mai Hoa + Thần Số Combo" | Lấy giao 2 rổ MH∩NUM, Allocate Combo2 | Combo2 |
 | EXP_KHAC_REVERSAL | "Khắc Đảo Chiều" | Số KhacXuat nhưng Gan > 70% | Top2 |
-| EXP_4ENGINE_COMBO3 | "4 Engine Xiên 3" | Consensus ≥ 4, chọn top 3 đánh Xiên | Combo3 |
+| EXP_4ENGINE_COMBO3 | "4 Engine Combo 3" | Consensus ≥ 4, chọn top 3 Allocate Combo | Combo3 |
 
 ### 4.2. Expert Config (Blueprint)
 
 ```json
 {
   "expert_id": "EXP_CONSENSUS3_MATCH2",
-  "name": "Đồng Thuận 3+ Lô",
+  "name": "Đồng Thuận 3+ Match",
   "target": "match2",
   "signal_source": {
     "type": "consensus",
@@ -223,7 +223,7 @@ Sau khi quét đối chiếu 10 năm, tự động sinh Expert:
 Mỗi Expert được đánh giá trên 3 tập:
 [Train 60%] → Phát hiện Pattern, Tune Params
 [Validation 20%] → Chọn Expert sống sót
-[Holdout 20%] → Đánh mù, tính PnL thật
+[Holdout 20%] → Allocate mù, tính PnL thật
 
 Walk-Forward: 6 windows, Expert phải PnL > 0 ở ≥ 4/6 windows
 ```
@@ -247,9 +247,9 @@ row["expert_weighted_score"]       = sum(expert.pnl_weight * expert.has(num))
 ```
 src/mining/
 ├── __init__.py
-├── matrix_cross_reference.py    # [CORE] Quét đối chiếu Matrix ↔ KQXS, tính multi-target hits
+├── matrix_cross_reference.py    # [CORE] Quét đối chiếu Matrix ↔ draw_result, tính multi-target hits
 ├── consensus_analyzer.py        # Phân tích đồng thuận giữa các Engine
-├── signal_property_tracker.py   # Truy vết tính chất của số trúng (SinhXuat? CoreNum? ...)
+├── signal_property_tracker.py   # Truy vết tính chất của số Hit (SinhXuat? CoreNum? ...)
 └── temporal_pattern_analyzer.py  # Phân tích biến đổi hit rate theo thời gian
 
 src/experts/
@@ -278,7 +278,7 @@ src/experts/
 ```mermaid
 graph TD
     A["Matrix 10 năm<br/>(table_vltk_signals +<br/>table_user_vltk_signals)"] --> B["matrix_cross_reference.py"]
-    C["KQXS 10 năm<br/>(daily_draws)"] --> B
+    C["draw_result 10 năm<br/>(daily_draws)"] --> B
     B --> D["Cross-Reference DB<br/>(date, engine, target,<br/>hit_count, metadata)"]
     D --> E["consensus_analyzer.py"]
     D --> F["signal_property_tracker.py"]
@@ -297,7 +297,7 @@ graph TD
 
 ```mermaid
 graph LR
-    A["KQXS hôm nay"] --> B["Grade D-1 Experts"]
+    A["draw_result hôm nay"] --> B["Grade D-1 Experts"]
     B --> C["Update Expert Elo"]
     D["Matrix ngày mai"] --> E["Expert Signal Generator"]
     E --> F["Top Signals → XGBoost → Telegram"]
@@ -321,7 +321,7 @@ graph LR
 |------|----------|--------|
 | 1.1 | `matrix_cross_reference.py` — Quét 10 năm, tính multi-target hits (Top2, Match2, Top3, Combo2/3/4) cho mỗi (date, engine, user) | `cross_ref_results.parquet` |
 | 1.2 | `consensus_analyzer.py` — Đồng thuận giữa engines: Lift khi 2+, 3+, 4+ engine chốt cùng 1 số | Báo cáo Consensus vs Hit Rate |
-| 1.3 | `signal_property_tracker.py` — Truy vết ngược: số trúng đến từ engine nào, metadata gì (SinhXuat? CoreNum? BongDuong?) | Báo cáo Property Analysis |
+| 1.3 | `signal_property_tracker.py` — Truy vết ngược: số Hit đến từ engine nào, metadata gì (SinhXuat? CoreNum? BongDuong?) | Báo cáo Property Analysis |
 | 1.4 | `temporal_pattern_analyzer.py` — Rolling window hit rate, Regime Shift detection | Báo cáo Regime/Seasonality |
 | 1.5 | `expert_factory.py` — Sinh Expert Configs từ pattern đã phát hiện | Expert Blueprint JSONs |
 
@@ -330,7 +330,7 @@ graph LR
 | Bước | Công việc | Output |
 |------|----------|--------|
 | 2.1 | **Chia dữ liệu Walk-Forward** (6 windows, mỗi window ~1.5 năm test) | Partition Manifest |
-| 2.2 | **Chạy Expert trên từng window** — Mỗi Expert xuất tín hiệu hàng ngày, đối chiếu KQXS, tính PnL thật theo `PAYOUT_CONFIG` | PnL per Expert per Window |
+| 2.2 | **Chạy Expert trên từng window** — Mỗi Expert xuất tín hiệu hàng ngày, đối chiếu draw_result, tính PnL thật theo `PAYOUT_CONFIG` | PnL per Expert per Window |
 | 2.3 | **Survival Filter** — Expert phải PnL > 0 ở ≥ 4/6 windows mới sống sót | Expert Survival Report |
 | 2.4 | **Composite Backtest** — Chạy lại trên toàn bộ 10 năm để đo Drawdown, Sharpe, Win Rate | Expert Score Card |
 
@@ -348,17 +348,17 @@ Window 6: Train [2016-2024] → Test [2024-2026H1]
 **PnL Calculation (cho mỗi Expert, mỗi ngày, mỗi Target):**
 
 ```python
-# Top2 (Đề): Chi 1đ, ăn 70đ (offline) / 99đ (online)
-pnl_top2 = (hit_top2 * de_payout) - (bet_count * de_cost)
+# Top2 (Top 2): Chi 1đ, ăn 70đ (offline) / 99đ (online)
+pnl_top2 = (hit_top2 * top2_payout) - (bet_count * top2_cost)
 
-# Match2 (Lô): Chi 23đ/số, ăn 80đ/nháy (offline)
-pnl_match2 = (total_hits * lo_payout) - (bet_count * lo_cost)
+# Match2 (Match): Chi 23đ/số, ăn 80đ/nháy (offline)
+pnl_match2 = (total_hits * match2_payout) - (bet_count * match2_cost)
 
-# Combo2 (Xiên 2): Chi 1đ/cặp, ăn 10đ (offline)
+# Combo2 (Combo 2): Chi 1đ/cặp, ăn 10đ (offline)
 # Chỉ WIN khi TẤT CẢ 2 con đều nổ
 pnl_combo2 = (combo2_wins * xien2_payout) - (combo2_bets * xien2_cost)
 
-# Combo3 (Xiên 3): Chi 1đ/bộ 3, ăn 40đ
+# Combo3 (Combo 3): Chi 1đ/bộ 3, ăn 40đ
 pnl_combo3 = (combo3_wins * xien3_payout) - (combo3_bets * xien3_cost)
 ```
 
@@ -367,7 +367,7 @@ pnl_combo3 = (combo3_wins * xien3_payout) - (combo3_bets * xien3_cost)
 | Metric | Ý nghĩa | Ngưỡng đạt |
 |--------|---------|------------|
 | **Cumulative PnL** | Tổng lãi/lỗ | > 0 |
-| **Win Rate** | Tỷ lệ ngày có lãi | > 35% (Lô), > 1.5% (Đề) |
+| **Win Rate** | Tỷ lệ ngày có lãi | > 35% (Match), > 1.5% (Top 2) |
 | **Max Drawdown** | Mức lỗ tối đa liên tục | < 50% vốn ban đầu |
 | **Sharpe Ratio** | Lãi điều chỉnh rủi ro | > 0.3 |
 | **Profit Factor** | Tổng lãi / Tổng lỗ | > 1.2 |
@@ -390,7 +390,7 @@ pnl_combo3 = (combo3_wins * xien3_payout) - (combo3_bets * xien3_cost)
 # b = odds (payout / cost - 1)
 # q = 1 - p
 
-# VD Expert "Đồng Thuận 3+ Lô":
+# VD Expert "Đồng Thuận 3+ Match":
 # Win Rate (p) = 42% (từ Backtest 10 năm)
 # Odds (b) = 80/23 - 1 = 2.48
 # f* = (0.42 * 2.48 - 0.58) / 2.48 = 0.186 → Đặt 18.6% bankroll
@@ -413,7 +413,7 @@ Expert EXP_CONSENSUS3_MATCH2:
 └──────────────┴──────────────┴──────────┘
 
 Max Daily Exposure: 50 điểm (tất cả Expert cộng lại)
-Daily Stop-Loss: -30 điểm → Ngừng đánh hôm nay
+Daily Stop-Loss: -30 điểm → Ngừng Allocate hôm nay
 ```
 
 ### Phase 4: ML Training (XGBoost trên Expert Signals)
@@ -424,7 +424,7 @@ Daily Stop-Loss: -30 điểm → Ngừng đánh hôm nay
 | 4.2 | **Multi-Target Training** — Train XGBoost riêng cho từng Target (Top2, Match2, Combo2...) | `models_champion/expert_*.json` |
 | 4.3 | **Stacking Ensemble** — XGBoost tầng 2 gộp tín hiệu Expert + Features cũ | Meta-Learner Model |
 | 4.4 | **Optuna Hyperparameter Tuning** — Walk-Forward Optuna cho mỗi Target | Best Hyperparams |
-| 4.5 | **Holdout Validation** — Đánh mù trên 20% data cuối cùng | Final PnL Report |
+| 4.5 | **Holdout Validation** — Allocate mù trên 20% data cuối cùng | Final PnL Report |
 
 **Features mới từ Expert signals:**
 
@@ -459,7 +459,7 @@ row["exp_combo3_eligible_count"] = count_combo3_sets(num, date)
 | Top2 | `is_top_2` (0/1) | binary:logistic | Cực hiếm (1/100), dùng scale_pos_weight |
 | Match2 | `match_2_hits > 0` (0/1) | binary:logistic | 27% baseline, cân bằng hơn |
 | Top3 | `is_top_3` (0/1) | binary:logistic | Cực hiếm (1/1000), sinh từ Top2 |
-| Combo2 | `combo2_win` (0/1) | binary:logistic | Đánh trên tập giao basket∩lo |
+| Combo2 | `combo2_win` (0/1) | binary:logistic | Allocate trên tập giao basket∩lo |
 
 ### Phase 5: Thi Đấu Dữ Liệu Mù (Live Tournament)
 
@@ -467,7 +467,7 @@ row["exp_combo3_eligible_count"] = count_combo3_sets(num, date)
 |------|----------|--------|
 | 5.1 | **Expert xuất tín hiệu** hàng ngày (trước 18:00) | Daily Expert Signals |
 | 5.2 | **XGBoost Meta-Learner** tổng hợp + phân bổ vốn | Final Betting Decisions |
-| 5.3 | **Grading Engine** chấm điểm sau KQXS | Daily PnL Report |
+| 5.3 | **Grading Engine** chấm điểm sau draw_result | Daily PnL Report |
 | 5.4 | **Elo Rating Update** — Experts sống / chết theo PnL thực tế | Expert Leaderboard |
 | 5.5 | **Auto-Retrain** — Mỗi tuần/tháng retrain XGBoost với data mới | Model Registry Update |
 
@@ -489,7 +489,7 @@ src/mining/
 ├── __init__.py
 ├── matrix_cross_reference.py      # Phase 1.1: Quét đối chiếu multi-target
 ├── consensus_analyzer.py          # Phase 1.2: Phân tích đồng thuận
-├── signal_property_tracker.py     # Phase 1.3: Truy vết tính chất trúng
+├── signal_property_tracker.py     # Phase 1.3: Truy vết tính chất Hit
 └── temporal_pattern_analyzer.py   # Phase 1.4: Biến đổi theo thời gian
 
 src/experts/
@@ -605,7 +605,7 @@ def get_walk_forward_windows(target_type):
 
 ### D. Phase 3: Portfolio Normalization (trong `expert_capital_allocator.py`)
 ```python
-# Giới hạn tổng bankroll đánh mỗi ngày <= 50%
+# Giới hạn tổng bankroll Allocate mỗi ngày <= 50%
 def normalize_kelly(expert_allocations: dict, max_exposure=0.5):
     total_f = sum(expert_allocations.values())
     if total_f <= max_exposure:
@@ -720,7 +720,7 @@ processed_dates = get_processed_dates()
 for date in all_training_dates:
     if str(date) in processed_dates:
         continue  # O(1) lookup — không bị chậm dù file to
-    results = grade_date(date, engines, kqxs)
+    results = grade_date(date, engines, draw_result)
     append_to_parquet(OUTPUT_FILE, results)
 ```
 
@@ -728,7 +728,7 @@ for date in all_training_dates:
 
 ### I. Chunked Streaming — Xử Lý Big Data Không Tràn RAM (Phase 1)
 
-**Lý do:** M2 data 293,235 records × join KQXS × 10 engines. Nếu dùng `pd.read_parquet` thông thường có thể OOM.
+**Lý do:** M2 data 293,235 records × join draw_result × 10 engines. Nếu dùng `pd.read_parquet` thông thường có thể OOM.
 
 **Pattern lấy từ:** `polymarket/tools/merge_parquet.py` — `parquet_file.iter_batches(batch_size=500000)`
 
@@ -768,9 +768,9 @@ def scan_with_chunked_streaming(signals_path: str, kqxs_lookup: dict, output_pat
 **Lý do:** Permutation Test chỉ hỏi "Expert có lãi hơn random không?". Brier Advantage hỏi chính xác hơn: **"Xác suất Expert đưa ra có khôn hơn tỉ lệ ngẫu nhiên không?"**
 
 **Baseline tỉ lệ ngẫu nhiên của hệ thống này:**
-- Top2 (Đề): `0.01` (1/100)
-- Match2 (Lô): `0.27` (27 giải/100 số, MB)
-- Combo2 (Xiên 2): `~0.048`
+- Top2 (Top 2): `0.01` (1/100)
+- Match2 (Match): `0.27` (27 giải/100 số, MB)
+- Combo2 (Combo 2): `~0.048`
 
 ```python
 import numpy as np
@@ -788,9 +788,9 @@ def brier_advantage(predictions: np.ndarray, actuals: np.ndarray, baseline_prob:
 
 # Tích hợp vào Expert Score Card (expert_backtester.py):
 # Thay thế Permutation Test hoặc dùng song song:
-def score_expert(expert, test_dates, kqxs):
+def score_expert(expert, test_dates, draw_result):
     daily_probs = expert.get_daily_probabilities(test_dates)  # Output 0.0..1.0
-    actuals = [kqxs.get_hit(d, expert.target) for d in test_dates]
+    actuals = [draw_result.get_hit(d, expert.target) for d in test_dates]
     
     BASELINES = {'top2': 0.01, 'match2': 0.27, 'combo2': 0.048, 'top3': 0.001}
     expert.brier_advantage = brier_advantage(
@@ -912,14 +912,14 @@ Dựa trên quá trình triển khai thực tế (Sprint 27), hệ thống đã 
 
 Thay vì cấp vốn dựa trên Inverse Error (có rủi ro thiên vị những chuyên gia "hèn nhát" chuyên dự báo xác suất 0.0), hệ thống hiện sử dụng **Brier Advantage**:
 1. Tính `Brier_Advantage = Brier(Random) - Brier(Expert)` có áp dụng Time-Decay.
-2. Cấp vốn bằng thuật toán **ReLU Cutoff**: Chỉ những chuyên gia đánh khôn hơn đánh bừa (`Advantage > 0`) mới được chia tiền.
+2. Cấp vốn bằng thuật toán **ReLU Cutoff**: Chỉ những chuyên gia Allocate khôn hơn đánh bừa (`Advantage > 0`) mới được chia tiền.
 3. Nếu tất cả đều thua đánh bừa, hệ thống tự động khóa vốn (`Weight = 0.0` cho tất cả).
 
 ### 14.2. DinhSo Risk Gate (Quản trị Rủi ro Tín hiệu)
 **Vị trí:** `src/models/dinhso_risk_gate.py`
 
 Một cổng kiểm duyệt (Validation Gate) được đặt ngay trước khi phát lệnh Telegram, hoạt động dựa trên Vận Lý và Chu kỳ thị trường:
-- **Rule VETO (Cấm đánh):** Kích hoạt khi tín hiệu đề xuất nằm trong vùng Lô Gan cực đại (Vd: >= 15 ngày chưa về). Không "cố đấm ăn xôi" bắt đáy.
+- **Rule VETO (Cấm Allocate):** Kích hoạt khi tín hiệu đề xuất nằm trong vùng Dormant Match cực đại (Vd: >= 15 ngày chưa về). Không "cố đấm ăn xôi" bắt đáy.
 - **Rule DOWNGRADE (Giảm tỷ trọng):** Kích hoạt khi chu kỳ thị trường (Tổng Chẵn/Lẻ) rơi vào trạng thái Quá Mua (Overbought). Lệnh vẫn được duyệt nhưng vốn (Weight) bị phạt giảm 50% (Penalty).
 - **Rule APPROVE:** Tín hiệu bình thường, chu kỳ an toàn.
 

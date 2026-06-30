@@ -49,7 +49,7 @@ class DailyDrawMT(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
 
 class Prediction(Base):
-    """Bảng lưu lịch sử dự đoán của AI và đối chiếu trúng/trượt"""
+    """Bảng lưu lịch sử dự đoán của AI và đối chiếu Hit/trượt"""
     __tablename__ = 'predictions'
     
     id = Column(Integer, primary_key=True, autoincrement=True)
@@ -58,7 +58,7 @@ class Prediction(Base):
     hexagram_mutual = Column(String) # Quẻ Hỗ
     hexagram_changed = Column(String) # Quẻ Biến
     predicted_numbers = Column(String) # Các số dự đoán (phân cách dấu phẩy)
-    is_correct = Column(Boolean, default=False) # Kết quả trúng/trượt
+    is_correct = Column(Boolean, default=False) # Kết quả Hit/trượt
     confidence_score = Column(Float, default=0.0) # Độ tự tin của mô hình
     created_at = Column(DateTime, default=datetime.utcnow)
 
@@ -116,7 +116,7 @@ class ModelSignal(Base):
     model_name = Column(String, index=True) # VD: de_intraday, lo_xien_2, event_news, ensemble_v2
     predicted_numbers = Column(Text) # JSON string (Các con số dự báo)
     confidence_score = Column(Float, default=0.0) # Xác suất (probability) do Model xuất ra
-    actual_pnl = Column(Float, default=0.0) # Lợi nhuận thực tế (cập nhật sau khi xổ số)
+    actual_pnl = Column(Float, default=0.0) # Lợi nhuận thực tế (cập nhật sau khi lottery draw)
     status = Column(String, default="PENDING") # PENDING, WIN, LOSE
     tag = Column(String, default="") # Phục vụ M8 và các luồng mở rộng
     created_at = Column(DateTime, default=datetime.utcnow)
@@ -162,7 +162,7 @@ class VLTKSignal(Base):
     
     signal_list = Column(Text) # Chuỗi JSON nén, VD: "[12, 34, 56]"
     confidence = Column(Float, default=0.0) # 0.0 đến 1.0 (Meta-Learner weight)
-    hit_count = Column(Integer, default=-1) # Số lượng tín hiệu hội tụ với KQXS. -1 = Pending
+    hit_count = Column(Integer, default=-1) # Số lượng tín hiệu hội tụ với draw_result. -1 = Pending
     created_at = Column(DateTime, default=datetime.utcnow)
     
     # Ràng buộc Unique
@@ -212,7 +212,7 @@ def get_db():
 
 def save_daily_draw(date_str: str, results: dict, region_code: str = "MB"):
     """
-    Lưu kết quả xổ số của một ngày vào Database (Upsert). Hỗ trợ 3 miền.
+    Lưu kết quả lottery draw của một ngày vào Database (Upsert). Hỗ trợ 3 miền.
     """
     db = SessionLocal()
     try:

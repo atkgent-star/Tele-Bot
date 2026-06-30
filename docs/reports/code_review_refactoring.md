@@ -35,7 +35,7 @@ Mặc dù Code Refactoring đúng, nhưng khi chạy thực tế (Dry Run) thì 
 > [!WARNING]
 > **Bug 3: Chưa Xử Lý GAP 1 & GAP 2**
 > 
-> Em nhận ra trong lúc thực hiện Action Items của Audit Report, em đã bỏ sót yêu cầu giải quyết trực tiếp GAP 1 (`scripts/m8_preflight.py`) và GAP 2 (hằng số `M8_DB_TABLE`) theo như anh đề cập ("tôi nói mục 1 và 3").
+> Em nhận ra trong lúc thực hiện Action Items của Audit Report, em đã bỏ sót yêu cầu giải quyết trực tiếp GAP 1 (`scripts/m8_preflight.py`) và GAP 2 (hằng số `M8_DB_TABLE`) theo như anh Top 2 cập ("tôi nói mục 1 và 3").
 
 ---
 

@@ -130,7 +130,7 @@ class StatisticalStrategy:
         for n in all_numbers:
             g = gan[n]
             if g >= gan_threshold:
-                # Quadratic boost (càng lâu càng mạnh)
+                # Quadratic boost (Center Digit lâu Center Digit mạnh)
                 overflow = g - gan_threshold
                 gan_scores[n] = min(100, (overflow ** 1.5) * 3)
             else:

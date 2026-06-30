@@ -7,36 +7,71 @@ import pandas as pd
 import numpy as np
 
 from src.mlops.model_registry import ModelRegistry
-from src.strategy.inference_m3_top import M3TopInference
 from src.strategy.m8_consensus_engineer import build_consensus_matrix, get_champions
 from src.config.m8_constants import M8_MODEL_PATH, M8_TOP_K_M2, M8_TOP_K_T2
 from src.strategy.m8_combo_generator import generate_dynamic_combos
 from src.data.database import SessionLocal, ModelSignal
 
+def load_champion_by_filename(filename: str):
+    """
+    Load model XGBoost từ tên file đầy đủ trong thư mục models_champion/.
+    Đây là API chuẩn dùng cho M8 consensus loader — tránh mọi string manipulation
+    sai dẫn đến không tìm thấy file.
+    
+    Args:
+        filename: Tên file đầy đủ, ví dụ 'MB_m2_match2_win_362050.json'
+    Returns:
+        xgb.Booster nếu tìm thấy, None nếu không tìm thấy.
+    """
+    path = os.path.join("models_champion", filename)
+    if os.path.exists(path):
+        try:
+            model = xgb.Booster()
+            model.load_model(path)
+            print(f"[LOAD] Champion loaded: {filename}")
+            return model
+        except Exception as e:
+            print(f"[ERROR] Cannot load {filename}: {e}")
+    else:
+        print(f"[WARN] File not found in models_champion/: {filename}")
+    return None
+
+
 def load_best_model(prefix):
-    """Lấy model JSON có PnL cao nhất"""
+    """Lấy model JSON có PnL cao nhất. Hỗ trợ cả 2 format: 'champions' và 'champions_by_stream'."""
     holdout_path = "cache/holdout_results.json"
     if os.path.exists(holdout_path):
         try:
             with open(holdout_path, "r", encoding="utf-8") as f:
                 data = json.load(f)
             
-            champions = data.get("champions", [])
-            for champ in champions:
-                if prefix in champ.get("name", ""):
-                    top_champ_name = champ["name"]
-                    top_champ_path = os.path.join("models_champion", top_champ_name)
+            # Format 1: flat list 'champions'
+            candidates = data.get("champions", [])
+            
+            # Format 2: dict 'champions_by_stream' — flatten tất cả group lại
+            if not candidates and "champions_by_stream" in data:
+                for group_models in data["champions_by_stream"].values():
+                    candidates.extend(group_models)
+            
+            for champ in candidates:
+                champ_name = champ.get("name", "")
+                if prefix in champ_name:
+                    top_champ_path = os.path.join("models_champion", champ_name)
                     if os.path.exists(top_champ_path):
                         model = xgb.Booster()
                         model.load_model(top_champ_path)
-                        print(f"✅ Đã nạp ĐÚNG Holdout Champion: {top_champ_name}")
+                        print(f"[LOAD] Holdout champion loaded: {champ_name}")
                         return model
         except Exception as e:
-            print(f"⚠️ Không đọc được holdout_results.json: {e}")
+            print(f"[WARN] Cannot read holdout_results.json: {e}")
 
+    # Fallback: glob search by prefix pattern
     files = glob.glob(f"models_champion/*{prefix}*.json")
+    # Exclude _threshold.json files
+    files = [f for f in files if "_threshold" not in f]
     if not files:
         files = glob.glob(f"models/*{prefix}*.json")
+        files = [f for f in files if "_threshold" not in f]
         if not files:
             return None
     
@@ -50,7 +85,7 @@ def load_best_model(prefix):
     
     model = xgb.Booster()
     model.load_model(best_file)
-    print(f"✅ Đã nạp thành công theo tên file (Fallback): {os.path.basename(best_file)}")
+    print(f"[LOAD] Fallback by filename: {os.path.basename(best_file)}")
     return model
 
 def adapt_dmatrix_for_model(X: pd.DataFrame, model: xgb.Booster) -> xgb.DMatrix:
@@ -113,8 +148,9 @@ def run_m3_on_the_fly():
     print("\n⚡ Đang chạy M3 On-The-Fly Inference...")
     m3_allocation = []
     try:
-        m3_bot = M3TopInference()
-        m3_allocation = m3_bot.generate_tomorrow_signals()
+        from src.strategy.inference_m3_top import run_top3_inference
+        # Inference engine mới (Unified 3-Digit Ranker)
+        m3_allocation = run_top3_inference()
     except Exception as e:
         import traceback
         print(f"⚠️ M3 Error (bỏ qua): {e}")
@@ -174,7 +210,9 @@ def run_m8_phase(df_infer, day_data_numbers, infer_date):
             champ_t2 = get_champions(K=M8_TOP_K_T2, stream_type="t2")
             
             def _m8_load_model(name):
-                booster = load_best_model(name.replace("m1_", "").replace("m2_", ""))
+                # name = tên file đầy đủ từ get_champions(), ví dụ: 'MB_m2_match2_win_362050.json'
+                # Dùng load_champion_by_filename() để load trực tiếp, không cắt xén tên.
+                booster = load_champion_by_filename(name)
                 if booster is None:
                     return None
                 class BoosterWrapper:
@@ -275,17 +313,17 @@ def run_combo_meta_inference(infer_date: str) -> list:
     combo_results = []
     
     # 3. Load Meta Champion CB2
-    files = glob.glob("models_champion/CB2_meta_*.json")
+    files = glob.glob("models_champion/*_m1_combo2_win_*.json")
     if not files:
-        print("⚠️ Chưa có model CB2_meta_*.json")
+        print("⚠️ Chưa có model m1_combo2")
         return []
         
     def get_pnl(f):
-        try: return int(f.split("_pnl")[-1].split(".json")[0])
+        try: return int(f.split("_win_")[-1].split(".json")[0])
         except: return -999999
         
     best_file = max(files, key=get_pnl)
-    strategy_file = best_file.replace(".json", "_strategy.json")
+    strategy_file = best_file.replace(".json", "_threshold.json")
     
     try:
         meta_model = xgb.Booster()
@@ -325,7 +363,7 @@ def run_combo_meta_inference(infer_date: str) -> list:
                     "joint_proba": score
                 })
             db_cb.commit()
-            print(f"✅ Đã chốt {len(combo_results)} vé Xiên 2 từ Meta-Learner.")
+            print(f"✅ Đã chốt {len(combo_results)} vé Combo 2 từ Meta-Learner.")
         except Exception as e:
             db_cb.rollback()
             print(f"❌ Lỗi lưu CB2 DB: {e}")

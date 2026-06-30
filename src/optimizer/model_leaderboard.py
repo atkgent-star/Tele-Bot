@@ -94,7 +94,7 @@ def get_regime_kelly_fraction(regime: str, status: str) -> float:
     base_kelly = {
         "probation": 0.08, # Phân bổ cực thấp (8%) vì đang trong 14 ngày thử việc
         "active": 0.25,    # Chuẩn 1/4 Kelly
-        "legend": 0.40     # Legend được phép đánh 40% vốn
+        "legend": 0.40     # Legend được phép Allocate 40% vốn
     }.get(status, 0.05)
     
     # 2. Multiplier theo Regime (Khắc nghiệt hóa)

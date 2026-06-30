@@ -24,7 +24,7 @@ Tài liệu này vạch ra lộ trình thực thi các bản vá kiến trúc d�
 ### 1.2. Gap 3: M6 Cold Start Vulnerability (Quan trọng)
 - **File cần tạo:** `src/scripts/prewarm_m6_calibrator.py`
 - **Mô tả:** Tạo script mới để chạy giả lập 365 ngày lịch sử cho `KnowledgeBaseCalibrator`.
-- **Output kỳ vọng:** File cache `m6_prewarm_state.pkl` lưu sẵn bộ trọng số (Weights) của 64 Quẻ, giúp M2 (Vạn Lý) có thể bắt đầu đánh thực tế ngay lập tức với độ chính xác cao nhất.
+- **Output kỳ vọng:** File cache `m6_prewarm_state.pkl` lưu sẵn bộ trọng số (Weights) của 64 Quẻ, giúp M2 (Vạn Lý) có thể bắt đầu Allocate thực tế ngay lập tức với độ chính xác cao nhất.
 
 ---
 

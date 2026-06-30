@@ -189,9 +189,135 @@ class M3TopInference:
 
 if __name__ == "__main__":
     # Test thử giả lập với trạng thái thị trường bình thường (Không bị Drawdown)
-    bot = M3TopInference(
-        current_bankroll=10000000, 
-        current_drawdown=0.0, 
-        streak=0
+    # bot = M3TopInference(
+    #     current_bankroll=10000000, 
+    #     current_drawdown=0.0, 
+    #     streak=0
+    # )
+    # bot.generate_tomorrow_signals()
+    pass
+
+import json
+import glob
+
+def compute_fractional_kelly(win_prob: float, win_payout: float, fraction: float = 0.25) -> float:
+    """Fractional Kelly Criterion. Returns 0 nếu edge âm."""
+    b = win_payout - 1          # Net odds
+    q = 1 - win_prob
+    full_kelly = (b * win_prob - q) / b
+    return max(0.0, full_kelly * fraction)
+
+def run_top3_inference(date: str = None, top_k: int = 6) -> list:
+    """
+    Chạy inference cho Top3 và Match3 trên không gian 1000 số (000–999).
+    Trả về Top K số theo score giảm dần, kèm allocation.
+    """
+    # 1. Load Champions
+    top3_files = sorted(glob.glob("models_champion/MB_*_top3_win_*.json"),
+                        key=lambda f: float(f.split("_win_")[1].replace(".json","")),
+                        reverse=True)
+    match3_files = sorted(glob.glob("models_champion/MB_*_match3_win_*.json"),
+                          key=lambda f: float(f.split("_win_")[1].replace(".json","")),
+                          reverse=True)
+
+    if not top3_files or not match3_files:
+        logger.warning("Champion Top3/Match3 not found. Có thể chưa đủ dữ liệu train.")
+        return []
+
+    top3_model    = xgb.XGBClassifier(); top3_model.load_model(top3_files[0])
+    match3_model  = xgb.XGBRegressor(); match3_model.load_model(match3_files[0])
+
+    # 2. Load thresholds
+    top3_threshold_file = top3_files[0].replace(".json", "_threshold.json")
+    try:
+        with open(top3_threshold_file) as f:
+            top3_threshold = json.load(f).get("threshold", 0.99)
+    except:
+        top3_threshold = 0.99
+
+    # 3. Load inference features (1000 dòng)
+    df_inf = FeatureEngineer.build_3digit_dataset(
+        region_code="MB", mode="inference", use_cache=False
     )
-    bot.generate_tomorrow_signals()
+    if df_inf.empty:
+        return []
+        
+    features = [c for c in df_inf.columns if c not in
+                {"date", "number_3d", "center", "last2", "is_inference", "is_top3", "match3_hits"}]
+                
+    X_inf = df_inf[features].copy()
+    try:
+        X_inf = X_inf.astype(float)
+    except Exception:
+        X_inf = pd.get_dummies(X_inf).astype(float)
+
+    # 4. Predict
+    try:
+        if hasattr(top3_model, "feature_names_in_"):
+            X_inf_top3 = X_inf.reindex(columns=top3_model.feature_names_in_, fill_value=0)
+        else:
+            X_inf_top3 = X_inf
+            
+        if hasattr(match3_model, "feature_names_in_"):
+            X_inf_match3 = X_inf.reindex(columns=match3_model.feature_names_in_, fill_value=0)
+        else:
+            X_inf_match3 = X_inf
+            
+        top3_probs     = top3_model.predict_proba(X_inf_top3)[:, 1]    # P(is_top3=1) cho 1000 số
+        match3_lambdas = match3_model.predict(X_inf_match3)            # Expected hits cho 1000 số
+    except ValueError as e:
+        if "feature_names mismatch" in str(e):
+            logger.error(f"❌ Feature mismatch khi inference 3-Digit. Cần train lại model. Lỗi: {e}")
+            return []
+        raise e
+
+    # 5. Filter theo threshold
+    df_signals = df_inf[["number_3d", "center", "last2"]].copy()
+    df_signals["top3_prob"]       = top3_probs
+    df_signals["match3_lambda"]   = match3_lambdas
+    # ⚠️ zfill(3) bắt buộc để format 3 ký tự chuẩn
+    df_signals["number_str"]      = df_signals["number_3d"].apply(lambda n: str(n).zfill(3))
+
+    # Filter: chỉ lấy số có top3_prob > top3_threshold (uncalibrated threshold từ training)
+    df_signals = df_signals[df_signals["top3_prob"] > top3_threshold]
+    
+    if df_signals.empty:
+        return []
+
+    # 5.5. PROBABILITY CALIBRATION (Chống ảo giác xác suất do scale_pos_weight=999.0)
+    # XGBoost binary:logistic bị lạm phát xác suất khi dùng trọng số. Cần khôi phục về true probability.
+    w = 999.0
+    df_signals["top3_prob_calibrated"] = df_signals["top3_prob"] / (df_signals["top3_prob"] + w * (1 - df_signals["top3_prob"]))
+    df_signals["top3_prob"] = df_signals["top3_prob_calibrated"] # Ghi đè để dùng cho Kelly
+
+    # 6. Composite Score: kết hợp Top3 prob và Match3 lambda
+    max_lambda = df_signals["match3_lambda"].max()
+    if max_lambda == 0 or pd.isna(max_lambda):
+        max_lambda = 1.0
+        
+    df_signals["composite_score"] = (
+        0.7 * df_signals["top3_prob"] +
+        0.3 * df_signals["match3_lambda"] / max_lambda
+    )
+
+    # 7. Rank và lấy Top K
+    df_signals = df_signals.sort_values("composite_score", ascending=False).head(top_k)
+
+    # 8. Kelly Allocation
+    results = []
+    for _, row in df_signals.iterrows():
+        kelly_pct = compute_fractional_kelly(
+            win_prob=row["top3_prob"],
+            win_payout=400.0,       # Top 3-Digit (Top3): Hit Top giải, cost 1 đơn vị, payout 400x
+            fraction=0.25           # Quarter Kelly
+        )
+        results.append({
+            "number":          row["number_str"],
+            "top3_prob":       round(row["top3_prob"], 4),
+            "match3_lambda":   round(row["match3_lambda"], 4),
+            "composite_score": round(row["composite_score"], 4),
+            "kelly_pct":       round(kelly_pct * 100, 2),
+        })
+
+    return results
+

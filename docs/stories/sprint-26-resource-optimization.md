@@ -53,12 +53,12 @@ Sử dụng `taskkill /F /T /PID {pid}` thay cho `p.terminate()` để tiêu di�
 Các file cần patch `n_jobs=1` cho Optuna và XGBoost:
 1. [trainer_vip_ensemble.py](file:///e:/GrowMindset/Dinh%20so/src/strategy/trainers/trainer_vip_ensemble.py)
 2. [trainer_de.py](file:///e:/GrowMindset/Dinh%20so/src/strategy/trainers/trainer_de.py)
-3. [trainer_xien.py](file:///e:/GrowMindset/Dinh%20so/src/strategy/trainers/trainer_xien.py)
+3. [trainer_combo_legacy.py](file:///e:/GrowMindset/Dinh%20so/src/strategy/trainers/trainer_combo_legacy.py)
 4. [trainer_news.py](file:///e:/GrowMindset/Dinh%20so/src/strategy/trainers/trainer_news.py)
-5. [trainer_l3_cang.py](file:///e:/GrowMindset/Dinh%20so/src/strategy/trainers/trainer_l3_cang.py)
+5. [trainer_center_digit.py](file:///e:/GrowMindset/Dinh%20so/src/strategy/trainers/trainer_center_digit.py)
 6. [trainer_l2_khung3.py](file:///e:/GrowMindset/Dinh%20so/src/strategy/trainers/trainer_l2_khung3.py)
 7. [trainer_l2_intraday.py](file:///e:/GrowMindset/Dinh%20so/src/strategy/trainers/trainer_l2_intraday.py)
-8. [trainer_3_cang.py](file:///e:/GrowMindset/Dinh%20so/src/strategy/trainers/trainer_3_cang.py)
+8. [trainer_top3_legacy.py](file:///e:/GrowMindset/Dinh%20so/src/strategy/trainers/trainer_top3_legacy.py)
 9. [auto_trainer.py](file:///e:/GrowMindset/Dinh%20so/src/strategy/auto_trainer.py)
 
 ### Bước 3: Đồng bộ hóa cơ chế giải phóng bộ nhớ (GC)

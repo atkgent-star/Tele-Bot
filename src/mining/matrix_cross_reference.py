@@ -7,15 +7,15 @@ from typing import Dict, List, Tuple
 
 def calculate_combo_bets_wins(basket_with_consensus_counts: Dict[str, int], all_lo_2d: List[str]) -> Tuple[int, int]:
     """
-    Tính số lượng vé cược và số vé trúng cho Combo 2 (Xiên 2) dựa trên Consensus Approach B.
-    Bảo vệ chống nổ chi phí bằng Hard Cap (tối đa 20 cược).
+    Tính số lượng vé position và số vé Hit cho Combo 2 (Combo 2) dựa trên Consensus Approach B.
+    Bảo vệ chống nổ chi phí bằng Hard Cap (tối đa 20 position).
     
     Args:
         basket_with_consensus_counts: Dict chứa số và số lượng engine đồng thuận, vd: {"01": 3, "25": 1}
-        all_lo_2d: Danh sách các số trúng lô thực tế của ngày hôm đó
+        all_lo_2d: Danh sách các số Hit Match thực tế của ngày hôm đó
         
     Returns:
-        Tuple[bets, wins]: Số lượng cược và số cược trúng.
+        Tuple[bets, wins]: Số lượng position và số position Hit.
     """
     MAX_COMBO2 = 20
     min_cons = 2
@@ -31,13 +31,13 @@ def calculate_combo_bets_wins(basket_with_consensus_counts: Dict[str, int], all_
         if len(pairs) <= MAX_COMBO2 or min_cons > 10:
             break
             
-        # Nếu vẫn quá nhiều vé cược, tăng tiêu chuẩn lên
+        # Nếu vẫn quá nhiều vé position, tăng tiêu chuẩn lên
         min_cons += 1
         
-    # Tính số cược thực tế
+    # Tính số position thực tế
     bets = len(pairs)
     
-    # Tính số cược trúng (cả 2 con lô đều nổ)
+    # Tính số position Hit (cả 2 con Match đều nổ)
     lo_set = set(all_lo_2d)
     wins = sum(1 for a, b in pairs if a in lo_set and b in lo_set)
     
@@ -86,7 +86,7 @@ def process_chunk(df_chunk: pd.DataFrame, kqxs_lookup: dict) -> pd.DataFrame:
         signals_set = set(signals)
         lo_set = set(all_lo_2d)
         
-        # Xử lý list lô đếm nháy
+        # Xử lý list Match đếm nháy
         # Cần đếm số nháy, tức là một số có thể về nhiều nháy trong all_lo_2d
         hit_match2 = sum(1 for lo in all_lo_2d if lo in signals_set)
         

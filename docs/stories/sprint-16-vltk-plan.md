@@ -24,4 +24,4 @@ Hệ thống Layer 1B đã sinh ra 17.960 tín hiệu nháp từ 5 Engine. Nhưn
 
 ## 🛡️ Kiến trúc & Công nghệ
 - **Ngôn ngữ/Thư viện:** Python, Pandas, Scikit-learn, XGBoost.
-- **Tương thích:** Tách biệt hoàn toàn với Layer 3 (Mô hình Lô/Đề Thống kê). Khối VLTK hoạt động độc lập (Ensemble cấp cao).
+- **Tương thích:** Tách biệt hoàn toàn với Layer 3 (Mô hình Match/Top 2 Thống kê). Khối VLTK hoạt động độc lập (Ensemble cấp cao).

@@ -6,7 +6,7 @@ logger = logging.getLogger(__name__)
 class PortfolioOptimizer:
     """
     Layer 3: Portfolio Sizing & Position Router
-    Tích hợp Fractional Kelly, Định tuyến vị thế (Lô, Đề, Xiên) và Chốt chặn rủi ro (Drawdown Guard).
+    Tích hợp Fractional Kelly, Định tuyến vị thế (Match, Top, Combo) và Chốt chặn rủi ro (Drawdown Guard).
     """
 
     def __init__(self, initial_capital: float = 10000000.0, max_drawdown_limit: float = 0.20):
@@ -50,7 +50,7 @@ class PortfolioOptimizer:
         p = base_p + (confidence / 100.0) * (win_rate_7d - base_p)
         p = max(0.0, min(1.0, p))
         
-        b = 2.478  # Odds Lô miền Bắc (Đánh 23 ăn 80)
+        b = 2.478  # Odds Match 2 miền Bắc (Allocate 23 hit 80)
         q = 1.0 - p
         
         # Công thức Kelly tiêu chuẩn: K = p - q / b
@@ -64,7 +64,7 @@ class PortfolioOptimizer:
 
     def route_positions(self, consensus_results: List[Dict[str, Any]], capital: float) -> Dict[str, Any]:
         """
-        Phân bổ vị thế: Định tuyến lệnh Lô, Đề, Xiên dựa trên Độ Đồng Thuận
+        Phân bổ vị thế: Định tuyến lệnh Match, Top, Combo dựa trên Độ Đồng Thuận
         """
         self.current_capital = capital
         
@@ -80,18 +80,18 @@ class PortfolioOptimizer:
         portfolio = []
         total_bet_amount = 0.0
         
-        # Phân loại và chốt số Lô
+        # Phân loại và chốt số Match
         # Sắp xếp số theo confidence giảm dần
         candidates = sorted(consensus_results, key=lambda x: x["confidence"], reverse=True)
         
         bet_candidates = []
         for cand in candidates:
-            # Điều kiện đánh Lô: Confidence >= 60%
+            # Điều kiện Allocate Match: Confidence >= 60%
             if cand["confidence"] >= 60.0:
                 bet_candidates.append(cand)
 
-        # 2. Xây dựng vị thế LÔ (Match) - Sử dụng Fixed Unit Sizing tuyến tính để tránh nhiễu Kelly
-        # Quy tắc: 1 điểm Lô (23,000đ) cho mỗi 5,000,000đ vốn hiện tại để bảo toàn tài sản
+        # 2. Xây dựng vị thế MATCH - Sử dụng Fixed Unit Sizing tuyến tính để tránh nhiễu Kelly
+        # Quy tắc: 1 điểm Match (23,000đ) cho mỗi 5,000,000đ vốn hiện tại để bảo toàn tài sản
         base_points = max(1, int(capital / 5000000.0))
         
         for cand in bet_candidates:
@@ -100,15 +100,15 @@ class PortfolioOptimizer:
             total_bet_amount += bet_amount
             portfolio.append({
                 "number": cand["number"],
-                "type": "LO",
+                "type": "MATCH2",
                 "points": points,
                 "bet_amount": bet_amount,
                 "confidence": cand["confidence"],
                 "voted_by": cand["voted_by"]
             })
 
-        # 3. Tạm thời tắt ĐỀ và XIÊN để bảo toàn lợi thế toán học của Lô
-        # (Giải thích: Tỷ lệ ăn của Đề/Xiên thực tế có biên lợi nhuận âm cực kỳ sâu so với Lô)
+        # 3. Tạm thời tắt TOP và COMBO để bảo toàn lợi thế toán học của Match
+        # (Giải thích: Tỷ lệ ăn của Top/Combo thực tế có biên lợi nhuận âm cực kỳ sâu so với Match)
 
         return {
             "action": "BET" if len(portfolio) > 0 else "OBSERVE",

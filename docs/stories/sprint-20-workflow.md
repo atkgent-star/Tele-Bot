@@ -60,14 +60,14 @@ Ba Module này không sinh ra dự đoán, mà đóng vai trò "Cảnh sát" và
 ### M5: Regime Detector (Máy dò Chế độ Thị trường)
 - **Cách thức:** Đo độ nhiễu loạn bằng Shannon Entropy (KL Divergence).
 - **Tính năng:** Xác định thị trường đang là *Trending*, *Ranging*, hay *Chaos* (Hỗn loạn). 
-- **Tác động:** Nếu thị trường Chaos -> M5 lập tức tắt module M3 (Trending) vì đánh trend lúc này là tự sát, đồng thời bóp 60% tổng lượng vốn để phòng thủ.
+- **Tác động:** Nếu thị trường Chaos -> M5 lập tức tắt module M3 (Trending) vì Allocate trend lúc này là tự sát, đồng thời bóp 60% tổng lượng vốn để phòng thủ.
 
 ### M6: Huyền Học Feedback Calibrator (Bộ tự học KBs)
 - **Cách thức:** KBs của M2 là dạng tĩnh (Cố định 64 Quẻ). Nhưng quy luật Vũ trụ có thể lệch pha.
 - **Tính năng:** Mỗi ngày, M6 đo lường xem "Hôm nay dự báo Thủy vượng, thực tế có ra số Thủy không?". Nó sẽ cấp trọng số (Weight) động cho từng KBs dựa trên rolling-window 90 ngày. Tránh việc AI tin tưởng mù quáng vào sách vở cổ đại.
 
 ### M7: Structural Anomaly Detector (Cầu Dao Tổng - Circuit Breaker)
-- **Tính năng:** Phát hiện sự thay đổi cấu trúc của cơ quan Xổ số (Thay đổi lồng cầu, lỗi vật lý). So sánh phân phối 14 ngày với 365 ngày.
+- **Tính năng:** Phát hiện sự thay đổi cấu trúc của cơ quan lottery draw (Thay đổi lồng cầu, lỗi vật lý). So sánh phân phối 14 ngày với 365 ngày.
 - **Tác động:** Nếu chỉ số KL Divergence vọt lên trên Threshold -> M7 đóng cầu dao (Circuit Breaker), đóng băng toàn bộ hoạt động cấp vốn cho đến khi tìm ra nguyên nhân. Tránh tình trạng hệ thống thua thông 10 ngày mà không biết tại sao.
 
 ---
@@ -76,14 +76,14 @@ Ba Module này không sinh ra dự đoán, mà đóng vai trò "Cảnh sát" và
 
 1. **Kiểm thử Tải trọng Khối (Block Bootstrapping & Regime Stress-Test):**
    - Thay vì backtest Agent liền mạch từ năm 2020-2024 (dễ bị Agent "học vẹt" mốc thời gian - Time-Series Memorization), dữ liệu lịch sử được băm thành các **Block 30 ngày ngẫu nhiên**.
-   - Các Người chơi (Agents) bị quăng vào các Block này để sinh tồn. Quá trình này ép chúng phải đối mặt với đủ mọi "thời tiết thị trường" (Concept Drift, bóng ảo, lồng cầu mới) được nén lại trong thời gian ngắn. Kẻ nào sống sót mới được phép ra đời thực.
+   - Các Người chơi (Agents) bị quăng vào các Block này để sinh tồn. Quá trình này ép chúng phải đối mặt với đủ mọi "thời tiết thị trường" (Concept Drift, shadow ảo, lồng cầu mới) được nén lại trong thời gian ngắn. Kẻ nào sống sót mới được phép ra đời thực.
 2. **Hệ số Tín nhiệm (PRUDEX-Compass):**
    - Điểm Hạng của Agent được chấm trên 5 trục Normalized [0, 1]: Tổng PnL (0.3), Risk-Control Drawdown (0.25), Consistency Win-Rate (0.20), Recovery (0.15), và Diversity (0.10).
 3. **Lộ Trình Vòng Đời 4 Tầng (Lifespan Tiers):**
    - **Tầng 1 - Lò luyện ảo (Block Bootstrapping):** Optuna sinh Agent và ép thi đấu trong các đoạn thời gian 30 ngày ngẫu nhiên lấy từ 2020-2024. Thua bị hủy ngay lập tức, thắng mới được xuất xưởng ra đời thực.
    - **Tầng 2 - Thử việc (Probation - 14 ngày):** Bắt đầu giao dịch với dữ liệu thực (`status = "probation"`). Tiếng nói bị bóp nghẹt (Vote Weight 0.1 -> 0.3). Mục tiêu: Lọc những kẻ "học vẹt" bị ngợp khi gặp Concept Drift thực tế. Thất bại -> Cháy túi -> Vào Nghĩa trang.
    - **Tầng 3 - Chính thức (Active - 15 ngày đến 6 tháng):** Được hệ thống tin tưởng. M4 lấy toàn bộ dự báo để tính toán. Vốn được cấp theo chuẩn Fractional Kelly (1/4 Kelly).
-   - **Tầng 4 - Huyền thoại (Legendary - Sau 6 tháng):** Đã chứng minh bộ gen "bất tử" qua nhiều đợt đổi Trend (Regime Shifts). M4 ưu tiên trọng số cao nhất (x1.2) và hệ thống mở khóa **Full Kelly** (Cho phép đánh lớn tối đa) để tối ưu lợi nhuận.
+   - **Tầng 4 - Huyền thoại (Legendary - Sau 6 tháng):** Đã chứng minh bộ gen "bất tử" qua nhiều đợt đổi Trend (Regime Shifts). M4 ưu tiên trọng số cao nhất (x1.2) và hệ thống mở khóa **Full Kelly** (Cho phép Allocate lớn tối đa) để tối ưu lợi nhuận.
 4. **Machine Learning => Team Chốt Số (Meta-Learner M4):**
    - Quá trình "Chốt số" không bị chi phối bởi tâm lý con người. M4 (Hội đồng Chốt Số) đóng vai trò Nhạc trưởng. M4 thu thập tín hiệu mù (OOF Predictions) của các Agent `active` và `legendary`, kết hợp với hệ số Elo của chúng để ra quyết định "Xuống tiền" cuối cùng một cách máu lạnh, kỷ luật và chính xác nhất.
 
@@ -92,7 +92,7 @@ Ba Module này không sinh ra dự đoán, mà đóng vai trò "Cảnh sát" và
 ## 5. Đầu Tư Thật & Tiến Hóa Gen (Evolutionary Graveyard)
 
 1. **Thuật Toán Kelly (Fractional Kelly):**
-   - Không All-in. Đánh 1/4 Kelly. M7 kết hợp với thuật toán Drawdown Protection sẽ bóp vốn cực gắt nếu rơi vào chuỗi thua.
+   - Không All-in. Allocate 1/4 Kelly. M7 kết hợp với thuật toán Drawdown Protection sẽ bóp vốn cực gắt nếu rơi vào chuỗi thua.
 2. **Genetic Crossover (Lai ghép Gen):**
    - Khi một Agent thua lỗ đến mức Bankroll < 20% (Sắp chết), nó được trao cơ hội cuối: **Lai ghép (50/50 + 10% đột biến)** với vị vua đang đứng đầu Leaderboard để đẻ ra F1.
 3. **Nghĩa trang (Graveyard Registry) & Fuzzy Hashing:**

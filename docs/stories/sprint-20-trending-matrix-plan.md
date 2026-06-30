@@ -27,7 +27,7 @@ Sprint 19 đã để lại những lỗ hổng chí mạng về MLOps và Data S
 
 ### 3.1. Phân vai Hội đồng Chuyên gia (Role-based Agents)
 Áp dụng tư duy từ `ai-hedge-fund`, Optuna sẽ sinh ra các nhánh Chuyên gia chuyên biệt:
-- **Macro Agent:** Chuyên Thống kê dài hạn (Lô Gan).
+- **Macro Agent:** Chuyên Thống kê dài hạn (Dormant Match).
 - **Momentum Agent:** Chuyên bắt Trend (Trending Matrix).
 - **Astro Agent:** Chuyên gia Huyền học (Kỳ Môn / Bát tự).
 - **Portfolio Manager (Meta-Learner):** Đóng vai trò Trọng tài, nhận dự đoán từ 3 Agent trên để chốt số và phân bổ vốn. Tích hợp `Zero-Hallucination Guardrails`.

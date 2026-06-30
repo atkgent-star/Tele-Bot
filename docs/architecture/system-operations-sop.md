@@ -16,7 +16,7 @@
 ║                      DAILY OPS — LEAN QUICK REF                          ║
 ╠═══════════════════════════════════════════════════════════════════════════╣
 ║                                                                           ║
-║  18:35  PHASE 1: INGEST      Scrape KQXS + Astro + Refresh Parquet      ║
+║  18:35  PHASE 1: INGEST      Scrape draw_result + Astro + Refresh Parquet      ║
 ║  18:40  PHASE 2: GRADE       Grade D-1 + Elo + Holdout + Report + Clean ║
 ║  18:50  PHASE 3: INFERENCE   Load Champs → Predict → Kelly → DB → TG   ║
 ║  24/7   PHASE 4: TRAIN       Round-Robin ALL models (User tick on Front) ║
@@ -50,7 +50,7 @@
 │  ║ INGEST        ║ → ║ GRADE & EVO  ║ → ║ INFERENCE     ║ → ║ TRAIN    ║ │
 │  ║ ~18:35        ║   ║ ~18:40       ║   ║ ~18:50        ║   ║ 24/7     ║ │
 │  ║               ║   ║              ║   ║               ║   ║          ║ │
-│  ║ • Scrape KQXS ║   ║ • Grade D-1  ║   ║ • Load Champs ║   ║ •Round-  ║ │
+│  ║ • Scrape draw_result ║   ║ • Grade D-1  ║   ║ • Load Champs ║   ║ •Round-  ║ │
 │  ║ • Scrape Astro║   ║ • Update Elo ║   ║ • M3 OTF      ║   ║ Robin    ║ │
 │  ║ • Refresh     ║   ║ • Report PnL ║   ║ • Feature Bld ║   ║ •ALL     ║ │
 │  ║   Parquet     ║   ║ • Holdout    ║   ║ • Kelly Alloc  ║   ║  models  ║ │
@@ -73,10 +73,10 @@
 | **Inference Pipeline** | `src/scripts/ml_inference_runner.py` | Dự báo hàng ngày (7 Phase — thêm Phase 4.6 Combo Meta) |
 | **Grading Engine** | `src/strategy/grading_engine.py` | Chấm điểm thực tế |
 | **Base Trainer** | `src/strategy/trainers/base_stream_trainer.py` | Template cho tất cả Trainers |
-| **✨ Combo PnL Evaluator** | `src/strategy/combo_pnl_evaluator.py` | Đánh giá PnL đúng luật Xiên (All-or-Nothing) |
+| **✨ Combo PnL Evaluator** | `src/strategy/combo_pnl_evaluator.py` | Đánh giá PnL đúng luật Combo (All-or-Nothing) |
 | **✨ Combo Score Exporter** | `src/strategy/combo_score_exporter.py` | Xuất điểm Layer 1 → cache Parquet cho Layer 2 |
 | **✨ Combo Feature Engineer** | `src/strategy/combo_feature_engineer.py` | Xây ma trận tổ hợp (co-occur + L1 scores) |
-| **✨ Combo Meta Trainer** | `src/strategy/trainers/trainer_combo_meta.py` | Tournament 5Y Walk-Forward cho Xiên 2/3 |
+| **✨ Combo Meta Trainer** | `src/strategy/trainers/trainer_combo_meta.py` | Tournament 5Y Walk-Forward cho Combo 2/3 |
 | **Dashboard** | `src/frontend_app/` | React UI — `http://localhost:5174` |
 | **Config** | `autotrain_config.json` | Unified config (models + CPU + schedule) |
 
@@ -100,9 +100,9 @@
 
 ## 3. PHASE 1 — Ingest (Thu Thập Dữ Liệu)
 
-**Khi nào**: 18:35 hàng ngày (sau khi KQXS MB công bố)
+**Khi nào**: 18:35 hàng ngày (sau khi draw_result MB công bố)
 
-### 3.1 Cào KQXS
+### 3.1 Cào draw_result
 
 ```bash
 python -m src.scripts.bulk_scrape --days 7 --region ALL
@@ -285,11 +285,11 @@ POST http://localhost:8888/api/settings/autotrain
 | `m4_meta_evolution` | `train_m4_meta.py` | — | ✅ ON |
 | `vip_ensemble` | `trainer_vip_ensemble.py` | legacy | ⬜ OFF |
 | `de` | `trainer_de.py` | legacy | ⬜ OFF |
-| `xien` | `trainer_xien.py` | legacy | ⬜ OFF |
+| `xien` | `trainer_combo_legacy.py` | legacy | ⬜ OFF |
 | `l2_khung3` | `trainer_l2_khung3.py` | legacy | ⬜ OFF |
 | `l2_intraday` | `trainer_l2_intraday.py` | legacy | ⬜ OFF |
-| `l3_cang` | `trainer_l3_cang.py` | legacy | ⬜ OFF |
-| `3_cang` | `trainer_3_cang.py` | legacy | ⬜ OFF |
+| `l3_cang` | `trainer_center_digit.py` | legacy | ⬜ OFF |
+| `3_cang` | `trainer_top3_legacy.py` | legacy | ⬜ OFF |
 
 ### 6.6 CPU Governor — Cơ chế kỹ thuật
 
@@ -463,14 +463,14 @@ target_map = {
 |----|----------|-------|------|
 | B1 | 🔴 Critical | `NameError`: biến `start`/`end` dùng ngoài `if enabled` block | `dinhso_engine.py:_get_train_mode` |
 | B2 | 🟠 High | `RUNNING_PROCESSES` memory leak — không dọn process zombie | `dinhso_engine.py:master_dispatcher_job` |
-| B3 | 🟠 High | `combo_2_hits`/`combo_3_hits` luôn = 1 (logic sai khái niệm Xiên 2/3) | `feature_engineer.py` |
+| B3 | 🟠 High | `combo_2_hits`/`combo_3_hits` luôn = 1 (logic sai khái niệm Combo 2/3) | `feature_engineer.py` |
 | B4 | 🟡 Medium | GET `/api/settings/autotrain` trả schema v2.0 cũ khi file không tồn tại | `dinhso_engine.py` |
 | B5 | 🟡 Medium | Trainer crash silently khi cache cũ thiếu cột `match_3_hits` | `base_stream_trainer.py` |
 | B6 | 🟡 Medium | `sorted_dates.index()` O(n²) trong vòng lặp build feature matrix | `feature_engineer.py` |
 | B7 | 🟢 Low | CSS `group-hover` không hoạt động do thiếu class `group` ở parent | `AutoTrainManager.jsx` |
 
 **Định nghĩa đúng Combo Target:**
-- `combo_2_hits` = 1 nếu `num_str` nháy **≥ 1 lần** trong ngày (đủ điều kiện 1 chân Xiên-2)
-- `combo_3_hits` = 1 nếu `num_str` nháy **≥ 2 lần** trong ngày (số "nóng" — Xiên-3 conviction)
+- `combo_2_hits` = 1 nếu `num_str` nháy **≥ 1 lần** trong ngày (đủ điều kiện 1 chân Combo-2)
+- `combo_3_hits` = 1 nếu `num_str` nháy **≥ 2 lần** trong ngày (số "nóng" — Combo-3 conviction)
 
 **Action bắt buộc sau patch:** Rebuild Parquet cache bằng `fe.build_dataset(use_cache=False)`.

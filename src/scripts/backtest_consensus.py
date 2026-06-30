@@ -10,9 +10,9 @@ sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
 
 def calculate_pnl(signals, actual_prizes):
     """
-    Tính PnL dựa trên luật Đề (Đánh 2 số cuối của Giải Đặc Biệt)
-    Hoặc Lô (2 số cuối của tất cả 27 giải MB).
-    Giả định: Đánh Lô. 1 điểm = 23k, trúng = 80k.
+    Tính PnL dựa trên luật Top 2 (Allocate 2 số cuối của Giải Đặc Biệt)
+    Hoặc Match (2 số cuối của tất cả 27 giải MB).
+    Giả định: Allocate Match. 1 điểm = 23k, Hit = 80k.
     """
     # Lấy 2 số cuối của tất cả các giải
     actual_2d = [prize[-2:] for prize in actual_prizes if len(prize) >= 2]
@@ -25,14 +25,14 @@ def calculate_pnl(signals, actual_prizes):
     hits = 0
     hit_numbers = []
     
-    # Chỉ đánh những con số có lệnh "BET"
+    # Chỉ Allocate những con số có lệnh "BET"
     bet_signals = [s for s in signals if s["action"] == "BET"]
     
     for sig in bet_signals:
         num = sig["number"]
         total_cost += cost_per_number
         
-        # Đếm số nháy (Có thể trúng nhiều nháy)
+        # Đếm số nháy (Có thể Hit nhiều nháy)
         nhay = actual_2d.count(num)
         if nhay > 0:
             hits += 1
@@ -105,7 +105,7 @@ def run_backtest():
         
         if hits > 0:
             total_wins += 1
-            print(f"✅ {date_str} | Win {hits}/{len(bet_signals)} số! Lãi: {pnl}k | Các số trúng: {', '.join(hit_numbers)}")
+            print(f"✅ {date_str} | Win {hits}/{len(bet_signals)} số! Lãi: {pnl}k | Các số Hit: {', '.join(hit_numbers)}")
         else:
             print(f"❌ {date_str} | Thua toàn tập! Lỗ: {pnl}k")
             
@@ -115,7 +115,7 @@ def run_backtest():
         print("\n" + "="*50)
         print("📊 TỔNG KẾT BACKTEST:")
         print(f"Tổng số ngày trade: {total_days_tested}")
-        print(f"Tổng số lệnh đã đánh: {total_bets}")
+        print(f"Tổng số lệnh đã Allocate: {total_bets}")
         print(f"Tỷ lệ ngày Win: {round(total_wins/total_days_tested*100, 2)}% ({total_wins}/{total_days_tested})")
         print(f"💵 TỔNG PNL: {'+' if total_pnl > 0 else ''}{total_pnl}k VND")
         print("="*50)

@@ -17,16 +17,16 @@ Sau khi chạy X-Quang bộ nhớ của XGBoost, chúng tôi phát hiện sự t
 - Trong tập Inference ngày 06/06/2026: Tìm thấy **20** tín hiệu VLTK hợp lệ (tương ứng với 4 con số được cả 5 Engine đồng thuận báo tín hiệu).
 
 ### 2.2. Tại sao xác suất luôn trả về 50.2096%?
-Hệ thống sử dụng tham số cân bằng `scale_pos_weight = 99` để bù đắp cho tỷ lệ trúng Đề là 1/100. Phép toán này nâng mức xác suất hòa vốn (Base Margin) của AI lên **đúng 50.2096%**.
+Hệ thống sử dụng tham số cân bằng `scale_pos_weight = 99` để bù đắp cho tỷ lệ Hit Top 2 là 1/100. Phép toán này nâng mức xác suất hòa vốn (Base Margin) của AI lên **đúng 50.2096%**.
 
 Khi XGBoost học 8285 tín hiệu VLTK trong quá khứ, nó nhận ra quy luật sau:
-- Engine `071f33` (Cột 0): Cứ báo số nào là số đó TRƯỢT. AI đánh trọng số **ÂM** (Hạ xác suất xuống 47.87%).
-- Engine `23f6e1` (Cột 1): Tỷ lệ trúng hơi khá. AI đánh trọng số **DƯƠNG** (Nâng xác suất lên 50.34%).
-- 3 Engine còn lại: Nhiễu toàn tập. AI đánh trọng số **0.0** (Vô hiệu hóa cây quyết định).
+- Engine `071f33` (Cột 0): Cứ báo số nào là số đó TRƯỢT. AI Allocate trọng số **ÂM** (Hạ xác suất xuống 47.87%).
+- Engine `23f6e1` (Cột 1): Tỷ lệ Hit hơi khá. AI Allocate trọng số **DƯƠNG** (Nâng xác suất lên 50.34%).
+- 3 Engine còn lại: Nhiễu toàn tập. AI Allocate trọng số **0.0** (Vô hiệu hóa cây quyết định).
 
 ### 2.3. Cú Lừa Của Hàm Sort (Tại sao luôn là 00, 01, 02, 03, 04?)
 Vào ngày 06/06, anh nhập **cùng 4 con số** cho cả 5 Engine (Sự đồng thuận).
-Bởi vì 4 con số này dính đạn của Engine số 0 (Bị đánh trọng số ÂM nặng nhất), tổng điểm của 4 con số Vạn Lý bị kéo tụt xuống mức **< 50.2096%**!
+Bởi vì 4 con số này dính đạn của Engine số 0 (Bị Allocate trọng số ÂM nặng nhất), tổng điểm của 4 con số Vạn Lý bị kéo tụt xuống mức **< 50.2096%**!
 
 Kết quả:
 - 4 con số Vạn Lý bị xếp **BÉT BẢNG**.

@@ -16,10 +16,10 @@ objective: Học hỏi từ các repository quant nguồn mở (Freqtrade, Nauti
 Dưới đây là các kỹ thuật thực chiến từ các repository nguồn mở hàng đầu có thể trực tiếp giải quyết các vấn đề hiện tại của Dinh So:
 
 ### a) Freqtrade / FreqAI: Nhận diện Regime & Dynamic Thresholding
-*   **Kỹ thuật gốc**: FreqAI sử dụng PCA (Principal Component Analysis) và SVM để phát hiện các mẫu dữ liệu ngoại lai (Outliers) hoặc các thời kỳ thị trường biến động bất thường trước khi đưa vào mô hình học máy. Đồng thời, nó tự động điều chỉnh ngưỡng cược (`threshold`) theo độ biến động (Volatility).
+*   **Kỹ thuật gốc**: FreqAI sử dụng PCA (Principal Component Analysis) và SVM để phát hiện các mẫu dữ liệu ngoại lai (Outliers) hoặc các thời kỳ thị trường biến động bất thường trước khi đưa vào mô hình học máy. Đồng thời, nó tự động điều chỉnh ngưỡng position (`threshold`) theo độ biến động (Volatility).
 *   **Ứng dụng vào Dinh So**:
-    1.  **Regime Detector Agent**: Sử dụng mô hình học máy phụ để phân loại ngày xổ số hiện tại thuộc loại năng lượng nào (Ví dụ: ngày lặp số nhiều vs. ngày số mới phân tán).
-    2.  **Ngưỡng cược động (Dynamic Confidence Veto)**: Thay vì dùng một mức cố định `min_proba` (như 3.66% của `M3_top`), hệ thống sẽ nâng ngưỡng này lên khi lịch sử 10 ngày gần nhất có xu hướng quay số bất ổn (loạn nhịp), và giảm ngưỡng xuống khi có chu kỳ ổn định.
+    1.  **Regime Detector Agent**: Sử dụng mô hình học máy phụ để phân loại ngày lottery draw hiện tại thuộc loại năng lượng nào (Ví dụ: ngày lặp số nhiều vs. ngày số mới phân tán).
+    2.  **Ngưỡng position động (Dynamic Confidence Veto)**: Thay vì dùng một mức cố định `min_proba` (như 3.66% của `M3_top`), hệ thống sẽ nâng ngưỡng này lên khi lịch sử 10 ngày gần nhất có xu hướng quay số bất ổn (loạn nhịp), và giảm ngưỡng xuống khi có chu kỳ ổn định.
 
 ### b) Nautilus Trader: Cấu trúc Dữ liệu Arrow & Actor-based
 *   **Kỹ thuật gốc**: Nautilus là nền tảng giao dịch tần suất cao viết bằng Rust/Cython, sử dụng định dạng Apache Arrow và Parquet làm hạt nhân truyền dẫn dữ liệu cực nhanh giữa Portfolio, Risk, và Execution.

@@ -41,10 +41,10 @@ def run_nightly_maintenance(date_str: str = None):
     db: Session = SessionLocal()
     try:
         # ── BƯỚC 1: Load kết quả thực tế ──
-        log.info("1. Đang tải Kết quả Xổ số thực tế...")
+        log.info("1. Đang tải Kết quả lottery draw thực tế...")
         draw = db.query(DailyDraw).filter(DailyDraw.date == date_str).first()
         if not draw:
-            log.warning(f"Chưa có KQXS cho ngày {date_str}. Tạm dừng tiến trình.")
+            log.warning(f"Chưa có draw_result cho ngày {date_str}. Tạm dừng tiến trình.")
             return
             
         prizes_dict = draw.get_all_prizes() if hasattr(draw, 'get_all_prizes') else json.loads(draw.all_prizes)

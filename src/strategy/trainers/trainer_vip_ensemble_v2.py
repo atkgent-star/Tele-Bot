@@ -160,9 +160,10 @@ class VIPEnsembleTrainerV2:
         X = X_raw.copy()
         y = (df_filtered['match_2_hits'] > 0).astype(int)
         
-        # Thiết lập bộ chia dữ liệu Purged Time-Series Split
-        # (Setup the Purged Time-Series Splitter)
-        splitter = PurgedTimeSeriesSplit(n_splits=5, purge_days=7, min_train_days=180)
+        # Thiết lập bộ chia dữ liệu WFOSplitter (WFO)
+        from src.strategy.wfo_splitter import WFOSplitter
+        splitter = WFOSplitter(n_folds=5, val_window_days=365, gap_days=16, min_train_days=180)
+        folds = list(splitter.split(df_filtered))
         
         # Factorize (Label Encoding): Chuyển chuỗi Text thành Số Nguyên (0, 1, 2...)
         # Cách này giúp XGBoost chạy tree_method='hist' với tốc độ ánh sáng
@@ -173,13 +174,10 @@ class VIPEnsembleTrainerV2:
         print(f"📦 Tổng số dòng dữ liệu: {len(X)} mẫu.")
         
         # Thống kê Folds để hiển thị trực quan
-        # (Log structural information of Folds)
-        print("🧬 Cấu trúc Folds của Purged Time-Series Split:")
+        print("🧬 Cấu trúc Folds của WFOSplitter:")
         try:
-            for idx, (train_idx, test_idx) in enumerate(splitter.split(df_filtered)):
-                train_start, train_end = df_filtered.iloc[train_idx[0]]['date'], df_filtered.iloc[train_idx[-1]]['date']
-                test_start, test_end = df_filtered.iloc[test_idx[0]]['date'], df_filtered.iloc[test_idx[-1]]['date']
-                print(f"   - Fold {idx+1}: Train [{train_start} -> {train_end}] ({len(train_idx)} mẫu) | Test [{test_start} -> {test_end}] ({len(test_idx)} mẫu)")
+            for fold in folds:
+                print(f"   - Fold {fold.fold_id}: Train [{fold.train_start} -> {fold.train_end}] ({fold.n_train} mẫu) | Test [{fold.val_start} -> {fold.val_end}] ({fold.n_val} mẫu)")
         except Exception as e:
             print(f"⚠️ Lỗi khi tính toán phân bổ Folds: {e}")
             return
@@ -202,7 +200,7 @@ class VIPEnsembleTrainerV2:
                 tier2_proba = trial.suggest_float('tier2_proba', min_proba, 0.65)
                 tier3_proba = trial.suggest_float('tier3_proba', tier2_proba, 0.95)
                 
-                # Điểm cược cho 3 tier (Betting points per tier)
+                # Điểm position cho 3 tier (Betting points per tier)
                 tier1_pts = trial.suggest_int('tier1_pts', 1, 3)
                 tier2_pts = trial.suggest_int('tier2_pts', 2, 6)
                 tier3_pts = trial.suggest_int('tier3_pts', 5, 15)
@@ -212,7 +210,8 @@ class VIPEnsembleTrainerV2:
                 pnl_folds = []
                 bets_folds = []
                 
-                for train_idx, test_idx in splitter.split(df_filtered):
+                for fold in folds:
+                    train_idx, test_idx = fold.train_idx, fold.val_idx
                     X_tr, y_tr = X.iloc[train_idx], y.iloc[train_idx]
                     X_te, y_te = X.iloc[test_idx], y.iloc[test_idx]
                     
@@ -250,14 +249,14 @@ class VIPEnsembleTrainerV2:
                             
                         if pts > 0:
                             num_stations = self.get_num_stations(dates_te[i])
-                            cost = pts * self.config['lo_cost'] * num_stations
+                            cost = pts * self.config['match2_cost'] * num_stations
                             if fold_balance < cost:
                                 continue
                             
                             fold_bets += 1
                             fold_balance -= cost
                             if hits_te[i] > 0:
-                                fold_balance += (hits_te[i] * pts * self.config['lo_payout'])
+                                fold_balance += (hits_te[i] * pts * self.config['match2_payout'])
                                 
                     pnl_folds.append(fold_balance - self.initial_balance)
                     bets_folds.append(fold_bets)
@@ -292,7 +291,7 @@ class VIPEnsembleTrainerV2:
                 
             print("   ✅ Vượt qua kiểm định Purged CV. Huấn luyện Model cuối cùng trên toàn bộ dữ liệu...")
             # 1. Huấn luyện Production Model trên toàn bộ 100% dữ liệu lịch sử
-            # (Model này dùng để đánh thật vào ngày mai nên cần khôn nhất có thể)
+            # (Model này dùng để Allocate thật vào ngày mai nên cần khôn nhất có thể)
             final_model = xgb.XGBClassifier(
                 n_estimators=best_params['n_estimators'], 
                 max_depth=best_params['max_depth'], 
@@ -347,14 +346,14 @@ class VIPEnsembleTrainerV2:
                     
                 if pts > 0:
                     num_stations = self.get_num_stations(dates_last_te[i])
-                    cost = pts * self.config['lo_cost'] * num_stations
+                    cost = pts * self.config['match2_cost'] * num_stations
                     if balance < cost:
                         break
                     bets_placed += 1
                     balance -= cost
                     if hits_last_te[i] > 0:
                         bets_won += 1
-                        balance += (hits_last_te[i] * pts * self.config['lo_payout'])
+                        balance += (hits_last_te[i] * pts * self.config['match2_payout'])
                 
                 if balance > max_balance:
                     max_balance = balance
@@ -363,7 +362,7 @@ class VIPEnsembleTrainerV2:
                     max_drawdown = dd
                     
             pnl_test = balance - self.initial_balance
-            print(f"   => OOS Backtest trên Fold cuối: Đánh {bets_placed} lệnh, Thắng {bets_won} ({bets_won/max(1, bets_placed)*100:.1f}%)")
+            print(f"   => OOS Backtest trên Fold cuối: Allocate {bets_placed} lệnh, Thắng {bets_won} ({bets_won/max(1, bets_placed)*100:.1f}%)")
             print(f"   => Max Drawdown: {max_drawdown*100:.1f}%")
             print(f"   => PnL Tương lai Fold cuối: {pnl_test:,.0f} VND")
             
@@ -372,7 +371,7 @@ class VIPEnsembleTrainerV2:
             os.makedirs("models", exist_ok=True)
             model_name = f"{self.region}_xgb_vip_ensemble_v2_win_{int(best_val_pnl)}"
             
-            # Gom nhóm cược theo Ngày của Fold cuối để xuất Daily Journal tương thích V1
+            # Gom nhóm position theo Ngày của Fold cuối để xuất Daily Journal tương thích V1
             # (Group betting activities by date to maintain backward compatibility of daily journal format)
             grouped_by_date = {}
             for i in range(len(test_probas)):
@@ -415,8 +414,8 @@ class VIPEnsembleTrainerV2:
                 
                 num_stations = self.get_num_stations(date)
                 for bet in day_bets:
-                    cost = int(bet["points"] * self.config['lo_cost'] * num_stations)
-                    payout = int(bet["hits"] * bet["points"] * self.config['lo_payout'])
+                    cost = int(bet["points"] * self.config['match2_cost'] * num_stations)
+                    payout = int(bet["hits"] * bet["points"] * self.config['match2_payout'])
                     day_cost += cost
                     day_payout += payout
                     

@@ -3,7 +3,7 @@ import pandas as pd
 class LotteryTechBuilder:
     @staticmethod
     def get_shadow_pos(num_str: str) -> str:
-        """Positive Shadow (Bóng dương)"""
+        """Positive Shadow (shadow dương)"""
         mapping = {'0': '5', '1': '6', '2': '7', '3': '8', '4': '9',
                    '5': '0', '6': '1', '7': '2', '8': '3', '9': '4'}
         if not num_str or len(num_str) != 2: return "99"
@@ -11,7 +11,7 @@ class LotteryTechBuilder:
 
     @staticmethod
     def get_shadow_neg(num_str: str) -> str:
-        """Negative Shadow (Bóng âm)"""
+        """Negative Shadow (shadow âm)"""
         mapping = {'1': '4', '4': '1', '2': '9', '9': '2', '3': '6', 
                    '6': '3', '5': '8', '8': '5', '0': '7', '7': '0'}
         if not num_str or len(num_str) != 2: return "99"

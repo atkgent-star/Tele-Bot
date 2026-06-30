@@ -75,12 +75,12 @@ async def main():
             if len(top_numbers) < 5:
                 top_numbers = ["12", "45", "89", "06", "34"]
                 
-            # Lấy Top 5 cho Lô (Broad)
+            # Lấy Top 5 cho Match (Broad)
             broad_preds = top_numbers[:5]
-            # Lấy Top 2 cho Đề (Exact)
+            # Lấy Top 2 cho Top 2 (Exact)
             exact_preds = top_numbers[:2]
             
-            # Tự động tạo 3 Càng (Triple) và 4 Càng (Quad) bằng cách ghép số Ngũ Hành Vượng
+            # Tự động tạo 3 Center Digit (Triple) và 4 Center Digit (Quad) bằng cách ghép số Ngũ Hành Vượng
             # Tìm các chữ số (0-9) được boost mạnh nhất từ Huyền Học
             best_digits = sorted([d for d, v in boost_map.items()], key=lambda d: boost_map[d], reverse=True)[:2]
             if not best_digits: best_digits = [4, 9] # Fallback Kim
@@ -93,7 +93,7 @@ async def main():
                     for d2 in best_digits:
                         quad_preds.append(f"{d2}{d1}{de}")
                         
-            # Tạo Xiên 2, 3, 4
+            # Tạo Combo 2, 3, 4
             cross_2 = []
             cross_3 = []
             cross_4 = []
@@ -130,13 +130,13 @@ async def main():
     summary = report["summary"]
     
     mode_names = {
-        "broad": "Lô (Broad)",
-        "exact": "Đề (Exact)",
-        "triple": "3 Càng",
-        "quad": "4 Càng",
-        "cross_2": "Xiên 2",
-        "cross_3": "Xiên 3",
-        "cross_4": "Xiên 4"
+        "broad": "Match (Broad)",
+        "exact": "Top 2 (Exact)",
+        "triple": "3 Center Digit",
+        "quad": "4 Center Digit",
+        "cross_2": "Combo 2",
+        "cross_3": "Combo 3",
+        "cross_4": "Combo 4"
     }
     
     for mode_key, mode_title in mode_names.items():

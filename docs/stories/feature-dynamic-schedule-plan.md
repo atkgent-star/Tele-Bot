@@ -22,11 +22,11 @@ Khi rà soát lại toàn bộ kiến trúc MLOps V2, hệ thống đang gặp p
 - **Frontend UI "Silent Train All Day":** Cung cấp công tắc trên React. Bật ON -> Hệ thống bỏ qua mốc giờ, tuần tự cày 24/7. Tắt OFF -> Hiện ô nhập giờ (Ví dụ 11h-13h) để gò luồng cày vào giờ nghỉ.
 
 ### MODULE 2: THE EXPLOITER (Cập Nhật Trí Nhớ Hàng Ngày - Exploitation)
-- **Bản chất:** Chạy trước giờ chốt số để "Mài gươm", đảm bảo AI học được số lô đề vừa xổ hôm nay.
+- **Bản chất:** Chạy trước giờ chốt số để "Mài gươm", đảm bảo AI học được số Match Top 2 vừa xổ hôm nay.
 - **Khắc phục Sai lệch:** Viết mới hoàn toàn script `src/mlops/daily_top_k_updater.py`:
   1. Đọc tham số `top_k` (Ví dụ: bốc Top 3 hoặc Top 5 model xịn nhất do Module 1 cày ra).
   2. Dùng lệnh `xgb_model = existing_model` để **nạp toàn bộ trí nhớ cũ (Warm Start)**.
-  3. Lấy đúng 1 dòng dữ liệu KQXS của ngày hôm nay nhồi vào. Train 1 epoch.
+  3. Lấy đúng 1 dòng dữ liệu draw_result của ngày hôm nay nhồi vào. Train 1 epoch.
   4. Save đè lại file và đẩy sang bước Inference.
 
 ### MODULE 3: MASTER ORCHESTRATOR & SETTINGS API (Xếp Lịch Tự Động)

@@ -60,7 +60,7 @@ class AvatarEvolutionGym:
 
     def filter_signals_for_user(self, signals: list, missing_element: str, daily_luck_score: float = 1.0) -> list:
         """
-        Lọc và điều chỉnh khối lượng cược dựa trên Bát Tự.
+        Lọc và điều chỉnh khối lượng position dựa trên Bát Tự.
         :param signals: List các tín hiệu [{"stream": "de", "numbers": ["15"], "bet_amount": 10000, "region": "MB"}]
         :param missing_element: Dụng thần của user (VD: "Hỏa")
         :param daily_luck_score: Vận khí Tài lộc của ngày hôm nay (VD: 1.5 là Ngày tốt, 0.5 là Ngày xấu)
@@ -81,7 +81,7 @@ class AvatarEvolutionGym:
             valid_nums = []
             
             for num_str in nums:
-                # Với Lô/Đề 2 số, kiểm tra Chạm (Đầu hoặc Đuôi có chứa số may mắn không)
+                # Với Match/Top 2 2 số, kiểm tra Chạm (Đầu hoặc Đuôi có chứa số may mắn không)
                 # Hoặc khắt khe hơn: Bắt buộc Đầu HOẶC Đuôi phải là Dụng thần
                 has_lucky = any(d in lucky_digits for d in str(num_str))
                 if has_lucky:
@@ -120,7 +120,7 @@ class AvatarEvolutionGym:
 if __name__ == "__main__":
     gym = AvatarEvolutionGym()
     
-    # Giả lập danh mục cược do MetaOptimizer trả ra (Tầng 4)
+    # Giả lập danh mục position do MetaOptimizer trả ra (Tầng 4)
     portfolio = [
         {"stream": "de", "region": "MB", "numbers": ["15", "87"], "bet_amount": 20000}, 
         {"stream": "lo", "region": "MN", "numbers": ["24", "49"], "bet_amount": 46000}  
@@ -132,11 +132,11 @@ if __name__ == "__main__":
     print(f"👤 Bát tự User: Khuyết {user_missing_element} | Vận khí ngày hôm nay: Hệ số x{daily_luck}")
     print("Danh mục ban đầu (Từ Tầng 4):")
     for p in portfolio:
-        print(f" - Đài {p['region']} ({p['stream'].upper()}): {p['numbers']} | Cược: {p['bet_amount']}")
+        print(f" - Đài {p['region']} ({p['stream'].upper()}): {p['numbers']} | position: {p['bet_amount']}")
         
     filtered = gym.filter_signals_for_user(portfolio, user_missing_element, daily_luck_score=daily_luck)
     
-    print("\n✅ Danh mục sau khi Lọc qua Tầng 5 (Chỉ cược số hợp mệnh + Ép Phương vị + Vận ngày):")
+    print("\n✅ Danh mục sau khi Lọc qua Tầng 5 (Chỉ position số hợp mệnh + Ép Phương vị + Vận ngày):")
     for f in filtered:
-        print(f" - Đài {f['region']} ({f['stream'].upper()}): {f['numbers']} | Cược: {f['bet_amount']:,} VND")
+        print(f" - Đài {f['region']} ({f['stream'].upper()}): {f['numbers']} | position: {f['bet_amount']:,} VND")
         print(f"   => Giải thích AI: {f['avatar_insight']}")

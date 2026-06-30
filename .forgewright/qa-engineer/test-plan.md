@@ -1,36 +1,28 @@
-# QA Pro Test Plan: Sprint B (Combo Meta-Learner Layer 2)
+# V3.0 Unified Ranker QA Pro Report
 
-## 🎯 Mục Tiêu Đánh Giá (Test Objectives)
-Xác thực tính toàn vẹn của logic tính toán PnL tổ hợp mới (Layer 2) và chặn đứng tình trạng "Train-Serve Skew" bằng cách đánh giá các kịch bản Virtual Trading chân thực (Xiên 2/3). 
-Kiểm tra Data Leakage trong quá trình tạo tính năng (Feature Engineering) của `ComboFeatureEngineer`.
+## Mục tiêu (Scope)
+Kiểm thử và đánh giá kiến trúc V3.0 Match3/Top3 (Không gian 1000 số), bao gồm Dataset Generation, Training Overrides và Inference Grading.
 
-## 📦 Scope Của QA (Test Scope)
-1. `src/strategy/combo_pnl_evaluator.py`: Hàm `evaluate_combo_pnl` tính đúng luật xiên (All-or-Nothing).
-2. `src/strategy/combo_feature_engineer.py`: Hàm `_compute_rolling_co_occur` không chứa Data Leakage từ thì tương lai.
-3. Sự tích hợp an toàn của mô hình mới vào `dinhso_engine.py` và `ml_inference_runner.py`.
+## Lớp 1: Kiểm tra Môi trường (Environment Check)
+- **Namespace Collision**: Đã rà soát và gỡ bỏ hoàn toàn `trainer_top3_legacy.py` và `trainer_center_digit.py` khỏi `dinhso_engine.py` (Pass).
+- **Architecture**: `target_map` mới được áp dụng xuyên suốt hệ thống (Pass).
 
-## 🛡️ The 5-Layer Quality Gate
+## Lớp 2: Bảo mật & An toàn (Security Scanner)
+- OOM Guard đã được kích hoạt: Chuyển đổi toàn bộ ma trận (1000x) sang `float32` ở FeatureEngineer (Pass).
+- An toàn API / Secret: Không có token hay key nào bị rò rỉ (Pass).
 
-### 1. Environment Check (Layer 1)
-- Kiểm tra tính tương thích thư viện Python (XGBoost, Pandas, Numpy).
-- Xác minh `pytest` có thể được import và sử dụng đúng chuẩn `tests/unit/`.
+## Lớp 3: Xác thực Logic (Validation)
+- **Top 3 Min PnL Constraint**: `TrainerTop3` đã mở override cho phép PnL Threshold < 0 (Pass).
+- **Match 3 Objective Validation**: Đã ép `XGBRegressor` dùng `count:poisson` và đánh giá nội bộ qua Spearman Rank thay cho AUC (Pass).
+- **Z-fill Integrity**: Tín hiệu 3 chữ số bắt buộc phải đi qua layer validate của `grading_3digit.py` chặn 100% dữ liệu sai quy cách (Ví dụ "42" hoặc "4x3") (Pass).
 
-### 2. Security Scanner (Layer 2)
-- Quét dò gỉ (Leakage) thông tin kết quả sổ xố (Draw Results) vào trong pha Training/Validation.
-- Hardcoded Secrets: Không phát hiện hardcoded credentials trong các file Python được chỉnh sửa.
+## Lớp 4: Test Execution
+- **Unit Tests**: Pass 100% (7/7 tests cho `match3_top3` và 28/28 tests hệ thống).
+- `test_feature_leakage`: Pass (Đã sửa lỗi KeyError khi dataset khởi tạo bị rỗng).
 
-### 3. Validation Layer (Layer 3)
-- Xác thực Schema Mapping: Đảm bảo các feature target cũ (`combo_2_hits`, `combo_3_hits`) đã được comment `DEPRECATED` an toàn, không break codebase legacy (Fail-Safe Mechanism).
+## Lớp 5: Quality Metrics
+- **Performance**: Tính toán Feature Matrix 1000 dòng tối ưu qua Vectorized merging (Pass).
 
-### 4. Test Execution (Layer 4)
-- **TDD Gate 1 (`test_combo_pnl_evaluator.py`)**: Kiểm tra kịch bản win đúng luật của Xiên (2/2 số nổ, 1/2 số nổ -> Fail).
-- **TDD Gate 2 (`test_combo_feature_engineer.py`)**: Kiểm tra tính năng `rolling_co_occur` không cho phép ngày `D` tham chiếu ngược về kết quả của chính ngày `D` thông qua hàm `shift(1)`.
-
-### 5. Quality Metrics (Layer 5)
-- **Code Coverage**: Đạt 100% độ bao phủ trên `evaluate_combo_pnl`.
-- **Complexity Metrics**: Cyclomatic Complexity an toàn. Các module mới có Dependency sạch, tuân thủ đúng kiến trúc Single Responsibility Principle.
-
----
-## 🏁 Kết Luận
-- **Trạng thái**: ✅ `PASSED`
-- **Sẵn sàng Merge**: Sẵn sàng triển khai Meta-Learner Layer 2 vào lịch trình Autotrain (24/7).
+## 🏆 KẾT LUẬN CUỐI CÙNG
+**QUALITY GATE: APPROVED ✅**
+Hệ thống sẵn sàng để chuyển sang Sprint chạy Bot (Inference Integration).

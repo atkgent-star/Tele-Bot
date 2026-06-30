@@ -1,7 +1,7 @@
 # Brief: Module VLTK (Vanly - Thống Kê) Meta-Learner
 
 ## 1. Problem Statement
-Hệ thống Dinh So hiện tại trộn lẫn dữ liệu Huyền học (Vanly) và Thống kê (TK) vào cùng một mô hình (Early Fusion), khiến các tín hiệu Huyền học bị lu mờ bởi các trọng số lớn của Thống kê (như Nhịp Gan). Cần một kiến trúc mới để tách bạch, đánh giá hiệu quả độc lập và kết hợp thông minh (Late Fusion / Stacking) nhằm tối ưu hóa PnL cho các vé cược đòn bẩy cao (Xiên 2, Xiên 3, 3 Càng).
+Hệ thống Dinh So hiện tại trộn lẫn dữ liệu Huyền học (Vanly) và Thống kê (TK) vào cùng một mô hình (Early Fusion), khiến các tín hiệu Huyền học bị lu mờ bởi các trọng số lớn của Thống kê (như Nhịp Gan). Cần một kiến trúc mới để tách bạch, đánh giá hiệu quả độc lập và kết hợp thông minh (Late Fusion / Stacking) nhằm tối ưu hóa PnL cho các vé position đòn bẩy cao (Combo 2, Combo 3, 3 Center Digit).
 
 ## 2. Kiến trúc Giải pháp (Ensemble Stacking)
 
@@ -59,7 +59,7 @@ Dùng TOÀN BỘ 5 chữ số Giải Đặc Biệt hôm qua (VD: `97686`) làm h
 - NUM-FB và WX-FB có sample lớn, ưu tiên backtest sớm nhất.
 
 #### 1C. Module Bát Tự (BZ-Time / BZ-TK / BZ-LNL)
-- **Logic:** Dịch Can Chi Nhật Chủ / Dụng Thần → Ngũ Hành → Bóng Số → Shortlist Số.
+- **Logic:** Dịch Can Chi Nhật Chủ / Dụng Thần → Ngũ Hành → shadow Số → Shortlist Số.
 
 #### 1D. Module Kỳ Môn (QM-Time)
 - **Logic:** Cửu Cung / Bát Môn → Lạc Thư → Shortlist Số.
@@ -71,21 +71,21 @@ Dùng TOÀN BỘ 5 chữ số Giải Đặc Biệt hôm qua (VD: `97686`) làm h
 #### Data Pipeline
 - Pre-calculate 10 năm quá khứ + 10 năm tương lai cho Module 1A, 1C, 1D, 1E.
 - Module 1B (Feedback) backtest offline toàn bộ lịch sử (vì ĐB mỗi ngày đã biết).
-- Module 1B chạy online mỗi tối (ngay sau khi có KQXS) để sinh Shortlist cho ngày mai.
+- Module 1B chạy online mỗi tối (ngay sau khi có draw_result) để sinh Shortlist cho ngày mai.
 
 ### Bước 2: Meta-Learner (Trọng tài AI)
 Thay vì bắt AI tự học quy luật tử vi, AI sẽ đóng vai trò "Trọng tài" đánh giá độ chính xác của các Chuyên gia (Base Generators) ở Bước 1.
 - **Input:** Shortlist MH-Time, MH-Feedback, BZ (TK/LNL), QM, Top Số Thống kê, Energy Score, Planetary Hour.
-- **Task:** Backtest với KQXS thực tế để tìm quy luật:
+- **Task:** Backtest với draw_result thực tế để tìm quy luật:
   - *"Trong điều kiện ngày X, Chuyên gia Y dự đoán chính xác nhất"*.
-  - *"Khi MH-Feedback và MH-Time cùng cho ra con 68, xác suất trúng tăng gấp 3 lần"*.
+  - *"Khi MH-Feedback và MH-Time cùng cho ra con 68, xác suất Hit tăng gấp 3 lần"*.
   - *"Shortlist VL cho TK chính xác hơn Chung vào các ngày Mộc vượng"*.
 - **Output:** Giao tập (Intersection) có trọng số của các Chuyên gia tin cậy nhất → Top Các Số Base (Tâm).
 
 ### Bước 3: Combinatorial Models (Tối ưu hóa Danh mục)
 Xây dựng các Module chuyên ghép số:
-- **VLTK CB2 (Combo 2 - Xiên 2):** Lấy Top Số từ Meta-Learner ghép cặp. AI sẽ học cách phân bổ vốn (Kelly Criterion) giữa đánh Lô bảo toàn vốn và đánh Xiên 2 đột phá PnL.
-- **VLTK CB3 (Combo 3 - Xiên 3 / 3 Càng):** Ghép 3 số có độ tương quan (Correlation) cao nhất hoặc được support bởi nhiều Chuyên gia nhất.
+- **VLTK CB2 (Combo 2 - Combo 2):** Lấy Top Số từ Meta-Learner ghép cặp. AI sẽ học cách phân bổ vốn (Kelly Criterion) giữa Allocate Match bảo toàn vốn và Allocate Combo 2 đột phá PnL.
+- **VLTK CB3 (Combo 3 - Combo 3 / 3 Center Digit):** Ghép 3 số có độ tương quan (Correlation) cao nhất hoặc được support bởi nhiều Chuyên gia nhất.
 
 ### Bước 4: Portfolio Diversification (Đa dạng hóa Danh mục)
 Module tối ưu phân bổ vốn TOÀN HỆ THỐNG:
@@ -95,10 +95,10 @@ Module tối ưu phân bổ vốn TOÀN HỆ THỐNG:
 
 ## 3. Vận Hành & Tối Ưu (Batch & Cleanup)
 - **Time Window:** 23h00 - 05h00.
-- **Nhiệm vụ:** Retrain Meta-Learner bằng Incremental Learning (chỉ cập nhật trọng số với KQXS của ngày hôm đó, không train lại toàn bộ 10 năm).
+- **Nhiệm vụ:** Retrain Meta-Learner bằng Incremental Learning (chỉ cập nhật trọng số với draw_result của ngày hôm đó, không train lại toàn bộ 10 năm).
 - **Garbage Collection (Dọn rác):** Implement cơ chế TTL (Time-To-Live) cho các file JSON dự đoán nháp. Khóa (Freeze) bộ não (.brain / weights) cho từng Module để tái sử dụng mà không cần load lại từ đầu.
 
 ## 4. Success Metrics
-- PnL của danh mục CB2/CB3 cao hơn tối thiểu 15% so với đánh Base đơn lẻ.
+- PnL của danh mục CB2/CB3 cao hơn tối thiểu 15% so với Allocate Base đơn lẻ.
 - Win-rate của Meta-Learner trong việc "chọn đúng Chuyên gia của ngày" đạt > 60%.
 - Giảm thiểu dung lượng ổ đĩa thừa thông qua Garbage Collection tự động mỗi đêm.

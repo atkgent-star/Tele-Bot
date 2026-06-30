@@ -15,6 +15,8 @@ from .router import setup_dependencies
 dp = Dispatcher()
 bot_registry = BotRegistry()
 
+_setup_done = False
+
 def setup_telegram_module(cache: CacheBackend, host_app: HostAppInterface):
     """
     Hàm khởi tạo Module. Host App PHẢI gọi hàm này lúc startup.
@@ -23,6 +25,13 @@ def setup_telegram_module(cache: CacheBackend, host_app: HostAppInterface):
     - Đăng ký các Middlewares và Routers vào Dispatcher
     - Kích hoạt Broadcast Worker ngầm
     """
+    global _setup_done
+    if _setup_done:
+        broadcast_service = BroadcastService(bot_registry=bot_registry)
+        setup_dependencies(dp, bot_registry, broadcast_service)
+        return dp, bot_registry, broadcast_service
+        
+    _setup_done = True
     # 1. Đăng ký Middlewares
     dp.message.middleware(RateLimitMiddleware(cache=cache, limit_seconds=2))
     dp.message.middleware(AuthMiddleware(cache=cache))

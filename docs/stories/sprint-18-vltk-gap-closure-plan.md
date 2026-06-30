@@ -35,7 +35,7 @@
   - Viết module gộp tín hiệu từ cả 8 engines (5 Seed-based + 3 Time-based).
   - Áp dụng logic đếm tần suất: Số nào xuất hiện ở >2 engines và có tổng điểm Confidence > 150 sẽ được đưa vào Shortlist.
 - [x] **Task 2.3: API Chốt Số (Shortlist Endpoint)**
-  - Nâng cấp API `/api/vltk/signals` để trả về thêm một block `recommended_portfolio` (Danh mục khuyên đánh) gồm 3-5 con số cuối cùng thay vì chỉ show raw data.
+  - Nâng cấp API `/api/vltk/signals` để trả về thêm một block `recommended_portfolio` (Danh mục khuyên Allocate) gồm 3-5 con số cuối cùng thay vì chỉ show raw data.
 
 ---
 
@@ -44,11 +44,11 @@
 
 - [x] **Task 3.1: Module Tối Ưu Vốn Fractional Kelly**
   - Tính toán tỷ lệ Kelly (Dựa trên Confidence Score và Tỷ lệ Win-Rate lịch sử).
-  - Chỉ đánh Half-Kelly hoặc Quarter-Kelly để bảo vệ rủi ro.
+  - Chỉ Allocate Half-Kelly hoặc Quarter-Kelly để bảo vệ rủi ro.
 - [x] **Task 3.2: Bộ lọc Vị thế (Position Router)**
-  - Tự động gợi ý con số nào dùng để đánh Lô (Match), con số nào đánh Đề (Top), con số nào nên ghép Xiên (Combo).
+  - Tự động gợi ý con số nào dùng để Allocate Match (Match), con số nào Allocate Top 2 (Top), con số nào nên ghép Combo (Combo).
 - [x] **Task 3.3: Chốt chặn rủi ro (Drawdown Guard)**
-  - Hệ thống tự động báo cờ `OBSERVE` (Không đánh) cho toàn bộ phiên nếu chuỗi thua lỗ (Drawdown) vượt quá 20% vốn.
+  - Hệ thống tự động báo cờ `OBSERVE` (Không Allocate) cho toàn bộ phiên nếu chuỗi thua lỗ (Drawdown) vượt quá 20% vốn.
 
 ---
 
@@ -56,10 +56,10 @@
 *Mục tiêu: Đo lường PnL thực tế bằng tiền thật ảo và đưa hệ thống vào tự chạy.*
 
 - [x] **Task 4.1: Walk-Forward Backtest Simulator**
-  - Viết script giả lập đánh tiền thật (Paper Trading) suốt 10 năm qua dựa trên luật của Layer 3.
+  - Viết script giả lập Allocate tiền thật (Paper Trading) suốt 10 năm qua dựa trên luật của Layer 3.
   - Xuất báo cáo PnL, Sharpe Ratio, Max Drawdown để chứng minh hệ thống VLTK thực sự sinh lời chứ không chỉ là "ảo giác".
 - [x] **Task 4.2: Nightly Incremental Learning**
-  - Viết cronjob chạy lúc 23:00: Kéo kết quả xổ số hôm nay -> Sinh tín hiệu T+1 -> Nạp dữ liệu hôm nay vào XGBoost để Update Weights (Học tăng cường).
+  - Viết cronjob chạy lúc 23:00: Kéo kết quả lottery draw hôm nay -> Sinh tín hiệu T+1 -> Nạp dữ liệu hôm nay vào XGBoost để Update Weights (Học tăng cường).
 - [x] **Task 4.3: TTL Garbage Collection**
   - Bổ sung lệnh dọn dẹp DB vào Orchestrator: Xóa các tín hiệu nháp (Pending) cũ hơn 3 ngày để bảo vệ dung lượng ổ cứng.
 

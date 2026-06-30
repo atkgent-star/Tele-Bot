@@ -5,12 +5,18 @@ export default function PrudexRadarChart({ data }) {
   const defaultData = [
     { subject: 'Profitability', A: 80, fullMark: 100 },
     { subject: 'Risk (Drawdown)', A: 90, fullMark: 100 },
-    { subject: 'Up-trend (Elo)', A: 65, fullMark: 100 },
-    { subject: 'Stability (OOF)', A: 75, fullMark: 100 },
-    { subject: 'Expectation (EV)', A: 85, fullMark: 100 },
+    { subject: 'Consistency', A: 65, fullMark: 100 },
+    { subject: 'Recovery', A: 75, fullMark: 100 },
+    { subject: 'Diversity', A: 85, fullMark: 100 },
   ];
 
-  const chartData = data || defaultData;
+  const chartData = data ? [
+    { subject: 'Profitability', A: (data.profitability / 30) * 100, fullMark: 100 },
+    { subject: 'Risk Control', A: (data.risk_control / 20) * 100, fullMark: 100 },
+    { subject: 'Consistency', A: (data.consistency / 20) * 100, fullMark: 100 },
+    { subject: 'Recovery', A: (data.recovery / 20) * 100, fullMark: 100 },
+    { subject: 'Diversity', A: (data.diversity / 10) * 100, fullMark: 100 },
+  ] : defaultData;
 
   return (
     <div className="h-64 w-full">

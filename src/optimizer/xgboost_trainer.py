@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 
 class XGBoostTrainer:
     """
-    Huấn luyện mô hình XGBoost Classifier để dự đoán Xác suất nổ của Lô (Win Rate).
+    Huấn luyện mô hình XGBoost Classifier để dự đoán Xác suất nổ của Match (Win Rate).
     """
     def __init__(self, model_path: str = "models/xgboost_v1.pkl"):
         self.model_path = model_path
@@ -132,7 +132,7 @@ class XGBoostTrainer:
         self.model.fit(X_train, y_train)
         
         # 5. Đánh giá (Evaluation Metrics)
-        # BÍ MẬT CỦA XỔ SỐ: Xác suất tự nhiên để 1 con số trúng chỉ là ~27%.
+        # BÍ MẬT CỦA lottery draw: Xác suất tự nhiên để 1 con số Hit chỉ là ~27%.
         # Khi dùng Trọng số Cân bằng, xác suất bị đẩy lên cao.
         y_proba = self.model.predict_proba(X_test)[:, 1]
         threshold = 0.5 # Trả về mặc định 0.5 vì scale_pos_weight đã nâng xác suất lên rồi.
@@ -146,8 +146,8 @@ class XGBoostTrainer:
         print("-" * 60)
         print("📈 KẾT QUẢ ĐÁNH GIÁ TRÊN TẬP TEST (20%):")
         print(f"Accuracy : {acc:.4f} (Tổng thể)")
-        print(f"Precision: {prec:.4f} (Khi AI phán Trúng, thì tỷ lệ Trúng thật là bao nhiêu)")
-        print(f"Recall   : {rec:.4f} (Trong số các giải Trúng thật, AI bắt được bao nhiêu %)")
+        print(f"Precision: {prec:.4f} (Khi AI phán Hit, thì tỷ lệ Hit thật là bao nhiêu)")
+        print(f"Recall   : {rec:.4f} (Trong số các giải Hit thật, AI bắt được bao nhiêu %)")
         print(f"F1-Score : {f1:.4f} (Cân bằng giữa Precision và Recall)")
         print("-" * 60)
         
@@ -164,7 +164,7 @@ class XGBoostTrainer:
             
         avg_hits = sum(daily_hits) / len(daily_hits) if daily_hits else 0
         print("🏆 KẾT QUẢ THỰC CHIẾN (RANKING):")
-        print(f"👉 Trung bình mỗi ngày, nếu đánh 5 số tự tin nhất, bạn sẽ trúng: {avg_hits:.2f} nháy / 5 con.")
+        print(f"👉 Trung bình mỗi ngày, nếu Allocate 5 số tự tin nhất, bạn sẽ Hit: {avg_hits:.2f} nháy / 5 con.")
         if avg_hits >= 1.25:
             print("🟢 MÔ HÌNH XUẤT SẮC: Đã vượt ngưỡng hòa vốn!")
         else:

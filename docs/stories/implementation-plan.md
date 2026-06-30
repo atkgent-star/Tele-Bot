@@ -88,7 +88,7 @@ tags: [implementation, plan, sprint-2]
 - **Mô tả**: Module phân tích thuần thống kê dựa trên lịch sử.
 - **Các phương pháp cần implement**:
   1. **Tần suất (Frequency Analysis)**: Đếm số lần xuất hiện của mỗi cặp số (00-99) trong N ngày gần nhất → xếp hạng.
-  2. **Số Gan (Overdue Numbers)**: Tính số ngày liên tục mà một cặp số chưa xuất hiện → số gan càng lớn, xác suất về càng tăng (theo lý thuyết).
+  2. **Số Gan (Overdue Numbers)**: Tính số ngày liên tục mà một cặp số chưa xuất hiện → số gan Center Digit lớn, xác suất về Center Digit tăng (theo lý thuyết).
   3. **Cặp nóng/lạnh (Hot/Cold)**: Phân loại 00-99 thành nhóm nóng (về nhiều gần đây) và lạnh (lâu chưa về).
   4. **Markov Chain (nâng cao)**: Xác suất chuyển đổi giữa các số liên tiếp.
 - **Input**: Query dữ liệu từ bảng `daily_draws` (N ngày).

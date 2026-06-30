@@ -7,9 +7,9 @@
 
 ## Mục lục
 
-1. [Đánh giá tổng thể](#1-đánh-giá-tổng-thể)
+1. [Đánh giá tổng thể](#1-Allocate-giá-tổng-thể)
 2. [Điểm mạnh của Plan](#2-điểm-mạnh)
-3. [5 Vấn đề kỹ thuật cần giải quyết](#3-5-vấn-đề-kỹ-thuật)
+3. [5 Vấn đề kỹ thuật cần giải quyết](#3-5-vấn-Top 2-kỹ-thuật)
 4. [Kiến trúc tổng thể v2.0](#4-kiến-trúc-tổng-thể-v20)
 5. [Data Layer & Partition Guard](#5-data-layer--partition-guard)
 6. [Feature Engineering](#6-feature-engineering)
@@ -42,7 +42,7 @@ Sprint 20 là bước tiến kiến trúc lớn nhất từ trước đến nay 
 
 **Kiến trúc Graveyard + Anti-Zombie** là thiết kế xuất sắc nhất của Sprint này. Không chỉ tránh retrain agents thất bại, mà còn tích lũy "trí nhớ tập thể" theo thời gian — `graveyard.json` về bản chất là một **Negative Knowledge Base**, điều mà các hệ thống ML truyền thống hoàn toàn bỏ qua.
 
-**PRUDEX-Compass 5 trục** đúng hướng — đặc biệt trục `Diversity` và `Recovery Factor` là hai thứ không có trong hầu hết hệ thống trading cá nhân, nhưng lại cực kỳ quan trọng trong môi trường kết quả xổ số có Concept Drift mạnh.
+**PRUDEX-Compass 5 trục** đúng hướng — đặc biệt trục `Diversity` và `Recovery Factor` là hai thứ không có trong hầu hết hệ thống trading cá nhân, nhưng lại cực kỳ quan trọng trong môi trường kết quả lottery draw có Concept Drift mạnh.
 
 **Cross-platform Bleed-over** (MN → MT → MB) là insight domain knowledge rất tốt — đây là dạng transfer signal mà hầu hết Data Scientist thuần túy sẽ bỏ qua vì không hiểu domain.
 
@@ -81,7 +81,7 @@ def build_meta_features_oof(modules, X_train, y_train, n_splits=5):
 
 | Feature | Mô tả | Ý nghĩa |
 |---|---|---|
-| `m1_win_streak_7d` | Số ngày trúng liên tiếp gần nhất M1 | Module đang "nóng" |
+| `m1_win_streak_7d` | Số ngày Hit liên tiếp gần nhất M1 | Module đang "nóng" |
 | `m2_drawdown_14d` | Drawdown tích lũy 14 ngày M2 | Module đang "lạnh" |
 | `module_agreement` | Số module cùng chỉ một hướng | Tín hiệu đồng thuận |
 | `best_module_30d` | Module có ROI cao nhất 30 ngày | Bối cảnh thị trường |
@@ -816,6 +816,7 @@ Là Zombie → hủy, khai tử agent cha
 - [ ] `BacktestReport` chuẩn hóa + Markdown summary
 - [x] Genetic Crossover cho agent sắp chết
 - [ ] Thiết lập Background Services (PM2) (Xem: [sprint-20-background-services-plan.md](sprint-20-background-services-plan.md))
+- [ ] Refactor Kiến trúc WFO & Khắc phục Target Leakage (Xem: [sprint-wfo-refactor-plan.md](sprint-wfo-refactor-plan.md))
 
 ---
 

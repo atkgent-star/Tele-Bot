@@ -99,9 +99,9 @@ Replacement: (factorize pattern 3 dong, tuong tu Task 1)
 
 ---
 
-## Task 3 — `trainer_xien.py`
+## Task 3 — `trainer_combo_legacy.py`
 
-**File:** `src/strategy/trainers/trainer_xien.py`
+**File:** `src/strategy/trainers/trainer_combo_legacy.py`
 
 **T1 - Encoding Fix — Dong 42:**
 Target: `X = pd.get_dummies(X_raw.drop(columns=['date']))`
@@ -161,9 +161,9 @@ Replacement: (factorize pattern 3 dong)
 
 ---
 
-## Task 6 — `trainer_l3_cang.py`
+## Task 6 — `trainer_center_digit.py`
 
-**File:** `src/strategy/trainers/trainer_l3_cang.py`
+**File:** `src/strategy/trainers/trainer_center_digit.py`
 
 > [!NOTE]
 > File nay tu build feature tu DB. Cac cot chu co the co: `bazi_day_stem`, `bazi_day_branch`, `qimen_duty_star`, `qimen_duty_door`. KHONG ap dung T2 vi day la mo hinh Regression (Diem so), khong phai PnL.
@@ -180,9 +180,9 @@ Replacement: (factorize pattern 3 dong)
 
 ---
 
-## Task 7 — `trainer_3_cang.py`
+## Task 7 — `trainer_top3_legacy.py`
 
-**File:** `src/strategy/trainers/trainer_3_cang.py`
+**File:** `src/strategy/trainers/trainer_top3_legacy.py`
 
 **T1 - Encoding Fix — Dong 38:**
 Target: `X = pd.get_dummies(X_raw)`
@@ -268,10 +268,10 @@ Sau toan bo 10 Task, chay lenh kiem tra:
 .venv\Scripts\python.exe -c "
 from src.strategy.trainers.trainer_vip_ensemble import VIPEnsembleTrainer
 from src.strategy.trainers.trainer_de import DETrainer
-from src.strategy.trainers.trainer_xien import XienTrainer
+from src.strategy.trainers.trainer_combo_legacy import XienTrainer
 from src.strategy.trainers.trainer_l2_khung3 import AutoTrainerL2
-from src.strategy.trainers.trainer_l3_cang import TrainerL3Cang
-from src.strategy.trainers.trainer_3_cang import Trainer3Cang
+from src.strategy.trainers.trainer_center_digit import TrainerL3Cang
+from src.strategy.trainers.trainer_top3_legacy import Trainer3Cang
 print('All Trainers import OK')
 "
 ```

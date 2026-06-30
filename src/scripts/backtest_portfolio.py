@@ -7,7 +7,7 @@ from src.strategy.vltk.portfolio_optimizer import PortfolioOptimizer
 
 def evaluate_portfolio_wins(portfolio, actual_prizes, special_prize):
     """
-    Đánh giá kết quả của từng vị thế (Lô, Đề, Xiên) trong danh mục
+    Đánh giá kết quả của từng vị thế (Match, Top 2, Combo) trong danh mục
     """
     actual_2d = [prize[-2:] for prize in actual_prizes if len(prize) >= 2]
     special_2d = special_prize[-2:] if special_prize and len(special_prize) >= 2 else None
@@ -21,27 +21,27 @@ def evaluate_portfolio_wins(portfolio, actual_prizes, special_prize):
         bet_amount = position["bet_amount"]
         
         if ptype == "LO":
-            # Đếm số nháy Lô
+            # Đếm số match_hit Match
             nhay = actual_2d.count(num)
             if nhay > 0:
                 reward = position["points"] * 80000 * nhay
                 total_reward += reward
-                hit_details.append(f"LÔ {num}(x{nhay}): +{round(reward/1000, 1)}k")
+                hit_details.append(f"Match {num}(x{nhay}): +{round(reward/1000, 1)}k")
         
         elif ptype == "DE":
             # So giải đặc biệt
             if special_2d and num == special_2d:
-                reward = bet_amount * 70 # Đề ăn 70
+                reward = bet_amount * 70 # Top 2 ăn 70
                 total_reward += reward
-                hit_details.append(f"ĐỀ {num}: +{round(reward/1000, 1)}k")
+                hit_details.append(f"Top 2 {num}: +{round(reward/1000, 1)}k")
                 
         elif ptype == "XIEN_2":
-            # So cả 2 con trong xiên
+            # So cả 2 con trong Combo
             num1, num2 = num.split("-")
             if num1 in actual_2d and num2 in actual_2d:
-                reward = bet_amount * 10 # Xiên 2 ăn 10
+                reward = bet_amount * 10 # Combo 2 ăn 10
                 total_reward += reward
-                hit_details.append(f"XIÊN {num}: +{round(reward/1000, 1)}k")
+                hit_details.append(f"Combo {num}: +{round(reward/1000, 1)}k")
      def run_portfolio_backtest(target_threshold=None):
     db: Session = SessionLocal()
     try:
@@ -51,7 +51,7 @@ def evaluate_portfolio_wins(portfolio, actual_prizes, special_prize):
             return None
         user_hash = first_user.user_id_hash
         
-        # Lấy danh sách kết quả xổ số
+        # Lấy danh sách kết quả lottery draw
         draws = db.query(DailyDraw).order_by(DailyDraw.date.asc()).all()
         if not draws:
             return None
@@ -121,7 +121,7 @@ def evaluate_portfolio_wins(portfolio, actual_prizes, special_prize):
             # 4. Trừ tiền vốn đầu tư
             capital -= cost
             
-            # 5. So kết quả trúng giải
+            # 5. So kết quả Hit giải
             reward, hit_details = evaluate_portfolio_wins(portfolio, actual_prizes, special_prize)
             capital += reward
             

@@ -85,10 +85,10 @@ class AllocationOptimizerGym:
                 tier2_proba = trial.suggest_float('tier2_proba', min_proba, 0.65) # Bắt đầu Kèo Đẹp
                 tier3_proba = trial.suggest_float('tier3_proba', tier2_proba, 0.95) # Bắt đầu Kim Cương
                 
-                # ML tự tìm số điểm cần đánh cho mỗi tier
-                tier1_pts = trial.suggest_int('tier1_pts', 1, 3)    # Cược thăm dò
-                tier2_pts = trial.suggest_int('tier2_pts', 2, 6)    # Cược xuống tiền
-                tier3_pts = trial.suggest_int('tier3_pts', 5, 15)   # Cược tất tay
+                # ML tự tìm số điểm cần Allocate cho mỗi tier
+                tier1_pts = trial.suggest_int('tier1_pts', 1, 3)    # position thăm dò
+                tier2_pts = trial.suggest_int('tier2_pts', 2, 6)    # position xuống tiền
+                tier3_pts = trial.suggest_int('tier3_pts', 5, 15)   # position tất tay
                 
                 balance = self.initial_balance
                 max_balance = balance
@@ -109,14 +109,14 @@ class AllocationOptimizerGym:
                         pts = tier1_pts
                     
                     if pts > 0:
-                        cost = pts * self.config['lo_cost']
+                        cost = pts * self.config['match2_cost']
                         if balance < cost:
-                            continue # Hết tiền không cược được
+                            continue # Hết tiền không position được
                         
                         bets_placed += 1
                         balance -= cost
                         if hits_val[i] > 0:
-                            balance += (hits_val[i] * pts * self.config['lo_payout'])
+                            balance += (hits_val[i] * pts * self.config['match2_payout'])
                     
                     # Tính Max Drawdown
                     if balance > max_balance:
@@ -127,7 +127,7 @@ class AllocationOptimizerGym:
                         
                 pnl = balance - self.initial_balance
                 
-                # Phạt nặng nếu AI "lười đánh" (Sniper) - Bắt buộc phải đánh đủ lệnh để kiếm tiền lớn
+                # Phạt nặng nếu AI "lười Allocate" (Sniper) - Bắt buộc phải Allocate đủ lệnh để kiếm tiền lớn
                 if bets_placed < 50:
                     return -99999999
                     
@@ -150,7 +150,7 @@ class AllocationOptimizerGym:
             print(f"   - Kèo Đẹp ({best_params['tier2_pts']} đ): {best_params['tier2_proba']*100:.1f}% - {best_params['tier3_proba']*100:.1f}%")
             print(f"   - Kim Cương ({best_params['tier3_pts']} đ): >= {best_params['tier3_proba']*100:.1f}%")
             
-            # 3. MANG BỘ QUY TẮC NÀY RA ĐÁNH Ở TẬP TEST (OOS TƯƠNG LAI)
+            # 3. MANG BỘ QUY TẮC NÀY RA Allocate Ở TẬP TEST (OOS TƯƠNG LAI)
             print("⚔️ ĐEM RA KIỂM CHỨNG TRÊN TẬP TƯƠNG LAI (TEST OOS 2024)...")
             # Dùng đúng cấu hình XGBoost ngẫu nhiên đã chọn ở trên để train bản final
             final_model = xgb.XGBClassifier(
@@ -182,7 +182,7 @@ class AllocationOptimizerGym:
                     pts = best_params['tier1_pts']
                     
                 if pts > 0:
-                    cost = pts * self.config['lo_cost']
+                    cost = pts * self.config['match2_cost']
                     if balance < cost:
                         break
                         
@@ -190,7 +190,7 @@ class AllocationOptimizerGym:
                     balance -= cost
                     if hits_test[i] > 0:
                         bets_won += 1
-                        balance += (hits_test[i] * pts * self.config['lo_payout'])
+                        balance += (hits_test[i] * pts * self.config['match2_payout'])
                 
                 if balance > max_balance:
                     max_balance = balance
@@ -200,8 +200,8 @@ class AllocationOptimizerGym:
                     
             pnl_test = balance - self.initial_balance
             print(f"   📊 BÁO CÁO TƯƠNG LAI OOS:")
-            print(f"      - Số lệnh đã đánh: {bets_placed}")
-            print(f"      - Số lệnh trúng: {bets_won} ({bets_won/max(1, bets_placed)*100:.1f}%)")
+            print(f"      - Số lệnh đã Allocate: {bets_placed}")
+            print(f"      - Số lệnh Hit: {bets_won} ({bets_won/max(1, bets_placed)*100:.1f}%)")
             print(f"      - Max Drawdown: {max_drawdown*100:.1f}%")
             print(f"      - Lợi nhuận Ròng: {pnl_test:,} VND")
             

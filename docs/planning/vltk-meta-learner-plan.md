@@ -15,7 +15,7 @@ Không sử dụng Machine Learning ở tầng này. Các khối hoạt động 
 #### 1A. Time-based Generators (Dựa trên Time-stamp)
 Sử dụng mốc thời gian chốt dữ liệu hàng ngày (18h15) làm input:
 - **Mai Hoa (MH-Time):** Xây dựng cấu trúc Thượng/Hạ quái để trích xuất tín hiệu Tiên Thiên/Hậu Thiên. Có 3 luồng chạy song song: Hệ quy chiếu chung, Hệ quy chiếu cá nhân hóa (TK, LNL).
-- **Bát Tự (BZ-Time):** Phân tích Can Chi, xác định Dụng Thần để định vị cấu trúc Ngũ Hành và Bóng Âm/Dương của tín hiệu.
+- **Bát Tự (BZ-Time):** Phân tích Can Chi, xác định Dụng Thần để định vị cấu trúc Ngũ Hành và shadow Âm/Dương của tín hiệu.
 - **Kỳ Môn (QM-Time):** Sử dụng ma trận Cửu Cung, Bát Môn ánh xạ lên Lạc Thư.
 
 #### 1B. Autoregressive Feedback (Dựa trên Tín hiệu Lõi Top) ⭐ Trọng Tâm Mới

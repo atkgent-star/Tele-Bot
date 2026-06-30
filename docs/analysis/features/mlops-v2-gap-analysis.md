@@ -9,7 +9,7 @@
 
 | **[x] T1** | `src/dinhso_engine.py` | Thêm 6 key vào `TRAINER_SCRIPT_MAP` | Đã hoàn thành (18 models) |
 | **[x] T4** | `src/dinhso_engine.py` | Đã xóa endpoint fake M4 cũ và thay bằng logic lấy m4_meta_evolution thật từ DB | Đã hoàn thành |
-| **[x] T6** | `src/telegram_handler.py` | Đổi `"xổ số/phong thủy"` → `"Định Lượng AI (DestinyQuant)"` | Đã hoàn thành |
+| **[x] T6** | `src/telegram_handler.py` | Đổi `"lottery draw/phong thủy"` → `"Định Lượng AI (DestinyQuant)"` | Đã hoàn thành |
 | **[x] T8** | `src/pipeline/allocation.py` | Bổ sung query PnL 30 ngày vào `stream_performances` | Đã hoàn thành |
 | **[x] T10** | `src/scripts/report_mlops_v2_top10.py` | Script chấm điểm 5-năm Holdout | Đã hoàn thành |
 | **[x] T11** | `src/mlops/model_registry.py` | Sửa `save_and_promote()` (thêm holdout_pnl) | Đã hoàn thành |
@@ -83,7 +83,7 @@ PAYOUT_CONFIG = {
     "combo2": {"cost": 10000, "win": 170000, "target": "match_2_hits"},
     "combo3": {"cost": 10000, "win": 740000, "target": "match_2_hits"},
 }
-PROBA_THRESHOLD = 0.55  # Ngưỡng xác suất để "đánh"
+PROBA_THRESHOLD = 0.55  # Ngưỡng xác suất để "Allocate"
 N_MONTE_CARLO = 30      # Số block ngẫu nhiên Monte Carlo
 BLOCK_SIZE = 90         # 90 ngày = 1 block
 

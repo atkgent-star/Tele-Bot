@@ -1,7 +1,7 @@
-# Sprint 6: Tiền Đạo Tấn Công - Lô 2 Số & Vòng Lặp Tiến Hóa
+# Sprint 6: Tiền Đạo Tấn Công - Match 2 Số & Vòng Lặp Tiến Hóa
 
 ## Mục tiêu
-Tập trung toàn lực vào **Lô 2 Số (L2)**, áp dụng tỷ lệ Phế Offline (23-80) hoặc Online (27-99).
+Tập trung toàn lực vào **Match 2 Số (L2)**, áp dụng tỷ lệ fee Offline (23-80) hoặc Online (27-99).
 Tạo ra một **Auto-Trainer Agent (Bot Tự Học)** chạy liên tục để nhào nặn mô hình XGBoost cho đến khi tìm được điểm gãy của nhà cái (PnL > 0) trên tập Test.
 
 ## Task 6.1: Nâng cấp Sinh Khí (Cross-Features)

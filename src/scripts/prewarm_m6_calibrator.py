@@ -91,7 +91,7 @@ def simulate_window(df: pd.DataFrame, target_month: str, window_size: int) -> tu
         else:
             weights[engine] = 0.0
             
-    # 2. Đánh giá (Val window) - Giả lập đánh lệnh dùng weights
+    # 2. Đánh giá (Val window) - Giả lập Allocate lệnh dùng weights
     daily_returns = []
     total_bets = 0
     total_wins = 0

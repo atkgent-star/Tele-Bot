@@ -66,9 +66,9 @@ for stream_type, models in champions_by_stream.items():
                     <th>Phân bổ/Lệnh</th>
                     <th>Vốn thực tế bỏ ra</th>
                     <th>Lệnh TB/Ngày</th>
-                    <th>Số lệnh đánh</th>
-                    <th>Số lần trúng</th>
-                    <th>Tỷ suất trúng</th>
+                    <th>Số lệnh Allocate</th>
+                    <th>Số lần Hit</th>
+                    <th>Tỷ suất Hit</th>
                     <th>Tổng PnL (VNĐ)</th>
                     <th>Max Drawdown (VNĐ)</th>
                     <th>Chuỗi thua Max</th>

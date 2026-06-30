@@ -5,7 +5,7 @@ import os
 import pandas as pd
 import numpy as np
 import xgboost as xgb
-from sklearn.metrics import roc_auc_score, log_loss
+from sklearn.metrics import average_precision_score, log_loss
 from src.strategy.random_split_validator import PurgedTimeSeriesSplit
 from src.mlops.model_registry import ModelRegistry
 
@@ -27,12 +27,13 @@ class BaseStreamTrainer(ABC):
         
     def get_features(self, df_columns: list) -> list:
         """Định nghĩa danh sách các features (cột) được phép sử dụng để train nhánh này theo từng Module"""
-        # Loại bỏ các cột target và metadata
+        # Loại bỏ các cột target và metadata (Bao gồm cả 3-digit)
         meta_cols = [
             'date', 'number', 'is_inference', 
             'match_2_hits', 'match_2_hits_next_3_days', 'is_top_2', 
             'match_3_hits', 'is_top_3', 'combo_2_hits', 'combo_3_hits',
-            'm8_consensus_hits'
+            'm8_consensus_hits', 'number_3d', 'center', 'last2', 
+            'is_top3', 'match3_hits'
         ]
         
         # M1 là tập hợp tất cả tính năng cơ bản (Thống kê, Vạn Lý, Astro, Macro)
@@ -65,6 +66,20 @@ class BaseStreamTrainer(ABC):
         
         # Có thể tùy biến riêng cho M2/M3 nếu cần, nhưng hiện tại dùng chung chuẩn chống Overfitting
         return base_tuning
+
+    def _get_dataframe(self) -> pd.DataFrame:
+        """Hook để subclass override data source."""
+        from src.strategy.feature_engineer import FeatureEngineer
+        fe = FeatureEngineer()
+        return fe.build_dataset(region_code="MB", use_cache=True)
+
+    def get_threshold_scan_range(self) -> Tuple[int, int]:
+        """Hook để subclass override range percentile cho threshold scan."""
+        return (70, 99)
+
+    def get_min_pnl_to_promote(self) -> float:
+        """Hook để override điều kiện promote (Top3 cho phép PnL âm)."""
+        return 0.0
         
     def prepare_data(self, df: pd.DataFrame, target_col: str) -> Tuple[pd.DataFrame, pd.Series]:
         """Tách X và y"""
@@ -97,23 +112,14 @@ class BaseStreamTrainer(ABC):
         """
         logger.info(f"🚀 Bắt đầu train nhánh [{self.module_name}_{self.stream_name}]...")
         
-        # Tự động mã hóa các cột object/string sang dạng số (Label Encoding) cho XGBoost
-        categorical_cols = X_train.select_dtypes(include=['object', 'string']).columns
-        if len(categorical_cols) > 0:
-            from sklearn.preprocessing import LabelEncoder
-            for col in categorical_cols:
-                le = LabelEncoder()
-                # Chuyển thành string để tránh NaN
-                X_train[col] = X_train[col].astype(str)
-                X_val[col] = X_val[col].astype(str)
-                
-                # Fit & Transform trên tập Train
-                X_train[col] = le.fit_transform(X_train[col])
-                
-                # Xử lý nhãn mới (unseen labels) trên tập Val
-                train_classes = set(le.classes_)
-                X_val[col] = X_val[col].apply(lambda x: x if x in train_classes else le.classes_[0])
-                X_val[col] = le.transform(X_val[col])
+        # Tự động mã hóa các cột object/string sang dạng số (One-Hot Encoding)
+        try:
+            X_train = X_train.astype(float)
+            X_val = X_val.astype(float)
+        except Exception:
+            X_train = pd.get_dummies(X_train).astype(float)
+            X_val = pd.get_dummies(X_val).astype(float)
+            X_val = X_val.reindex(columns=X_train.columns, fill_value=0)
         
         spw = self.compute_scale_pos_weight(y_train)
         logger.info(f"⚖️ Scale Pos Weight = {spw:.2f} (Pos: {y_train.sum()}, Neg: {len(y_train) - y_train.sum()})")
@@ -127,7 +133,7 @@ class BaseStreamTrainer(ABC):
         base_params = {
             'n_estimators': 200,           # Giảm từ 500 xuống 200 cây để chống Overfitting
             'scale_pos_weight': spw,
-            'eval_metric': 'auc',
+            'eval_metric': 'aucpr',        # Chuyển sang PR-AUC theo khuyến nghị của DS Review Board
             'random_state': 42 + loop_id,  # Diversity: mỗi Chuyên Gia một seed khác nhau
             'n_jobs': safe_n_jobs
         }
@@ -150,26 +156,38 @@ class BaseStreamTrainer(ABC):
                 logger.warning(f"Không thể warm start: {e}")
 
         # XGBoost >= 1.6: use early_stopping_rounds in fit() and eval_set
-        self.model.fit(
-            X_train, y_train,
-            **fit_params
-        )
+        try:
+            self.model.fit(
+                X_train, y_train,
+                **fit_params
+            )
+        except ValueError as e:
+            if "feature_names mismatch" in str(e) and 'xgb_model' in fit_params:
+                logger.warning(f"⚠️ Feature mismatch với Checkpoint cũ. Sẽ bỏ qua Warm Start và train lại từ đầu. Lỗi: {e}")
+                del fit_params['xgb_model']
+                self.model.fit(
+                    X_train, y_train,
+                    **fit_params
+                )
+            else:
+                raise e
         
-        # Đánh giá nội bộ trên tập Validation
+        # Đánh giá nội bộ trên tập Validation (Sử dụng PR-AUC thay cho ROC-AUC)
         train_preds = self.model.predict_proba(X_train)[:, 1]
-        train_auc = roc_auc_score(y_train, train_preds)
+        train_pr_auc = average_precision_score(y_train, train_preds)
         
         val_preds = self.model.predict_proba(X_val)[:, 1]
-        auc = roc_auc_score(y_val, val_preds)
+        val_pr_auc = average_precision_score(y_val, val_preds)
         loss = log_loss(y_val, val_preds)
         
         metrics = {
-            "val_auc": auc,
+            "val_auc": val_pr_auc, # Giữ key cũ để không break tương thích ngược với registry
+            "val_pr_auc": val_pr_auc,
             "val_log_loss": loss,
             "best_iteration": getattr(self.model, 'best_iteration', 500)
         }
         
-        logger.info(f"✅ Đã train xong [{self.stream_name}]. Train AUC = {train_auc:.4f} | Validation AUC = {auc:.4f}")
+        logger.info(f"✅ Đã train xong [{self.stream_name}]. Train PR-AUC = {train_pr_auc:.4f} | Validation PR-AUC = {val_pr_auc:.4f}")
         return metrics
 
     def promote_if_qualified(self, val_auc: float) -> bool:
@@ -185,7 +203,25 @@ class BaseStreamTrainer(ABC):
         )
         
     def load_latest(self) -> bool:
-        """Tải mô hình Production mới nhất"""
+        """Tải mô hình Production mới nhất kèm kiểm tra version drift (DL-5)"""
+        import os, json
+        import xgboost
+        import sklearn
+        
+        pkl_path = f"cache/models/{self.module_name}_{self.stream_name}_latest.pkl"
+        meta_path = pkl_path.replace(".pkl", "_pkl_meta.json")
+        
+        if os.path.exists(meta_path):
+            try:
+                with open(meta_path, "r") as f:
+                    meta = json.load(f)
+                if meta.get("xgb_version") != xgboost.__version__ or meta.get("sklearn_version") != sklearn.__version__:
+                    logger.warning(f"⚠️ Version drift detected! (XGB: {meta.get('xgb_version')} != {xgboost.__version__}). Ignored warm start.")
+                    return False
+            except Exception as e:
+                logger.warning(f"Lỗi đọc {meta_path}: {e}")
+                return False
+                
         loaded_model = self.registry.load_latest_model(self.module_name, self.stream_name)
         if loaded_model is not None:
             self.model = loaded_model
@@ -193,61 +229,178 @@ class BaseStreamTrainer(ABC):
             return True
         return False
         
-    def predict_proba(self, X: pd.DataFrame) -> np.ndarray:
+    def predict_proba(self, X):
         """Trả về xác suất [0.0 -> 1.0]"""
+        import pandas as pd
+        import numpy as np
         if self.model is None:
             raise ValueError("Mô hình chưa được khởi tạo!")
             
         features = self.get_features(X.columns.tolist())
         X_infer = X[features].copy()
-        for col in X_infer.columns:
-            if X_infer[col].dtype == 'object' or str(X_infer[col].dtype) == 'category':
-                X_infer[col] = pd.factorize(X_infer[col])[0]
-                
+        
+        try:
+            X_infer = X_infer.astype(float)
+        except Exception:
+            X_infer = pd.get_dummies(X_infer).astype(float)
+            
+        # Đảm bảo khớp với model's feature_names
+        if self.model and hasattr(self.model, "feature_names_in_"):
+            expected_cols = self.model.feature_names_in_
+            X_infer = X_infer.reindex(columns=expected_cols, fill_value=0)
+            
         return self.model.predict_proba(X_infer)[:, 1]
 
-    def run_infinite_loop(self, loops: int = 1):
-        """
-        TASK 14+16+SPRINT32: Walk-Forward Training với Diversity.
-        
-        Nguyên tắc:
-        - Mỗi vòng loop là một "Chuyên Gia" độc lập.
-        - Chuyên Gia i trải nghiệm một tập dữ liệu NGẬ U NHIÊN khác nhau (85% dữ liệu 5 năm).
-        - Train trên 80% đầu (theo thời gian), validate trên 20% cuối của tập đó.
-        - Walk-Forward: Model chỉ biết quá khứ, không biết tương lai.
-        - Holdout PnL: Tính lợi nhuận thực tế trên 20% val để quyết định promote.
-        """
-        import os, joblib
+    def predict_proba_safe(self, X):
+        """Unified predict interface cho cả Classifier và Regressor"""
+        import xgboost as xgb
         import numpy as np
-        from src.strategy.feature_engineer import FeatureEngineer
-        from src.strategy.evolutionary_gym import get_payout_config
+        if isinstance(self.model, xgb.XGBClassifier):
+            return self.model.predict_proba(X)[:, 1]
+        else:
+            raw = self.model.predict(X)
+            mn, mx = raw.min(), raw.max()
+            if mx > mn:
+                return (raw - mn) / (mx - mn)
+            return raw
 
-        checkpoint_path = f"cache/models/{self.module_name}_{self.stream_name}_latest.pkl"
+    def _get_schema_hash(self, df) -> str:
+        import hashlib
+        cols = sorted(list(df.columns))
+        return hashlib.md5(",".join(cols).encode()).hexdigest()
 
-        # Load Memory nếu đã có checkpoint
-        if os.path.exists(checkpoint_path):
-            try:
-                self.model = joblib.load(checkpoint_path)
-                logger.info(f"♻️ Loaded checkpoint from {checkpoint_path}")
-            except Exception as e:
-                logger.warning(f"Không load được checkpoint: {e}. Sẽ train mới.")
+    def _inner_cv(
+        self, df_train, target_col: str, params: dict,
+        cost: float, win_payout: float, n_inner: int = 3
+    ) -> list:
+        """Inner Cross-Validation cho Optuna objective."""
+        from sklearn.model_selection import TimeSeriesSplit
+        import xgboost as xgb
+        import numpy as np
 
-        if loops == 0:
-            logger.info("loops=0: Chỉ load checkpoint, không train.")
-            return
+        tss    = TimeSeriesSplit(n_splits=n_inner)
+        X, y   = self.prepare_data(df_train, target_col)
+        pnls   = []
 
-        fe = FeatureEngineer()
-        df_full = fe.build_dataset(region_code="MB", use_cache=True)
+        for tr_idx, val_idx in tss.split(X):
+            X_tr, y_tr   = X.iloc[tr_idx], y.iloc[tr_idx]
+            X_v,  y_v    = X.iloc[val_idx], y.iloc[val_idx]
 
-        # Đọc Payout config linh hoạt từ file payout_config.json thông qua taxonomy
-        try:
-            payout_cfg = get_payout_config("MB", "offline")
-            cost_per_bet = float(payout_cfg.get(f"{self.stream_name}_cost", 23.0))
-            win_payout   = float(payout_cfg.get(f"{self.stream_name}_payout", 80.0))
-        except Exception:
-            cost_per_bet, win_payout = 23.0, 80.0
+            tmp_params = {"verbosity": 0, "random_state": 42}
+            if hasattr(self, 'get_hyperparams'):
+                tmp_params.update(self.get_hyperparams())
+            tmp_params.update({
+                "max_depth":        params.get("max_depth", 3),
+                "learning_rate":    params.get("lr", 0.05),
+                "subsample":        params.get("sub", 0.8),
+                "colsample_bytree": params.get("col", 0.8),
+                "reg_lambda":       params.get("lambda", 1.0),
+            })
+            
+            # Tính scale_pos_weight động (Gap 3 fix)
+            spw = self.compute_scale_pos_weight(y_tr)
+            tmp_params["scale_pos_weight"] = spw
 
-        # Xác định cột target theo stream
+            if hasattr(self, 'model') and isinstance(self.model, xgb.XGBClassifier):
+                tmp = xgb.XGBClassifier(**tmp_params)
+            else:
+                tmp = xgb.XGBRegressor(**tmp_params)
+
+            # Thêm early_stopping_rounds (Gap 3 fix)
+            tmp.fit(X_tr, y_tr, eval_set=[(X_v, y_v)], verbose=False)
+
+            preds     = tmp.predict_proba(X_v)[:, 1] if hasattr(tmp, 'predict_proba') else tmp.predict(X_v)
+            thr_pct   = params.get("threshold_pct", 85)
+            threshold = float(np.percentile(preds, thr_pct))
+
+            fold_pnl = 0
+            for i, pred in enumerate(preds):
+                if pred > threshold:
+                    hit = int(y_v.iloc[i]) > 0
+                    fold_pnl += (win_payout - cost) if hit else -cost
+            pnls.append(fold_pnl)
+
+        return pnls
+
+    def _save_champion_with_audit(self, oos_pnl: float, oos_log: list, gene: dict, df_full, n_folds: int, schema_hash: str):
+        import json, glob, os, pickle
+        import pandas as pd
+        import xgboost as xgb
+        import sklearn
+
+        os.makedirs("models_champion", exist_ok=True)
+        os.makedirs("cache/models", exist_ok=True)
+
+        prefix = f"MB_{self.module_name}_{self.stream_name}"
+        base   = f"models_champion/{prefix}_win_{int(oos_pnl)}"
+
+        # Xóa các champion cũ .json
+        for f in glob.glob(f"models_champion/{prefix}_win_*.json"):
+            if not f.endswith("_threshold.json") and "_oos_audit" not in f:
+                os.remove(f)
+                logger.info(f"🗑️ Removed old champion: {f}")
+
+        # 1. Model weights
+        self.model.get_booster().save_model(f"{base}.json")
+
+        # 2. Gene + threshold metadata + DL-7 Lineage
+        with open(f"{base}_threshold.json", "w") as f:
+            json.dump({
+                "threshold_pct":   gene.get("threshold_pct", 85),
+                "best_gene":       gene,
+                "oos_pnl":         int(oos_pnl),
+                "n_trades":        len([t for t in oos_log if t.get("allocated")]),
+                "win_rate":        round(
+                    len([t for t in oos_log if t.get("hit") and t.get("allocated")]) /
+                    max(len([t for t in oos_log if t.get("allocated")]), 1) * 100, 2
+                ) if len([t for t in oos_log if t.get("allocated")]) > 0 else 0,
+                "wfo_certified":   True,
+                "lineage": {
+                    "data_hash":          schema_hash,
+                    "n_training_rows":    len(df_full),
+                    "train_date_range":   f"{df_full['date'].min()} → {df_full['date'].max()}",
+                    "n_folds":            n_folds,
+                    "feature_version":    "v2.5_wfo",
+                    "xgb_version":        xgb.__version__,
+                    "trained_at":         str(pd.Timestamp.now()),
+                    "champion_path":      f"{base}.json",
+                }
+            }, f, indent=2)
+
+        # 3. DL-2: OOS Audit log kèm Header
+        allocated_trades = [t for t in oos_log if t.get("allocated")]
+        with open(f"{base}_oos_audit.jsonl", "w", encoding="utf-8") as f:
+            header = {
+                "_type":              "AUDIT_HEADER",
+                "schema_version":     "v2.5_wfo",
+                "n_rows_expected":    len(oos_log),
+                "n_bets_expected":    len(allocated_trades),
+                "total_pnl_expected": int(oos_pnl),
+                "stream":             self.stream_name,
+                "created_at":         str(pd.Timestamp.now()),
+            }
+            f.write(json.dumps(header, ensure_ascii=False) + "\n")
+            for trade in oos_log:
+                f.write(json.dumps(trade, ensure_ascii=False) + "\n")
+
+        # 4 & 5. DL-5: Warm Start checkpoint (.pkl) kèm Meta
+        pkl_path = f"cache/models/{self.module_name}_{self.stream_name}_latest.pkl"
+        with open(pkl_path, "wb") as pf:
+            pickle.dump(self.model, pf)
+        
+        meta_path = pkl_path.replace(".pkl", "_pkl_meta.json")
+        with open(meta_path, "w") as mf:
+            json.dump({
+                "xgb_version":    xgb.__version__,
+                "sklearn_version":sklearn.__version__,
+                "stream":         self.stream_name,
+                "module":         self.module_name,
+                "created_at":     str(pd.Timestamp.now()),
+            }, mf, indent=2)
+
+        logger.info(f"🏆 Champion saved: {base}.json | OOS PnL={int(oos_pnl):,} | WFO Certified")
+
+    def get_target_col(self):
         target_map = {
             "match2": "match_2_hits",
             "match3": "match_3_hits",
@@ -256,172 +409,170 @@ class BaseStreamTrainer(ABC):
             "combo2": "combo_2_hits",
             "combo3": "combo_3_hits"
         }
-        target_col = target_map.get(self.stream_name, "match_2_hits")
+        return target_map.get(self.stream_name, "match_2_hits")
 
-        unique_dates = np.array(sorted(df_full['date'].unique()))
-        n_total_days = len(unique_dates)
-        logger.info(f"✅ Dataset: {len(df_full):,} dòng | {n_total_days} ngày (5 năm)")
+    def run_infinite_loop(self, loops: int = 1):
+        """
+        Walk-Forward Optimization: Expanding Window + Nested Optuna.
+        Kết quả: Champion model được chứng nhận bằng OOS audit log.
+        """
+        from src.strategy.wfo_splitter import WFOSplitter
+        import optuna, os
+        import numpy as np
+        from src.strategy.evolutionary_gym import get_payout_config
+        optuna.logging.set_verbosity(optuna.logging.WARNING)
 
-        best_holdout_pnl = float('-inf')
+        target_col = self.get_target_col()
 
-        for i in range(loops):
-            logger.info(f"\n🔄 ===== CHUYÊN GIA #{i+1}/{loops} | seed={42+i} ====")
+        try:
+            payout_cfg = get_payout_config("MB", "offline")
+            cost = float(payout_cfg.get(f"{self.stream_name}_cost", 23.0))
+            win_payout   = float(payout_cfg.get(f"{self.stream_name}_payout", 80.0))
+        except Exception:
+            cost, win_payout = 23.0, 80.0
 
-            # === WALK-FORWARD: Mỗi Chuyên Gia chọn 85% ngày NGẬ U NHIÊN (theo thời gian) ===
-            rng = np.random.default_rng(seed=42 + i)
-            n_select = int(n_total_days * 0.85)
-            # Chọn ngẫy ngẫu nhiên nhưng GIỮ THỨ TỰ THỜI GIAN (không shuffle)
-            selected_idx = np.sort(rng.choice(n_total_days, size=n_select, replace=False))
-            selected_dates = unique_dates[selected_idx]
+        df_full  = self._get_dataframe()
+        try:
+            import hashlib
+            schema_hash = hashlib.md5(pd.util.hash_pandas_object(df_full.columns).values).hexdigest()
+        except:
+            schema_hash = "unknown"
 
-            df_subset = df_full[df_full['date'].isin(selected_dates)].sort_values('date')
-
-            # FIX B5: Kiểm tra target_col tồn tại NGAY TRUỚC prepare_data
-            # Nếu dùng cache cũ (chưa rebuild sau Sprint 34), không crash toàn bộ vòng lặp
-            # (Validate target_col exists before prepare_data to avoid KeyError with stale Parquet cache)
-            if target_col not in df_full.columns:
-                logger.error(
-                    f"❌ Target column '{target_col}' không tồn tại trong dataset. "
-                    f"Hãy rebuild cache: fe.build_dataset(use_cache=False)."
-                )
-                return
-
-            try:
-                X, y = self.prepare_data(df_subset, target_col)
-            except Exception as e:
-                logger.error(f"prepare_data thất bại: {e}")
-                break
-
-            if len(X) < 500:
-                logger.warning("Dữ liệu quá ít (< 500 mẫu). Bỏ qua vòng này.")
-                continue
-
-            # === WALK-FORWARD SPLIT (Random 5 năm, No Leakage) ===
-            # Thay vì 80/20 cứng ngắc ở cuối, dùng PurgedTimeSeriesSplit (Random Split Validator)
-            # để băm 5 năm ra làm nhiều khối (blocks).
-            # Lấy ngẫu nhiên 1 khối để làm Test cho vòng lặp hiện tại (Trade random 5 năm).
-            try:
-                splitter = PurgedTimeSeriesSplit(n_splits=5, purge_days=7, min_train_days=180)
-                folds = list(splitter.split(df_subset))
-                
-                if not folds:
-                    logger.warning("Dữ liệu không đủ để tạo Walk-Forward Folds.")
-                    continue
-            except Exception as e:
-                logger.warning(f"Bỏ qua vòng này do lỗi Split: {e}")
-                continue
-                
-            # Chọn NGẪU NHIÊN 1 fold trong 5 fold để làm nhiệm vụ của Chuyên Gia này
-            fold_idx = rng.choice(len(folds))
-            train_idx, val_idx = folds[fold_idx]
+        splitter = WFOSplitter(n_folds=5, val_window_days=365, gap_days=16, min_train_days=730)
+        folds    = list(splitter.split(df_full))
+        
+        if not folds:
+            logger.warning("Không đủ dữ liệu để tạo WFO Folds.")
+            return
             
-            X_train, X_val = X.iloc[train_idx], X.iloc[val_idx]
-            y_train, y_val = y.iloc[train_idx], y.iloc[val_idx]
-            val_dates = df_subset.iloc[val_idx]['date'].values
-            y_raw_val = df_subset.iloc[val_idx][target_col].values if target_col in df_subset.columns else None
+        splitter.validate_no_leakage(folds, df_full)
 
-            logger.info(f"  Train: {len(X_train)} mẫu | Val (OOS): {len(X_val)} mẫu | Fold: {fold_idx + 1}/{len(folds)}")
+        oos_log   = []
+        best_gene = None
 
-            metrics = self.train(X_train, y_train, X_val, y_val, loop_id=i)
-            val_auc = metrics.get("val_auc", 0.0)
+        os.makedirs("models", exist_ok=True)
+        db_path = f"sqlite:///models/optuna_wfo_{self.stream_name}.db"
 
-            # === TỰ TÌM NGƯỠNG TỐI ƯU ĐỂ MAXIMIZE PnL (Không hardcode threshold) ===
-            # ML sẽ quét từng ngưỡng và chọn ngưỡng nào cho lãi cao nhất
-            # (Grid-search over probability thresholds to find the one maximizing real PnL)
-            holdout_pnl = 0
-            best_threshold = None
-            if y_raw_val is not None and self.model is not None:
-                try:
-                    val_preds = self.model.predict_proba(X_val)[:, 1]
-                    
-                    # Quét ngưỡng từ percentile 70 đến 99 (chỉ đánh top 1-30% tự tin nhất)
-                    # Cách này phù hợp với xác suất xổ số rất thấp (~1-2%)
-                    # (Scan thresholds from 70th to 99th percentile of predicted probabilities)
-                    candidate_thresholds = np.percentile(val_preds, np.arange(70, 99, 1))
-                    candidate_thresholds = np.unique(candidate_thresholds)  # Bỏ duplicate
-                    
-                    best_pnl_scan = float('-inf')
-                    for thr in candidate_thresholds:
-                        mask = val_preds > thr
-                        n_b = mask.sum()
-                        if n_b < 5:  # Cần tối thiểu 5 lệnh để đánh giá ý nghĩa thống kê
-                            continue
-                        n_w = (mask & (y_raw_val > 0)).sum()
-                        pnl_scan = int(n_w * win_payout - n_b * cost_per_bet)
-                        if pnl_scan > best_pnl_scan:
-                            best_pnl_scan = pnl_scan
-                            best_threshold = float(thr)
-                            best_n_bets = n_b
-                            best_n_wins = n_w
-                    
-                    if best_threshold is not None and best_pnl_scan > 0:
-                        holdout_pnl = best_pnl_scan
-                        win_rate = round(best_n_wins / max(best_n_bets, 1) * 100, 1)
-                        logger.info(
-                            f"  AUC={val_auc:.4f} | PnL(OOS)={holdout_pnl:,}d "
-                            f"| WR={win_rate}% | Bet={best_n_bets} "
-                            f"| Threshold={best_threshold:.4f} (ML-decided)"
-                        )
-                    else:
-                        logger.info(f"  AUC={val_auc:.4f} | PnL(OOS)=Không tìm được ngưỡng sinh lãi.")
-                except Exception as e:
-                    logger.warning(f"  Không tính được Holdout PnL: {e}")
+        for fold in folds:
+            logger.info(
+                f"\n[WFO] Fold {fold.fold_id}/{len(folds)}: "
+                f"Train {fold.train_start}→{fold.train_end} ({fold.n_train} rows) | "
+                f"Val {fold.val_start}→{fold.val_end} ({fold.n_val} rows)"
+            )
 
-            # === LƯU CHECKPOINT NẾU PnL(OOS) > 0 VÀ TỐT HƠN LẦN TRƯỚC ===
-            if holdout_pnl > 0 and holdout_pnl >= best_holdout_pnl:
-                best_holdout_pnl = holdout_pnl
-                os.makedirs("cache/models", exist_ok=True)
+            df_train = df_full.iloc[fold.train_idx].reset_index(drop=True)
+            df_val   = df_full.iloc[fold.val_idx].reset_index(drop=True)
 
-                # Lưu Chuyên Gia riêng biệt (có timestamp)
-                from datetime import datetime as _dt
-                ts = _dt.now().strftime("%Y%m%d_%H%M%S")
-                auc_str = f"auc{val_auc:.3f}"
-                snapshot_path = f"cache/models/{self.module_name}_{self.stream_name}_{ts}_{auc_str}.pkl"
-                joblib.dump(self.model, snapshot_path)
-                logger.info(f"  ✅ Snapshot saved → {snapshot_path}")
+            n_inner_val = max(30, len(df_train) // 10)
+            df_inner_train = df_train.iloc[:-n_inner_val]
+            df_inner_val   = df_train.iloc[-n_inner_val:]
 
-                # Cập nhật _latest
-                joblib.dump(self.model, checkpoint_path)
-                logger.info(f"  ✅ Checkpoint latest updated → {checkpoint_path}")
+            # Hàm mục tiêu cho Nested Optuna
+            def optuna_objective(trial):
+                params = {
+                    "max_depth":        trial.suggest_int("max_depth", 2, 6),
+                    "learning_rate":    trial.suggest_float("lr", 0.01, 0.15, log=True),
+                    "subsample":        trial.suggest_float("sub", 0.6, 1.0),
+                    "colsample_bytree": trial.suggest_float("col", 0.6, 1.0),
+                    "reg_lambda":       trial.suggest_float("lambda", 0.5, 5.0),
+                    "threshold_pct":    trial.suggest_int("thr_pct", 75, 97),
+                }
+                inner_pnls = self._inner_cv(
+                    df_inner_train, target_col, params,
+                    cost=cost, win_payout=win_payout, n_inner=3
+                )
+                return float(np.mean(inner_pnls))
 
-                # === SAVE XGBoost JSON + Config Threshold vào models_champion/ ===
-                # Naming convention: MB_{module}_{stream}_win_{pnl}.json
-                os.makedirs("models_champion", exist_ok=True)
+            study = optuna.create_study(
+                direction="maximize",
+                study_name=f"wfo_{self.stream_name}_fold{fold.fold_id}",
+                storage=db_path,
+                load_if_exists=True,
+            )
+            study.optimize(optuna_objective, n_trials=50, n_jobs=1, show_progress_bar=False)
+            best_gene = study.best_params
+            logger.info(f"  Best gene: {best_gene} | Inner PnL: {study.best_value:.0f}")
+
+            # Ghi đè tham số để train cho Val OOS
+            original_get_hyperparams = self.get_hyperparams
+            
+            def overridden_get_hyperparams_fold():
+                hp = original_get_hyperparams()
+                hp.update({
+                    "max_depth": best_gene.get("max_depth"),
+                    "learning_rate": best_gene.get("lr"),
+                    "subsample": best_gene.get("sub"),
+                    "colsample_bytree": best_gene.get("col"),
+                    "reg_lambda": best_gene.get("lambda"),
+                })
+                return hp
                 
-                # [CLEANUP RÁC] Dọn dẹp các champion cũ của nhánh này trước khi lưu file mới
-                import glob as _glob
-                old_files = _glob.glob(f"models_champion/*_{self.module_name}_{self.stream_name}_win_*.json")
-                for old_f in old_files:
-                    try:
-                        os.remove(old_f)
-                    except:
-                        pass
-                
-                champion_json_path = f"models_champion/MB_{self.module_name}_{self.stream_name}_win_{holdout_pnl}.json"
-                try:
-                    self.model.get_booster().save_model(champion_json_path)
-                    logger.info(f"  🏆 Champion JSON saved → {champion_json_path}")
-                    
-                    # Lưu kèm threshold tối ưu (ML-decided) để Inference Runner dùng
-                    # (Save optimal threshold alongside model for use during inference)
-                    import json as _json
-                    threshold_path = champion_json_path.replace(".json", "_threshold.json")
-                    with open(threshold_path, "w") as _tf:
-                        _json.dump({
-                            "threshold": best_threshold,
-                            "holdout_pnl": holdout_pnl,
-                            "stream": self.stream_name,
-                            "module": self.module_name
-                        }, _tf, indent=2)
-                    logger.info(f"  📌 Threshold={best_threshold:.4f} saved → {threshold_path}")
-                except Exception as e:
-                    logger.warning(f"  ⚠️ Không save được JSON champion: {e}")
+            self.get_hyperparams = overridden_get_hyperparams_fold
+            try:
+                X_tr, y_tr = self.prepare_data(df_train, target_col)
+                X_inner_val, y_inner_val = self.prepare_data(df_inner_val, target_col)
+                self.train(X_tr, y_tr, X_inner_val, y_inner_val, loop_id=fold.fold_id)
+            finally:
+                self.get_hyperparams = original_get_hyperparams
 
-                # Gửi Registry promote
-                self.promote_if_qualified(val_auc)
+            # OOS Evaluate (Tạo Audit Log)
+            X_val, y_val_raw = self.prepare_data(df_val, target_col)
+            # Khởi tạo model inference safe
+            self.predict_proba_safe = getattr(self, "predict_proba_safe", lambda x: self.predict_proba(x))
+            val_preds   = self.predict_proba_safe(X_val)
+            threshold   = float(np.percentile(val_preds, best_gene["threshold_pct"]))
+
+            for row_i, df_row in df_val.iterrows():
+                pred     = float(val_preds[row_i])
+                allocated = pred > threshold
+                hit       = int(y_val_raw.iloc[row_i]) > 0
+                pnl       = (win_payout - cost) if (allocated and hit) else (-cost if allocated else 0)
+                oos_log.append({
+                    "date":         str(df_row.get("date", "")),
+                    "number":       int(df_row.get("number", df_row.get("number_3d", 0))),
+                    "fold_id":      fold.fold_id,
+                    "proba":        round(pred, 6),
+                    "threshold":    round(threshold, 6),
+                    "allocated":    allocated,
+                    "hit":          hit,
+                    "pnl":          int(pnl),
+                    "train_period": f"{fold.train_start}→{fold.train_end}",
+                })
+
+        if best_gene and oos_log:
+            total_oos_pnl = sum(t["pnl"] for t in oos_log)
+            min_pnl = self.get_min_pnl_to_promote() if hasattr(self, 'get_min_pnl_to_promote') else 0
+            logger.info(f"\n🚀 === WFO COMPLETION ===")
+            logger.info(f"Tổng OOS PnL (True Blind Test): {total_oos_pnl:,}d")
+            
+            if total_oos_pnl >= min_pnl:
+                logger.info("🏆 Đạt chuẩn, tiến hành Retrain 100% data với Best Gene và lưu Champion...")
+                X_full, y_full = self.prepare_data(df_full, target_col)
+                n_ev = max(30, len(X_full) // 10)
+                
+                original_get_hyperparams = self.get_hyperparams
+                
+                def overridden_get_hyperparams_final():
+                    hp = original_get_hyperparams()
+                    hp.update({
+                        "max_depth": best_gene.get("max_depth"),
+                        "learning_rate": best_gene.get("lr"),
+                        "subsample": best_gene.get("sub"),
+                        "colsample_bytree": best_gene.get("col"),
+                        "reg_lambda": best_gene.get("lambda"),
+                    })
+                    return hp
+                    
+                self.get_hyperparams = overridden_get_hyperparams_final
+                try:
+                    self.train(X_full.iloc[:-n_ev], y_full.iloc[:-n_ev],
+                               X_full.iloc[-n_ev:], y_full.iloc[-n_ev:])
+                finally:
+                    self.get_hyperparams = original_get_hyperparams
+                    
+                self._save_champion_with_audit(total_oos_pnl, oos_log, best_gene, df_full, len(folds), schema_hash)
             else:
-                logger.info(f"  ⏩ Không lưu (PnL OOS = {holdout_pnl:,} ≤ 0 hoặc không cải thiện).")
-
-            # Thu gom rác bộ nhớ sau mỗi vòng lặp tránh OOM
-            import gc
-            gc.collect()
+                logger.warning(
+                    f"❌ OOS PnL={total_oos_pnl:,} < min_pnl={min_pnl:,}. "
+                    "Champion không được promote."
+                )

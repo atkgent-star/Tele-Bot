@@ -9,7 +9,7 @@ tags: [prd, planning]
 > **[CẬP NHẬT 2026-05-30]**: Đã quy hoạch lộ trình mở rộng kiến trúc hệ thống sang đa luồng (Multi-Stream). Xem chi tiết tại: [multi-stream-architecture.md](../stories/multi-stream-architecture.md)
 > **[CẬP NHẬT 2026-05-31]**: Sprint 14 — Evolution Engine v2 (Báo cáo Phân Hạng + ML Tự Tiến Hóa + Data 10-15 năm). PRD chi tiết: [sprint-14-prd.md](sprint-14-prd.md)
 > **[CẬP NHẬT 2026-05-31]**: Thiết kế Kiến trúc Auto-Evolution Orchestrator (Phase C): [phase-c-orchestrator-design.md](../architecture/phase-c-orchestrator-design.md)
-> **[CẬP NHẬT 2026-05-31]**: Tóm tắt Sprint 14 Phase C & D (L3 Càng, Orchestrator): [sprint-14-phase-c-brief.md](../stories/sprint-14-phase-c-brief.md)
+> **[CẬP NHẬT 2026-05-31]**: Tóm tắt Sprint 14 Phase C & D (L3 Center Digit, Orchestrator): [sprint-14-phase-c-brief.md](../stories/sprint-14-phase-c-brief.md)
 > **[CẬP NHẬT 2026-05-31]**: Bổ sung Web UI cấu hình Telegram Bot (Zero-Trust): [feature-telegram-bot-ui-plan.md](../stories/feature-telegram-bot-ui-plan.md)
 > **[CẬP NHẬT 2026-06-06]**: Hoàn tất Sprint 19 MLOps v2.0 (Anti-leakage, Feature Cache, OOF Stacking, Auto-Retrain). Báo cáo chi tiết: [sprint-19-walkthrough.md](../stories/sprint-19-walkthrough.md)
 > **[CẬP NHẬT 2026-06-06]**: Lấp lỗ hổng Kiến trúc 3 Module VLTK Meta-Learner MLOps v2.0. Chi tiết xem tại: [vltk-mlops-architecture.md](../stories/vltk-mlops-architecture.md)
@@ -83,8 +83,8 @@ tags: [prd, planning]
 |---|----------------|------|-------|--------|
 | S1 | **Match_2 (Intraday)** | `trainer_l2_intraday.py` | Dự báo Broad Match (27 hits/ngày) | Tỷ lệ 1/80 |
 | S2 | **Top_2 Match** | `trainer_de.py` | Dự đoán Top_2 Sequence (Exact Match) | Tỷ lệ 1/99 |
-| S3 | **Top_3 Match** | `trainer_3_cang.py` | Dự đoán 3 số cuối Top_3 | Tỷ lệ 1/400 |
-| S4 | **Combo Signal** | `trainer_xien.py` | Tổ hợp 2-3 Signal cùng về trong 1 ngày | Tỷ lệ 1/15 |
+| S3 | **Top_3 Match** | `trainer_top3_legacy.py` | Dự đoán 3 số cuối Top_3 | Tỷ lệ 1/400 |
+| S4 | **Combo Signal** | `trainer_combo_legacy.py` | Tổ hợp 2-3 Signal cùng về trong 1 ngày | Tỷ lệ 1/15 |
 | S5 | **Rolling Window (3-Day)** | `trainer_l2_khung3.py` | Dự đoán trong cửa sổ 3 ngày liên tiếp | Tỷ lệ 1/80 |
 | S6 | **Ensemble (Tổng hợp)** | `trainer_ensemble.py` | Kết hợp tất cả tín hiệu + Vận Lý | Đa dạng |
 | S7 | **News NLP** | `trainer_news.py` | Phân tích Ontology tin tức/sổ mơ | Hỗ trợ |
@@ -100,8 +100,8 @@ Các nhóm Features đầu vào cho mô hình XGBoost:
 |------|----------------|-----------|
 | **Thống Kê Cơ Bản** | `freq_last_7d`, `freq_last_30d`, `gan_ratio`, `max_gan` | ✅ Đã có |
 | **Vận Lý / Huyền Học** | `bazi_day_stem`, `bazi_day_branch`, `qimen_duty_door`, ... | ✅ Đã có |
-| **Bóng Số (Shadow)** | `is_shadow_pos_top_2`, `is_shadow_neg_top_2` | ✅ Sprint 13 |
-| **Lô Rơi / Bệt Đề (Drop/Repeat)** | `is_repeat_top_full`, `is_repeat_top_head`, `is_repeat_top_tail`, `is_repeat_top_sum`, `drop_count` | ✅ Sprint 13 |
+| **shadow Số (Shadow)** | `is_shadow_pos_top_2`, `is_shadow_neg_top_2` | ✅ Sprint 13 |
+| **Match Rơi / repeat Top 2 (Drop/Repeat)** | `is_repeat_top_full`, `is_repeat_top_head`, `is_repeat_top_tail`, `is_repeat_top_sum`, `drop_count` | ✅ Sprint 13 |
 | **Số Bù (Subtract 100)** | `is_sub_100_top_2` | ✅ Sprint 13 |
 
 ---
@@ -109,19 +109,19 @@ Các nhóm Features đầu vào cho mô hình XGBoost:
 ## 7. Data Ingestion Strategy (Chiến lược Dữ Liệu Quá Khứ & Tương Lai)
 
 Hệ thống yêu cầu luồng dữ liệu khép kín để đảm bảo ML không bị "đói" data:
-*   **Dữ liệu Quá khứ (Historical 5-Years):** Sử dụng các script `bulk_scrape.py` (KQXS) và `prefetch_user_astro.py` (Vận lý) để quét liên tục dữ liệu từ 2019-2026. Data được lưu vào 2 bảng cốt lõi là `DailyDraw` và `RegionalAstroCache` trong `dinhso.db` để huấn luyện ra 899+ models.
-*   **Dữ liệu Tương lai (Future/Real-time):** Trình quản lý tiến trình `dinhso_engine.py` sử dụng `APScheduler` tự động chạy ngầm mỗi ngày. Lúc 18:35 cào KQXS mới nhất, đối chiếu PnL, và lúc 19:00 kích hoạt `vanly_client.py` gọi API lấy Bát tự/Kỳ Môn ngày mai để chốt số sớm.
+*   **Dữ liệu Quá khứ (Historical 5-Years):** Sử dụng các script `bulk_scrape.py` (draw_result) và `prefetch_user_astro.py` (Vận lý) để quét liên tục dữ liệu từ 2019-2026. Data được lưu vào 2 bảng cốt lõi là `DailyDraw` và `RegionalAstroCache` trong `dinhso.db` để huấn luyện ra 899+ models.
+*   **Dữ liệu Tương lai (Future/Real-time):** Trình quản lý tiến trình `dinhso_engine.py` sử dụng `APScheduler` tự động chạy ngầm mỗi ngày. Lúc 18:35 cào draw_result mới nhất, đối chiếu PnL, và lúc 19:00 kích hoạt `vanly_client.py` gọi API lấy Bát tự/Kỳ Môn ngày mai để chốt số sớm.
 
 ---
 
 ## 8. Avatar Bazi Exploitation (Cá nhân hóa Bát Tự Người Chơi)
 
-Dự án không chỉ đánh đồng mọi người chơi (Broad Prediction) mà còn cá nhân hóa hoàn toàn theo lá số Bát Tự (Tầng 5):
+Dự án không chỉ Allocate đồng mọi người chơi (Broad Prediction) mà còn cá nhân hóa hoàn toàn theo lá số Bát Tự (Tầng 5):
 *   **Đăng ký Người chơi:** Quản lý qua `setup_user_encryption.py` và `backtest_users.py`. Thông tin khách hàng thật (Họ tên, Ngày sinh) được mã hóa.
 *   **Tương Sinh Ngũ Hành:** Hệ thống dịch lá số người chơi ra Hành bản mệnh (Kim, Mộc, Thủy, Hỏa, Thổ). Khi AI chốt số (ví dụ con 69 - Mệnh Kim), nó sẽ đối chiếu với Bát Tự người chơi:
-    *   *Hợp (Thổ sinh Kim / Kim hòa Kim)*: Cấp lệnh Đánh.
+    *   *Hợp (Thổ sinh Kim / Kim hòa Kim)*: Cấp lệnh Allocate.
     *   *Khắc (Hỏa khắc Kim)*: Hủy lệnh hoặc giảm Vốn (Momentum Multiplier).
-*   **A/B Testing:** `avatar_evolution_gym.py` chạy giả lập song song giữa 1 người đánh theo AI thuần (Baseline) và 1 người đánh có bọc lót Bát Tự cá nhân để chứng minh hiệu năng của Vận Khí.
+*   **A/B Testing:** `avatar_evolution_gym.py` chạy giả lập song song giữa 1 người Allocate theo AI thuần (Baseline) và 1 người Allocate có bọc lót Bát Tự cá nhân để chứng minh hiệu năng của Vận Khí.
 
 ---
 
@@ -227,8 +227,8 @@ tags: [prd, planning]
 |---|----------------|------|-------|--------|
 | S1 | **Match_2 (Intraday)** | `trainer_l2_intraday.py` | Dự báo Broad Match (27 hits/ngày) | Tỷ lệ 1/80 |
 | S2 | **Top_2 Match** | `trainer_de.py` | Dự đoán Top_2 Sequence (Exact Match) | Tỷ lệ 1/99 |
-| S3 | **Top_3 Match** | `trainer_3_cang.py` | Dự đoán 3 số cuối Top_3 | Tỷ lệ 1/400 |
-| S4 | **Combo Signal** | `trainer_xien.py` | Tổ hợp 2-3 Signal cùng về trong 1 ngày | Tỷ lệ 1/15 |
+| S3 | **Top_3 Match** | `trainer_top3_legacy.py` | Dự đoán 3 số cuối Top_3 | Tỷ lệ 1/400 |
+| S4 | **Combo Signal** | `trainer_combo_legacy.py` | Tổ hợp 2-3 Signal cùng về trong 1 ngày | Tỷ lệ 1/15 |
 | S5 | **Rolling Window (3-Day)** | `trainer_l2_khung3.py` | Dự đoán trong cửa sổ 3 ngày liên tiếp | Tỷ lệ 1/80 |
 | S6 | **Ensemble (Tổng hợp)** | `trainer_ensemble.py` | Kết hợp tất cả tín hiệu + Vận Lý | Đa dạng |
 | S7 | **News NLP** | `trainer_news.py` | Phân tích Ontology tin tức/sổ mơ | Hỗ trợ |
@@ -244,8 +244,8 @@ Các nhóm Features đầu vào cho mô hình XGBoost:
 |------|----------------|-----------|
 | **Thống Kê Cơ Bản** | `freq_last_7d`, `freq_last_30d`, `gan_ratio`, `max_gan` | ✅ Đã có |
 | **Vận Lý / Huyền Học** | `bazi_day_stem`, `bazi_day_branch`, `qimen_duty_door`, ... | ✅ Đã có |
-| **Bóng Số (Shadow)** | `is_shadow_pos_top_2`, `is_shadow_neg_top_2` | ✅ Sprint 13 |
-| **Lô Rơi / Bệt Đề (Drop/Repeat)** | `is_repeat_top_full`, `is_repeat_top_head`, `is_repeat_top_tail`, `is_repeat_top_sum`, `drop_count` | ✅ Sprint 13 |
+| **shadow Số (Shadow)** | `is_shadow_pos_top_2`, `is_shadow_neg_top_2` | ✅ Sprint 13 |
+| **Match Rơi / repeat Top 2 (Drop/Repeat)** | `is_repeat_top_full`, `is_repeat_top_head`, `is_repeat_top_tail`, `is_repeat_top_sum`, `drop_count` | ✅ Sprint 13 |
 | **Số Bù (Subtract 100)** | `is_sub_100_top_2` | ✅ Sprint 13 |
 
 ---
@@ -253,19 +253,19 @@ Các nhóm Features đầu vào cho mô hình XGBoost:
 ## 7. Data Ingestion Strategy (Chiến lược Dữ Liệu Quá Khứ & Tương Lai)
 
 Hệ thống yêu cầu luồng dữ liệu khép kín để đảm bảo ML không bị "đói" data:
-*   **Dữ liệu Quá khứ (Historical 5-Years):** Sử dụng các script `bulk_scrape.py` (KQXS) và `prefetch_user_astro.py` (Vận lý) để quét liên tục dữ liệu từ 2019-2026. Data được lưu vào 2 bảng cốt lõi là `DailyDraw` và `RegionalAstroCache` trong `dinhso.db` để huấn luyện ra 899+ models.
-*   **Dữ liệu Tương lai (Future/Real-time):** Trình quản lý tiến trình `dinhso_engine.py` sử dụng `APScheduler` tự động chạy ngầm mỗi ngày. Lúc 18:35 cào KQXS mới nhất, đối chiếu PnL, và lúc 19:00 kích hoạt `vanly_client.py` gọi API lấy Bát tự/Kỳ Môn ngày mai để chốt số sớm.
+*   **Dữ liệu Quá khứ (Historical 5-Years):** Sử dụng các script `bulk_scrape.py` (draw_result) và `prefetch_user_astro.py` (Vận lý) để quét liên tục dữ liệu từ 2019-2026. Data được lưu vào 2 bảng cốt lõi là `DailyDraw` và `RegionalAstroCache` trong `dinhso.db` để huấn luyện ra 899+ models.
+*   **Dữ liệu Tương lai (Future/Real-time):** Trình quản lý tiến trình `dinhso_engine.py` sử dụng `APScheduler` tự động chạy ngầm mỗi ngày. Lúc 18:35 cào draw_result mới nhất, đối chiếu PnL, và lúc 19:00 kích hoạt `vanly_client.py` gọi API lấy Bát tự/Kỳ Môn ngày mai để chốt số sớm.
 
 ---
 
 ## 8. Avatar Bazi Exploitation (Cá nhân hóa Bát Tự Người Chơi)
 
-Dự án không chỉ đánh đồng mọi người chơi (Broad Prediction) mà còn cá nhân hóa hoàn toàn theo lá số Bát Tự (Tầng 5):
+Dự án không chỉ Allocate đồng mọi người chơi (Broad Prediction) mà còn cá nhân hóa hoàn toàn theo lá số Bát Tự (Tầng 5):
 *   **Đăng ký Người chơi:** Quản lý qua `setup_user_encryption.py` và `backtest_users.py`. Thông tin khách hàng thật (Họ tên, Ngày sinh) được mã hóa.
 *   **Tương Sinh Ngũ Hành:** Hệ thống dịch lá số người chơi ra Hành bản mệnh (Kim, Mộc, Thủy, Hỏa, Thổ). Khi AI chốt số (ví dụ con 69 - Mệnh Kim), nó sẽ đối chiếu với Bát Tự người chơi:
-    *   *Hợp (Thổ sinh Kim / Kim hòa Kim)*: Cấp lệnh Đánh.
+    *   *Hợp (Thổ sinh Kim / Kim hòa Kim)*: Cấp lệnh Allocate.
     *   *Khắc (Hỏa khắc Kim)*: Hủy lệnh hoặc giảm Vốn (Momentum Multiplier).
-*   **A/B Testing:** `avatar_evolution_gym.py` chạy giả lập song song giữa 1 người đánh theo AI thuần (Baseline) và 1 người đánh có bọc lót Bát Tự cá nhân để chứng minh hiệu năng của Vận Khí.
+*   **A/B Testing:** `avatar_evolution_gym.py` chạy giả lập song song giữa 1 người Allocate theo AI thuần (Baseline) và 1 người Allocate có bọc lót Bát Tự cá nhân để chứng minh hiệu năng của Vận Khí.
 
 ---
 

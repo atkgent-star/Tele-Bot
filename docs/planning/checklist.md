@@ -56,9 +56,9 @@ tags: [planning, mvp, checklist]
 > - Council Review: [council-review-multi-stream.md](../analysis/features/council-review-multi-stream.md)
 
 - [x] **Task 11.1:** Thiết kế Database Schema `SignalDB` và `UserAvatarDB`.
-- [x] **Task 11.2:** Khởi tạo `trainer_de.py` (Luồng Đề 2 số).
-- [x] **Task 11.3:** Nâng cấp Astro-Features (Cửu Tinh) + Khởi tạo `trainer_3_cang.py`.
-- [x] **Task 11.4:** Khởi tạo `trainer_xien.py` (Xiên 2, Xiên 3 + Sinh Khắc).
+- [x] **Task 11.2:** Khởi tạo `trainer_de.py` (Luồng Top 2 2 số).
+- [x] **Task 11.3:** Nâng cấp Astro-Features (Cửu Tinh) + Khởi tạo `trainer_top3_legacy.py`.
+- [x] **Task 11.4:** Khởi tạo `trainer_combo_legacy.py` (Combo 2, Combo 3 + Sinh Khắc).
 - [x] **Task 11.5:** Khởi tạo `trainer_news.py` (NLP Ontology tin tức/sổ mơ).
 - [x] **Task 11.6:** Xây dựng `meta_optimizer_gym.py` (Phân bổ vốn Tầng 4).
 - [x] **Task 11.7:** Xây dựng `avatar_evolution_gym.py` (Backtest Bát tự Tầng 5).
@@ -67,10 +67,10 @@ tags: [planning, mvp, checklist]
 ### Sprint 5-8: Evolutionary Gym & RL Trading (Hoàn thành — Đã merge vào Sprint 11)
 > Các Sprint này đã được hợp nhất vào kiến trúc Multi-Stream ở Sprint 11.
 - [x] **Task 5.1-5.4:** Xây dựng Đấu trường ảo RL Trading Gym, Khai phá luật, Tối ưu ngưỡng cắt bằng Optuna.
-- [x] **Task 5.5:** Evolutionary Gym (Bóc tách Lô/Đề, White-box Rule Mining, Tích hợp Offline Payout).
+- [x] **Task 5.5:** Evolutionary Gym (Bóc tách Match/Top 2, White-box Rule Mining, Tích hợp Offline Payout).
 - [x] **Task 6.1:** Tích hợp Gan Ratio và Max Gan vào Feature Matrix (`feature_engineer.py`).
 - [x] **Task 7.1:** Alpha Overlay — Ensemble Pipeline (Vận Lý + Thống Kê) (`ensemble_pipeline.py`).
-- [x] **Task 8.1:** Super-Ensemble Gym (Kỳ Môn Giờ Xổ Số + Khung 3 Ngày) (`trainer_l2_khung3.py`).
+- [x] **Task 8.1:** Super-Ensemble Gym (Kỳ Môn Giờ lottery draw + Khung 3 Ngày) (`trainer_l2_khung3.py`).
 - [x] **Task 8.2:** Inference Bot — Dự báo Chốt số Tự động (`inference_bot.py`).
 
 ### Sprint 12: DevOps & Hardening (Hoàn thành)
@@ -98,7 +98,7 @@ tags: [planning, mvp, checklist]
 > - `xgb_ensemble_v2_win_*`: ~850 models (PnL cao nhất: **+2,589,000 VND**)
 > - `xgb_match_2_win_*`: ~40 models (Luồng Match_2, PnL cao nhất: **+1,192,000 VND**)
 > - `xgb_khung3_win_*`: 8 models (Luồng Khung 3 Ngày, PnL cao nhất: **+405,000 VND**)
-> - Luồng Đề, 3 Càng, Xiên, L3 Càng: Code xong, chờ data 10 năm để chạy.
+> - Luồng Top 2, 3 Center Digit, Combo, L3 Center Digit: Code xong, chờ data 10 năm để chạy.
 > - `/models_champion/`: **111 Champions** đã qua Holdout Validation
 > - `/models_archive/`: DNA Archive (JSON nhẹ 500 bytes) của models bị Eliminated
 
@@ -140,12 +140,12 @@ tags: [planning, mvp, checklist]
 
 **Phase D: Multi-Stream Activation** 🔧 (Code xong một phần, CHƯA PHÊ DUYỆT)
 - [x] **Task D.1:** Audit & fix `trainer_de.py` — Config chuyển sang PAYOUT_CONFIG. ✅
-- [x] **Task D.2:** Audit & fix `trainer_3_cang.py` — Dùng `de3_cost`/`de3_payout` từ config chung. ✅
-- [x] **Task D.3:** Audit & fix `trainer_xien.py` — Hỗ trợ `xien2`/`xien3` + PAYOUT_CONFIG. ✅
-- [x] **Task D.4:** Tạo `trainer_l3_cang.py` — Kiến trúc 2-Stage (chỉ đoán Tâm Càng 0-9, ghép L2). ✅
+- [x] **Task D.2:** Audit & fix `trainer_top3_legacy.py` — Dùng `top3_cost`/`top3_payout` từ config chung. ✅
+- [x] **Task D.3:** Audit & fix `trainer_combo_legacy.py` — Hỗ trợ `combo2`/`combo3` + PAYOUT_CONFIG. ✅
+- [x] **Task D.4:** Tạo `trainer_center_digit.py` — Kiến trúc 2-Stage (chỉ đoán Tâm Center Digit 0-9, ghép L2). ✅
 - [ ] **Task D.5:** Cross-Region breeding — MB DNA → MT, MN. ❌ Chưa code.
 - [ ] **Task D.6:** Full integration test — 1 vòng Evolution hoàn chỉnh. ❌ Chưa test.
-- [x] **Task D.7 (RESOLVED):** L3 Càng đã được thêm vào PRD Section 6.1 (Bảng Streams).
+- [x] **Task D.7 (RESOLVED):** L3 Center Digit đã được thêm vào PRD Section 6.1 (Bảng Streams).
 
 **Phase E: Web Dashboard & Tele-Bot Integration** 📋 (Đang triển khai)
 > **Tài liệu:**
@@ -247,7 +247,7 @@ tags: [planning, mvp, checklist]
 > **Tài liệu:** [sprint-27-polyweather-integration-plan.md](../stories/sprint-27-polyweather-integration-plan.md)
 - [x] **Task 27.1:** Tích hợp **DEB Meta-Learner**: Đánh giá dựa trên Brier Advantage thay vì Inverse Error.
 - [x] **Task 27.2:** Áp dụng **ReLU Cutoff**: Tự động khóa vốn các chuyên gia thua Baseline ngẫu nhiên.
-- [x] **Task 27.3:** Xây dựng **DinhSo Risk Gate**: Cơ chế `VETO` lô gan và `DOWNGRADE` khi thị trường Overbought.
+- [x] **Task 27.3:** Xây dựng **DinhSo Risk Gate**: Cơ chế `VETO` Dormant Match và `DOWNGRADE` khi thị trường Overbought.
 - [x] **Task 27.4:** Thiết lập **Daemon Orchestrator**: Tạo health_check loop để kill zombie threads và tự động lấy `/diag` qua Telegram.
 
 ### Sprint 29: MLOps V2 - Cải Tiến Toàn Diện 24 Mô Hình ML (Hoàn thành)
@@ -280,7 +280,7 @@ tags: [planning, mvp, checklist]
 - [x] **S6:** Tạo `AutoTrainManager.jsx` — tab Frontend quản lý AutoTrain (CPU slider, model tick, adaptive preview). ✅
 - [x] **Bug Audit B1:** Fix `NameError` (`start`/`end`) khi `full_train.enabled=False`. ✅ 🔴 Critical
 - [x] **Bug Audit B2:** Fix memory leak `RUNNING_PROCESSES` — purge dead processes trước append. ✅ 🟠 High
-- [x] **Bug Audit B3:** Fix logic `combo_2_hits`/`combo_3_hits` theo đúng khái niệm Xiên 2/3. ✅ 🟠 High
+- [x] **Bug Audit B3:** Fix logic `combo_2_hits`/`combo_3_hits` theo đúng khái niệm Combo 2/3. ✅ 🟠 High
 - [x] **Bug Audit B4-B7:** Fix schema fallback, target_col validate, O(n²), CSS group. ✅ 🟡/🟢
 - [x] **Rebuild Parquet cache** với `use_cache=False` sau khi fix target columns. ✅
 
@@ -291,13 +291,13 @@ tags: [planning, mvp, checklist]
 ### Sprint B: Combo Meta-Learner (Layer 2) — Hoàn thành 2026-06-27
 > **Tài liệu:** [sprint-b-combo-meta-learner-plan.md](../stories/sprint-b-combo-meta-learner-plan.md)
 
-**Vấn đề giải quyết:** Loại bỏ hoàn toàn "Lãi Ảo" (Train-Serve Skew) trong mô hình Xiên 2/3.  
+**Vấn đề giải quyết:** Loại bỏ hoàn toàn "Lãi Ảo" (Train-Serve Skew) trong mô hình Combo 2/3.  
 Cũ: Model Combo train trên target đơn lẻ → đánh giá PnL sai luật.  
 Mới: Layer 2 Meta-Learner train trên tổ hợp thật → Virtual Trading đúng luật All-or-Nothing.
 
 - [x] **B1:** Tạo `src/strategy/combo_score_exporter.py` — Export điểm Layer 1 → Parquet. ✅
 - [x] **B2:** Tạo `src/strategy/combo_feature_engineer.py` — Ma trận tổ hợp (Co-occur 30d + L1 Scores + Guided Sampling Top-35). ✅
-- [x] **B3:** Tạo `src/strategy/combo_pnl_evaluator.py` — PnL Virtual Trading đúng luật Xiên. ✅
+- [x] **B3:** Tạo `src/strategy/combo_pnl_evaluator.py` — PnL Virtual Trading đúng luật Combo. ✅
 - [x] **B4:** Tạo `src/strategy/trainers/trainer_combo_meta.py` — Tournament Walk-Forward 5Y. ✅
 - [x] **B5-B5.2:** Deprecate `combo_2_hits`/`combo_3_hits` làm Layer-1 ML target, route combo streams vào Meta-Trainer. ✅
 - [x] **B6:** Cập nhật `ml_inference_runner.py` — thêm Phase 4.6 (Combo Meta-Learner Inference). ✅
@@ -308,4 +308,13 @@ Mới: Layer 2 Meta-Learner train trên tổ hợp thật → Virtual Trading đ
 **Còn lại (Cần chạy sau khi đủ Layer-1 Champions):**
 - [ ] **C6:** Kích hoạt `m1_combo2` trong AutoTrain UI → chờ Layer 2 tạo được CB2 Champion đầu tiên. ⏳
 - [ ] **C7:** Verify signal `[META - COMBO 2]` xuất hiện trong Dashboard sau Inference. ⏳
+
+### Sprint 35: Match_3 Architecture (Sắp tới)
+> **Tài liệu:** [feature-match-3-architecture-plan.md](../stories/feature-match-3-architecture-plan.md)
+
+**Vấn đề giải quyết:** Tách biệt hoàn toàn mô hình Top_3 (1 giải Special) và Match_3 (23 giải MB). Giải quyết lỗi Train-Serve Skew do trộn chung target 3-digit vào matrix 100 dòng của Match_2 bằng Kiến trúc 2-Stage.
+
+- [ ] **Task 35.1:** Refactor `feature_engineer.py`, tạo `build_center_dataset_top3()` và `build_center_dataset_match3()`.
+- [ ] **Task 35.2:** Xây dựng `trainer_center_top3.py` và `trainer_center_match3.py`.
+- [ ] **Task 35.3:** Cập nhật Inference Pipeline để kết hợp 2-Stage (Center_Digit + Champion Match_2).
 

@@ -11,12 +11,12 @@
 - **Time-series Features:** Freq(7, 30, 90), Gan hiện tại, Gan Max lịch sử.
 - **Momentum Features:** Hit streak, Miss streak.
 - **Correlation Features:** Điểm số cặp với các con số đã nổ hôm qua.
-- **Structural Features:** Tổng đề, Chạm đầu, Chạm đuôi.
+- **Structural Features:** Tổng Top 2, Chạm đầu, Chạm đuôi.
 
 ### 2. Features Huyền Học Đa Hệ (Tầng 2 - Vanly 14 Engines)
 Thay vì chỉ lấy Ngũ Hành Vượng, chúng ta sẽ query toàn bộ các Engine của Vanly để tạo bộ Features:
 - **Kỳ Môn Độn Giáp (Qimen):** Cục số, Trực phù, Trực sử, Cửa mở (Khai/Hưu/Sinh).
-- **Bát Tự (Bazi):** Tương sinh/Tương khắc/Xung/Hợp của Thiên Can Địa Chi ngày với giờ xổ số.
+- **Bát Tự (Bazi):** Tương sinh/Tương khắc/Xung/Hợp của Thiên Can Địa Chi ngày với giờ lottery draw.
 - **Tử Vi (Ziwei):** Cát tinh/Hung tinh chiếu mệnh ngày.
 - **Mai Hoa Dịch Số:** Quẻ Thể, Quẻ Dụng, Hào Động (Số lý của quẻ).
 - **Phong Thủy/Chiêm Tinh (Stellium/Fengshui):** Tọa độ hành tinh, Góc chiếu.

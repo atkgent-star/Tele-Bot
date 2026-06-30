@@ -16,8 +16,8 @@ related:
 > **Mục tiêu cốt lõi:**
 > Xây dựng Layer 2 (Meta-Learner) học cách khai thác kết quả của các
 > champion Layer 1 (Match2/Top2) để tối ưu hóa PnL thực tế cho các
-> chiến lược đánh tổ hợp: CB2 (Xiên 2), CB3 (Xiên 3), CB4 (Xiên 4).
-> Đây là bước tiến hóa từ "đánh số lẻ" lên "đánh hệ thống tổ hợp".
+> chiến lược Allocate tổ hợp: CB2 (Combo 2), CB3 (Combo 3), CB4 (Combo 4).
+> Đây là bước tiến hóa từ "Allocate số lẻ" lên "Allocate hệ thống tổ hợp".
 
 ---
 
@@ -137,7 +137,7 @@ def evaluate_combo_pnl(
     win_payout: float
 ) -> dict:
     """
-    Mô phỏng Virtual Trading đúng luật Xiên:
+    Mô phỏng Virtual Trading đúng luật Combo:
     - Mỗi ngày: chọn top_k cặp điểm cao nhất
     - Một vé WIN khi tất cả chân trong cặp đều nổ (cb2_won=1)
     - Trả về: total_pnl, win_rate, n_bets, daily_pnl_series
@@ -198,7 +198,7 @@ def evaluate_combo_pnl(
   - Gọi CB2 meta-model → ra top-K cặp → format report
 
 - [ ] **B6-T2:** Cập nhật Telegram Report Format
-  - Báo cáo xiên: hiển thị cặp số + xác suất kết hợp + PnL kỳ vọng
+  - Báo cáo Combo: hiển thị cặp số + xác suất kết hợp + PnL kỳ vọng
 
 ---
 
@@ -246,14 +246,14 @@ B7 (AutoTest) ← chạy sau mỗi story
 | ✅ PnL Evaluator đúng | Test: 2 chân nổ = win; 1 chân nổ = loss — 100% |
 | ✅ Tournament chạy được | `trainer_combo_meta.py --stream cb2 --loops 5` hoàn thành không lỗi |
 | ✅ CB2 Champion xuất hiện | Có ít nhất 1 file `CB2_meta_*.json` trong `models_champion/` với PnL > 0 |
-| ✅ Inference Update | `ml_inference_runner.py` hiển thị cặp Xiên 2 đúng format |
+| ✅ Inference Update | `ml_inference_runner.py` hiển thị cặp Combo 2 đúng format |
 | ✅ AutoTest Green | 100% unit test pass |
 
 ---
 
 ## 5. Ghi Chú Kỹ Thuật Quan Trọng
 
-> **CB4 (Xiên 4):** Tỉ lệ win thực tế ~0.02%/vé/ngày. Với 5 năm dữ liệu (~1,800 ngày),
+> **CB4 (Combo 4):** Tỉ lệ win thực tế ~0.02%/vé/ngày. Với 5 năm dữ liệu (~1,800 ngày),
 > kỳ vọng chỉ có ~36 vé CB4 thắng trong toàn bộ lịch sử. Không đủ signal để train
 > một ML model ý nghĩa. **Khuyến nghị: Lùi CB4 sang Sprint C. Tập trung CB2 trước.**
 

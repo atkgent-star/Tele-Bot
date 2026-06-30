@@ -40,7 +40,7 @@ async def main():
             print("❌ Không có dữ liệu trong DB. Hãy chạy Crawler trước.")
             return
             
-        print(f"📦 Đã tải {len(draws)} ngày KQXS và {len(users)} Users. Bắt đầu Walk-Forward...")
+        print(f"📦 Đã tải {len(draws)} ngày draw_result và {len(users)} Users. Bắt đầu Walk-Forward...")
         
         history_l1_baseline = [] # Luồng 1: Chỉ Thống kê (Không Bát tự)
         history_l2_general = []  # Luồng 2: Có Bát tự Chung (General Vanly)
@@ -96,7 +96,7 @@ async def main():
             
             base_triple = []
             base_quad = []
-            # Thống kê không có Vanly, dùng 2 số ngẫu nhiên mặc định (0, 5) để tạo 3 càng
+            # Thống kê không có Vanly, dùng 2 số ngẫu nhiên mặc định (0, 5) để tạo 3 Center Digit
             for de in base_exact:
                 base_triple.extend([f"0{de}", f"5{de}"])
                 base_quad.extend([f"00{de}", f"55{de}"])
@@ -150,7 +150,7 @@ async def main():
                 day_energy_score = sum([boost_map.get(d, 0) for d in u_digits])
                 
                 # Luật Bộ lọc Thiên Nga Đen (Black Swan Filter):
-                # Nếu ngày hãm (năng lượng ngũ hành của user bị âm), KIÊN QUYẾT NGHỈ ĐÁNH BẢO TOÀN VỐN.
+                # Nếu ngày hãm (năng lượng ngũ hành của user bị âm), KIÊN QUYẾT NGHỈ Allocate BẢO TOÀN VỐN.
                 if day_energy_score < 0:
                     history_l3_personal[user.user_id_hash].append({
                         "date": date_str, "results": results,
@@ -159,7 +159,7 @@ async def main():
                         "cross_matches_2": [], "cross_matches_3": [], "cross_matches_4": []
                     })
                 else:
-                    # Ngày Đẹp -> Đánh theo Luồng 2
+                    # Ngày Đẹp -> Allocate theo Luồng 2
                     history_l3_personal[user.user_id_hash].append({
                         "date": date_str, "results": results,
                         "broad_matches": astro_broad, "exact_matches": astro_exact,

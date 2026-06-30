@@ -9,7 +9,7 @@ Trong hệ thống Dinh So, **Full Luồng** được định nghĩa tại file 
 Khi kích hoạt **Full Luồng**, hệ thống gọi theo thứ tự các tiến trình sau:
 
 1. **Data Ingestion (Thu thập dữ liệu):**
-   - Lấy KQXS mới nhất: `python -m src.scripts.bulk_scrape`
+   - Lấy draw_result mới nhất: `python -m src.scripts.bulk_scrape`
    - Lấy dữ liệu Huyền học: `python -m src.scripts.astro_aggregator`
 2. **Feature Caching:**
    - Cập nhật ma trận dữ liệu Parquet: `python -m src.strategy.cache_m3_top_parquet`
@@ -30,7 +30,7 @@ Bạn có thắc mắc rất chuẩn xác: **"Sao lại chỉ Huấn luyện (Tr
 
 Lý do là ở kiến trúc hiện tại, các mô hình Core (M1, M2, M3) nặng nề hơn rất nhiều và được thiết kế để huấn luyện ở các luồng nền riêng biệt nhằm tiết kiệm thời gian cho luồng chính:
 - **Auto-Train Background (`master_dispatcher_job`):** Chạy ngầm 24/7 tìm tham số Optuna.
-- **Nightly Maintenance (`src/mlops/nightly_maintenance.py`):** Chạy vào lúc 02:00 sáng mỗi ngày. File này sẽ gọi `BacktestRunner` để huấn luyện Incremental Training và Promote 6 model Core nhánh (Lô, Đề, Càng, v.v...).
+- **Nightly Maintenance (`src/mlops/nightly_maintenance.py`):** Chạy vào lúc 02:00 sáng mỗi ngày. File này sẽ gọi `BacktestRunner` để huấn luyện Incremental Training và Promote 6 model Core nhánh (Match, Top 2, Center Digit, v.v...).
 
 Vì vậy, `run_full_pipeline` (chỉ chạy lúc 02:00 sáng Thứ 7) được thiết kế để "mặc định rằng M1-M3 đã được train ở nền", và nó chỉ tập trung train lớp vỏ ngoài cùng là **M4 (Meta-Learner)**.
 

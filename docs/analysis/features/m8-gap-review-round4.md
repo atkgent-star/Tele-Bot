@@ -156,7 +156,7 @@ payout_multiplier = PAYOUT_CONFIG.get(payout_key, 10.0 * length)
 # Với combo4: payout_key = "combo4" → không có → fallback = 10.0 * 4 = 40.0
 ```
 
-→ EV của combo4 được tính với payout giả định 40x thay vì thực tế (~250x xiên 4). **EV bị đánh giá thấp hơn thực tế** → combo4 sẽ không bao giờ được chọn dù có EV thực tốt.
+→ EV của combo4 được tính với payout giả định 40x thay vì thực tế (~250x Combo 4). **EV bị đánh giá thấp hơn thực tế** → combo4 sẽ không bao giờ được chọn dù có EV thực tốt.
 
 **Fix:** Thêm `'combo4': 250.0` vào `module1_allocator.PAYOUT_CONFIG` hoặc cứng hóa trong `m8_combo_generator.py`.
 
@@ -170,9 +170,9 @@ is_lo   = any(k in model_name for k in ["match_2", "match2", ...])
 is_xien = any(k in model_name for k in ["combo_2", "combo_3", "combo2", "combo3", ...])
 ```
 
-`model_name = "m8_consensus"` → **không khớp bất kỳ keyword nào** → rơi vào nhánh `else` (Đề), dùng `top2_cost=1.0, top2_payout=67.0`.
+`model_name = "m8_consensus"` → **không khớp bất kỳ keyword nào** → rơi vào nhánh `else` (Top 2), dùng `top2_cost=1.0, top2_payout=67.0`.
 
-Nhưng M8 lưu dữ liệu dưới dạng combo (xiên 2/3/4), không phải đề. **PnL bị tính sai hoàn toàn** → dữ liệu evolution về sau bị nhiễu.
+Nhưng M8 lưu dữ liệu dưới dạng combo (Combo 2/3/4), không phải Top 2. **PnL bị tính sai hoàn toàn** → dữ liệu evolution về sau bị nhiễu.
 
 **Fix:** Thêm rule nhận dạng M8 trong grading_engine:
 ```python

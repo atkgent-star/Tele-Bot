@@ -223,7 +223,7 @@ class MetaLearner:
                     'regime_encoded': regime_enc
                 }])
                 
-                # Predict Probability (Tỷ lệ dự kiến trúng)
+                # Predict Probability (Tỷ lệ dự kiến Hit)
                 raw_prob = self.model.predict_proba(x)[0][1]
                 
                 # Nhân Multiplier dựa trên Regime (Khắc phục Gap 1)

@@ -15,11 +15,11 @@ from src.strategy.ml_brain import MLBrain
 
 logger = logging.getLogger(__name__)
 
-# Giữ lại config phế cũ
+# Giữ lại config fee cũ
 PAYOUT_CONFIG = {
     "MB": {
-        "lo_cost": 23000, "lo_payout": 80000,
-        "de_cost": 1000, "de_payout": 70000,
+        "match2_cost": 23000, "match2_payout": 80000,
+        "top2_cost": 1000, "top2_payout": 70000,
     }
 }
 
@@ -31,9 +31,9 @@ def get_payout_config(region: str, bookmaker: str = "offline") -> dict:
     # Cấu hình offline truyền thống làm mặc định
     config = {
         "MB": {
-            "lo_cost": 23000, "lo_payout": 80000,
-            "de_cost": 1000, "de_payout": 70000,
-            "de3_cost": 1000, "de3_payout": 400000,
+            "match2_cost": 23000, "match2_payout": 80000,
+            "top2_cost": 1000, "top2_payout": 70000,
+            "top3_cost": 1000, "top3_payout": 400000,
             "top2_cost": 1000, "top2_payout": 70000,
             "top3_cost": 1000, "top3_payout": 400000,
             "match2_cost": 23000, "match2_payout": 80000,
@@ -44,9 +44,9 @@ def get_payout_config(region: str, bookmaker: str = "offline") -> dict:
             "combo3_cost": 1.0, "combo3_payout": 50.0,
         },
         "MT": {
-            "lo_cost": 18000, "lo_payout": 80000,
-            "de_cost": 1000, "de_payout": 70000,
-            "de3_cost": 1000, "de3_payout": 400000,
+            "match2_cost": 18000, "match2_payout": 80000,
+            "top2_cost": 1000, "top2_payout": 70000,
+            "top3_cost": 1000, "top3_payout": 400000,
             "top2_cost": 1000, "top2_payout": 70000,
             "top3_cost": 1000, "top3_payout": 400000,
             "match2_cost": 18000, "match2_payout": 80000,
@@ -57,9 +57,9 @@ def get_payout_config(region: str, bookmaker: str = "offline") -> dict:
             "combo3_cost": 1.0, "combo3_payout": 50.0,
         },
         "MN": {
-            "lo_cost": 16000, "lo_payout": 80000,
-            "de_cost": 1000, "de_payout": 70000,
-            "de3_cost": 1000, "de3_payout": 400000,
+            "match2_cost": 16000, "match2_payout": 80000,
+            "top2_cost": 1000, "top2_payout": 70000,
+            "top3_cost": 1000, "top3_payout": 400000,
             "top2_cost": 1000, "top2_payout": 70000,
             "top3_cost": 1000, "top3_payout": 400000,
             "match2_cost": 16000, "match2_payout": 80000,
@@ -74,9 +74,9 @@ def get_payout_config(region: str, bookmaker: str = "offline") -> dict:
     # Cấu hình online (e.g. 1 ăn 99)
     config_online = {
         "MB": {
-            "lo_cost": 27000, "lo_payout": 99000,
-            "de_cost": 1000, "de_payout": 99000,
-            "de3_cost": 1000, "de3_payout": 970000,
+            "match2_cost": 27000, "match2_payout": 99000,
+            "top2_cost": 1000, "top2_payout": 99000,
+            "top3_cost": 1000, "top3_payout": 970000,
             "top2_cost": 1.0, "top2_payout": 70.0,
             "top3_cost": 1.0, "top3_payout": 400.0,
             "match2_cost": 27.0, "match2_payout": 80.0,
@@ -87,9 +87,9 @@ def get_payout_config(region: str, bookmaker: str = "offline") -> dict:
             "combo3_cost": 1.0, "combo3_payout": 50.0,
         },
         "MT": {
-            "lo_cost": 18000, "lo_payout": 99000,
-            "de_cost": 1000, "de_payout": 99000,
-            "de3_cost": 1000, "de3_payout": 970000,
+            "match2_cost": 18000, "match2_payout": 99000,
+            "top2_cost": 1000, "top2_payout": 99000,
+            "top3_cost": 1000, "top3_payout": 970000,
             "top2_cost": 1.0, "top2_payout": 70.0,
             "top3_cost": 1.0, "top3_payout": 400.0,
             "match2_cost": 18.0, "match2_payout": 80.0,
@@ -100,9 +100,9 @@ def get_payout_config(region: str, bookmaker: str = "offline") -> dict:
             "combo3_cost": 1.0, "combo3_payout": 50.0,
         },
         "MN": {
-            "lo_cost": 16000, "lo_payout": 99000,
-            "de_cost": 1000, "de_payout": 99000,
-            "de3_cost": 1000, "de3_payout": 970000,
+            "match2_cost": 16000, "match2_payout": 99000,
+            "top2_cost": 1000, "top2_payout": 99000,
+            "top3_cost": 1000, "top3_payout": 970000,
             "top2_cost": 1.0, "top2_payout": 70.0,
             "top3_cost": 1.0, "top3_payout": 400.0,
             "match2_cost": 16.0, "match2_payout": 80.0,
@@ -126,12 +126,12 @@ def get_payout_config(region: str, bookmaker: str = "offline") -> dict:
                     for k, v in r_config.items():
                         res[k] = v
                     # map các key tương tự
-                    res["lo_cost"] = r_config.get("match2_cost", 23000)
-                    res["lo_payout"] = r_config.get("match2_payout", 80000)
-                    res["de_cost"] = r_config.get("top2_cost", 1000)
-                    res["de_payout"] = r_config.get("top2_payout", 70000)
-                    res["de3_cost"] = r_config.get("top3_cost", 1000)
-                    res["de3_payout"] = r_config.get("top3_payout", 400000)
+                    res["match2_cost"] = r_config.get("match2_cost", 23000)
+                    res["match2_payout"] = r_config.get("match2_payout", 80000)
+                    res["top2_cost"] = r_config.get("top2_cost", 1000)
+                    res["top2_payout"] = r_config.get("top2_payout", 70000)
+                    res["top3_cost"] = r_config.get("top3_cost", 1000)
+                    res["top3_payout"] = r_config.get("top3_payout", 400000)
                     
                     # Điền thêm các key còn thiếu
                     fallback_base = config_online["MB"] if bookmaker == "online" else config["MB"]
@@ -184,7 +184,7 @@ class EvolutionaryGymM3Top:
             # 1. Tiến hóa Siêu tham số Cửa sổ Thời gian
             train_window = trial.suggest_int('train_window', 30, 180)
             predict_window = trial.suggest_int('predict_window', 1, 14)
-            # SỬA LỖI LOGIC: Xác suất Đề (Đặc Biệt/Giải Nhất) chỉ dao động quanh 1-2%.
+            # SỬA LỖI LOGIC: Xác suất Top (Đặc Biệt/Giải Nhất) chỉ dao động quanh 1-2%.
             # Nếu để min_proba = 0.5 thì AI sẽ KHÔNG BAO GIỜ DÁM XUỐNG TIỀN.
             min_proba = trial.suggest_float('min_proba', 0.015, 0.05)
             
@@ -221,7 +221,7 @@ class EvolutionaryGymM3Top:
                         
                     # Chuẩn bị dữ liệu cho XGBoost
                     X_train = df_train.drop(columns=['date', 'match_2_hits', 'is_top_2', 'number'])
-                    y_train = df_train['is_top_2'] # M3_Top dự đoán Đề
+                    y_train = df_train['is_top_2'] # M3_Top dự đoán Top
                     
                     X_test = df_test.drop(columns=['date', 'match_2_hits', 'is_top_2', 'number'])
                     y_test = df_test['is_top_2']
@@ -240,20 +240,20 @@ class EvolutionaryGymM3Top:
                     # Dự đoán
                     probas = model.predict_proba(X_test)[:, 1]
                     
-                    # Giả lập đánh Đề (De)
+                    # Giả lập Allocate Top
                     for i, p in enumerate(probas):
                         if p >= min_proba:
                             total_bets += 1
-                            total_pnl -= self.config['de_cost']
+                            total_pnl -= self.config.get('top2_cost', self.config.get('top2_cost', 1000))
                             if y_test.iloc[i] > 0:
                                 total_wins += 1
-                                total_pnl += self.config['de_payout']
+                                total_pnl += self.config.get('top2_payout', self.config.get('top2_payout', 70000))
                                 
             except Exception as e:
                 logger.error(f"Lỗi khi chạy XGBoost Fold: {e}")
                 return -9999999
                 
-            # Hình phạt nếu đánh quá ít lệnh (Tránh Overfitting ngẫu nhiên 1-2 ngày)
+            # Hình phạt nếu Allocate quá ít lệnh (Tránh Overfitting ngẫu nhiên 1-2 ngày)
             if total_bets < 10:
                 return -9999999
                 

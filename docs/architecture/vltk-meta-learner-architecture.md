@@ -68,7 +68,7 @@ class VLTKSignal(Base):
     # 0.0 đến 1.0 (Meta-Learner weight)
     confidence = Column(Float, default=0.0) 
     
-    # Số lượng tín hiệu trong mảng đã hội tụ với KQXS thực tế
+    # Số lượng tín hiệu trong mảng đã hội tụ với draw_result thực tế
     hit_count = Column(Integer, default=-1) 
     
     __table_args__ = (

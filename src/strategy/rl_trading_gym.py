@@ -41,7 +41,7 @@ class RLTradingGym:
                 samples = tree_.n_node_samples[node]
                 values = tree_.value[node][0]
                 class_0 = values[0] # Số lần trượt
-                class_1 = values[1] # Số lần trúng
+                class_1 = values[1] # Số lần Hit
                 
                 if samples >= min_samples:
                     win_rate = class_1 / (class_0 + class_1)
@@ -82,7 +82,7 @@ class RLTradingGym:
         test_df = df.iloc[split_idx:].copy()
         
         print(f"🏋️ Tập Train (Để dò luật): {len(train_df)} mẫu")
-        print(f"🧪 Tập Test (Để đánh thực tế): {len(test_df)} mẫu")
+        print(f"🧪 Tập Test (Để Allocate thực tế): {len(test_df)} mẫu")
         
         X_train = train_df.drop('target', axis=1)
         y_train = train_df['target']
@@ -98,13 +98,13 @@ class RLTradingGym:
         
         feature_names = X_train.columns.tolist()
         
-        # Base win rate là ~ 27% (do xổ số có 27 giải). Ta tìm các luật có win rate >= 31% (vượt phế nhà cái)
+        # Base win rate là ~ 27% (do lottery draw có 27 giải). Ta tìm các luật có win rate >= 31% (vượt fee nhà cái)
         self.rules = self.extract_rules(clf, feature_names, min_win_rate=0.31, min_samples=200)
         
         print(f"🏆 Tìm thấy {len(self.rules)} Bộ Quy Luật ưu tú có tỷ lệ thắng áp đảo:")
         for i, r in enumerate(self.rules):
             print(f"   Luật {i+1}: NẾU [ {r['rule_text']} ]")
-            print(f"   => Tỷ lệ trúng: {r['win_rate']*100:.1f}% (Đã test trên {r['samples']} trường hợp)")
+            print(f"   => Tỷ lệ Hit: {r['win_rate']*100:.1f}% (Đã test trên {r['samples']} trường hợp)")
         
         if not self.rules:
             print("⚠️ Không tìm thấy luật nào đủ an toàn. Dừng giao dịch.")
@@ -126,10 +126,10 @@ class RLTradingGym:
                 print("💥 CHÁY TÀI KHOẢN! Dừng mô phỏng.")
                 break
                 
-            # Nếu AI quyết định đánh (Xác suất >= 31%)
+            # Nếu AI quyết định Allocate (Xác suất >= 31%)
             if probas[i] >= 0.31:
                 bets_placed += 1
-                balance -= self.bet_cost # Đặt cược
+                balance -= self.bet_cost # allocate position
                 
                 # Check kết quả thực tế
                 if y_test.iloc[i] == 1:
@@ -140,7 +140,7 @@ class RLTradingGym:
         print("\n" + "="*60)
         print("📈 BÁO CÁO KẾT QUẢ GIAO DỊCH (RL GYM REPORT)")
         print("="*60)
-        print(f"Tổng số lệnh đã đánh: {bets_placed}")
+        print(f"Tổng số lệnh đã Allocate: {bets_placed}")
         if bets_placed > 0:
             win_rate = (bets_won / bets_placed) * 100
             print(f"Số lệnh Thắng: {bets_won} ({win_rate:.1f}%)")

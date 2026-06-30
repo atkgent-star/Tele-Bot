@@ -37,7 +37,7 @@
 ## 4. Yêu Cầu Nghiệp Vụ (Vietnamese - For Developers)
 
 ### Luồng Nghiệp Vụ (XGBoost Pipeline)
-1. **Feature Extraction**: Đọc `AstroFeatureCache` và kết quả xổ số từ DB. Biến đổi dữ liệu chữ (Quẻ, Can Chi) thành số (One-Hot Encoding).
+1. **Feature Extraction**: Đọc `AstroFeatureCache` và kết quả lottery draw từ DB. Biến đổi dữ liệu chữ (Quẻ, Can Chi) thành số (One-Hot Encoding).
 2. **Training**: Chia tập dữ liệu 730 ngày (80% Train, 20% Test). Chạy XGBoost Classifier.
 3. **Evaluation**: Đo lường Precision, Recall, và F1-Score.
 4. **Inference**: Khi người dùng gọi API, hệ thống lấy dữ liệu Huyền học ngày mai, đẩy vào Model và trả về Top 5 con số có % nổ cao nhất.
@@ -45,7 +45,7 @@
 ---
 
 ## 5. Goals & Success Metrics
-- **Metric 1**: Win Rate của Lô (Broad) trên tập Test đạt > 80%.
+- **Metric 1**: Win Rate của Match (Broad) trên tập Test đạt > 80%.
 - **Metric 2**: Tốc độ suy luận (Inference time) qua FastAPI < 200ms.
 
 ## 6. Feature Breakdown

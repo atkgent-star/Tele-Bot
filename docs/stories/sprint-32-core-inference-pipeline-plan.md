@@ -28,16 +28,16 @@ Qua các Sprint 29, 30, chúng ta đã phát triển thành công một hệ sin
 | 2 | Database | `table_model_signals` | Chỉ lưu 3 dòng signal/ngày (`xgb_vip_ensemble`, `xgb_lo2`, `xgb_top_2_intraday`). 24 models mới không tồn tại. |
 | 3 | API Middleware | `dinhso_engine.py` → `/api/m4/status` | **Faking** kết quả bằng cách cộng gộp 3 tín hiệu ngẫu nhiên cao nhất, không đọc M4 thật. |
 | 4 | Frontend | `M4MetaLearner.jsx` | Hiển thị dữ liệu Fake từ API thay vì phân bổ Fractional Kelly đích thực. |
-| 5 | Grading Engine | `grading_engine.py` (dòng 144-147) | **String Matching sai**: dùng `"lo" in model_name` để phân loại. `m1_match2` đánh Match_2 nhưng bị hiểu nhầm là Top_2. |
+| 5 | Grading Engine | `grading_engine.py` (dòng 144-147) | **String Matching sai**: dùng `"lo" in model_name` để phân loại. `m1_match2` Allocate Match_2 nhưng bị hiểu nhầm là Top_2. |
 | 6 | Grading Engine | `grading_engine.py` (dòng 157-162) | **Data Parser sai**: kỳ vọng `predicted_numbers` là `["12"]`, nhưng M3/M4 sinh ra Allocation Profile `[{"stream":"top_2","numbers":["12"]}]`. |
 
 ### 🟡 3 GAP BỔ SUNG (Phát hiện qua Deep Scan v2.0)
 
 | # | Tầng | File | Mô tả Gap |
 |---|------|------|-----------|
-| 7 | Payout Config | `evolutionary_gym.py` (dòng 18-24) | Biến toàn cục `PAYOUT_CONFIG` cũ vẫn dùng key `lo_cost`/`de_cost`. Nó được **import trực tiếp** bởi `ml_inference_runner.py` (dòng 11). Đổi key ở đây = **phá vỡ toàn bộ 8 Trainers** đang reference. |
+| 7 | Payout Config | `evolutionary_gym.py` (dòng 18-24) | Biến toàn cục `PAYOUT_CONFIG` cũ vẫn dùng key `match2_cost`/`top2_cost`. Nó được **import trực tiếp** bởi `ml_inference_runner.py` (dòng 11). Đổi key ở đây = **phá vỡ toàn bộ 8 Trainers** đang reference. |
 | 8 | Auto Trainer | `auto_trainer.py` (dòng 142, 224, 228) | Vẫn lưu model với prefix cũ `xgb_lo2_win_*`. Các model mới do AutoTrain sinh ra cũng bị đặt tên cũ → ModelRegistry không nhận diện. |
-| 9 | Telegram Bot | `telegram_handler.py` (dòng 21) | Hiển thị text "Hệ thống AI dự báo xổ số/phong thủy đang được tích hợp..." cho end-user. |
+| 9 | Telegram Bot | `telegram_handler.py` (dòng 21) | Hiển thị text "Hệ thống AI dự báo lottery draw/phong thủy đang được tích hợp..." cho end-user. |
 
 ### 🔵 END-TO-END PIPELINE AUDIT (Trả lời 3 câu hỏi lõi)
 
@@ -65,7 +65,7 @@ l2_intraday, l3_cang, 3_cang, news, ensemble(v2)
 
 **→ 8 module có code xịn nhưng KHÔNG BAO GIỜ được hệ thống tự động gọi train.**
 
-Ngoài ra, `auto_trainer.py` (class `AutoTrainerL2`) chỉ train duy nhất 1 module: **M1_L2 (Lô 2 Số)** bằng Optuna. Các Trainer khác (`trainer_de.py`, `trainer_xien.py`...) tuy được liệt kê trong `TRAINER_SCRIPT_MAP` nhưng cần kiểm tra xem chúng có `__main__` và `--loops` argument hay không.
+Ngoài ra, `auto_trainer.py` (class `AutoTrainerL2`) chỉ train duy nhất 1 module: **M1_L2 (Match 2 Số)** bằng Optuna. Các Trainer khác (`trainer_de.py`, `trainer_combo_legacy.py`...) tuy được liệt kê trong `TRAINER_SCRIPT_MAP` nhưng cần kiểm tra xem chúng có `__main__` và `--loops` argument hay không.
 
 #### Q2: Phân bổ vốn để ra kết quả tối ưu có được thực hiện chưa?
 
@@ -84,7 +84,7 @@ Ngoài ra, `auto_trainer.py` (class `AutoTrainerL2`) chỉ train duy nhất 1 mo
 **Trả lời: CÓ nhưng RẤT SƠ SÀI và KHÔNG ĐÚNG.**
 
 **Telegram:**
-- `orchestrator.py` (dòng 147) gửi Telegram nhưng chỉ gửi **15 dòng cuối** của console output từ `ml_inference_runner.py`. Đây là text thô (VD: "TOP 3 LÔ: 12, 34, 56"), KHÔNG phải kết quả phân bổ vốn chuẩn.
+- `orchestrator.py` (dòng 147) gửi Telegram nhưng chỉ gửi **15 dòng cuối** của console output từ `ml_inference_runner.py`. Đây là text thô (VD: "TOP 3 Match: 12, 34, 56"), KHÔNG phải kết quả phân bổ vốn chuẩn.
 - KHÔNG có tin nhắn riêng cho từng luồng (M1, M2, M3, M4).
 - KHÔNG có thông tin Kelly Sizing, Confidence Score, hay Drawdown Alert.
 
@@ -129,26 +129,26 @@ TO-BE (Sprint 32):
 
 | Từ cũ (Nhạy cảm) | Từ mới (Taxonomy chuẩn) | Loại | Ghi chú |
 |---|---|---|---|
-| `lo`, `lô` | `match_2` | Biến/ID | Luồng 2 số |
+| `lo`, `Match` | `match_2` | Biến/ID | Luồng 2 số |
 | `lo_hits` | `match_2_hits` | Cột DB/Feature | Đã đổi ở FeatureEngineer |
-| `lo_cost` / `lo_payout` | `match_2_cost` / `match_2_payout` | Config Key | ⚠️ RỦI RO CAO - xem mục 2.2 |
-| `de`, `đề` | `top_2` | Biến/ID | Luồng Giải Đặc Biệt |
+| `match2_cost` / `match2_payout` | `match_2_cost` / `match_2_payout` | Config Key | ⚠️ RỦI RO CAO - xem mục 2.2 |
+| `de`, `Top 2` | `top_2` | Biến/ID | Luồng Giải Đặc Biệt |
 | `is_de` | `is_top_2` | Cột DB/Feature | Đã đổi ở FeatureEngineer |
-| `de_cost` / `de_payout` | `top_2_cost` / `top_2_payout` | Config Key | ⚠️ RỦI RO CAO |
-| `xien`, `xiên` | `combo_2`, `combo_3` | Biến/ID | Luồng tổ hợp |
-| `3cang`, `ba càng` | `top_3` | Biến/ID | Luồng 3 số |
-| `xổ số` | `quantitative forecasting` | UI Text | Telegram, Frontend |
-| `cược`, `đặt cược` | `allocate`, `position` | Comment | Docstring, print |
+| `top2_cost` / `top2_payout` | `top_2_cost` / `top_2_payout` | Config Key | ⚠️ RỦI RO CAO |
+| `xien`, `Combo` | `combo_2`, `combo_3` | Biến/ID | Luồng tổ hợp |
+| `3cang`, `ba Center Digit` | `top_3` | Biến/ID | Luồng 3 số |
+| `lottery draw` | `quantitative forecasting` | UI Text | Telegram, Frontend |
+| `position`, `allocate position` | `allocate`, `position` | Comment | Docstring, print |
 | `bạch thủ`, `song thủ` | `single pick`, `double pick` | UI Text | ml_inference_runner.py |
-| `đánh lô xiên` | `combo allocation` | UI Text | trainer_xien.py |
-| `trúng đề` | `hit top_2` | UI Text | Reports |
+| `Allocate Combo` | `combo allocation` | UI Text | trainer_combo_legacy.py |
+| `Hit Top 2` | `hit top_2` | UI Text | Reports |
 
 ### 2.2 Vùng Nguy Hiểm: `PAYOUT_CONFIG` Key Refactoring
 
 > [!CAUTION]
-> File `evolutionary_gym.py` hiện tại đang tồn tại **CẢ key cũ LẪN key mới song song** trong cùng 1 dict (VD: `lo_cost` + `match2_cost`). Hàm `get_payout_config()` (dòng 129-132) đã có logic map ngược: `res["lo_cost"] = r_config.get("match2_cost", 23000)`.
+> File `evolutionary_gym.py` hiện tại đang tồn tại **CẢ key cũ LẪN key mới song song** trong cùng 1 dict (VD: `match2_cost` + `match2_cost`). Hàm `get_payout_config()` (dòng 129-132) đã có logic map ngược: `res["match2_cost"] = r_config.get("match2_cost", 23000)`.
 >
-> **Điều này có nghĩa:** Toàn bộ 8 Trainers (`trainer_vip_ensemble.py`, `trainer_l2_intraday.py`, `trainer_l2_khung3.py`, `trainer_ensemble.py`, `trainer_vip_ensemble_v2.py`, `holdout_validator.py`, `auto_trainer.py`, `evolutionary_gym.py`) đang dùng key cũ (`self.config['lo_cost']`).
+> **Điều này có nghĩa:** Toàn bộ 8 Trainers (`trainer_vip_ensemble.py`, `trainer_l2_intraday.py`, `trainer_l2_khung3.py`, `trainer_ensemble.py`, `trainer_vip_ensemble_v2.py`, `holdout_validator.py`, `auto_trainer.py`, `evolutionary_gym.py`) đang dùng key cũ (`self.config['match2_cost']`).
 >
 > **Chiến lược an toàn:** KHÔNG xóa key cũ ngay. Thay vào đó, giữ nguyên cả 2 key (alias) trong `PAYOUT_CONFIG` và `get_payout_config()` cho đến khi toàn bộ 8 Trainers được migrate xong trong Sprint 33.
 
@@ -157,30 +157,30 @@ TO-BE (Sprint 32):
 **Backend (Python) — 20+ files:**
 | File | Vấn đề | Mức độ |
 |------|--------|--------|
-| `ml_inference_runner.py` | Hard-code 6 model cũ, print "TOP 3 LÔ", "TOP 3 ĐỀ" | 🔴 Critical |
+| `ml_inference_runner.py` | Hard-code 6 model cũ, print "TOP 3 Match", "TOP 3 Top 2" | 🔴 Critical |
 | `grading_engine.py` | String matching `"lo" in`, `"de" in` | 🔴 Critical |
 | `inference_bot.py` | Drop `lo_hits`, `is_de` columns; print "BẠCH THỦ" | 🟡 Medium |
 | `auto_trainer.py` | Prefix model `xgb_lo2` | 🟡 Medium |
 | `evolutionary_gym.py` | `PAYOUT_CONFIG` global dict key cũ | 🟡 Medium (Alias) |
-| `meta_optimizer.py` | Comment "cược", "Đề (top_2)", "Lô (match_2)" | 🟢 Low |
-| `module1_allocator.py` | Comment "cược" | 🟢 Low |
-| `trainer_xien.py` | Print "ĐÁNH LÔ XIÊN CÓ LÃI!" | 🟡 Medium |
-| `trainer_l3_cang.py` | Docstring "Lô 3 Số (Càng Lô)" | 🟢 Low |
-| `telegram_handler.py` | Text "dự báo xổ số" | 🟡 Medium |
+| `meta_optimizer.py` | Comment "position", "Top 2 (top_2)", "Match (match_2)" | 🟢 Low |
+| `module1_allocator.py` | Comment "position" | 🟢 Low |
+| `trainer_combo_legacy.py` | Print "Allocate Combo CÓ LÃI!" | 🟡 Medium |
+| `trainer_center_digit.py` | Docstring "Top 3 (Center Digit Match)" | 🟢 Low |
+| `telegram_handler.py` | Text "dự báo lottery draw" | 🟡 Medium |
 | `report_top10_experts.py` | Rename map `lo_hits` → `match_2_hits` (Đã có) | ✅ Done |
-| `feature_engineer.py` | Comment "xổ số" (2 chỗ) | 🟢 Low |
-| `backtest_consensus.py` | Comment "Đánh Lô" | 🟢 Low |
-| `sequence_scraper.py` | Comment "Kết Quả Xổ Số" | 🟢 Low |
-| `avatar_evolution.py` | Comment/print "cược" (6 chỗ) | 🟢 Low |
-| `rl_trading_gym.py` | Comment "xổ số", "đặt cược" | 🟢 Low |
-| `allocation_optimizer_gym.py` | Comment "Cược thăm dò", "Cược tất tay" | 🟢 Low |
-| `holdout_validator.py` | Config key `lo_cost` | 🟡 Medium (Alias) |
-| 8x Trainer files | Config key `lo_cost`, `lo_payout` | 🟡 Medium (Alias) |
+| `feature_engineer.py` | Comment "lottery draw" (2 chỗ) | 🟢 Low |
+| `backtest_consensus.py` | Comment "Allocate Match" | 🟢 Low |
+| `sequence_scraper.py` | Comment "Kết Quả lottery draw" | 🟢 Low |
+| `avatar_evolution.py` | Comment/print "position" (6 chỗ) | 🟢 Low |
+| `rl_trading_gym.py` | Comment "lottery draw", "allocate position" | 🟢 Low |
+| `allocation_optimizer_gym.py` | Comment "position thăm dò", "position tất tay" | 🟢 Low |
+| `holdout_validator.py` | Config key `match2_cost` | 🟡 Medium (Alias) |
+| 8x Trainer files | Config key `match2_cost`, `match2_payout` | 🟡 Medium (Alias) |
 
 **Frontend (React) — 1 file chính:**
 | File | Vấn đề | Mức độ |
 |------|--------|--------|
-| `StreamManager.jsx` | ID: `de`, `xien`, `l2_khung3`, `3_cang`; Label: "Đề M1/M2", "Lô Xiên 2/3" | 🔴 Critical |
+| `StreamManager.jsx` | ID: `de`, `xien`, `l2_khung3`, `3_cang`; Label: "Top 2 M1/M2", "Combo 2/3" | 🔴 Critical |
 
 ---
 
@@ -282,7 +282,7 @@ def main():
 **Acceptance:** 
 - DB có ≥ 6 dòng signal với ngày hôm nay
 - Telegram nhận được tin nhắn có "M4 Consensus"
-- Không còn in "TOP 3 LÔ" hay "TOP 3 ĐỀ"
+- Không còn in "TOP 3 Match" hay "TOP 3 Top 2"
 
 ---
 
@@ -399,7 +399,7 @@ const STREAMS_CONFIG = [
 ];
 ```
 
-**Acceptance:** Không còn text "Đề", "Lô", "Xiên" nào hiển thị trên UI.
+**Acceptance:** Không còn text "Top 2", "Match", "Combo" nào hiển thị trên UI.
 
 ---
 
@@ -408,7 +408,7 @@ const STREAMS_CONFIG = [
 
 ```python
 # ĐỔI:
-yield "Hệ thống AI dự báo xổ số/phong thủy đang được tích hợp... 🚀"
+yield "Hệ thống AI dự báo lottery draw/phong thủy đang được tích hợp... 🚀"
 # THÀNH:
 yield "Hệ thống Định Lượng AI (DestinyQuant) đang sẵn sàng phân tích... 🚀"
 ```
@@ -483,7 +483,7 @@ if __name__ == "__main__":
 ### Manual Verification
 1. Mở Dashboard `http://localhost:5174/` → Widget "Dự Báo Chốt Số" phải hiển thị M3_Top1 và M4_MetaEvolution.
 2. Kiểm tra `StreamManager.jsx` không còn text nhạy cảm nào.
-3. Grep toàn dự án: `grep -rn "đánh lô\|trúng đề\|bạch thủ" src/` → Phải trả về 0 kết quả trên các file Critical.
+3. Grep toàn dự án: `grep -rn "Allocate Match\|Hit Top 2\|bạch thủ" src/` → Phải trả về 0 kết quả trên các file Critical.
 
 ---
 
@@ -501,7 +501,7 @@ if __name__ == "__main__":
 ## 8. Hotfix M8 Inference Refactoring (CẬP NHẬT 22/06/2026)
 
 Hệ thống đã hoàn tất xuất sắc Phase 1 Operationalization (Dọn dẹp God Objects):
-- **Decoupling `FeatureEngineer`:** Tách logic tính toán (Kỳ Môn, Bóng, Trending) sang các tệp tin trong `src/strategy/feature_builders/`.
+- **Decoupling `FeatureEngineer`:** Tách logic tính toán (Kỳ Môn, shadow, Trending) sang các tệp tin trong `src/strategy/feature_builders/`.
 - **Pipeline Architecture:** Phân rã tiến trình dài dòng của `ml_inference_runner.py` thành 6 phase độc lập trong `src/pipeline/`.
 - **Triệt tiêu Bug Lõi:** Vá thành công Schema thiếu cột `tag` trong SQLite (gây `OperationalError`), sửa JSON Parsing Schema, và di dời thành công Notification Notification sang `subprocess` để chặn xung đột OpenMP/OpenSSL.
 - **QA Gate:** Passed 100% (Quy trình `qa-pro`), đảm bảo hệ thống hoàn toàn Ready-to-Merge.

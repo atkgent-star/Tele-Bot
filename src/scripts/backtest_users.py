@@ -50,7 +50,7 @@ def run_user_backtest(users):
             filtered = gym.filter_signals_for_user([sig], missing_element, daily_luck_score=1.0)
             
             if filtered:
-                # Nếu có đánh, tính PnL giả lập
+                # Nếu có Allocate, tính PnL giả lập
                 f_sig = filtered[0]
                 total_bets += 1
                 

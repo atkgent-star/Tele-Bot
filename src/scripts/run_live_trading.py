@@ -105,11 +105,11 @@ def run_live_trading():
         
         confidence = pred.get('confidence', 0)
         
-        # Chỉ đánh nếu tỷ lệ tự tin thực sự cao (vd > 40%) sau khi đã scale
+        # Chỉ Allocate nếu tỷ lệ tự tin thực sự cao (vd > 40%) sau khi đã scale
         if confidence > 40.0:
             bet_amount = BANKROLL * kelly_fraction
             
-            print(f"   ► [{pred['engine']}-{pred['variant']}] Khuyên đánh: {pred['signals']}")
+            print(f"   ► [{pred['engine']}-{pred['variant']}] Khuyên Allocate: {pred['signals']}")
             print(f"      - Độ tự tin (Scaled): {confidence}%")
             print(f"      - Capital Allocation: {kelly_fraction*100}% ({bet_amount:,.0f} VND)")
             

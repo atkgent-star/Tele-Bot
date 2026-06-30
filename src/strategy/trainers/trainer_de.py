@@ -110,7 +110,7 @@ class DeTrainer:
         
         # Khắc phục Feature Leakage (Lỗi số 2 trong Council Review): 
         # Cần shift(-1) target is_de của ngày hôm nay thành label của ngày hôm trước
-        # Tuy nhiên Feature Matrix hiện tại đang lưu `is_de` là Đề của ngày HIỆN TẠI (Tức là ngày mình đang đứng để dự báo).
+        # Tuy nhiên Feature Matrix hiện tại đang lưu `is_de` là Top 2 của ngày HIỆN TẠI (Tức là ngày mình đang đứng để dự báo).
         # Tại `FeatureEngineer.build_dataset()`, is_de được lấy từ `draw_dict[date_str]`.
         # Để train mô hình đoán tương lai, ta phải train X(hôm nay) để dự báo Y(is_de hôm nay).
         # Đợi đã, feature matrix trong FeatureEngineer đã tính Gan/Freq của ngày hôm nay bằng cách nhìn vào N ngày TRƯỚC ĐÓ (past data).

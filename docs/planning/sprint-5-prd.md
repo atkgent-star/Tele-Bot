@@ -7,9 +7,9 @@
 ## 2. Technical Requirements
 - **REQ-01 (Rule Mining)**: Hệ thống phải quét ma trận 72,000 dòng để tìm ra các luật (VD: Gan > 15 & Cửa Sinh -> Target = 1).
 - **REQ-02 (Anti-Cheat 1 - Min Support)**: Một luật chỉ được chấp nhận nếu nó xuất hiện tối thiểu `min_occurrences` (VD: 20 lần) trong quá khứ.
-- **REQ-03 (Anti-Cheat 2 - No Martingale)**: Bot giao dịch trong Gym phải đánh với tỷ lệ vốn cố định (Flat Betting), không được phép gấp thếp.
-- **REQ-04 (Anti-Cheat 3 - PnL Focus)**: Lợi nhuận phải trừ đi phế nhà cái (Đánh 1 điểm mất 23k, trúng được 80k).
-- **REQ-05 (Out-of-sample)**: Hệ thống chia dữ liệu làm 2 tập: Train (để dò luật) và Test (để đánh thử nghiệm xác thực).
+- **REQ-03 (Anti-Cheat 2 - No Martingale)**: Bot giao dịch trong Gym phải Allocate với tỷ lệ vốn cố định (Flat Betting), không được phép gấp thếp.
+- **REQ-04 (Anti-Cheat 3 - PnL Focus)**: Lợi nhuận phải trừ đi fee nhà cái (Allocate 1 điểm mất 23k, Hit được 80k).
+- **REQ-05 (Out-of-sample)**: Hệ thống chia dữ liệu làm 2 tập: Train (để dò luật) và Test (để Allocate thử nghiệm xác thực).
 
 ## 3. Epic Breakdown
 ### E-008: Lò Luyện Đan (RL Gym)

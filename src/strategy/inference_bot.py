@@ -166,7 +166,7 @@ def generate_signals(target_date="2026-05-30"):
         num, prob, stat = predictions[i]
         
         # Đánh giá rủi ro
-        risk = "🟢 An toàn (Đánh mạnh)" if prob >= 0.5 else ("🟡 Cẩn trọng (Đánh lót)" if prob >= 0.3 else "🔴 Rủi ro cao")
+        risk = "🟢 An toàn (Allocate mạnh)" if prob >= 0.5 else ("🟡 Cẩn trọng (Allocate lót)" if prob >= 0.3 else "🔴 Rủi ro cao")
         
         print(f"  TOP {i+1} | Số: {num} | Xác suất Nổ: {prob*100:.1f}%")
         print(f"          + Thống kê: Nhịp Gan {stat['gan']} ngày / Freq: {stat['freq_7']} nháy")

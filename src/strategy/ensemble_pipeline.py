@@ -135,7 +135,7 @@ class EnsemblePipeline:
         win_rate = (total_wins / total_bets * 100) if total_bets > 0 else 0
         
         print(f"\n📊 KẾT QUẢ BACKTEST 5 NĂM ({mode.upper()}):")
-        print(f"   - Tổng số lệnh đánh: {total_bets:,}")
+        print(f"   - Tổng số lệnh Allocate: {total_bets:,}")
         print(f"   - Số lệnh thắng: {total_wins:,}")
         print(f"   - Win Rate: {win_rate:.2f}%")
         print(f"   - LỢI NHUẬN RÒNG: {pnl:,} VND")

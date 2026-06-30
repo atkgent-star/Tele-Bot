@@ -9,10 +9,10 @@ def test_combo_logic_basic():
         "10": 2, # Được 2 engine chốt
         "99": 1  # Bị loại vì chỉ 1 engine
     }
-    all_lo_2d = ["01", "05", "20", "30"] # Hôm nay lô về 01 và 05
+    all_lo_2d = ["01", "05", "20", "30"] # Hôm nay Match về 01 và 05
     
     # 01, 05, 10 đều >= 2 votes -> C(3, 2) = 3 cặp combo
-    # Cặp trúng: (01, 05) -> 1 win
+    # Cặp Hit: (01, 05) -> 1 win
     bets, wins = calculate_combo_bets_wins(basket_counts, all_lo_2d)
     
     assert bets == 3

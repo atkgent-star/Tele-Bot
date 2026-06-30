@@ -10,15 +10,15 @@ from src.data.database import SessionLocal, DailyDraw
 def main():
     db = SessionLocal()
     try:
-        # Lấy toàn bộ kết quả xổ số MB sắp xếp theo ngày giảm dần
+        # Lấy toàn bộ kết quả lottery draw MB sắp xếp theo ngày giảm dần
         draws = db.query(DailyDraw).order_by(DailyDraw.date.desc()).all()
         if not draws:
-            print("❌ Lỗi: Không có dữ liệu kết quả xổ số trong database.")
+            print("❌ Lỗi: Không có dữ liệu kết quả lottery draw trong database.")
             return
 
-        print(f"📊 Đã tải {len(draws)} ngày KQXS Miền Bắc.")
+        print(f"📊 Đã tải {len(draws)} ngày draw_result Miền Bắc.")
         
-        # Lấy danh sách kết quả xổ số phẳng (flat list of 2-digit strings) cho mỗi ngày
+        # Lấy danh sách kết quả lottery draw phẳng (flat list of 2-digit strings) cho mỗi ngày
         daily_numbers = []
         dates = []
         for d in draws:

@@ -6,7 +6,7 @@ date: 2026-06-06
 
 # 🧠 Brainstorm: Nâng Cấp Dự Đoán Tương Lai (Dinh So)
 
-Tài liệu này ghi nhận các kiến trúc lõi được phân tích từ các hệ thống/repo tiên tiến nhất trên thế giới. Mục tiêu là "chuyển hóa" (adapt) các kiến trúc này vào bài toán dự đoán chuỗi thời gian nhiễu loạn cao (Xổ số / Lô đề) của dự án Dinh So.
+Tài liệu này ghi nhận các kiến trúc lõi được phân tích từ các hệ thống/repo tiên tiến nhất trên thế giới. Mục tiêu là "chuyển hóa" (adapt) các kiến trúc này vào bài toán dự đoán chuỗi thời gian nhiễu loạn cao (lottery draw / Match Top 2) của dự án Dinh So.
 
 ---
 
@@ -16,7 +16,7 @@ MiroFish sử dụng LLM, Zep Cloud, và OASIS để tạo ra một xã hội c�
 
 ### Ý tưởng 1.1: Knowledge Graph (Đồ thị Tri thức Các Con Số)
 - **Nguồn cảm hứng:** MiroFish xây dựng mạng lưới quan hệ giữa các thực thể mạng xã hội (`ontology_generator.py`, `graph_builder.py`).
-- **Áp dụng:** Thay vì lưu KQXS dưới dạng bảng 2D (Ngày X ra Số Y), ta xây dựng **Graph Database**.
+- **Áp dụng:** Thay vì lưu draw_result dưới dạng bảng 2D (Ngày X ra Số Y), ta xây dựng **Graph Database**.
   - **Node:** Con số (00-99), Thứ trong tuần, Cung mệnh, Can chi ngày.
   - **Edge:** `THƯỜNG_KÉO_THEO`, `XUNG_KHẮC_VỚI`, `VỀ_CÙNG_NHAU`.
 - **Hiệu quả:** RAG Agent có thể dễ dàng query "Con 89 có quan hệ đồ thị mật thiết với con nào nhất vào ngày Kim sinh Thủy?" thay vì dùng SQL query phức tạp và cứng nhắc.
@@ -27,7 +27,7 @@ MiroFish sử dụng LLM, Zep Cloud, và OASIS để tạo ra một xã hội c�
 
 ### Ý tưởng 1.3: Cross-Platform Bleed-over (Hiệu ứng thác đổ MN -> MT -> MB)
 - **Nguồn cảm hứng:** Mô phỏng sự lan truyền thông tin từ Reddit sang Twitter (`simulation_runner.py`).
-- **Áp dụng:** Kết quả đài Miền Nam (16h15) sẽ tự động trigger một tín hiệu cập nhật (Bleed-over feature) cho đài Miền Trung (17h15) và Miền Bắc (18h15). Đây là dữ liệu Real-time cực kỳ quan trọng để đánh hơi "mẫu số chung" của ngày hôm đó (Ví dụ hôm đó Hội đồng chuộng Đầu 8).
+- **Áp dụng:** Kết quả đài Miền Nam (16h15) sẽ tự động trigger một tín hiệu cập nhật (Bleed-over feature) cho đài Miền Trung (17h15) và Miền Bắc (18h15). Đây là dữ liệu Real-time cực kỳ quan trọng để Allocate hơi "mẫu số chung" của ngày hôm đó (Ví dụ hôm đó Hội đồng chuộng Đầu 8).
 
 ### Ý tưởng 1.4: Circadian Rhythms (Nhịp sinh học của con số)
 - **Nguồn cảm hứng:** Các Agent hoạt động mạnh/yếu theo múi giờ.
@@ -55,11 +55,11 @@ MiroFish sử dụng LLM, Zep Cloud, và OASIS để tạo ra một xã hội c�
 
 ### Ý tưởng 2.1: Continuous Evaluation (Đánh giá liên tục / Elo Rating)
 - **Nguồn cảm hứng:** Các crawler tham gia thị trường vi mô (micro-market) và bị đào thải nếu dự đoán sai.
-- **Áp dụng:** Cài đặt hệ thống **Elo Rating** cho các Champion Models trong Dinh So. Mỗi ngày, các model tự động "thi đấu" (Forward-test). Model nào dự đoán trúng sẽ được cộng điểm Elo, sai bị trừ. Hệ thống Portfolio Allocator sẽ cấp vốn (Kelly Criterion) tỷ lệ thuận với điểm Elo hiện tại.
+- **Áp dụng:** Cài đặt hệ thống **Elo Rating** cho các Champion Models trong Dinh So. Mỗi ngày, các model tự động "thi đấu" (Forward-test). Model nào dự đoán Hit sẽ được cộng điểm Elo, sai bị trừ. Hệ thống Portfolio Allocator sẽ cấp vốn (Kelly Criterion) tỷ lệ thuận với điểm Elo hiện tại.
 
 ### Ý tưởng 2.2: Hard Stop-Loss (Cắt lỗ cứng trong thuật toán)
 - **Nguồn cảm hứng:** Thuật toán tự động `withdraw` khỏi stream khi bị sai liên tiếp.
-- **Áp dụng:** Nếu một mô hình (Ví dụ: Mô hình Lô 2 Intraday) thua liên tiếp 3 ngày, hệ thống tự động khóa băng (Freeze) mô hình đó, không cho phép cấp vốn thực tế, yêu cầu Retrain.
+- **Áp dụng:** Nếu một mô hình (Ví dụ: Mô hình Match 2 Intraday) thua liên tiếp 3 ngày, hệ thống tự động khóa băng (Freeze) mô hình đó, không cho phép cấp vốn thực tế, yêu cầu Retrain.
 
 ---
 
@@ -109,9 +109,9 @@ Nhóm này tập trung ứng dụng **MiroFish** vào Dinh So, biến nó thành
 ### Nhóm D: Tầm Nhìn Kiến Trúc Đỉnh Cao - Đấu Trường Chuyên Gia (Agent Swarm Tournament)
 Đây là sự kết hợp tinh hoa giữa **MiroFish (Profile Generator)** và **Microprediction (Continuous Evaluation)**, được nới rộng ra chu kỳ 5 năm quá khứ:
 - **Historical Profiling (Học Luật 5 Năm):** ML quét qua 5 năm kết quả. Tại ngày A (ví dụ GĐB là 12), ML/LLM sẽ tự động đối chiếu ngược để xem ngày đó gắn với Yếu tố Vận Lý nào (VD: Kim sinh Thủy), Thống kê nào (VD: Đang gan 15 ngày), hay Tin tức sự kiện nào. Áp dụng điều này cho TOÀN BỘ số đuôi của các giải khác chứ không chỉ giải ĐB.
-- **Model Chia Tách & Combo:** Xây dựng các mô hình độc lập (MB Model, MT Model, MN Model) để bắt sóng riêng của từng đài. ĐỒNG THỜI xây dựng **1 Model Combo 3 miền** (đánh liên hoàn) để khai thác tối đa "Hiệu ứng thác đổ" xuyên khu vực.
-- **Agent Swarm Tournament (Sản sinh Chuyên gia):** Từ các Quy luật (Rules) học được ở bước trên, ML sẽ tự động sinh ra hàng loạt các "Chuyên gia AI" (Mỗi chuyên gia đại diện cho một cách đánh/Profile khác nhau). 
-- **Blind-Test & Ranking:** Cho các chuyên gia này đánh thử (Forward-testing) vào tập dữ liệu mù (Unseen data). Hệ thống chấm điểm PnL sẽ xếp hạng để tìm ra các **Champion Models** thực thụ để cấp vốn bằng tiền thật (Cách này chính là đỉnh cao của Ensemble MLOps hiện tại nhưng ở quy mô Multi-Agent).
+- **Model Chia Tách & Combo:** Xây dựng các mô hình độc lập (MB Model, MT Model, MN Model) để bắt sóng riêng của từng đài. ĐỒNG THỜI xây dựng **1 Model Combo 3 miền** (Allocate liên hoàn) để khai thác tối đa "Hiệu ứng thác đổ" xuyên khu vực.
+- **Agent Swarm Tournament (Sản sinh Chuyên gia):** Từ các Quy luật (Rules) học được ở bước trên, ML sẽ tự động sinh ra hàng loạt các "Chuyên gia AI" (Mỗi chuyên gia đại diện cho một cách Allocate/Profile khác nhau). 
+- **Blind-Test & Ranking:** Cho các chuyên gia này Allocate thử (Forward-testing) vào tập dữ liệu mù (Unseen data). Hệ thống chấm điểm PnL sẽ xếp hạng để tìm ra các **Champion Models** thực thụ để cấp vốn bằng tiền thật (Cách này chính là đỉnh cao của Ensemble MLOps hiện tại nhưng ở quy mô Multi-Agent).
 
 ### Nhóm E: Tích hợp Sâu Huyền Học VLTK (Từ Kỳ Môn & Kinh Dịch)
 Dựa trên các repo `qimen` và `ichingshifa`, ta có thể bóc tách 2 lượng Features cực mạnh cho Module 2 & 3:

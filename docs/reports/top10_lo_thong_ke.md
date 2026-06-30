@@ -1,5 +1,5 @@
-## 📊 TOP 10 LÔ THỐNG KÊ (XGB_LO2) CHO NGÀY: 2026-06-08
-| Hạng | Số Lô | Tỷ lệ Win (Xác suất) |
+## 📊 TOP 10 Match THỐNG KÊ (XGB_LO2) CHO NGÀY: 2026-06-08
+| Hạng | Số Match | Tỷ lệ Win (Xác suất) |
 |:---:|:---:|:---:|
 | 1 | **22** | 27.56% |
 | 2 | **55** | 27.53% |

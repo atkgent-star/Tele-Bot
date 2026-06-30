@@ -11,7 +11,7 @@ description: Kiến trúc và triển khai hệ thống Machine Learning tự ti
 ## 🎯 Mục Tiêu Lõi (Sprint Goals)
 1. **Từ bỏ Hardcode:** Không tự ý code tay các quy tắc "Xếp hình" hay "Ghép số" giữa M2 và Top_2. Để XGBoost tự động chốt trọng số của 5 Engines (Bát Tự, Kỳ Môn, v.v.) dựa trên xác suất chiến thắng.
 2. **Tự Tiến Hóa (Self-Evolving):** Tích hợp với Optuna trong `evolutionary_gym.py` để tự tìm ra độ dài lý tưởng cho `Train Window` (30-180 ngày) và `Predict Window` (1-14 ngày).
-3. **Chống Rò Rỉ Dữ Liệu (Look-ahead Bias):** Thay thế Random Split giả lập bằng **Purged Time-Series Split (Walk-Forward Block Split)** để băm nhỏ 10 năm dữ liệu. Khóa cứng 5 năm cuối làm Holdout (Đánh mù).
+3. **Chống Rò Rỉ Dữ Liệu (Look-ahead Bias):** Thay thế Random Split giả lập bằng **Purged Time-Series Split (Walk-Forward Block Split)** để băm nhỏ 10 năm dữ liệu. Khóa cứng 5 năm cuối làm Holdout (Allocate mù).
 4. **Vệ Sĩ Bảo Vệ Vốn (Risk Guard):** Tích hợp tín hiệu của M3_Top thẳng vào `meta_optimizer.py` để hưởng sái cơ chế chống Drawdown có sẵn (Capital Preservation / Veto Mode).
 5. **Tối Ưu Hiệu Năng (Parquet & Isolated Brain):** Sử dụng `Parquet` để Cache toàn bộ Feature Matrix trước khi chạy Optuna để chống bùng nổ RAM. Thay vì dùng chung `.brain` gốc (dễ gây phình to file dự án), hệ thống sẽ sử dụng một **ML Brain riêng biệt** (Ví dụ: `.abi_cache/ml_brain.json`) để ghi nhớ các tiến trình đã Train, chống tính toán trùng lặp.
 
@@ -44,7 +44,7 @@ description: Kiến trúc và triển khai hệ thống Machine Learning tự ti
 *Trả kết quả PnL cuối cùng trước khi Deploy lên Production.*
 
 - [ ] **Task 4.1:** Kích hoạt quá trình Train (Evolution) tìm bộ tham số tối ưu nhất trên 5 năm đầu (Quá khứ).
-- [ ] **Task 4.2:** Cho mô hình Champion đánh mù (Out-Of-Sample Backtest) trên 5 năm Holdout cuối.
+- [ ] **Task 4.2:** Cho mô hình Champion Allocate mù (Out-Of-Sample Backtest) trên 5 năm Holdout cuối.
 - [ ] **Task 4.3:** Xuất Báo cáo Audit (QA Report) xác nhận Max Drawdown và Net PnL. Lưu chứng nhận Champion vào `.brain`.
 
 ---

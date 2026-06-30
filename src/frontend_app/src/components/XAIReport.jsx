@@ -10,7 +10,8 @@ export default function XAIReport({ features }) {
     { name: 'Khác', weight: 5 },
   ];
 
-  const data = features || defaultFeatures;
+  const data = features && features.length > 0 ? features : defaultFeatures;
+  const isMock = !features || features.length === 0;
 
   return (
     <div className="h-full flex flex-col justify-between">
@@ -18,6 +19,7 @@ export default function XAIReport({ features }) {
         <h4 className="text-sm font-semibold text-gray-200 mb-3 flex items-center gap-2">
           <BrainCircuit size={16} className="text-blue-400" />
           Feature Importance (XAI)
+          {isMock && <span className="text-[10px] bg-red-500/20 text-red-300 px-2 py-0.5 rounded-full ml-auto">MOCK DATA</span>}
         </h4>
         <div className="space-y-3">
           {data.map((feat, idx) => (

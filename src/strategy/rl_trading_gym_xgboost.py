@@ -48,11 +48,11 @@ class XGBoostTradingGym:
         model.fit(X_train, y_train)
         
         # 3. Optuna: Tìm Ngưỡng cắt lệnh (Threshold) tối ưu trên tập Train
-        print("\n🧠 Optuna đang giả lập hàng vạn trận đánh để tìm Ngưỡng cắt lệnh (Threshold) sinh lãi tối đa...")
+        print("\n🧠 Optuna đang giả lập hàng vạn trận Allocate để tìm Ngưỡng cắt lệnh (Threshold) sinh lãi tối đa...")
         train_probas = model.predict_proba(X_train)[:, 1]
         
         def objective(trial):
-            # Ngưỡng đặt cược dao động từ 28% đến 45% (Chắc chắn phải > 27% baseline)
+            # Ngưỡng allocate position dao động từ 28% đến 45% (Chắc chắn phải > 27% baseline)
             threshold = trial.suggest_float('threshold', 0.28, 0.45) 
             balance = 10000000 # 10 Triệu vốn giả lập
             for i in range(len(y_train)):
@@ -95,7 +95,7 @@ class XGBoostTradingGym:
         print("\n" + "="*60)
         print("📈 BÁO CÁO KẾT QUẢ GIAO DỊCH TẬP TEST")
         print("="*60)
-        print(f"Tổng lệnh đánh: {bets_placed}")
+        print(f"Tổng lệnh Allocate: {bets_placed}")
         if bets_placed > 0:
             win_rate = (bets_won/bets_placed)*100
             print(f"Lệnh thắng: {bets_won} ({win_rate:.1f}%)")

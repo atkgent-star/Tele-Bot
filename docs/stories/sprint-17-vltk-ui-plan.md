@@ -12,7 +12,7 @@ Sau khi hoàn thành Khối Inference (Meta-Learner) chạy ẩn dưới Backend
   - Logic: Truy vấn `DailyDraw` lấy giải ĐB ngày gần nhất.
   - Gọi `predict_today()` để lấy danh sách tín hiệu + Confidence Score.
   - Phân loại trạng thái tín hiệu:
-    - `Confidence >= 65%`: Khuyên đánh (BET - Màu xanh).
+    - `Confidence >= 65%`: Khuyên Allocate (BET - Màu xanh).
     - `Confidence < 65%`: Khuyên quan sát (OBSERVE - Màu cam/xám).
   - Trả về JSON cho Frontend.
 

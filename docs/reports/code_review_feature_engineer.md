@@ -15,7 +15,7 @@ Hội đồng xác nhận KHÔNG CÓ BẤT KỲ DÒNG CODE NGHIỆP VỤ NÀO B�
 - **Tại `FeatureEngineer` dòng 93-94 & 473-474:** Gọi trực tiếp qua `BaziQimenBuilder.extract...`
 
 ### 📉 `LotteryTechBuilder`
-- Trích xuất hàm tính Bóng Âm Dương: `get_shadow_pos`, `get_shadow_neg`, `get_sub_100`.
+- Trích xuất hàm tính shadow Âm Dương: `get_shadow_pos`, `get_shadow_neg`, `get_sub_100`.
 - Trích xuất hàm `build_trending_matrix`: Tạo ma trận tần suất 3 ngày liên tiếp.
 - Trích xuất hàm `safe_bleed_over_inject`: Gộp tín hiệu "Nhiễu sóng" (Bleed-over) từ đài Miền Nam & Miền Trung.
 - **Tại `FeatureEngineer` dòng 245, 276, 437:** Đã thay thế `cls.get_...` thành `LotteryTechBuilder.get_...`

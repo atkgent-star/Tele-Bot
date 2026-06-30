@@ -27,7 +27,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(
 logger = logging.getLogger(__name__)
 
 def parse_draw_results(prizes_dict):
-    """Trích xuất mảng số đuôi 2 chữ số từ kết quả xổ số"""
+    """Trích xuất mảng số đuôi 2 chữ số từ kết quả lottery draw"""
     if not prizes_dict:
         return []
     actual_2d = []
@@ -50,8 +50,8 @@ def backfill_all():
     
     logger.info(f"👥 Đã tìm thấy {len(users)} users.")
     
-    # 1. Tải kết quả xổ số để tính hit_count tự động
-    logger.info("📊 Đang tải kết quả xổ số lịch sử để tính hit_count...")
+    # 1. Tải kết quả lottery draw để tính hit_count tự động
+    logger.info("📊 Đang tải kết quả lottery draw lịch sử để tính hit_count...")
     draws_lookup = {"MB": {}, "MT": {}, "MN": {}}
     
     # MB
@@ -81,7 +81,7 @@ def backfill_all():
         except Exception as e:
             logger.debug(f"Lỗi parse MN draw {d.date}: {e}")
             
-    logger.info(f"📊 Đã tải: MB={len(draws_lookup['MB'])}, MT={len(draws_lookup['MT'])}, MN={len(draws_lookup['MN'])} ngày có KQXS.")
+    logger.info(f"📊 Đã tải: MB={len(draws_lookup['MB'])}, MT={len(draws_lookup['MT'])}, MN={len(draws_lookup['MN'])} ngày có draw_result.")
 
     # 2. Lấy danh sách các key đã tồn tại trong table_user_vltk_signals
     logger.info("🔍 Đang quét các signals đã tồn tại trong table_user_vltk_signals...")
@@ -135,7 +135,7 @@ def backfill_all():
         # 3.3 Mai Hoa Engine (MH-Time)
         mh_res = MeihuaTimeEngine.generate_signals(date_str, region)
         
-        # Xổ số thực tế của ngày/vùng này
+        # lottery draw thực tế của ngày/vùng này
         actual_2d = draws_lookup[region].get(date_str, None)
         
         for user in users:
