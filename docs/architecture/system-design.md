@@ -298,3 +298,7 @@ Polling Mode (Dev/Local):
 ### ADR-007: Zero-Trust Secret Management
 - **Quyết định**: Áp dụng mô hình bảo mật 3 lớp (UI Masking, Payload Encryption, Server-side Vault). API Keys và Bot Tokens BẮT BUỘC lưu trữ ở Backend (thông qua Environment Variables). Frontend chỉ được phép giữ bản Masking (VD: `1234***5678`). Các gói dữ liệu nhạy cảm gửi đi sẽ được mã hóa bằng thuật toán bất đối xứng (RSA/ECC) hoặc AES-GCM.
 - **Lý do**: Ngăn chặn rò rỉ token do tấn công XSS, Screen Scraping hoặc lộ lọt qua Network Sniffing ở phía client. Module nhúng phải thiết lập tiêu chuẩn bảo mật này từ trong trứng nước.
+
+### ADR-008: HTTP Proxy & Network Bypass
+- **Quyết định**: Sử dụng `AiohttpSession` hỗ trợ Proxy thay vì HTTP request mặc định của `aiogram`. Cấu hình thông qua `TELEGRAM_PROXY_URL`.
+- **Lý do**: Rất nhiều hệ thống Host App nội bộ (on-premise, corporate server) chặn các kết nối ra ngoài internet tới API không trong whitelist. Telegram thường xuyên bị chặn ở các mạng công ty. Sử dụng proxy bypass giúp module có thể chạy được ở mọi môi trường.

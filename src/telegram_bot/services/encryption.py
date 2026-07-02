@@ -41,15 +41,22 @@ class EncryptionService:
     def encrypt_dict(self, data: Dict[str, Any]) -> str:
         """Biến Dict thành JSON string rồi mã hóa"""
         if not self.is_active or not data:
-            return "" if self.is_active else str(data)
+            return "" if self.is_active else (json.dumps(data) if data else "")
         json_str = json.dumps(data)
         return self.encrypt(json_str)
 
     def decrypt_dict(self, encrypted_data: str) -> Dict[str, Any]:
         """Giải mã chuỗi rồi parse thành Dict"""
         if not self.is_active or not encrypted_data:
-            return {} if self.is_active else eval(encrypted_data) if isinstance(encrypted_data, str) else encrypted_data
-            
+            if self.is_active:
+                return {}
+            if isinstance(encrypted_data, str):
+                try:
+                    # Hỗ trợ parse JSON an toàn thay vì dùng eval()
+                    return json.loads(encrypted_data.replace("'", '"'))
+                except Exception:
+                    return {}
+            return encrypted_data or {}
         try:
             json_str = self.decrypt(encrypted_data)
             return json.loads(json_str)

@@ -60,6 +60,7 @@
 - [x] T-215: Tạo tài liệu `integration-guide.md` hướng dẫn Copy-Paste module vào dự án mới.
 - [x] T-216: Cung cấp `example_host_app.py` chứa mã nguồn mẫu implement `HostAppInterface`.
 - [x] T-217: Lập danh sách toàn bộ các biến môi trường (Environment Variables) cần cấu hình.
+- [x] T-218: Tích hợp cấu hình HTTP Proxy bypass (AiohttpSession) vượt tường lửa nội bộ.
 
 ---
 
@@ -85,3 +86,29 @@
 - [x] T-308: Thêm Config Validator (`config.py`).
 - [x] T-309: Thêm Version Tracking (`__init__.py` & `CHANGELOG.md`).
 - [x] T-310: Tạo `.env.example` đầy đủ.
+
+---
+
+## 🛡️ Sprint 4: Production Hardening (Council Review Fixes)
+*Mục tiêu: Đưa module đạt điểm 8.5/10 theo đánh giá của Hội Đồng (Bảo mật, Ổn định, Có thể vận hành).*
+
+### 4.1 Vá Lỗi P0 (Critical Fixes)
+- [x] T-401: Sửa lỗi RCE `eval()` trong `encryption.py` bằng `json.loads()`.
+- [x] T-402: Sửa lỗi đồng bộ Schema `BroadcastPayload` giữa DTO và Worker.
+- [x] T-403: Cập nhật `HostAppInterface` có `on_callback` và viết handler xử lý Inline Keyboard.
+
+### 4.2 Củng cố Bảo mật & Kiến trúc (P1)
+- [x] T-404: Thêm Secret Token Header Guard cho Webhook (`router.py`).
+- [x] T-405: Thêm `X-API-Key` Guard cho API Broadcast (`router.py`).
+- [x] T-406: Xây dựng Dynamic Command Router cho phép phân giải lệnh `/command` tự động.
+- [x] T-407: Xây dựng `CircuitBreaker` bảo vệ Bot khỏi các API timeout từ Host App.
+
+### 4.3 Vận hành & Dev Experience (P1)
+- [x] T-408: Phát triển Chế độ Polling (Local Dev) (`polling.py`).
+- [x] T-409: Cài đặt Graceful Shutdown (drain queue trước khi tắt) (`stop_telegram_workers`).
+- [x] T-410: Viết Health Check endpoint `GET /health`.
+- [x] T-411: Fix lỗi Global State Import trong `setup.py`.
+
+### 4.4 QA & Tests (P1)
+- [x] T-412: Viết Unit Tests cho `encryption`, `circuit_breaker` và `schemas`.
+- [x] T-413: Hoàn thiện tài liệu Bàn giao v1.1.0 và cập nhật HDSD (`integration-guide.md`).

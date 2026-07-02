@@ -25,6 +25,14 @@ class HostAppInterface(ABC):
         """
         ...
 
+    @abstractmethod
+    async def on_callback(self, dto: UnifiedDTO) -> Optional[str]:
+        """
+        Xử lý sự kiện khi user nhấn vào nút Inline Keyboard.
+        Trả về chuỗi thông báo pop-up trên Telegram nếu cần.
+        """
+        ...
+
     async def on_media(
         self, telegram_id: int, file_bytes: bytes, mime_type: str,
         caption: Optional[str] = None

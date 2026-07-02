@@ -10,7 +10,7 @@ from .middlewares.idempotency import IdempotencyMiddleware
 from .middlewares.sanitizer import SanitizerMiddleware
 from .handlers import bot_router
 from .services.broadcast import BroadcastService
-from .router import dp, bot_registry, setup_dependencies
+from .router import setup_dependencies
 
 def setup_telegram_module(cache: CacheBackend, host_app: HostAppInterface):
     """
@@ -20,6 +20,9 @@ def setup_telegram_module(cache: CacheBackend, host_app: HostAppInterface):
     - Đăng ký các Middlewares và Routers vào Dispatcher
     - Kích hoạt Broadcast Worker ngầm
     """
+    dp = Dispatcher()
+    bot_registry = BotRegistry()
+    
     # 1. Đăng ký Middlewares
     dp.message.middleware(RateLimitMiddleware(cache=cache, limit_seconds=2))
     dp.message.middleware(AuthMiddleware(cache=cache))
@@ -33,21 +36,32 @@ def setup_telegram_module(cache: CacheBackend, host_app: HostAppInterface):
     # 2. Đăng ký Router
     dp.include_router(bot_router)
     
-    # 3. Khởi tạo Broadcast Service
-    broadcast_service = BroadcastService(bot_registry=bot_registry)
+    # 3. Khởi tạo Broadcast Service (Sử dụng Cache Queue cho P2/Redis Ready)
+    broadcast_service = BroadcastService(bot_registry=bot_registry, cache=cache)
     
     # 4. Lưu trữ dependency global để dùng ở webhook handler (FastAPI)
     setup_dependencies(dp, bot_registry, broadcast_service)
     
     return dp, bot_registry, broadcast_service
 
-async def start_telegram_workers(broadcast_service: BroadcastService):
+async def start_telegram_workers(broadcast_service: BroadcastService, dp: Dispatcher = None, bot_registry: BotRegistry = None):
     """
     Host App BẮT BUỘC phải gọi hàm này trong sự kiện `startup` (hoặc `lifespan` của FastAPI)
     để kích hoạt vòng lặp gửi tin nhắn hàng loạt ngầm.
-    VD: 
-    @app.on_event("startup")
-    async def startup():
-        asyncio.create_task(start_telegram_workers(broadcast_service))
+    Nếu TELEGRAM_MODE=polling, hàm này cũng sẽ kích hoạt vòng lặp polling.
     """
-    await broadcast_service.start_worker()
+    from .config import settings
+    
+    tasks = [asyncio.create_task(broadcast_service.start_worker())]
+    
+    if settings.telegram_mode == "polling" and dp and bot_registry:
+        from .polling import start_polling
+        tasks.append(asyncio.create_task(start_polling(dp, bot_registry)))
+        
+    await asyncio.gather(*tasks)
+
+async def stop_telegram_workers(broadcast_service: BroadcastService):
+    """
+    Host App gọi hàm này khi shutdown để drain queue an toàn (Graceful Shutdown).
+    """
+    await broadcast_service.stop_worker()

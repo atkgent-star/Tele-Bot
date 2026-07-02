@@ -116,6 +116,9 @@
 ### 9.2 Performance (Vietnamese - For Developers)
 - **NFR-P01**: API Webhook không được chạy logic nặng, phải nhả response 200 OK ngay lập tức, chuyển việc xử lý AI sang Background Task.
 
+### 9.3 Network & Infrastructure (Vietnamese - For Developers)
+- **NFR-N01 (Network Bypass)**: Bot MUST hỗ trợ kết nối qua HTTP/SOCKS5 Proxy thông qua biến môi trường để vượt tường lửa nội bộ khi Host App được triển khai ở môi trường corporate (block kết nối trực tiếp đến api.telegram.org).
+
 ### 9.3 Security
 - **NFR-S01**: Bot MUST sanitize inputs to prevent LLM prompt injection.
 - **NFR-S02**: API Keys for Telegram MUST be injected via Environment Variables securely.

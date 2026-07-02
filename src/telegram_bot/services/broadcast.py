@@ -8,11 +8,12 @@ from aiogram.exceptions import TelegramRetryAfter, TelegramBadRequest
 
 from ..schemas import BroadcastPayload, MessageType
 from ..registry import BotRegistry
+from ..cache import CacheBackend
 
 logger = logging.getLogger(__name__)
 
 class BroadcastService:
-    def __init__(self, bot_registry: BotRegistry, rate_limit_per_second: int = 25):
+    def __init__(self, bot_registry: BotRegistry, cache: CacheBackend, rate_limit_per_second: int = 25):
         """
         Khởi tạo Broadcast Service.
         Telegram giới hạn: 
@@ -22,13 +23,14 @@ class BroadcastService:
         Nên mặc định cấu hình 25 tin / giây để an toàn.
         """
         self.bot_registry = bot_registry
-        self.queue: asyncio.Queue = asyncio.Queue()
+        self.cache = cache
+        self.queue_name = "telegram:broadcast_queue"
         self.rate_limit_per_second = rate_limit_per_second
         self.sleep_interval = 1.0 / rate_limit_per_second
 
     async def enqueue(self, payload: BroadcastPayload):
         """Đẩy tin nhắn vào hàng đợi"""
-        await self.queue.put(payload)
+        await self.cache.push_queue(self.queue_name, payload.model_dump_json())
         logger.debug(f"Đã đưa tin nhắn gửi đến chat {payload.chat_id} vào Queue.")
 
     async def start_worker(self):
@@ -36,21 +38,41 @@ class BroadcastService:
         logger.info("Khởi động Broadcast Worker...")
         while True:
             try:
-                payload: BroadcastPayload = await self.queue.get()
+                # Chờ tối đa 1s để lấy tin nhắn ra (để có thể check shutdown signal)
+                item = await self.cache.pop_queue(self.queue_name, timeout=1.0)
                 
-                # Cố gắng gửi tin, nếu dính rate limit thì retry
-                await self._process_with_retry(payload)
-                
-                self.queue.task_done()
-                
-                # Ngủ một khoảng nhỏ để đảm bảo không vượt quá rate limit (25 msg/s)
-                await asyncio.sleep(self.sleep_interval)
+                if item:
+                    payload = BroadcastPayload.model_validate_json(item)
+                    # Cố gắng gửi tin, nếu dính rate limit thì retry
+                    await self._process_with_retry(payload)
+                    
+                    # Ngủ một khoảng nhỏ để đảm bảo không vượt quá rate limit (25 msg/s)
+                    await asyncio.sleep(self.sleep_interval)
                 
             except asyncio.CancelledError:
                 logger.info("Broadcast Worker đã bị hủy.")
                 break
             except Exception as e:
                 logger.error(f"Lỗi không xác định trong Broadcast Worker: {e}")
+
+    async def stop_worker(self):
+        """Graceful shutdown cho Broadcast Worker"""
+        pending = await self.cache.qsize(self.queue_name)
+        if pending > 0:
+            logger.info(f"Đang chờ {pending} tin nhắn trong queue xử lý xong (Graceful Shutdown)...")
+            import time
+            start_time = time.time()
+            
+            while await self.cache.qsize(self.queue_name) > 0:
+                if time.time() - start_time > 10.0:
+                    logger.warning("Timeout 10s khi chờ drain queue. Shutdown 강 chế.")
+                    break
+                await asyncio.sleep(0.5)
+                
+            if await self.cache.qsize(self.queue_name) == 0:
+                logger.info("Tất cả tin nhắn đã được gửi an toàn.")
+        else:
+            logger.info("Broadcast queue đã rỗng. Shutdown an toàn.")
                 
     async def _process_with_retry(self, payload: BroadcastPayload, max_retries: int = 3):
         """Thực thi gửi và xử lý Backoff khi bị Telegram chặn 429."""

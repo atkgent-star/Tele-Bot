@@ -43,3 +43,9 @@ class BroadcastPayload(BaseModel):
     message: str = Field(..., min_length=1, max_length=4096)
     parse_mode: str = "HTML"
     target: Union[str, List[str]] = "all"  # "all" hoặc list telegram_ids/group_ids
+    
+    # --- Internal fields mapping cho Broadcast Worker ---
+    chat_id: Optional[str] = None
+    text: Optional[str] = None
+    message_type: MessageType = MessageType.TEXT
+    media_url: Optional[str] = None

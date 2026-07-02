@@ -21,6 +21,18 @@ class BotConfig(BaseSettings):
     
     # Giới hạn tin nhắn Broadcast gửi đi mỗi giây (chống 429 Too Many Requests)
     telegram_broadcast_limit: int = 25
+    
+    # URL Proxy để bypass chặn mạng nội bộ (Ví dụ: http://proxy.company.com:8080)
+    telegram_proxy_url: Optional[str] = None
+    
+    # Chế độ chạy: "webhook" (production) hoặc "polling" (local dev)
+    telegram_mode: str = "webhook"
+    
+    # Secret Key chống Replay Attack trên Webhook (X-Telegram-Bot-Api-Secret-Token)
+    telegram_webhook_secret: Optional[str] = None
+    
+    # API Key để bảo vệ Broadcast Endpoint (X-API-Key)
+    telegram_broadcast_api_key: Optional[str] = None
 
     model_config = SettingsConfigDict(
         env_file=".env", 
