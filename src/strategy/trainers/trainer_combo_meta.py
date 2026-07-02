@@ -13,7 +13,7 @@ from src.strategy.trainers.base_stream_trainer import BaseStreamTrainer
 from src.strategy.combo_feature_engineer import ComboFeatureEngineer
 from src.strategy.combo_pnl_evaluator import evaluate_combo_pnl
 from src.strategy.evolutionary_gym import get_payout_config
-from src.strategy.purged_time_series_split import PurgedTimeSeriesSplit
+from src.strategy.random_split_validator import PurgedTimeSeriesSplit
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s [%(levelname)s] %(message)s')
 logger = logging.getLogger("trainer_combo_meta")

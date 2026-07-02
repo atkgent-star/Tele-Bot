@@ -1,8 +1,8 @@
 import pandas as pd
 from typing import Tuple
-from src.strategy.trainers.base_stream_trainer import BaseStreamTrainer
+from src.strategy.trainers.hierarchical_trainer import HierarchicalStreamTrainer
 
-class Match2Trainer(BaseStreamTrainer):
+class Match2Trainer(HierarchicalStreamTrainer):
     def __init__(self, module_name: str = "m1"):
         super().__init__(stream_name="match2", module_name=module_name)
         

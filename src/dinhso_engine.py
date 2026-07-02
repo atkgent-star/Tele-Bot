@@ -1,9 +1,19 @@
 # Trivial reload trigger
 import os
 import sys
+
+# Ép hệ thống dùng UTF-8 cho stdout/stderr để không bị crash khi print Emojis
+if sys.stdout and hasattr(sys.stdout, 'reconfigure'):
+    sys.stdout.reconfigure(encoding='utf-8')
+if sys.stderr and hasattr(sys.stderr, 'reconfigure'):
+    sys.stderr.reconfigure(encoding='utf-8')
+
 import asyncio
 import logging
 import subprocess
+
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s', handlers=[logging.FileHandler("dinhso_engine.log", encoding="utf-8"), logging.StreamHandler(sys.stdout)])
+logger = logging.getLogger("DinhSo-API")
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, BackgroundTasks, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
@@ -137,19 +147,9 @@ def _get_train_mode(config: dict) -> tuple:
             return "OFF", 0, "", 0
 
 def _enforce_cpu_limit(process: subprocess.Popen, cpu_limit_pct: int, stop_evt: _threading.Event):
-    try:
-        p = _psutil.Process(process.pid)
-        while not stop_evt.is_set() and process.poll() is None:
-            cpu = p.cpu_percent(interval=5)
-            if cpu > cpu_limit_pct:
-                p.suspend()
-                stop_evt.wait(timeout=2)
-                if process.poll() is None:
-                    p.resume()
-    except (_psutil.NoSuchProcess, _psutil.AccessDenied, ProcessLookupError):
-        pass
-    except Exception as e:
-        logger.warning(f"CPU Governor: {e}")
+    # Đã chuyển sang dùng Biến môi trường (OMP_NUM_THREADS, n_jobs) để kiểm soát CPU ở cấp C++.
+    # Bỏ cơ chế suspend() cũ vì psutil có thể gây dead-lock nếu tiến trình bị treo.
+    pass
 # ──────────────────────────────────────────────────────────────────────
 
 # === ROUND-ROBIN DISPATCHER STATE ===
@@ -158,6 +158,7 @@ RR_CURRENT_PROCESS = None
 RR_CURRENT_START_TIME = None
 TIME_PER_MODEL_MINUTES = 45
 RR_STOP_EVT = None
+LAST_INFERENCE_DATE = None
 
 def master_dispatcher_job():
     """Round-Robin Dispatcher: Chạy lần lượt từng model theo thứ tự cố định.
@@ -181,13 +182,37 @@ def master_dispatcher_job():
     if not active_models:
         return
 
+    # --- FIX BUG 2: Dynamic Inference Trigger ---
+    global LAST_INFERENCE_DATE
+    from datetime import time as _dtime
+    today_str = datetime.now().strftime("%Y-%m-%d")
+    if LAST_INFERENCE_DATE != today_str:
+        ft_cfg = config.get("full_train", {})
+        if ft_cfg.get("enabled", False):
+            # Lấy giờ kết thúc full_train + 5 phút buffer
+            _end_h = ft_cfg.get("end_hour", 17)
+            _end_m = ft_cfg.get("end_minute", 30)
+            _total_m = _end_h * 60 + _end_m + 5
+            pt_time = _dtime(_total_m // 60 % 24, _total_m % 60)
+            
+            # Nếu thời gian hiện tại >= giờ inference -> Kích hoạt!
+            if datetime.now().time() >= pt_time:
+                logger.info(f"⏰ [Dynamic Trigger] Kích hoạt Post-Train Inference cho ngày {today_str} lúc {pt_time}")
+                LAST_INFERENCE_DATE = today_str # Đánh dấu đã chạy hôm nay
+                # Gọi async (không block dispatcher)
+                _threading.Thread(target=post_train_inference_job).start()
+    # --------------------------------------------
+
     _mode, _cpu_limit, _priority_cls, _time_per_model = _get_train_mode(config)
     
     if _mode == "OFF":
         if RR_CURRENT_PROCESS and RR_CURRENT_PROCESS.poll() is None:
             logger.info("[Round-Robin] TẮT Train. Terminating trainer...")
             if RR_STOP_EVT: RR_STOP_EVT.set()
-            RR_CURRENT_PROCESS.terminate()
+            try:
+                RR_CURRENT_PROCESS.terminate()
+            except Exception as e:
+                pass
             RR_CURRENT_PROCESS = None
             RR_CURRENT_START_TIME = None
         return
@@ -211,7 +236,10 @@ def master_dispatcher_job():
                 current_model = active_models[RR_CURRENT_INDEX % len(active_models)]
                 logger.info(f"[Round-Robin] [{elapsed:.1f}ph/{TIME_PER_MODEL_MINUTES}ph] Model '{current_model}' hết slot. Luân chuyển sang model tiếp theo...")
                 if RR_STOP_EVT: RR_STOP_EVT.set()
-                RR_CURRENT_PROCESS.terminate()
+                try:
+                    RR_CURRENT_PROCESS.terminate()
+                except Exception as e:
+                    logger.warning(f"[Round-Robin] Terminate failed (ignored): {e}")
                 RR_CURRENT_PROCESS = None
                 RR_CURRENT_START_TIME = None
                 RR_CURRENT_INDEX = (RR_CURRENT_INDEX + 1) % len(active_models)
@@ -247,9 +275,45 @@ def master_dispatcher_job():
     logger.info(f"[Round-Robin] Slot {slot_num}/{len(active_models)} -> Bom '{model_id}'{module_flag_str} (gioi han {TIME_PER_MODEL_MINUTES} phut)")
 
     _cflags = PRIORITY_MAP_WIN.get(_priority_cls, 0x00004000) if os.name == 'nt' else 0
-    logger.info(f"🔧 [{_mode}] CPU≤{_cpu_limit}% | {_priority_cls} | {TIME_PER_MODEL_MINUTES}p/model")
+    logger.info(f"[CPU GOVERNOR] [{_mode}] CPU<={_cpu_limit}% | {_priority_cls} | {TIME_PER_MODEL_MINUTES}p/model")
 
-    RR_CURRENT_PROCESS = subprocess.Popen(cmd_args, shell=False, creationflags=_cflags)
+    custom_env = os.environ.copy()
+    if _mode == "BACKGROUND":
+        # Force strict single-thread limits to prevent OpenBLAS/XGBoost CPU spikes
+        custom_env["OMP_NUM_THREADS"] = "1"
+        custom_env["OPENBLAS_NUM_THREADS"] = "1"
+        custom_env["MKL_NUM_THREADS"] = "1"
+        custom_env["VECLIB_MAXIMUM_THREADS"] = "1"
+        custom_env["NUMEXPR_NUM_THREADS"] = "1"
+        custom_env["DINHSO_MAX_THREADS"] = "1"
+    else:
+        # Full train mode allows limited multi-threading based on _cpu_limit
+        import multiprocessing
+        cpu_cores = multiprocessing.cpu_count()
+        target_threads = max(1, int(cpu_cores * (_cpu_limit / 100.0)))
+        
+        custom_env["OMP_NUM_THREADS"] = str(target_threads)
+        custom_env["OPENBLAS_NUM_THREADS"] = str(target_threads)
+        custom_env["MKL_NUM_THREADS"] = str(target_threads)
+        custom_env["DINHSO_MAX_THREADS"] = str(target_threads)
+
+
+    # Mở file để capture log của trainer (cả stdout và stderr)
+    os.makedirs("logs", exist_ok=True)
+    trainer_log_file = open("logs/trainer_error.log", "a", encoding="utf-8")
+    
+    # Phân cách giữa các model trong file log
+    trainer_log_file.write(f"\n{'='*50}\nBẮT ĐẦU MODEL: {model_id} LÚC {datetime.now()}\n{'='*50}\n")
+    trainer_log_file.flush()
+    
+    RR_CURRENT_PROCESS = subprocess.Popen(
+        cmd_args, 
+        shell=False, 
+        creationflags=_cflags, 
+        env=custom_env,
+        stdout=trainer_log_file,
+        stderr=subprocess.STDOUT
+    )
     RR_CURRENT_START_TIME = datetime.now()
     
     # FIX B2: Dọn dẹp process đã dead trước khi append (Purge dead processes before appending)
@@ -339,13 +403,13 @@ def post_train_inference_job():
         m3_allocation = run_m3_on_the_fly()
 
         # Bước 2: Xây dựng Features cho ngày hôm nay
-        df_infer, infer_date, day_data_X, day_data_numbers = build_inference_features()
+        df_infer, infer_date, day_data_X, day_data_numbers, day_data_X_3d, day_data_numbers_3d = build_inference_features()
         if df_infer is None or df_infer.empty:
             logger.error("[POST-TRAIN] Không có dữ liệu inference. Abort.")
             return
 
         # Bước 3: Chạy inference tất cả modules
-        proba_dict = run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers)
+        proba_dict = run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_3d, day_data_numbers_3d)
         kelly_allocations, drawdown_warnings = run_kelly_allocation(proba_dict)
         proba_dict = run_m4_meta_evolution(proba_dict)
         combo_results = run_combo_meta_inference(infer_date)
@@ -449,29 +513,8 @@ async def lifespan(app: FastAPI):
         replace_existing=True
     )
 
-    # 4. Post-Train Auto Inference: Chạy 5 phút sau khi Full Train kết thúc
-    #    Đọc end_hour/end_minute từ autotrain_config.json để dynamic (không hardcode giờ)
-    #    Tự động: Load models mới → Ra số → Lưu DB → Hiện Dashboard → Gửi Telegram
-    _pt_hour, _pt_minute = 17, 35  # Mặc định nếu config không đọc được
-    try:
-        with open(AUTOTRAIN_CONFIG_FILE, "r", encoding="utf-8") as _f:
-            _at_cfg = json.load(_f)
-        _ft_cfg = _at_cfg.get("full_train", {})
-        if _ft_cfg.get("enabled", False):
-            _end_h = _ft_cfg.get("end_hour", 17)
-            _end_m = _ft_cfg.get("end_minute", 30)
-            # Cộng thêm 5 phút buffer
-            _total_m = _end_h * 60 + _end_m + 5
-            _pt_hour, _pt_minute = _total_m // 60 % 24, _total_m % 60
-    except Exception:
-        pass
-    logger.info(f"📌 Post-Train Inference đăng ký lúc {_pt_hour:02d}:{_pt_minute:02d}")
-    scheduler.add_job(
-        post_train_inference_job,
-        CronTrigger(hour=_pt_hour, minute=_pt_minute),
-        id='post_train_inference',
-        replace_existing=True
-    )
+    # 4. Post-Train Auto Inference: Đã chuyển sang Dynamic Trigger bên trong master_dispatcher_job
+    # (Fix bug CronTrigger bị đóng cứng khi Uvicorn khởi động)
 
     scheduler.start()
 

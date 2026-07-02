@@ -141,6 +141,16 @@ class SimulatedUser(Base):
     element = Column(String)      # Ngũ hành bản mệnh (Text rõ để dễ filter: Kim, Mộc, Thủy, Hỏa, Thổ)
     created_at = Column(DateTime, default=datetime.utcnow)
 
+class AuditLog(Base):
+    """Bảng lưu sự kiện hệ thống cho báo cáo Ops/CIO (Epic 11)"""
+    __tablename__ = 'audit_log'
+    
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    timestamp = Column(DateTime, default=datetime.utcnow, index=True)
+    event_type = Column(String(30), index=True)  # PIPELINE_START, GENE_PROMOTED, INFERENCE_ERROR, MODEL_PROMOTED
+    stream = Column(String(20), nullable=True)   # match2, top2...
+    detail = Column(Text)                        # JSON string (arbitrary payload)
+
 class UserAstroCache(Base):
     """Bảng cache lưu toàn bộ JSON dữ liệu thật từ Vanly (chưa chấm điểm) để AI tự học và tiến hóa"""
     __tablename__ = 'table_user_astro_cache'
@@ -201,6 +211,24 @@ def init_db():
     """Tạo bảng nếu chưa tồn tại"""
     Base.metadata.create_all(bind=engine)
     logger.info("🗄️ Database SQLite (dinhso.db) initialized successfully.")
+
+def write_audit_event(event_type: str, stream: str = None, detail: dict = None):
+    """Ghi log sự kiện hệ thống (Ops)"""
+    db = SessionLocal()
+    try:
+        detail_json = json.dumps(detail) if detail else "{}"
+        log = AuditLog(
+            event_type=event_type,
+            stream=stream,
+            detail=detail_json
+        )
+        db.add(log)
+        db.commit()
+    except Exception as e:
+        logger.error(f"Lỗi khi ghi AuditLog: {e}")
+        db.rollback()
+    finally:
+        db.close()
 
 def get_db():
     """Generator để lấy session DB"""

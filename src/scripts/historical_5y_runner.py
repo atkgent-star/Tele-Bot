@@ -9,6 +9,7 @@ from src.backtest.sequence_backtester import SequenceBacktester
 from src.data.database import init_db, SessionLocal, DailyDraw, SimulatedUser
 from src.strategy.statistical_strategy import StatisticalStrategy
 from src.astro.astro_synthesis import AstroSynthesisLite
+from src.strategy.gene_schema import GlobalGene
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 
@@ -28,6 +29,10 @@ async def main():
     
     init_db()
     db = SessionLocal()
+    
+    # Lấy champion gene
+    champion_gene = GlobalGene.load_champion()
+    print(f"🧬 [Gene] Loaded champion gene: gan_threshold={champion_gene.gan_threshold}, w_stat={champion_gene.weight_stat}")
     
     try:
         users = db.query(SimulatedUser).all()
@@ -60,7 +65,17 @@ async def main():
             
             # 1. TẦNG 1: Chiến lược Thống Kê
             strategy = StatisticalStrategy(history_days=90)
-            analysis = strategy.analyze(target_date=date_str, gan_threshold=25)
+            analysis = strategy.analyze(
+                target_date=date_str, 
+                gan_threshold=champion_gene.gan_threshold,
+                hot_window=champion_gene.hot_window,
+                w_freq=champion_gene.w_freq,
+                w_hot=champion_gene.w_hot,
+                w_gan=champion_gene.w_gan,
+                w_pairs=champion_gene.w_pairs,
+                w_headtail=champion_gene.w_headtail,
+                w_streak=champion_gene.w_streak
+            )
             top_candidates = analysis.get("top_candidates", [])
             
             # 2. TẦNG 2: Huyền Học
@@ -71,8 +86,8 @@ async def main():
             boost_map = astro_res.get("boost_map", {})
             
             # 3. TẦNG 3: Ensemble Scorer
-            WEIGHT_STAT = 0.6
-            WEIGHT_ASTRO = 0.4
+            WEIGHT_STAT = champion_gene.weight_stat
+            WEIGHT_ASTRO = 1.0 - champion_gene.weight_stat
             
             for candidate in top_candidates:
                 num = candidate["number"]

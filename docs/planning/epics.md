@@ -17,3 +17,4 @@ tags: [planning, epics]
 | E-007   | Telegram UI & Auto-Loop | P2 | Sprint 3 | ⬜ Chưa bắt đầu | Task 3.3 |
 
 > Chi tiết Implementation Plan: [implementation-plan.md](../stories/implementation-plan.md)
+> **[NEW V5]** Chi tiết V5 Agentic Epics: [v5-agentic-epics.md](v5-agentic-epics.md)

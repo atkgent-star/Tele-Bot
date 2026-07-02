@@ -31,15 +31,16 @@ Nó được thiết kế để hoạt động dựa trên engine **ABI QA** (qa
    - Xây test plan (what to test, scope, coverage targets)
    - Ghi lại plan vào `.forgewright/qa-engineer/test-plan.md`
 
-3. **Chạy The 5-Layer Quality Gate (cm-test-gate)**
-   - `Layer 1`: **Environment Check** (Kiểm tra package.json, dependency audit).
+3. **Chạy The 6-Layer Quality Gate (cm-test-gate)**
+   - `Layer 1`: **Environment Check** (Kiểm tra package.json/requirements.txt, dependency audit).
    - `Layer 2`: **Security Scanner** (Quét secret lộ lọt, prompt injection pattern, block `.env`).
-   - `Layer 3`: **Validation** (Bắt buộc đồng bộ key i18n giữa các file `locales/*.json`, quét lỗi vỡ thẻ HTML).
+   - `Layer 3`: **Validation** (Bắt buộc đồng bộ key i18n, quét lỗi vỡ thẻ HTML, schema strictness).
    - `Layer 4`: **Test Execution** (Chạy Unit/Integration/E2E test).
    - `Layer 5`: **Quality Metrics** (Linting, complexity, test coverage threshold).
+   - `Layer 6`: **Alignment Check [NEW]** (Đối chiếu chéo mã nguồn vừa implement với PRD/Plan/PD. Phát hiện Gap/Xung đột nghiệp vụ, missing Acceptance Criteria).
 
 4. **Chấm Điểm & Output**
-   - Tính điểm: Nếu bất kỳ Layer nào trong 5 Layer trên (đặc biệt là Security & i18n) fail -> “QA FAILED” lập tức chặn merge.
+   - Tính điểm: Nếu bất kỳ Layer nào trong 6 Layer trên (đặc biệt là Security & Alignment) fail -> “QA FAILED” lập tức chặn merge.
    - Output artifacts lưu tại `.forgewright/qa-engineer/` (plan, report, findings).
 
 ## 🔁 Khi nào dùng

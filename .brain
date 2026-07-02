@@ -2,11 +2,11 @@
   "project_name": "Dinh So",
   "project_type": "python-backend",
   "created_at": "2026-05-29T15:53:50+07:00",
-  "phase": "sprint-34B-complete",
+  "phase": "planning-v5-agentic-epics",
   "metadata": {
-    "last_updated": "2026-06-29T10:17:00+07:00",
-    "last_auto_save": "2026-06-29T10:17:00+07:00",
-    "auto_save_count": 48
+    "last_updated": "2026-07-03T03:22:38.987090+07:00",
+    "last_auto_save": "2026-07-03T03:22:38.987090+07:00",
+    "auto_save_count": 50
   },
   "tech_stack": [
     "python",
@@ -35,9 +35,10 @@
     "psutil",
     "unittest",
     "subprocess",
-    "requests"
+    "requests",
+    "playwright"
   ],
-  "architecture_pattern": "Evolutionary RL Gym (Multi-Stream Betting, Metaphysical Momentum Overlay, Centralized SignalDB) with Modular Telegram Bot & Automated MLOps v2.0 + PolyWeather Integration (DEB Learner, Risk Gate, Daemon Orchestrator)",
+  "architecture_pattern": "Evolutionary RL Gym (Multi-Stream Betting, Metaphysical Momentum Overlay, Centralized SignalDB) with Modular Telegram Bot & Automated MLOps v2.0 + PolyWeather Integration (DEB Learner, Risk Gate, Daemon Orchestrator) + WFO Zero-Leakage Architecture",
   "key_documents": {
     "prd": "docs/planning/prd.md",
     "checklist": "docs/planning/checklist.md",
@@ -79,7 +80,14 @@
     "qa_pro_report": ".forgewright/qa-engineer/qa-report.md",
     "sprint_34_plan": "docs/stories/sprint-34-lean-ops-plan.md",
     "lean_sop_v3": "docs/architecture/system-operations-sop.md",
-    "lean_sop_gap": "docs/analysis/features/lean-sop-gap-analysis.md"
+    "lean_sop_gap": "docs/analysis/features/lean-sop-gap-analysis.md",
+    "wfo_sprint_v2": "docs/planning/Claude review/WFO_SPRINT_PLAN_v2.md",
+    "v5_agentic_upgrade_brief": "docs/analysis/features/v5-agentic-upgrade-brief.md",
+    "v5_agentic_upgrade_brief_v5_1": "docs/analysis/features/v5-agentic-upgrade-brief-v5.1.md",
+    "v5_brief_council_review": "docs/analysis/features/V5_BRIEF_COUNCIL_REVIEW.md",
+    "v5_agentic_prd": "docs/planning/v5-agentic-prd.md",
+    "v5_agentic_epics": "docs/planning/v5-agentic-epics.md",
+    "v5_agentic_user_stories": "docs/planning/v5-agentic-user-stories.md"
   },
   "key_files": {
     "feature_engineer": "src/strategy/feature_engineer.py",
@@ -120,7 +128,10 @@
     "feature_builders_dir": "src/strategy/feature_builders/",
     "pipeline_dir": "src/pipeline/",
     "autotrain_config": "autotrain_config.json",
-    "autotrain_frontend": "src/frontend_app/src/components/AutoTrainManager.jsx"
+    "autotrain_frontend": "src/frontend_app/src/components/AutoTrainManager.jsx",
+    "wfo_splitter": "src/strategy/wfo_splitter.py",
+    "dumb_reporter": "src/scripts/report_mlops_v2_top10.py",
+    "quant_export": "src/scripts/export_quant_pack.py"
   },
   "trainers_inventory": {
     "trainer_vip_ensemble": {
@@ -259,7 +270,14 @@
       "Sprint 34 S5: Xóa 3 scheduler jobs dư thừa (daily_inference_temp_1330, daily_full_pipeline cũ, m3_evolutionary_gym_weekly)",
       "Sprint 34 S6: Frontend AutoTrainManager.jsx — CPU slider, model tick, adaptive preview",
       "Sprint 34 Bug Audit: Fix 7 bugs (B1 NameError, B2 memory leak, B3 combo logic, B4 schema fallback, B5 target_col validate, B6 O(n²), B7 CSS group)",
-      "Rebuild Parquet cache (use_cache=False) sau khi fix combo_2/3 target definition"
+      "Rebuild Parquet cache (use_cache=False) sau khi fix combo_2/3 target definition",
+      "Sprint WFO v2: Triển khai WFOSplitter thay thế ngẫu nhiên Cross-Validation (Zero-Leakage Guarantee)",
+      "Sprint WFO v2: Tái cấu trúc 5 file Trainer (Base, Combo, M8, VIP V2) sang chuẩn Walk-Forward",
+      "Sprint WFO v2: Dumb Reporter - Tách riêng biệt quy trình Audit và Inference chống ảo giác PnL",
+      "Sprint WFO v2: M4 Meta-Evolution và export_quant_pack đọc OOS Logs",
+      "Sprint WFO v2: Frontend UI - Tích hợp WFO Certified Badge & Sharpe Ratio lên Leaderboard",
+      "Sprint WFO v2: Unit Testing & E2E Testing (100% Passed) cho luồng WFO",
+      "V5 Operationalization: Đã sửa lỗi SystemExit 1 của Taxonomy Guard (cấm 'xổ số', 'càng') trong mã nguồn."
     ],
     "in_progress": [
       "Sprint 33: Cross-Region Breeding"
@@ -314,7 +332,13 @@
       "2026-06-26: Rebuild Parquet cache (use_cache=False) sau khi fix combo_2/3 target definition",
       "2026-06-29: Fix Taxonomy Crash do vi phạm từ ngữ cấm ('Càng') trong grading_engine.py.",
       "2026-06-29: Khắc phục lỗi M3 Inference không gửi Telegram do sai múi giờ APScheduler và Bypass Telegram.",
-      "2026-06-29: Khắc phục lỗi M8 Consensus Trainer crash do UnicodeEncodeError và sửa logic load model trong m8_consensus_engineer."
+      "2026-06-29: Khắc phục lỗi M8 Consensus Trainer crash do UnicodeEncodeError và sửa logic load model trong m8_consensus_engineer.",
+      "2026-06-30: Refactor hệ thống Splitter sang Walk-Forward (WFO) đảm bảo 100% Leakage-Free.",
+      "2026-06-30: Đưa Leaderboard Reporter về dạng 'Dumb Reporter' tách biệt khỏi Inference XGBoost.",
+      "2026-06-30: Tích hợp Export_Quant_Pack ra định dạng Parquet phục vụ Data Analyst.",
+      "2026-06-30: Phát hành phiên bản V2.5.0 WFO Architecture toàn diện.",
+      "2026-07-01: Hoàn thành Khảo sát và tạo Product Brief cho V5 Agentic Trading Architecture (PydanticAI x Meta-Learner).",
+      "2026-07-02: Khởi động nâng cấp V5.1. Nạp Product Brief V5.1 (đã duyệt bởi Hội đồng đa ngành) và thiết lập Epic 0 làm Validation Gate bắt buộc trước khi code."
     ]
   },
   "decisions": [
@@ -572,6 +596,21 @@
       "date": "2026-06-27",
       "decision": "Quét top_k từ 1→5 cặp/ngày để tự tìm cấu hình PnL tốt nhất",
       "rationale": "Không hardcode top_k. Meta-Learner tự optimize cấu hình đánh phù hợp với từng Expert."
+    },
+    {
+      "date": "2026-06-30",
+      "decision": "Áp dụng WFOSplitter (Time-indexed Numpy) thay thế GroupShuffleSplit và rng.choice",
+      "rationale": "Triệt tiêu Target Leakage. Cắt đứt rủi ro Test set nằm xen kẽ Train set."
+    },
+    {
+      "date": "2026-06-30",
+      "decision": "Bảo vệ M4 Meta-Evolution bằng cách chỉ cho đọc `_oos_audit.jsonl`",
+      "rationale": "M4 không được phép gọi model M1-M3 để infer ngược lại quá khứ, vì sẽ dính in-sample bias. Đọc file OOS là giải pháp duy nhất an toàn."
+    },
+    {
+      "date": "2026-06-30",
+      "decision": "Dumb Reporter - `report_mlops_v2_top10.py` mất quyền chạy XGBoost",
+      "rationale": "Báo cáo PnL hàng ngày không được phép suy diễn từ data mới. Nó chỉ được quyền đọc kết quả đã chốt sổ trong `_oos_audit.jsonl` của Champion."
     }
   ],
   "learnings": [
@@ -853,7 +892,7 @@
     },
     {
       "issue": "M8 Consensus Trainer Crash ngay vòng đầu tiên (UnicodeEncodeError)",
-      "cause": "Sử dụng emoji \ud83d\udd04 và ký tự có dấu Ặ trong print() gây văng Python trên Windows PowerShell do lỗi cp1252.",
+      "cause": "Sử dụng emoji 🔄 và ký tự có dấu Ặ trong print() gây văng Python trên Windows PowerShell do lỗi cp1252.",
       "prevention": "Tuyệt đối không sử dụng emoji trong các script chạy ngầm hoặc console scripts trên Windows.",
       "scope": "system/devops"
     },
@@ -868,15 +907,40 @@
       "cause": "Sử dụng nguyên Model JSON được train ngẫu nhiên trên 85% data 5 năm để đánh giá lại (Inference) trên chính 5 năm đó theo từng khối 90 ngày. Model đã biết trước tương lai nên cho ra Win Rate 22% vô lý đối với tỷ lệ cược 70:1.",
       "prevention": "Phải loại bỏ hoàn toàn tập Holdout Test ra khỏi tập Training ban đầu (ví dụ chỉ lấy 2024-2025 làm test mù). Hoặc bắt buộc retrain model tại mỗi đầu khối 90 ngày.",
       "scope": "machine_learning/anti-leakage"
+    },
+    {
+      "issue": "Mất cấu hình L1/L2 Regularization khi Optuna override Hyperparameters",
+      "cause": "Hàm update lambda dict ghi đè hoàn toàn dictionary cũ thay vì merge dict.",
+      "prevention": "Dùng dict.update() thay vì gán đè toàn cục. Viết Unit Test `test_hyperparams_merge_logic` để khóa chặt.",
+      "scope": "machine_learning/optimization"
+    },
+    {
+      "issue": "Lỗi `ValueError: No objects to concatenate` trong pd.get_dummies",
+      "cause": "Khi `X` rỗng (do filter trả về mảng column trống), pandas get_dummies không thể hoạt động.",
+      "prevention": "Test kỹ đầu vào `get_features` và luôn đảm bảo mảng input cho DataFrame không rỗng.",
+      "scope": "python/pandas"
+    },
+    {
+      "issue": "Bug-7 Max Drawdown tính sai khi PnL bắt đầu bằng số âm",
+      "cause": "Công thức `cum.max() - cum` sai khi PnL không có điểm tựa 0 ban đầu.",
+      "prevention": "Dùng `np.maximum.accumulate` với mảng nối `[0]` để tính Peak đúng.",
+      "scope": "quant/finance"
+    },
+    {
+      "issue": "Khởi động dinhso_engine bị SystemExit 1",
+      "cause": "Taxonomy Guard quét thư mục src và tìm thấy các từ vựng nhạy cảm (như 'Xổ Số', 'càng') trong anomaly_sentinel.py và expert_divergence_scanner.py.",
+      "prevention": "Áp dụng Taxonomy SOP: luôn thay thế các từ bị cấm bằng thuật ngữ chung chung như 'Match', 'Digit', 'Top', v.v.",
+      "scope": "system/taxonomy"
     }
   ],
   "continuity": {
-    "active_goal": "Đảm bảo tính liên tục của MLOps Pipeline và sự chính xác của Consensus/Meta-Learner Inference.",
-    "current_task": "Khắc phục triệt để lỗi không train được M8 Top-K Consensus và vá lỗi tải mô hình.",
-    "just_completed": "Sửa lỗi Unicode và Numpy array concatenation của M8, đồng thời tạo API chuẩn load_champion_by_filename.",
+    "active_goal": "Operationalizing V5 Pipeline.",
+    "current_task": "Khởi chạy thành công dinhso_engine.",
+    "just_completed": "Đã fix lỗi Taxonomy Guard bằng cách thay thế các từ cấm thành từ vựng chuẩn (Match, Digit) trong các file anomaly_sentinel.py và expert_divergence_scanner.py.",
     "next_actions": [
-      "Theo dõi hệ thống auto-train MLOps chạy lại M8 và M4 đêm nay",
-      "Xác nhận các file _threshold.json không bị load nhầm vào Inference Engine"
+      "Theo dõi Inference hàng ngày của V5",
+      "Phát triển frontend cấu hình bot và scheduler nếu cần",
+      "Refactor base_stream_trainer.py (Debt Sprint)"
     ]
   },
   "metrics": {

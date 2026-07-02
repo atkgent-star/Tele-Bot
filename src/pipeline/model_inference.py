@@ -88,12 +88,17 @@ def load_best_model(prefix):
     print(f"[LOAD] Fallback by filename: {os.path.basename(best_file)}")
     return model
 
-def adapt_dmatrix_for_model(X: pd.DataFrame, model: xgb.Booster) -> xgb.DMatrix:
+def adapt_dmatrix_for_model(X: pd.DataFrame, model) -> xgb.DMatrix:
     """Adapter Pattern: Ánh xạ cấu trúc dữ liệu mới về chuẩn cũ"""
     if not model:
         return None
         
-    expected_features = model.feature_names
+    expected_features = None
+    if hasattr(model, 'feature_names'):
+        expected_features = model.feature_names
+    elif hasattr(model, 'feature_names_in_'):
+        expected_features = model.feature_names_in_
+        
     if not expected_features:
         return xgb.DMatrix(X)
         
@@ -157,16 +162,41 @@ def run_m3_on_the_fly():
         traceback.print_exc()
     return m3_allocation
 
-def run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers):
+def run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_3d=None, day_data_numbers_3d=None):
     """Suy luận M1, M2"""
     proba_dict = {}
     print("\n⚡ Đang chạy Suy luận M1+M2...")
     for model_key, model in loaded_models.items():
         try:
-            dmatrix = adapt_dmatrix_for_model(day_data_X, model)
-            if dmatrix:
-                preds = model.predict(dmatrix)
-                proba_dict[model_key] = {num: float(p) for num, p in zip(day_data_numbers, preds)}
+            is_3d = ("top3" in model_key or "match3" in model_key) and day_data_X_3d is not None and day_data_numbers_3d is not None
+            current_X = day_data_X_3d if is_3d else day_data_X
+            current_numbers = day_data_numbers_3d if is_3d else day_data_numbers
+            
+            if hasattr(model, 'predict_proba'):
+                feats = getattr(model, "feature_names_in_", None)
+                X_input = current_X.copy()
+                if feats is not None:
+                    missing = [f for f in feats if f not in X_input.columns]
+                    for m in missing:
+                        X_input[m] = 0
+                    X_input = X_input[list(feats)]
+                preds = model.predict_proba(X_input)[:, 1]
+                proba_dict[model_key] = {num: float(p) for num, p in zip(current_numbers, preds)}
+            elif hasattr(model, 'predict') and not str(type(model)).find("Booster") != -1 and not hasattr(model, 'feature_names'):
+                feats = getattr(model, "feature_names_in_", None)
+                X_input = current_X.copy()
+                if feats is not None:
+                    missing = [f for f in feats if f not in X_input.columns]
+                    for m in missing:
+                        X_input[m] = 0
+                    X_input = X_input[list(feats)]
+                preds = model.predict(X_input)
+                proba_dict[model_key] = {num: float(p) for num, p in zip(current_numbers, preds)}
+            else:
+                dmatrix = adapt_dmatrix_for_model(current_X, model)
+                if dmatrix:
+                    preds = model.predict(dmatrix)
+                    proba_dict[model_key] = {num: float(p) for num, p in zip(current_numbers, preds)}
         except Exception as e:
             print(f"⚠️ Lỗi suy luận {model_key}: {e}")
     return proba_dict

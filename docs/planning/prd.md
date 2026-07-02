@@ -14,6 +14,7 @@ tags: [prd, planning]
 > **[CẬP NHẬT 2026-06-06]**: Hoàn tất Sprint 19 MLOps v2.0 (Anti-leakage, Feature Cache, OOF Stacking, Auto-Retrain). Báo cáo chi tiết: [sprint-19-walkthrough.md](../stories/sprint-19-walkthrough.md)
 > **[CẬP NHẬT 2026-06-06]**: Lấp lỗ hổng Kiến trúc 3 Module VLTK Meta-Learner MLOps v2.0. Chi tiết xem tại: [vltk-mlops-architecture.md](../stories/vltk-mlops-architecture.md)
 > **[CẬP NHẬT 2026-06-13]**: Sprint 27 — PolyWeather Integration (DEB Meta-Learner, DinhSo Risk Gate, Daemon Orchestrator). Xem chi tiết tại: [sprint-27-polyweather-integration-plan.md](../stories/sprint-27-polyweather-integration-plan.md)
+> **[CẬP NHẬT 2026-07-02]**: V5 Agentic Trading — Lên kế hoạch cho các Module ML nâng cao (Epic 2, 3, 4, 5, 8, 9, 10). PRD chi tiết: [v5-agentic-prd.md](v5-agentic-prd.md)
 ## 1. Feature Overview (English - For AI Agent)
 **Feature Name**: DestinyQuant Core Engine
 **Goal**: Build a Backtest and ML system to predict random number sequences (Sequence, Crypto hashes) using Metaphysics algorithms (Mai Hoa, Bát Tự).

@@ -1,10 +1,10 @@
 {
     "full_train": {
         "enabled": true,
-        "start_hour": 20,
-        "start_minute": 5,
-        "end_hour": 5,
-        "end_minute": 25,
+        "start_hour": 3,
+        "start_minute": 2,
+        "end_hour": 7,
+        "end_minute": 30,
         "cpu_limit_pct": 70,
         "priority_class": "BELOW_NORMAL"
     },
@@ -14,25 +14,25 @@
         "priority_class": "IDLE"
     },
     "models": [
-        "m1_match2",
         "m1_match3",
-        "m1_top2",
         "m1_top3",
         "m1_combo2",
         "m1_combo3",
-        "m2_match2",
         "m2_match3",
-        "m2_top2",
         "m2_top3",
         "m2_combo2",
         "m2_combo3",
-        "m3_match2",
         "m3_match3",
-        "m3_top2",
         "m3_top3",
         "m3_combo2",
         "m3_combo3",
         "m8_consensus",
-        "m4_meta_evolution"
+        "m4_meta_evolution",
+        "m1_match2",
+        "m1_top2",
+        "m2_match2",
+        "m2_top2",
+        "m3_match2",
+        "m3_top2"
     ]
 }

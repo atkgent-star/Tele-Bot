@@ -41,12 +41,12 @@ def main():
     m3_allocation = run_m3_on_the_fly()
         
     # PHASE 3: Thu thập probabilities từ M1+M2
-    df_infer, infer_date, day_data_X, day_data_numbers = build_inference_features()
+    df_infer, infer_date, day_data_X, day_data_numbers, day_data_X_3d, day_data_numbers_3d = build_inference_features()
     
     if df_infer is None or df_infer.empty:
         return
         
-    proba_dict = run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers)
+    proba_dict = run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_3d, day_data_numbers_3d)
             
     # PHASE 4: Đẩy vào Module1Allocator để tính Kelly
     kelly_allocations, drawdown_warnings = run_kelly_allocation(proba_dict)

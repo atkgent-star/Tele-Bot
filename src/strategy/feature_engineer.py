@@ -517,7 +517,48 @@ class FeatureEngineer:
                 features.update(BaziQimenBuilder.extract_qimen_features(qimen))
                 astro_dict[cache.date] = features
 
-            sorted_dates = sorted(draw_dict.keys())
+            all_sorted_dates = sorted(draw_dict.keys())
+            
+            # 1. TÍNH TOÁN TIME-SERIES CHO CENTER DIGIT (Hàng trăm 0-9) TRÊN TOÀN BỘ LỊCH SỬ
+            center_tracker = {str(c): {"gan": 0, "history": []} for c in range(10)}
+            daily_center_stats = {}
+            
+            for date_str in all_sorted_dates:
+                prizes = draw_dict.get(date_str, {})
+                center_hits_today = set()
+                for prize_name, p_list in prizes.items():
+                    for p in p_list:
+                        if len(p) >= 3:
+                            center_hits_today.add(p[-3])
+                            
+                stats_for_today = {}
+                for c in range(10):
+                    c_str = str(c)
+                    is_hit = 1 if c_str in center_hits_today else 0
+                    
+                    center_tracker[c_str]["history"].append(is_hit)
+                    if len(center_tracker[c_str]["history"]) > 30:
+                        center_tracker[c_str]["history"].pop(0)
+                        
+                    stats_for_today[c_str] = {
+                        "center_gan": center_tracker[c_str]["gan"],
+                        "center_freq_30d": sum(center_tracker[c_str]["history"])
+                    }
+                    
+                    if is_hit:
+                        center_tracker[c_str]["gan"] = 0
+                    else:
+                        center_tracker[c_str]["gan"] += 1
+                        
+                daily_center_stats[date_str] = stats_for_today
+
+            # 2. FILTER DATES ĐỂ TRÁNH OOM
+            sorted_dates = all_sorted_dates.copy()
+            if start_date:
+                sorted_dates = [d for d in sorted_dates if d >= start_date]
+            if end_date:
+                sorted_dates = [d for d in sorted_dates if d <= end_date]
+
             
             # Xử lý inference date
             import datetime
@@ -531,6 +572,16 @@ class FeatureEngineer:
                 if inference_date not in sorted_dates:
                     sorted_dates.append(inference_date)
                     draw_dict[inference_date] = {}
+                    
+                    # Tính stats cho ngày inference bằng tracker hiện tại
+                    stats_for_infer = {}
+                    for c in range(10):
+                        c_str = str(c)
+                        stats_for_infer[c_str] = {
+                            "center_gan": center_tracker[c_str]["gan"],
+                            "center_freq_30d": sum(center_tracker[c_str]["history"])
+                        }
+                    daily_center_stats[inference_date] = stats_for_infer
 
             # Lấy features vĩ mô/macro/astro từ base_df
             fe = cls()
@@ -579,6 +630,8 @@ class FeatureEngineer:
                         "is_inference": 1 if not prizes else 0,
                         "match_3_hits": match3_counts[num_str],
                         "is_top_3": 1 if num_str == de_winner_3 else 0,
+                        "center_gan": daily_center_stats.get(date_str, {}).get(num_str[0], {}).get("center_gan", 0),
+                        "center_freq_30d": daily_center_stats.get(date_str, {}).get(num_str[0], {}).get("center_freq_30d", 0),
                     }
                     
                     last2_features = base_features.get(date_str, {}).get(last2_int, {})

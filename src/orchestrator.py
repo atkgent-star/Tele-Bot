@@ -80,48 +80,48 @@ def run_full_pipeline(mode: str = "daily", process_tracker=None):
         output = None
         
         # BƯỚC 1: DATA INGESTION
-        run_subprocess(f"{sys.executable} -m src.scripts.bulk_scrape --days 7 --region ALL", "scraping_lottery", process_tracker)
+        run_subprocess(f'"{sys.executable}" -m src.scripts.bulk_scrape --days 7 --region ALL', "scraping_lottery", process_tracker)
         PIPELINE_STATUS["progress_pct"] = 20
         
-        run_subprocess(f"{sys.executable} -m src.scripts.astro_aggregator --days 7", "scraping_astro", process_tracker)
+        run_subprocess(f'"{sys.executable}" -m src.scripts.astro_aggregator --days 7', "scraping_astro", process_tracker)
         PIPELINE_STATUS["progress_pct"] = 40
         
         PIPELINE_STATUS["progress_pct"] = 60
 
         if PIPELINE_STATUS.get("current_stage") != "idle":
             # BƯỚC 2.5: Refresh Parquet Cache cho M3_Top (feature matrix mới nhất)
-            run_subprocess(f"{sys.executable} -m src.strategy.cache_m3_top_parquet", "m3_cache_refresh", process_tracker)
+            run_subprocess(f'"{sys.executable}" -m src.strategy.cache_m3_top_parquet', "m3_cache_refresh", process_tracker)
             PIPELINE_STATUS["progress_pct"] = 65
 
         if PIPELINE_STATUS.get("current_stage") != "idle":
             # BƯỚC 3: HOLDOUT VALIDATOR
-            run_subprocess(f"{sys.executable} -m src.strategy.holdout_validator --region MB --top 150", "holdout_validation", process_tracker)
+            run_subprocess(f'"{sys.executable}" -m src.strategy.holdout_validator --region MB --top 150', "holdout_validation", process_tracker)
             PIPELINE_STATUS["progress_pct"] = 75
 
         if PIPELINE_STATUS.get("current_stage") != "idle":
             # BƯỚC 4.0: MODULE 2 - The Exploiter (Cập nhật hàng ngày cho Top K Model Lõi)
-            run_subprocess(f"{sys.executable} -m src.mlops.daily_top_k_updater", "daily_top_k_update", process_tracker)
+            run_subprocess(f'"{sys.executable}" -m src.mlops.daily_top_k_updater', "daily_top_k_update", process_tracker)
             PIPELINE_STATUS["progress_pct"] = 80
 
         if PIPELINE_STATUS.get("current_stage") != "idle":
             # BƯỚC 4.5: Train M4 Meta-Evolution (học từ kết quả M1+M2 trong DB)
-            run_subprocess(f"{sys.executable} -m src.scripts.train_m4_meta", "m4_meta_train", process_tracker)
+            run_subprocess(f'"{sys.executable}" -m src.scripts.train_m4_meta', "m4_meta_train", process_tracker)
             PIPELINE_STATUS["progress_pct"] = 85
 
         if PIPELINE_STATUS.get("current_stage") != "idle":
             # BƯỚC 4.7: Sinh Holdout Report 5 năm → cập nhật /api/leaderboard (Chạy hàng ngày để update HTML và Dashboard)
-            run_subprocess(f"{sys.executable} -m src.scripts.report_mlops_v2_top10", "holdout_report", process_tracker)
-            run_subprocess(f"{sys.executable} -m src.scripts.generate_html_report", "generate_html", process_tracker)
+            run_subprocess(f'"{sys.executable}" -m src.scripts.report_mlops_v2_top10', "holdout_report", process_tracker)
+            run_subprocess(f'"{sys.executable}" -m src.scripts.generate_html_report', "generate_html", process_tracker)
             PIPELINE_STATUS["progress_pct"] = 90
             
         if PIPELINE_STATUS.get("current_stage") != "idle":
             # BƯỚC 5: INFERENCE VÀ CHỐT PNL
-            output = run_subprocess(f"{sys.executable} -m src.scripts.ml_inference_runner", "inference", process_tracker)
+            output = run_subprocess(f'"{sys.executable}" -m src.scripts.ml_inference_runner', "inference", process_tracker)
             PIPELINE_STATUS["progress_pct"] = 95
             
         if PIPELINE_STATUS.get("current_stage") != "idle":
             # BƯỚC 6: CLEANUP TRASH MODELS (Chỉ dọn rác sau khi đã sinh báo cáo HTML)
-            run_subprocess(f"{sys.executable} scripts/cleanup_models.py", "cleanup_trash", process_tracker)
+            run_subprocess(f'"{sys.executable}" scripts/cleanup_models.py', "cleanup_trash", process_tracker)
             PIPELINE_STATUS["progress_pct"] = 100
         
         # Bóc tách báo cáo từ output (Optional)

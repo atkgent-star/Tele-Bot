@@ -132,8 +132,8 @@ export default function Overview() {
                 <div key={idx} className={`p-4 rounded-lg border ${colorClass} flex flex-col gap-3`}>
                   <div className="flex justify-between items-start">
                     <span className="text-sm font-semibold text-gray-300">{displayName}</span>
-                    <span className={`text-xs font-bold px-2 py-1 rounded bg-[#121214] ${textClass}`}>
-                      {((p.confidence_score || 0) * 100).toFixed(1)}% WIN
+                    <span className={`text-xs font-bold px-2 py-1 rounded bg-[#121214] ${textClass}`} title="Độ tự tin của Model (confidence_score), KHÔNG phải tỷ lệ thắng thực tế">
+                      {Math.min((p.confidence_score || 0) * 100, 99.9).toFixed(1)}% Conf.
                     </span>
                   </div>
                   <div className="flex flex-wrap gap-2 mt-2">

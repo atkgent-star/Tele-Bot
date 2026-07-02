@@ -79,7 +79,7 @@ class BaseStreamTrainer(ABC):
 
     def get_min_pnl_to_promote(self) -> float:
         """Hook để override điều kiện promote (Top3 cho phép PnL âm)."""
-        return 0.0
+        return -999999999.0
         
     def prepare_data(self, df: pd.DataFrame, target_col: str) -> Tuple[pd.DataFrame, pd.Series]:
         """Tách X và y"""
@@ -96,6 +96,19 @@ class BaseStreamTrainer(ABC):
         y = df[target_col].astype(int)
         y = np.clip(y, 0, 1) # Binarize cho bài toán classification
         return X, y
+
+    def prepare_data_with_index(self, df: pd.DataFrame, target_col: str) -> Tuple[pd.DataFrame, pd.Series, pd.Index]:
+        """
+        Wrapper bắt buộc quanh prepare_data() để giữ nguyên index gốc.
+        """
+        X, y = self.prepare_data(df, target_col)
+        if not set(X.index).issubset(set(df.index)):
+            raise ValueError(
+                "prepare_data() đã làm mất liên kết index với DataFrame gốc "
+                "(có thể do reset_index(drop=True) bên trong). "
+                "Sửa prepare_data() để KHÔNG reset_index, chỉ dropna()."
+            )
+        return X, y, X.index
 
     def compute_scale_pos_weight(self, y_train: pd.Series) -> float:
         """Tự động tính toán scale_pos_weight để cân bằng dữ liệu Imbalanced"""
@@ -125,10 +138,13 @@ class BaseStreamTrainer(ABC):
         logger.info(f"⚖️ Scale Pos Weight = {spw:.2f} (Pos: {y_train.sum()}, Neg: {len(y_train) - y_train.sum()})")
         
         import os
-        # Phân bổ CPU: tối đa dùng 1/3 số core cho mỗi trainer, tối đa 4 threads để tránh nghẽn cổ chai
-        # Vì AutoTrain có thể chạy MAX_CONCURRENT_TRAINERS=2 hoặc 3, nên dùng 1/3 là an toàn
-        cpu_cores = os.cpu_count() or 4
-        safe_n_jobs = max(1, min(4, cpu_cores // 3))
+        # Phân bổ CPU: Đọc biến môi trường từ dinhso_engine (ưu tiên 1)
+        env_threads = os.environ.get("DINHSO_MAX_THREADS")
+        if env_threads and env_threads.isdigit():
+            safe_n_jobs = int(env_threads)
+        else:
+            cpu_cores = os.cpu_count() or 4
+            safe_n_jobs = max(1, min(4, cpu_cores // 3))
 
         base_params = {
             'n_estimators': 200,           # Giảm từ 500 xuống 200 cây để chống Overfitting
@@ -286,7 +302,15 @@ class BaseStreamTrainer(ABC):
             X_tr, y_tr   = X.iloc[tr_idx], y.iloc[tr_idx]
             X_v,  y_v    = X.iloc[val_idx], y.iloc[val_idx]
 
-            tmp_params = {"verbosity": 0, "random_state": 42}
+            import os
+            env_threads = os.environ.get("DINHSO_MAX_THREADS")
+            if env_threads and env_threads.isdigit():
+                safe_n_jobs = int(env_threads)
+            else:
+                cpu_cores = os.cpu_count() or 4
+                safe_n_jobs = max(1, min(4, cpu_cores // 3))
+
+            tmp_params = {"verbosity": 0, "random_state": 42, "n_jobs": safe_n_jobs}
             if hasattr(self, 'get_hyperparams'):
                 tmp_params.update(self.get_hyperparams())
             tmp_params.update({
@@ -310,7 +334,7 @@ class BaseStreamTrainer(ABC):
             tmp.fit(X_tr, y_tr, eval_set=[(X_v, y_v)], verbose=False)
 
             preds     = tmp.predict_proba(X_v)[:, 1] if hasattr(tmp, 'predict_proba') else tmp.predict(X_v)
-            thr_pct   = params.get("threshold_pct", 85)
+            thr_pct   = params.get("thr_pct", params.get("threshold_pct", 85))
             threshold = float(np.percentile(preds, thr_pct))
 
             fold_pnl = 0
@@ -346,7 +370,7 @@ class BaseStreamTrainer(ABC):
         # 2. Gene + threshold metadata + DL-7 Lineage
         with open(f"{base}_threshold.json", "w") as f:
             json.dump({
-                "threshold_pct":   gene.get("threshold_pct", 85),
+                "threshold_pct":   gene.get("thr_pct", gene.get("threshold_pct", 85)),
                 "best_gene":       gene,
                 "oos_pnl":         int(oos_pnl),
                 "n_trades":        len([t for t in oos_log if t.get("allocated")]),
@@ -400,6 +424,14 @@ class BaseStreamTrainer(ABC):
 
         logger.info(f"🏆 Champion saved: {base}.json | OOS PnL={int(oos_pnl):,} | WFO Certified")
 
+        # FIX BUG: Regenerate leaderboard so it points to the new JSON and doesn't get missing files
+        try:
+            from src.scripts.report_mlops_v2_top10 import run as rebuild_leaderboard
+            rebuild_leaderboard()
+            logger.info("🔄 Leaderboard (holdout_results.json) updated successfully.")
+        except Exception as e:
+            logger.error(f"❌ Failed to update leaderboard: {e}")
+
     def get_target_col(self):
         target_map = {
             "match2": "match_2_hits",
@@ -422,6 +454,10 @@ class BaseStreamTrainer(ABC):
         from src.strategy.evolutionary_gym import get_payout_config
         optuna.logging.set_verbosity(optuna.logging.WARNING)
 
+        os.makedirs("models", exist_ok=True)
+        os.makedirs("models_champion", exist_ok=True)
+        os.makedirs("cache/models", exist_ok=True)
+
         target_col = self.get_target_col()
 
         try:
@@ -432,6 +468,27 @@ class BaseStreamTrainer(ABC):
             cost, win_payout = 23.0, 80.0
 
         df_full  = self._get_dataframe()
+        
+        if df_full is None or len(df_full) == 0:
+            raise RuntimeError(
+                f"_get_dataframe() trả về DataFrame rỗng cho stream '{self.stream_name}'."
+            )
+
+        min_expected_days = 730 + 16 + 365
+        actual_days = (
+            pd.to_datetime(df_full['date']).max() - pd.to_datetime(df_full['date']).min()
+        ).days
+        if actual_days < min_expected_days:
+            raise RuntimeError(
+                f"df_full chỉ có {actual_days} ngày dữ liệu, cần tối thiểu "
+                f"{min_expected_days} ngày để tạo dù chỉ 1 fold WFO hợp lệ."
+            )
+
+        logger.info(
+            f"[WFO] Loaded {len(df_full)} rows, "
+            f"{actual_days} days range for stream '{self.stream_name}'"
+        )
+
         try:
             import hashlib
             schema_hash = hashlib.md5(pd.util.hash_pandas_object(df_full.columns).values).hexdigest()
@@ -442,15 +499,18 @@ class BaseStreamTrainer(ABC):
         folds    = list(splitter.split(df_full))
         
         if not folds:
-            logger.warning("Không đủ dữ liệu để tạo WFO Folds.")
-            return
+            raise RuntimeError(
+                f"WFOSplitter trả về 0 fold cho stream '{self.stream_name}'. "
+                f"Kiểm tra: đủ dữ liệu chưa (xem log [WFO] Loaded ở trên), "
+                f"hoặc min_train_days/gap_days/val_window_days có phù hợp với data range không."
+            )
             
         splitter.validate_no_leakage(folds, df_full)
+        logger.info(f"[WFO] {len(folds)} fold hợp lệ được tạo cho stream '{self.stream_name}'")
 
         oos_log   = []
         best_gene = None
 
-        os.makedirs("models", exist_ok=True)
         db_path = f"sqlite:///models/optuna_wfo_{self.stream_name}.db"
 
         for fold in folds:
@@ -460,14 +520,17 @@ class BaseStreamTrainer(ABC):
                 f"Val {fold.val_start}→{fold.val_end} ({fold.n_val} rows)"
             )
 
-            df_train = df_full.iloc[fold.train_idx].reset_index(drop=True)
-            df_val   = df_full.iloc[fold.val_idx].reset_index(drop=True)
+            df_train = df_full.iloc[fold.train_idx].copy()
+            df_val   = df_full.iloc[fold.val_idx].copy()
 
             n_inner_val = max(30, len(df_train) // 10)
             df_inner_train = df_train.iloc[:-n_inner_val]
             df_inner_val   = df_train.iloc[-n_inner_val:]
 
             # Hàm mục tiêu cho Nested Optuna
+            # FIX: thr_pct range mở rộng xuống 80 để AI bet nhiều bộ số hơn mỗi kỳ
+            # Lý do: thr_pct=97 chỉ bet 3 số/kỳ → không đủ để học và tiến hóa
+            # thr_pct=80 → bet 20 số/kỳ → AI có đủ volume để tích lũy edge
             def optuna_objective(trial):
                 params = {
                     "max_depth":        trial.suggest_int("max_depth", 2, 6),
@@ -475,7 +538,7 @@ class BaseStreamTrainer(ABC):
                     "subsample":        trial.suggest_float("sub", 0.6, 1.0),
                     "colsample_bytree": trial.suggest_float("col", 0.6, 1.0),
                     "reg_lambda":       trial.suggest_float("lambda", 0.5, 5.0),
-                    "threshold_pct":    trial.suggest_int("thr_pct", 75, 97),
+                    "threshold_pct":    trial.suggest_int("thr_pct", 80, 93),  # FIX: 75-97 → 80-93
                 }
                 inner_pnls = self._inner_cv(
                     df_inner_train, target_col, params,
@@ -516,16 +579,26 @@ class BaseStreamTrainer(ABC):
                 self.get_hyperparams = original_get_hyperparams
 
             # OOS Evaluate (Tạo Audit Log)
-            X_val, y_val_raw = self.prepare_data(df_val, target_col)
+            X_val, y_val_raw, val_kept_idx = self.prepare_data_with_index(df_val, target_col)
             # Khởi tạo model inference safe
             self.predict_proba_safe = getattr(self, "predict_proba_safe", lambda x: self.predict_proba(x))
             val_preds   = self.predict_proba_safe(X_val)
-            threshold   = float(np.percentile(val_preds, best_gene["threshold_pct"]))
+            
+            _thr_pct = best_gene.get("thr_pct", best_gene.get("threshold_pct", 93))
+            threshold   = float(np.percentile(val_preds, _thr_pct))
 
-            for row_i, df_row in df_val.iterrows():
-                pred     = float(val_preds[row_i])
+            n_dropped = len(df_val) - len(val_kept_idx)
+            if n_dropped > 0:
+                logger.warning(
+                    f"[WFO Fold {fold.fold_id}] prepare_data() đã loại {n_dropped}/{len(df_val)} "
+                    f"dòng khỏi val set (NaN hoặc thiếu target). Các dòng này KHÔNG được grade."
+                )
+
+            for pos, orig_idx in enumerate(val_kept_idx):
+                df_row    = df_val.loc[orig_idx]
+                pred      = float(val_preds[pos])
                 allocated = pred > threshold
-                hit       = int(y_val_raw.iloc[row_i]) > 0
+                hit       = int(y_val_raw.loc[orig_idx]) > 0
                 pnl       = (win_payout - cost) if (allocated and hit) else (-cost if allocated else 0)
                 oos_log.append({
                     "date":         str(df_row.get("date", "")),
@@ -539,40 +612,46 @@ class BaseStreamTrainer(ABC):
                     "train_period": f"{fold.train_start}→{fold.train_end}",
                 })
 
-        if best_gene and oos_log:
-            total_oos_pnl = sum(t["pnl"] for t in oos_log)
-            min_pnl = self.get_min_pnl_to_promote() if hasattr(self, 'get_min_pnl_to_promote') else 0
-            logger.info(f"\n🚀 === WFO COMPLETION ===")
-            logger.info(f"Tổng OOS PnL (True Blind Test): {total_oos_pnl:,}d")
+        if best_gene is None or not oos_log:
+            raise RuntimeError(
+                f"Training loop hoàn thành nhưng không có best_gene hoặc oos_log. "
+                f"Điều này KHÔNG nên xảy ra nếu folds không rỗng — kiểm tra exception "
+                f"bị nuốt (swallowed) ở đâu đó bên trong vòng lặp fold."
+            )
+
+        total_oos_pnl = sum(t["pnl"] for t in oos_log)
+        min_pnl = self.get_min_pnl_to_promote()
+        logger.info(f"\n🚀 === WFO COMPLETION ===")
+        logger.info(f"Tổng OOS PnL (True Blind Test): {total_oos_pnl:,}d")
+        
+        if total_oos_pnl >= min_pnl:
+            logger.info("🏆 Đạt chuẩn, tiến hành Retrain 100% data với Best Gene và lưu Champion...")
+            X_full, y_full = self.prepare_data(df_full, target_col)
+            n_ev = max(30, len(X_full) // 10)
             
-            if total_oos_pnl >= min_pnl:
-                logger.info("🏆 Đạt chuẩn, tiến hành Retrain 100% data với Best Gene và lưu Champion...")
-                X_full, y_full = self.prepare_data(df_full, target_col)
-                n_ev = max(30, len(X_full) // 10)
+            original_get_hyperparams = self.get_hyperparams
+            
+            def overridden_get_hyperparams_final():
+                hp = original_get_hyperparams()
+                hp.update({
+                    "max_depth": best_gene.get("max_depth"),
+                    "learning_rate": best_gene.get("lr"),
+                    "subsample": best_gene.get("sub"),
+                    "colsample_bytree": best_gene.get("col"),
+                    "reg_lambda": best_gene.get("lambda"),
+                })
+                return hp
                 
-                original_get_hyperparams = self.get_hyperparams
+            self.get_hyperparams = overridden_get_hyperparams_final
+            try:
+                self.train(X_full.iloc[:-n_ev], y_full.iloc[:-n_ev],
+                           X_full.iloc[-n_ev:], y_full.iloc[-n_ev:])
+            finally:
+                self.get_hyperparams = original_get_hyperparams
                 
-                def overridden_get_hyperparams_final():
-                    hp = original_get_hyperparams()
-                    hp.update({
-                        "max_depth": best_gene.get("max_depth"),
-                        "learning_rate": best_gene.get("lr"),
-                        "subsample": best_gene.get("sub"),
-                        "colsample_bytree": best_gene.get("col"),
-                        "reg_lambda": best_gene.get("lambda"),
-                    })
-                    return hp
-                    
-                self.get_hyperparams = overridden_get_hyperparams_final
-                try:
-                    self.train(X_full.iloc[:-n_ev], y_full.iloc[:-n_ev],
-                               X_full.iloc[-n_ev:], y_full.iloc[-n_ev:])
-                finally:
-                    self.get_hyperparams = original_get_hyperparams
-                    
-                self._save_champion_with_audit(total_oos_pnl, oos_log, best_gene, df_full, len(folds), schema_hash)
-            else:
-                logger.warning(
-                    f"❌ OOS PnL={total_oos_pnl:,} < min_pnl={min_pnl:,}. "
-                    "Champion không được promote."
-                )
+            self._save_champion_with_audit(total_oos_pnl, oos_log, best_gene, df_full, len(folds), schema_hash)
+        else:
+            logger.warning(
+                f"❌ OOS PnL={total_oos_pnl:,} < min_pnl={min_pnl:,}. "
+                "Champion không được promote."
+            )

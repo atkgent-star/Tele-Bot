@@ -1,0 +1,29 @@
+{
+    "run_at": "2026-07-02T22:18:01.603527",
+    "n_permutations": 20,
+    "streams_tested": [
+        "is_top_2",
+        "match_2_hits"
+    ],
+    "results": {
+        "is_top_2": {
+            "real_auc": 0.49739076094276086,
+            "mean_perm_auc": 0.5005284899753789,
+            "p_value": 0.65,
+            "verdict": "NO_SIGNAL"
+        },
+        "match_2_hits": {
+            "real_auc": 0.503308866821618,
+            "mean_perm_auc": 0.49922659367304173,
+            "p_value": 0.0,
+            "verdict": "SIGNAL_DETECTED"
+        }
+    },
+    "overall_verdict": "SIGNAL_DETECTED",
+    "epics_unlocked": [
+        "Epic 3: Hierarchical 2-Stage",
+        "Epic 4: CMA-ES Evolutionary Gym",
+        "Epic 9: Cross-Stream Portfolio"
+    ],
+    "epics_paused": []
+}

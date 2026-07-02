@@ -71,7 +71,7 @@ class FeatureCacheManager:
             df['year'] = pd.to_datetime(df['date']).dt.year.astype('int16')
             
         # Thêm thư mục exist_ok=True và dùng pyarrow lưu partition
-        df.to_parquet(file_path, partition_cols=['year'], index=False, engine='pyarrow')
+        df.to_parquet(file_path, index=False, engine='pyarrow')
         logger.info(f"💾 Đã lưu Partitioned Cache Matrix vào: {file_path.name}")
         
         # Update registry

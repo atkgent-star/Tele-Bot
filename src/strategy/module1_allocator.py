@@ -1,6 +1,7 @@
 import numpy as np
-from typing import Dict, List
+from typing import Dict, List, Optional
 import logging
+from src.strategy.gene_schema import GlobalGene
 
 logger = logging.getLogger(__name__)
 
@@ -23,8 +24,17 @@ class Module1Allocator:
     - Correlation Penalty (Tránh position quá nhiều vào các nhánh có độ tương quan cao)
     """
     
-    def __init__(self, kelly_fraction: float = 0.25, max_total_stake: float = 0.15):
-        self.kelly_fraction = kelly_fraction # 1/4 Kelly để an toàn
+    def __init__(self, kelly_fraction: float = 0.25, max_total_stake: float = 0.15, gene: Optional[GlobalGene] = None):
+        if gene:
+            self.kelly_fraction = gene.kelly_fraction
+            self.max_stream_cap_override = gene.max_stream_cap
+            self.cutloss_threshold = gene.cutloss_threshold
+            logger.info(f"🧬 [Module1Allocator] Loaded from gene: kelly={self.kelly_fraction}, cap={self.max_stream_cap_override}")
+        else:
+            self.kelly_fraction = kelly_fraction # 1/4 Kelly để an toàn
+            self.max_stream_cap_override = None
+            self.cutloss_threshold = -0.2 # Mặc định
+            
         self.max_total_stake = max_total_stake # Không Allocate quá 15% tổng vốn 1 ngày
         
     def compute_ev(self, proba: float, payout: float) -> float:
@@ -48,12 +58,16 @@ class Module1Allocator:
         stake = max(0.0, kelly_full * self.kelly_fraction)
         
         # Hard Cap (Giới hạn tối đa cho 1 nhánh)
-        max_stream_cap = 0.08 if "top" in stream_name else 0.05
+        if self.max_stream_cap_override is not None:
+            max_stream_cap = self.max_stream_cap_override
+        else:
+            max_stream_cap = 0.08 if "top" in stream_name else 0.05
+            
         return min(stake, max_stream_cap)
         
     def apply_drawdown_protection(self, stake: float, recent_roi: float) -> float:
         """Nếu nhánh đang âm nặng (Drawdown), giảm vốn một nửa (Bảo vệ vốn)"""
-        if recent_roi < -0.2: # Âm > 20%
+        if recent_roi < self.cutloss_threshold: # Âm vượt threshold
             return stake * 0.5
         return stake
 

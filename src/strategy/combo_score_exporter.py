@@ -64,7 +64,6 @@ class ComboScoreExporter:
                 X_infer = X_infer.drop(columns=[t])
                 
         # factorize
-        import pandas as pd
         for col in X_infer.columns:
             if not pd.api.types.is_numeric_dtype(X_infer[col]):
                 X_infer[col] = pd.factorize(X_infer[col])[0].astype(float)
