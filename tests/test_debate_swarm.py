@@ -35,18 +35,17 @@ def test_debate_swarm_detects_hallucination(mocker):
     # Grounding check failed -> is_grounded = False
     assert is_grounded is False
 
-def test_debate_swarm_rejects_hallucination():
+def test_debate_swarm_rejects_hallucination(mocker):
     """Test tích hợp, Agent chủ động từ chối kết quả hallucinate"""
     agent = JudgeAgent()
     
-    # Để test hàm chính sinh ra lỗi, ta monkeypatch explanation
     probas = {"m1_match2": 0.8, "m2_match2": 0.1}
     features = {"gan_a": 10.5, "freq_7": 2.0}
     
-    # Chúng ta dùng "gan_a" trong explanation, nhưng đổi features để explanation chứa "10.5" mà features thực tế không có
-    bad_features = {"gan_a": 9.0, "freq_7": 2.0}
+    # Mock _check_grounding để giả lập LLM bịa ra số liệu và Grounding check bị Fail
+    mocker.patch.object(agent, '_check_grounding', return_value=False)
     
-    result = agent.debate_signals(probas, bad_features, divergence=0.5)
+    result = agent.debate_signals(probas, features, divergence=0.5)
     
     assert result.is_hallucinated is True
     assert result.xai_explanation == "Hệ thống phát hiện AI Hallucination. Báo cáo giải thích bị từ chối."

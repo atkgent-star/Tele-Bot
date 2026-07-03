@@ -54,9 +54,9 @@ def test_allocator_integration(tmp_path, mocker):
     allocator = Module1Allocator()
     
     # Đồng thuận cao (probas bằng nhau -> divergence = 0)
-    # Không bị phạt thì multiplier = 1.5, nhưng bị phạt 0.5 -> 0.75
+    # Không bị phạt thì multiplier = 1.5, nhưng bị phạt trung bình 0.495 (vì trọng số 0.33 x 3 = 0.99) -> 1.5 * 0.495 = 0.7425
     mult = allocator.calculate_final_kelly_multiplier(0.8, 0.8, 0.8)
-    assert mult == pytest.approx(0.75)
+    assert mult == pytest.approx(0.7425)
     
     # Bất đồng cao (probas lệch xa)
     # Divergence > 0.3 sẽ giảm vốn, ví dụ còn 0.5

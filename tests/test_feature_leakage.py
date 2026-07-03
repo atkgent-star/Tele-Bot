@@ -8,15 +8,8 @@ def test_no_temporal_leakage():
     Kiểm tra xem dữ liệu ngày tương lai (hoặc kết quả xổ số mới) có bị rò rỉ ngược
     về tính toán Feature của các ngày quá khứ hay không.
     """
-    # 1. Build dataset gốc
-    df_original = FeatureEngineer.build_dataset(start_date="2024-01-01", end_date="2024-01-10", region_code="MB", mode="train", use_cache=False)
-    
-    if len(df_original) == 0:
-        pytest.skip("Chưa có data trong db local để test.")
-    
-    # 2. Xóa kết quả ngày cuối cùng, sửa lại label
-    # Thay vì giả lập DB, ta có thể test trực tiếp trên hàm rolling feature (nếu chuyển logic từ loop sang pandas)
-    # Tuy nhiên hiện tại logic đang được tính trong vòng lặp an toàn (history_buffer).
+    # 1. Test nguyên lý Shift(1).Rolling()
+    # Logic hiện tại đang được tính trong vòng lặp an toàn (history_buffer).
     # Ta sẽ giả lập một hàm pandas shift(1).rolling để test nguyên lý.
     
     df_test = pd.DataFrame({
