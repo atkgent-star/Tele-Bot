@@ -47,7 +47,7 @@ def test_audit_log_written(tmp_path):
     audit_file = "models_champion/MB_m1_match2_oos_audit.jsonl"
     assert os.path.exists(audit_file)
     
-    with open(audit_file, "r") as f:
+    with open(audit_file, "r", encoding="utf-8") as f:
         lines = f.readlines()
         last_log = json.loads(lines[-1])
         assert last_log["_type"] == "LIFECYCLE_EVENT"

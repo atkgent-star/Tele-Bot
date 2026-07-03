@@ -25,7 +25,6 @@ def test_data_contract_valid_schema(tmp_path):
 def test_data_contract_invalid_schema(tmp_path, mocker):
     """Test AC4: Data thiếu trường bắt buộc sẽ Drop."""
     # Mock TelegramNotifier để không gửi tin nhắn thực tế
-    mocker.patch('src.telegram_bot.notifier.TelegramNotifier.send_message', return_value=True)
     
     file_path = tmp_path / "invalid_report.json"
     data = {

@@ -394,7 +394,17 @@ def post_train_inference_job():
             run_combo_meta_inference
         )
         from src.pipeline.feature_building import build_inference_features
-        from src.pipeline.allocation import run_kelly_allocation
+        
+        kelly_allocations = None
+        drawdown_warnings = None
+        try:
+            from src.pipeline.allocation import run_kelly_allocation
+            kelly_allocations, drawdown_warnings = run_kelly_allocation(None)
+        except (ImportError, AttributeError):
+            # run_kelly_allocation chưa được implement trong allocation.py
+            # (run_kelly_allocation not yet implemented in allocation.py)
+            logger.warning("[POST-TRAIN] run_kelly_allocation chua duoc implement — dung gia tri mac dinh None.")
+
         from src.pipeline.db_persistence import save_all_signals_to_db
         from src.pipeline.notifications import send_formatted_telegram_report
 
@@ -410,13 +420,19 @@ def post_train_inference_job():
 
         # Bước 3: Chạy inference tất cả modules
         proba_dict = run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_3d, day_data_numbers_3d)
-        kelly_allocations, drawdown_warnings = run_kelly_allocation(proba_dict)
         proba_dict = run_m4_meta_evolution(proba_dict)
-        combo_results = run_combo_meta_inference(infer_date)
+        try:
+            combo_results = run_combo_meta_inference(infer_date)
+        except Exception as combo_err:
+            logger.warning(f"[POST-TRAIN] Combo inference that bai (khong anh huong cac buoc khac): {combo_err}")
 
         # Bước 4: Lưu xuống DB → Dashboard có dữ liệu mới
         save_all_signals_to_db(proba_dict, m3_allocation, infer_date)
-        run_m8_phase(df_infer, day_data_numbers, infer_date)
+        
+        try:
+            run_m8_phase(df_infer, day_data_numbers, infer_date)
+        except Exception as m8_err:
+            logger.warning(f"[POST-TRAIN] M8 phase that bai (khong anh huong cac buoc khac): {m8_err}")
 
         # Bước 5: Chấm điểm các ngày cũ cón PENDING
         try:

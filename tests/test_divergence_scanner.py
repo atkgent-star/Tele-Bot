@@ -38,11 +38,11 @@ def test_anti_sniper_repricing(tmp_path):
     assert sniper.get_repricing_multiplier("m1") == 0.8
     
     sniper.update_model_result("m1", "LOSE")
-    assert sniper.get_repricing_multiplier("m1") == 0.64 # 0.8^2
+    assert sniper.get_repricing_multiplier("m1") == pytest.approx(0.64) # 0.8^2
     
     # 2 Wins reset penalty
     sniper.update_model_result("m1", "WIN")
-    assert sniper.get_repricing_multiplier("m1") == 0.64
+    assert sniper.get_repricing_multiplier("m1") == pytest.approx(0.64)
     sniper.update_model_result("m1", "WIN")
     assert sniper.get_repricing_multiplier("m1") == 1.0
 
@@ -56,7 +56,7 @@ def test_allocator_integration(tmp_path, mocker):
     # Đồng thuận cao (probas bằng nhau -> divergence = 0)
     # Không bị phạt thì multiplier = 1.5, nhưng bị phạt 0.5 -> 0.75
     mult = allocator.calculate_final_kelly_multiplier(0.8, 0.8, 0.8)
-    assert mult == 0.75
+    assert mult == pytest.approx(0.75)
     
     # Bất đồng cao (probas lệch xa)
     # Divergence > 0.3 sẽ giảm vốn, ví dụ còn 0.5

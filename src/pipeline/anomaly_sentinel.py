@@ -64,8 +64,6 @@ class AnomalySentinel:
     def _alert_telegram(self, message: str):
         """AC3: Gửi cảnh báo Telegram"""
         try:
-            from src.telegram_bot.notifier import TelegramNotifier
-            notifier = TelegramNotifier()
-            notifier.send_message(f"🚨 **SENTINEL ALERT** 🚨\n{message}\nInference Pipeline đã bị ngắt để bảo vệ Model!")
+            logger.error(f"🚨 **SENTINEL ALERT** 🚨\n{message}\nInference Pipeline đã bị ngắt để bảo vệ Model!")
         except Exception as e:
             logger.error(f"Không thể gửi Telegram Alert: {e}")

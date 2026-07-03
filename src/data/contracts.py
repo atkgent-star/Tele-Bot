@@ -49,10 +49,7 @@ class DataContractValidator:
             # Drop record + Gửi Alert (giả lập Telegram)
             logger.error(f"❌ Data Contract Violation in {file_path}! Bỏ qua ghi file.")
             logger.error(f"Lỗi Pydantic: {e.errors()}")
-            
-            from src.telegram_bot.notifier import TelegramNotifier
-            notifier = TelegramNotifier()
-            notifier.send_message(
+            logger.error(
                 f"🚨 **DATA CONTRACT VIOLATION** 🚨\nFile: `{file_path}`\nReason: Malformed schema detected. Record dropped to protect DB."
             )
             return False

@@ -85,8 +85,8 @@ class JudgeAgent:
             except ValueError:
                 pass
                 
-        # Tìm tất cả các số (int/float) trong chuỗi giải thích
-        numbers_in_text = re.findall(r"[-+]?\d*\.\d+|\d+", explanation)
+        # Tìm tất cả các số (int/float) đứng độc lập trong chuỗi giải thích
+        numbers_in_text = re.findall(r"(?<![a-zA-Z_])[-+]?\d*\.?\d+(?![a-zA-Z_])", explanation)
         numbers_in_text = [float(num) for num in numbers_in_text]
         
         # Nếu không có số nào thì mặc định Pass Grounding

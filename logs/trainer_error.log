@@ -2891,3 +2891,718 @@ BẮT ĐẦU MODEL: m1_match3 LÚC 2026-07-03 03:35:00.006062
 2026-07-03 03:35:19,862 [INFO] [WFO] 5 fold h\u1ee3p l\u1ec7 \u0111\u01b0\u1ee3c t\u1ea1o cho stream 'match3'
 2026-07-03 03:35:19,862 [INFO] 
 [WFO] Fold 1/5: Train 2016-06-01\u21922018-06-01 (722000 rows) | Val 2018-06-17\u21922019-06-17 (362000 rows)
+2026-07-03 03:45:22,228 [INFO]   Best gene: {'max_depth': 5, 'lr': 0.0644813569869897, 'sub': 0.6258578307690748, 'col': 0.6551862297187815, 'lambda': 3.996186139674825, 'thr_pct': 97} | Inner PnL: -4308
+2026-07-03 03:45:22,754 [INFO] \U0001f680 B\u1eaft \u0111\u1ea7u train nh�nh [m1_match3] v\u1edbi XGBRegressor (Poisson)...
+2026-07-03 03:46:09,754 [INFO] 
+[WFO] Fold 2/5: Train 2016-06-01\u21922020-02-29 (1352000 rows) | Val 2020-03-16\u21922021-03-16 (340000 rows)
+
+==================================================
+BẮT ĐẦU MODEL: m1_top3 LÚC 2026-07-03 03:49:00.012427
+==================================================
+2026-07-03 03:49:01,914 [INFO] \u26a1 [CACHE HIT] \u0110ang n\u1ea1p Feature Matrix t\u1eeb: 3digit_MB_train
+2026-07-03 03:49:03,032 [INFO] [WFO] Loaded 3618000 rows, 3679 days range for stream 'top3'
+2026-07-03 03:49:13,450 [INFO] [WFO] 5 fold h\u1ee3p l\u1ec7 \u0111\u01b0\u1ee3c t\u1ea1o cho stream 'top3'
+2026-07-03 03:49:13,450 [INFO] 
+[WFO] Fold 1/5: Train 2016-06-01\u21922018-06-01 (722000 rows) | Val 2018-06-17\u21922019-06-17 (362000 rows)
+2026-07-03 03:57:35,877 [INFO]   Best gene: {'max_depth': 2, 'lr': 0.011309130735409633, 'sub': 0.758224712421147, 'col': 0.9459375622542738, 'lambda': 0.8580558264531805, 'thr_pct': 97} | Inner PnL: -4798
+2026-07-03 03:57:36,423 [INFO] \U0001f680 B\u1eaft \u0111\u1ea7u train nh�nh [m1_top3]...
+2026-07-03 03:57:36,425 [INFO] \u2696\ufe0f Scale Pos Weight = 999.00 (Pos: 722, Neg: 721278)
+2026-07-03 03:57:44,121 [INFO] \u2705 \u0110� train xong [top3]. Train PR-AUC = 0.0022 | Validation PR-AUC = 0.0026
+2026-07-03 03:58:26,827 [INFO] 
+[WFO] Fold 2/5: Train 2016-06-01\u21922020-02-29 (1352000 rows) | Val 2020-03-16\u21922021-03-16 (340000 rows)
+
+==================================================
+BẮT ĐẦU MODEL: m1_combo2 LÚC 2026-07-03 04:03:00.001495
+==================================================
+2026-07-03 04:03:01,636 [INFO] \u0110ang chu\u1ea9n b\u1ecb data cho CB2...
+2026-07-03 04:03:01,637 [INFO] \u0110ang x�y d\u1ef1ng dataset CB2...
+2026-07-03 04:03:01,687 [INFO] \u26a1 [CACHE HIT] \u0110ang n\u1ea1p Feature Matrix t\u1eeb: 851e221b6fcb48bfbf56768095a8c888
+2026-07-03 04:03:01,884 [ERROR] \u274c scores_df kh�ng c� c\u1ed9t score_* n�o! Vui l�ng ch\u1ea1y l\u1ea1i ComboScoreExporter \u0111\u1ec3 t\u1ea1o d\u1eef li\u1ec7u chu\u1ea9n.
+2026-07-03 04:03:01,884 [ERROR] Dataset r\u1ed7ng.
+
+==================================================
+BẮT ĐẦU MODEL: m1_combo3 LÚC 2026-07-03 04:04:00.003460
+==================================================
+2026-07-03 04:04:01,489 [INFO] \u0110ang chu\u1ea9n b\u1ecb data cho CB3...
+2026-07-03 04:04:01,489 [ERROR] Ch\u1ec9 h\u1ed7 tr\u1ee3 cb2 \u1edf sprint n�y.
+
+==================================================
+BẮT ĐẦU MODEL: m2_match3 LÚC 2026-07-03 04:05:00.013054
+==================================================
+2026-07-03 04:05:01,472 [INFO] \u26a1 [CACHE HIT] \u0110ang n\u1ea1p Feature Matrix t\u1eeb: 3digit_MB_train
+2026-07-03 04:05:02,624 [INFO] [WFO] Loaded 3618000 rows, 3679 days range for stream 'match3'
+2026-07-03 04:05:14,661 [INFO] [WFO] 5 fold h\u1ee3p l\u1ec7 \u0111\u01b0\u1ee3c t\u1ea1o cho stream 'match3'
+2026-07-03 04:05:14,661 [INFO] 
+[WFO] Fold 1/5: Train 2016-06-01\u21922018-06-01 (722000 rows) | Val 2018-06-17\u21922019-06-17 (362000 rows)
+2026-07-03 04:13:45,896 [INFO]   Best gene: {'max_depth': 5, 'lr': 0.0644813569869897, 'sub': 0.6258578307690748, 'col': 0.6551862297187815, 'lambda': 3.996186139674825, 'thr_pct': 97} | Inner PnL: -4308
+2026-07-03 04:13:46,384 [INFO] \U0001f680 B\u1eaft \u0111\u1ea7u train nh�nh [m2_match3] v\u1edbi XGBRegressor (Poisson)...
+2026-07-03 04:14:32,379 [INFO] 
+[WFO] Fold 2/5: Train 2016-06-01\u21922020-02-29 (1352000 rows) | Val 2020-03-16\u21922021-03-16 (340000 rows)
+
+==================================================
+BẮT ĐẦU MODEL: m2_top3 LÚC 2026-07-03 04:19:00.006852
+==================================================
+2026-07-03 04:19:01,522 [INFO] \u26a1 [CACHE HIT] \u0110ang n\u1ea1p Feature Matrix t\u1eeb: 3digit_MB_train
+2026-07-03 04:19:02,638 [INFO] [WFO] Loaded 3618000 rows, 3679 days range for stream 'top3'
+2026-07-03 04:19:13,006 [INFO] [WFO] 5 fold h\u1ee3p l\u1ec7 \u0111\u01b0\u1ee3c t\u1ea1o cho stream 'top3'
+2026-07-03 04:19:13,006 [INFO] 
+[WFO] Fold 1/5: Train 2016-06-01\u21922018-06-01 (722000 rows) | Val 2018-06-17\u21922019-06-17 (362000 rows)
+2026-07-03 04:27:32,609 [INFO]   Best gene: {'max_depth': 2, 'lr': 0.011309130735409633, 'sub': 0.758224712421147, 'col': 0.9459375622542738, 'lambda': 0.8580558264531805, 'thr_pct': 97} | Inner PnL: -4798
+2026-07-03 04:27:33,077 [INFO] \U0001f680 B\u1eaft \u0111\u1ea7u train nh�nh [m2_top3]...
+2026-07-03 04:27:33,077 [INFO] \u2696\ufe0f Scale Pos Weight = 999.00 (Pos: 722, Neg: 721278)
+2026-07-03 04:27:40,603 [INFO] \u2705 \u0110� train xong [top3]. Train PR-AUC = 0.0022 | Validation PR-AUC = 0.0026
+2026-07-03 04:28:13,963 [INFO] 
+[WFO] Fold 2/5: Train 2016-06-01\u21922020-02-29 (1352000 rows) | Val 2020-03-16\u21922021-03-16 (340000 rows)
+
+==================================================
+BẮT ĐẦU MODEL: m2_combo2 LÚC 2026-07-03 04:32:00.015255
+==================================================
+2026-07-03 04:32:01,478 [INFO] \u0110ang chu\u1ea9n b\u1ecb data cho CB2...
+2026-07-03 04:32:01,479 [INFO] \u0110ang x�y d\u1ef1ng dataset CB2...
+2026-07-03 04:32:01,516 [INFO] \u26a1 [CACHE HIT] \u0110ang n\u1ea1p Feature Matrix t\u1eeb: 851e221b6fcb48bfbf56768095a8c888
+2026-07-03 04:32:01,691 [ERROR] \u274c scores_df kh�ng c� c\u1ed9t score_* n�o! Vui l�ng ch\u1ea1y l\u1ea1i ComboScoreExporter \u0111\u1ec3 t\u1ea1o d\u1eef li\u1ec7u chu\u1ea9n.
+2026-07-03 04:32:01,691 [ERROR] Dataset r\u1ed7ng.
+
+==================================================
+BẮT ĐẦU MODEL: m2_combo3 LÚC 2026-07-03 04:33:00.008152
+==================================================
+2026-07-03 04:33:01,338 [INFO] \u0110ang chu\u1ea9n b\u1ecb data cho CB3...
+2026-07-03 04:33:01,338 [ERROR] Ch\u1ec9 h\u1ed7 tr\u1ee3 cb2 \u1edf sprint n�y.
+
+==================================================
+BẮT ĐẦU MODEL: m3_match3 LÚC 2026-07-03 04:34:00.006831
+==================================================
+2026-07-03 04:34:01,368 [INFO] \u26a1 [CACHE HIT] \u0110ang n\u1ea1p Feature Matrix t\u1eeb: 3digit_MB_train
+2026-07-03 04:34:02,440 [INFO] [WFO] Loaded 3618000 rows, 3679 days range for stream 'match3'
+2026-07-03 04:34:12,745 [INFO] [WFO] 5 fold h\u1ee3p l\u1ec7 \u0111\u01b0\u1ee3c t\u1ea1o cho stream 'match3'
+2026-07-03 04:34:12,745 [INFO] 
+[WFO] Fold 1/5: Train 2016-06-01\u21922018-06-01 (722000 rows) | Val 2018-06-17\u21922019-06-17 (362000 rows)
+2026-07-03 04:42:43,440 [INFO]   Best gene: {'max_depth': 5, 'lr': 0.0644813569869897, 'sub': 0.6258578307690748, 'col': 0.6551862297187815, 'lambda': 3.996186139674825, 'thr_pct': 97} | Inner PnL: -4308
+2026-07-03 04:42:43,976 [INFO] \U0001f680 B\u1eaft \u0111\u1ea7u train nh�nh [m3_match3] v\u1edbi XGBRegressor (Poisson)...
+2026-07-03 04:43:28,867 [INFO] 
+[WFO] Fold 2/5: Train 2016-06-01\u21922020-02-29 (1352000 rows) | Val 2020-03-16\u21922021-03-16 (340000 rows)
+
+==================================================
+BẮT ĐẦU MODEL: m3_top3 LÚC 2026-07-03 04:48:00.008291
+==================================================
+2026-07-03 04:48:01,508 [INFO] \u26a1 [CACHE HIT] \u0110ang n\u1ea1p Feature Matrix t\u1eeb: 3digit_MB_train
+2026-07-03 04:48:02,607 [INFO] [WFO] Loaded 3618000 rows, 3679 days range for stream 'top3'
+2026-07-03 04:48:12,957 [INFO] [WFO] 5 fold h\u1ee3p l\u1ec7 \u0111\u01b0\u1ee3c t\u1ea1o cho stream 'top3'
+2026-07-03 04:48:12,957 [INFO] 
+[WFO] Fold 1/5: Train 2016-06-01\u21922018-06-01 (722000 rows) | Val 2018-06-17\u21922019-06-17 (362000 rows)
+2026-07-03 04:56:31,080 [INFO]   Best gene: {'max_depth': 2, 'lr': 0.011309130735409633, 'sub': 0.758224712421147, 'col': 0.9459375622542738, 'lambda': 0.8580558264531805, 'thr_pct': 97} | Inner PnL: -4798
+2026-07-03 04:56:31,596 [INFO] \U0001f680 B\u1eaft \u0111\u1ea7u train nh�nh [m3_top3]...
+2026-07-03 04:56:31,596 [INFO] \u2696\ufe0f Scale Pos Weight = 999.00 (Pos: 722, Neg: 721278)
+2026-07-03 04:56:39,136 [INFO] \u2705 \u0110� train xong [top3]. Train PR-AUC = 0.0022 | Validation PR-AUC = 0.0026
+2026-07-03 04:57:11,037 [INFO] 
+[WFO] Fold 2/5: Train 2016-06-01\u21922020-02-29 (1352000 rows) | Val 2020-03-16\u21922021-03-16 (340000 rows)
+
+==================================================
+BẮT ĐẦU MODEL: m3_combo2 LÚC 2026-07-03 05:02:00.001402
+==================================================
+2026-07-03 05:02:01,477 [INFO] \u0110ang chu\u1ea9n b\u1ecb data cho CB2...
+2026-07-03 05:02:01,477 [INFO] \u0110ang x�y d\u1ef1ng dataset CB2...
+2026-07-03 05:02:01,512 [INFO] \u26a1 [CACHE HIT] \u0110ang n\u1ea1p Feature Matrix t\u1eeb: 851e221b6fcb48bfbf56768095a8c888
+2026-07-03 05:02:01,687 [ERROR] \u274c scores_df kh�ng c� c\u1ed9t score_* n�o! Vui l�ng ch\u1ea1y l\u1ea1i ComboScoreExporter \u0111\u1ec3 t\u1ea1o d\u1eef li\u1ec7u chu\u1ea9n.
+2026-07-03 05:02:01,688 [ERROR] Dataset r\u1ed7ng.
+
+==================================================
+BẮT ĐẦU MODEL: m3_combo3 LÚC 2026-07-03 05:03:00.010817
+==================================================
+2026-07-03 05:03:01,362 [INFO] \u0110ang chu\u1ea9n b\u1ecb data cho CB3...
+2026-07-03 05:03:01,362 [ERROR] Ch\u1ec9 h\u1ed7 tr\u1ee3 cb2 \u1edf sprint n�y.
+
+==================================================
+BẮT ĐẦU MODEL: m8_consensus LÚC 2026-07-03 05:04:00.013761
+==================================================
+2026-07-03 05:04:01,393 [INFO] \u26a1 [CACHE HIT] \u0110ang n\u1ea1p Feature Matrix t\u1eeb: 851e221b6fcb48bfbf56768095a8c888
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\trainer_m8_consensus.py", line 306, in <module>
+    trainer.run_infinite_loop(loops=1)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\trainer_m8_consensus.py", line 289, in run_infinite_loop
+    print(f"\n===== M8 V�NG L\u1eb6P #{i+1}/{loops} ====")
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\WindowsApps\PythonSoftwareFoundation.Python.3.13_3.13.3824.0_x64__qbz5n2kfra8p0\Lib\encodings\cp1252.py", line 19, in encode
+    return codecs.charmap_encode(input,self.errors,encoding_table)[0]
+           ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'charmap' codec can't encode character '\u1eb6' in position 17: character maps to <undefined>
+
+==================================================
+BẮT ĐẦU MODEL: m4_meta_evolution LÚC 2026-07-03 05:05:00.007265
+==================================================
+2026-07-03 05:05:01,482 [INFO] \U0001f680 B\u1eaft \u0111\u1ea7u hu\u1ea5n luy\u1ec7n M4 Meta-Evolution t\u1eeb Database (MLOps V2)...
+2026-07-03 05:05:01,509 [INFO] \u0110ang train Meta Model cho stream: match2 v\u1edbi 15 m\u1eabu...
+2026-07-03 05:05:01,516 [INFO] \U0001f9e0 [META-MODEL match2] Tr\u1ecdng s\u1ed1 M1: -0.341 | M2: 0.147 | M3: -0.370 | Bias: 0.227
+2026-07-03 05:05:01,522 [INFO] \u0110ang train Meta Model cho stream: top_2 v\u1edbi 4 m\u1eabu...
+2026-07-03 05:05:01,524 [INFO] \U0001f9e0 [META-MODEL top_2] Tr\u1ecdng s\u1ed1 M1: 0.000 | M2: 0.000 | M3: 0.000 | Bias: 0.000
+2026-07-03 05:05:01,528 [WARNING] \u26a0\ufe0f B\u1ecf qua stream match3 do d\u1eef li\u1ec7u status ch\u1ec9 c� 1 class ([0.]).
+2026-07-03 05:05:01,533 [INFO] \u0110ang train Meta Model cho stream: top2 v\u1edbi 9 m\u1eabu...
+2026-07-03 05:05:01,535 [INFO] \U0001f9e0 [META-MODEL top2] Tr\u1ecdng s\u1ed1 M1: -0.048 | M2: -0.001 | M3: 0.225 | Bias: -0.040
+2026-07-03 05:05:01,540 [WARNING] \u26a0\ufe0f B\u1ecf qua stream top3 do d\u1eef li\u1ec7u status ch\u1ec9 c� 1 class ([0.]).
+2026-07-03 05:05:01,546 [INFO] \u0110ang train Meta Model cho stream: combo2 v\u1edbi 2 m\u1eabu...
+2026-07-03 05:05:01,547 [INFO] \U0001f9e0 [META-MODEL combo2] Tr\u1ecdng s\u1ed1 M1: -0.030 | M2: 0.036 | M3: 0.063 | Bias: -0.015
+2026-07-03 05:05:01,553 [WARNING] \u26a0\ufe0f B\u1ecf qua stream combo3 do d\u1eef li\u1ec7u status ch\u1ec9 c� 1 class ([0]).
+2026-07-03 05:05:01,554 [INFO] \u2705 \u0110� l\u01b0u M4 Meta-Evolution model t\u1ea1i cache/models/m4_meta_evolution.pkl
+
+==================================================
+BẮT ĐẦU MODEL: m1_match2 LÚC 2026-07-03 05:06:00.009135
+==================================================
+2026-07-03 05:06:01,427 [INFO] \u26a1 [CACHE HIT] \u0110ang n\u1ea1p Feature Matrix t\u1eeb: 851e221b6fcb48bfbf56768095a8c888
+2026-07-03 05:06:01,650 [INFO] [WFO] Loaded 360900 rows, 3670 days range for stream 'match2'
+2026-07-03 05:06:02,626 [INFO] [WFO] 5 fold h\u1ee3p l\u1ec7 \u0111\u01b0\u1ee3c t\u1ea1o cho stream 'match2'
+2026-07-03 05:06:02,626 [INFO] 
+[WFO] Fold 1/5: Train 2016-06-10\u21922018-06-10 (72200 rows) | Val 2018-06-26\u21922019-06-26 (36200 rows)
+2026-07-03 05:07:21,473 [INFO]   Best gene: {'max_depth': 5, 'lr': 0.11926485226202745, 'sub': 0.7700480793254768, 'col': 0.7494148901974667, 'lambda': 2.2716711294608105, 'thr_pct': 97} | Inner PnL: -1377
+2026-07-03 05:07:21,539 [INFO] \U0001f680 B\u1eaft \u0111\u1ea7u train HIERARCHICAL nh�nh [m1_match2]...
+2026-07-03 05:07:21,552 [INFO] --- Generating Macro Labels ---
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\trainer_match2.py", line 22, in <module>
+    trainer.run_infinite_loop(loops=args.loops)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\base_stream_trainer.py", line 577, in run_infinite_loop
+    self.train(X_tr, y_tr, X_inner_val, y_inner_val, loop_id=fold.fold_id)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\hierarchical_trainer.py", line 156, in train
+    y_train_macro_s = compute_macro_labels(X_train.index, y_train.values, groups_train)
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\hierarchical_trainer.py", line 148, in compute_macro_labels
+    y_macro[d_mask & (d_groups == g)] = 1.0
+            ~~~~~~~^~~~~~~~~~~~~~~~~
+ValueError: operands could not be broadcast together with shapes (72200,) (100,) 
+
+==================================================
+BẮT ĐẦU MODEL: m1_top2 LÚC 2026-07-03 05:08:00.010982
+==================================================
+2026-07-03 05:08:01,424 [INFO] \u26a1 [CACHE HIT] \u0110ang n\u1ea1p Feature Matrix t\u1eeb: 851e221b6fcb48bfbf56768095a8c888
+2026-07-03 05:08:01,652 [INFO] [WFO] Loaded 360900 rows, 3670 days range for stream 'top2'
+2026-07-03 05:08:02,664 [INFO] [WFO] 5 fold h\u1ee3p l\u1ec7 \u0111\u01b0\u1ee3c t\u1ea1o cho stream 'top2'
+2026-07-03 05:08:02,664 [INFO] 
+[WFO] Fold 1/5: Train 2016-06-10\u21922018-06-10 (72200 rows) | Val 2018-06-26\u21922019-06-26 (36200 rows)
+2026-07-03 05:09:16,666 [INFO]   Best gene: {'max_depth': 4, 'lr': 0.14974466989698354, 'sub': 0.625966005018041, 'col': 0.7616842939755256, 'lambda': 0.5030131603777859, 'thr_pct': 97} | Inner PnL: 47
+2026-07-03 05:09:16,752 [INFO] \U0001f680 B\u1eaft \u0111\u1ea7u train HIERARCHICAL nh�nh [m1_top2]...
+2026-07-03 05:09:16,765 [INFO] --- Generating Macro Labels ---
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\trainer_top2.py", line 22, in <module>
+    trainer.run_infinite_loop(loops=args.loops)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\base_stream_trainer.py", line 577, in run_infinite_loop
+    self.train(X_tr, y_tr, X_inner_val, y_inner_val, loop_id=fold.fold_id)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\hierarchical_trainer.py", line 156, in train
+    y_train_macro_s = compute_macro_labels(X_train.index, y_train.values, groups_train)
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\hierarchical_trainer.py", line 153, in compute_macro_labels
+    y_macro[d_mask & (d_groups == g)] = 1.0
+            ~~~~~~~^~~~~~~~~~~~~~~~~
+ValueError: operands could not be broadcast together with shapes (72200,) (100,) 
+
+==================================================
+BẮT ĐẦU MODEL: m2_match2 LÚC 2026-07-03 05:10:00.005491
+==================================================
+2026-07-03 05:10:01,372 [INFO] \u26a1 [CACHE HIT] \u0110ang n\u1ea1p Feature Matrix t\u1eeb: 851e221b6fcb48bfbf56768095a8c888
+2026-07-03 05:10:01,600 [INFO] [WFO] Loaded 360900 rows, 3670 days range for stream 'match2'
+2026-07-03 05:10:02,581 [INFO] [WFO] 5 fold h\u1ee3p l\u1ec7 \u0111\u01b0\u1ee3c t\u1ea1o cho stream 'match2'
+2026-07-03 05:10:02,581 [INFO] 
+[WFO] Fold 1/5: Train 2016-06-10\u21922018-06-10 (72200 rows) | Val 2018-06-26\u21922019-06-26 (36200 rows)
+2026-07-03 05:12:17,578 [INFO]   Best gene: {'max_depth': 5, 'lr': 0.11926485226202745, 'sub': 0.7700480793254768, 'col': 0.7494148901974667, 'lambda': 2.2716711294608105, 'thr_pct': 97} | Inner PnL: -1377
+2026-07-03 05:12:17,758 [INFO] \U0001f680 B\u1eaft \u0111\u1ea7u train HIERARCHICAL nh�nh [m2_match2]...
+2026-07-03 05:12:17,773 [INFO] --- Generating Macro Labels ---
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\trainer_match2.py", line 22, in <module>
+    trainer.run_infinite_loop(loops=args.loops)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\base_stream_trainer.py", line 577, in run_infinite_loop
+    self.train(X_tr, y_tr, X_inner_val, y_inner_val, loop_id=fold.fold_id)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\hierarchical_trainer.py", line 156, in train
+    y_train_macro_s = compute_macro_labels(X_train.index, y_train.values, groups_train)
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\hierarchical_trainer.py", line 148, in compute_macro_labels
+    y_macro[d_mask & (d_groups == g)] = 1.0
+            ~~~~~~~^~~~~~~~~~~~~~~~~
+ValueError: operands could not be broadcast together with shapes (72200,) (100,) 
+
+==================================================
+BẮT ĐẦU MODEL: m2_top2 LÚC 2026-07-03 05:13:00.008947
+==================================================
+2026-07-03 05:13:01,387 [INFO] \u26a1 [CACHE HIT] \u0110ang n\u1ea1p Feature Matrix t\u1eeb: 851e221b6fcb48bfbf56768095a8c888
+2026-07-03 05:13:01,613 [INFO] [WFO] Loaded 360900 rows, 3670 days range for stream 'top2'
+2026-07-03 05:13:02,610 [INFO] [WFO] 5 fold h\u1ee3p l\u1ec7 \u0111\u01b0\u1ee3c t\u1ea1o cho stream 'top2'
+2026-07-03 05:13:02,610 [INFO] 
+[WFO] Fold 1/5: Train 2016-06-10\u21922018-06-10 (72200 rows) | Val 2018-06-26\u21922019-06-26 (36200 rows)
+2026-07-03 05:15:10,734 [INFO]   Best gene: {'max_depth': 4, 'lr': 0.14974466989698354, 'sub': 0.625966005018041, 'col': 0.7616842939755256, 'lambda': 0.5030131603777859, 'thr_pct': 97} | Inner PnL: 47
+2026-07-03 05:15:10,891 [INFO] \U0001f680 B\u1eaft \u0111\u1ea7u train HIERARCHICAL nh�nh [m2_top2]...
+2026-07-03 05:15:10,905 [INFO] --- Generating Macro Labels ---
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\trainer_top2.py", line 22, in <module>
+    trainer.run_infinite_loop(loops=args.loops)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\base_stream_trainer.py", line 577, in run_infinite_loop
+    self.train(X_tr, y_tr, X_inner_val, y_inner_val, loop_id=fold.fold_id)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\hierarchical_trainer.py", line 156, in train
+    y_train_macro_s = compute_macro_labels(X_train.index, y_train.values, groups_train)
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\hierarchical_trainer.py", line 153, in compute_macro_labels
+    y_macro[d_mask & (d_groups == g)] = 1.0
+            ~~~~~~~^~~~~~~~~~~~~~~~~
+ValueError: operands could not be broadcast together with shapes (72200,) (100,) 
+
+==================================================
+BẮT ĐẦU MODEL: m3_match2 LÚC 2026-07-03 05:16:00.003409
+==================================================
+2026-07-03 05:16:01,384 [INFO] \u26a1 [CACHE HIT] \u0110ang n\u1ea1p Feature Matrix t\u1eeb: 851e221b6fcb48bfbf56768095a8c888
+2026-07-03 05:16:01,610 [INFO] [WFO] Loaded 360900 rows, 3670 days range for stream 'match2'
+2026-07-03 05:16:02,617 [INFO] [WFO] 5 fold h\u1ee3p l\u1ec7 \u0111\u01b0\u1ee3c t\u1ea1o cho stream 'match2'
+2026-07-03 05:16:02,617 [INFO] 
+[WFO] Fold 1/5: Train 2016-06-10\u21922018-06-10 (72200 rows) | Val 2018-06-26\u21922019-06-26 (36200 rows)
+2026-07-03 05:17:26,436 [INFO]   Best gene: {'max_depth': 5, 'lr': 0.11926485226202745, 'sub': 0.7700480793254768, 'col': 0.7494148901974667, 'lambda': 2.2716711294608105, 'thr_pct': 97} | Inner PnL: -1377
+2026-07-03 05:17:26,532 [INFO] \U0001f680 B\u1eaft \u0111\u1ea7u train HIERARCHICAL nh�nh [m3_match2]...
+2026-07-03 05:17:26,545 [INFO] --- Generating Macro Labels ---
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\trainer_match2.py", line 22, in <module>
+    trainer.run_infinite_loop(loops=args.loops)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\base_stream_trainer.py", line 577, in run_infinite_loop
+    self.train(X_tr, y_tr, X_inner_val, y_inner_val, loop_id=fold.fold_id)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\hierarchical_trainer.py", line 156, in train
+    y_train_macro_s = compute_macro_labels(X_train.index, y_train.values, groups_train)
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\hierarchical_trainer.py", line 148, in compute_macro_labels
+    y_macro[d_mask & (d_groups == g)] = 1.0
+            ~~~~~~~^~~~~~~~~~~~~~~~~
+ValueError: operands could not be broadcast together with shapes (72200,) (100,) 
+
+==================================================
+BẮT ĐẦU MODEL: m3_top2 LÚC 2026-07-03 05:18:00.014068
+==================================================
+2026-07-03 05:18:01,431 [INFO] \u26a1 [CACHE HIT] \u0110ang n\u1ea1p Feature Matrix t\u1eeb: 851e221b6fcb48bfbf56768095a8c888
+2026-07-03 05:18:01,656 [INFO] [WFO] Loaded 360900 rows, 3670 days range for stream 'top2'
+2026-07-03 05:18:02,703 [INFO] [WFO] 5 fold h\u1ee3p l\u1ec7 \u0111\u01b0\u1ee3c t\u1ea1o cho stream 'top2'
+2026-07-03 05:18:02,703 [INFO] 
+[WFO] Fold 1/5: Train 2016-06-10\u21922018-06-10 (72200 rows) | Val 2018-06-26\u21922019-06-26 (36200 rows)
+2026-07-03 05:19:23,007 [INFO]   Best gene: {'max_depth': 4, 'lr': 0.14974466989698354, 'sub': 0.625966005018041, 'col': 0.7616842939755256, 'lambda': 0.5030131603777859, 'thr_pct': 97} | Inner PnL: 47
+2026-07-03 05:19:23,099 [INFO] \U0001f680 B\u1eaft \u0111\u1ea7u train HIERARCHICAL nh�nh [m3_top2]...
+2026-07-03 05:19:23,116 [INFO] --- Generating Macro Labels ---
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\trainer_top2.py", line 22, in <module>
+    trainer.run_infinite_loop(loops=args.loops)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\base_stream_trainer.py", line 577, in run_infinite_loop
+    self.train(X_tr, y_tr, X_inner_val, y_inner_val, loop_id=fold.fold_id)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\hierarchical_trainer.py", line 156, in train
+    y_train_macro_s = compute_macro_labels(X_train.index, y_train.values, groups_train)
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\hierarchical_trainer.py", line 153, in compute_macro_labels
+    y_macro[d_mask & (d_groups == g)] = 1.0
+            ~~~~~~~^~~~~~~~~~~~~~~~~
+ValueError: operands could not be broadcast together with shapes (72200,) (100,) 
+
+==================================================
+BẮT ĐẦU MODEL: m1_match3 LÚC 2026-07-03 05:20:00.008579
+==================================================
+2026-07-03 05:20:01,391 [INFO] \u26a1 [CACHE HIT] \u0110ang n\u1ea1p Feature Matrix t\u1eeb: 3digit_MB_train
+2026-07-03 05:20:02,487 [INFO] [WFO] Loaded 3618000 rows, 3679 days range for stream 'match3'
+2026-07-03 05:20:12,510 [INFO] [WFO] 5 fold h\u1ee3p l\u1ec7 \u0111\u01b0\u1ee3c t\u1ea1o cho stream 'match3'
+2026-07-03 05:20:12,510 [INFO] 
+[WFO] Fold 1/5: Train 2016-06-01\u21922018-06-01 (722000 rows) | Val 2018-06-17\u21922019-06-17 (362000 rows)
+2026-07-03 05:28:45,049 [INFO]   Best gene: {'max_depth': 5, 'lr': 0.0644813569869897, 'sub': 0.6258578307690748, 'col': 0.6551862297187815, 'lambda': 3.996186139674825, 'thr_pct': 97} | Inner PnL: -4308
+2026-07-03 05:28:45,522 [INFO] \U0001f680 B\u1eaft \u0111\u1ea7u train nh�nh [m1_match3] v\u1edbi XGBRegressor (Poisson)...
+2026-07-03 05:29:30,464 [INFO] 
+[WFO] Fold 2/5: Train 2016-06-01\u21922020-02-29 (1352000 rows) | Val 2020-03-16\u21922021-03-16 (340000 rows)
+
+==================================================
+BẮT ĐẦU MODEL: m1_top3 LÚC 2026-07-03 05:33:00.014665
+==================================================
+2026-07-03 05:33:01,443 [INFO] \u26a1 [CACHE HIT] \u0110ang n\u1ea1p Feature Matrix t\u1eeb: 3digit_MB_train
+2026-07-03 05:33:02,549 [INFO] [WFO] Loaded 3618000 rows, 3679 days range for stream 'top3'
+2026-07-03 05:33:13,101 [INFO] [WFO] 5 fold h\u1ee3p l\u1ec7 \u0111\u01b0\u1ee3c t\u1ea1o cho stream 'top3'
+2026-07-03 05:33:13,101 [INFO] 
+[WFO] Fold 1/5: Train 2016-06-01\u21922018-06-01 (722000 rows) | Val 2018-06-17\u21922019-06-17 (362000 rows)
+2026-07-03 05:41:32,094 [INFO]   Best gene: {'max_depth': 2, 'lr': 0.011309130735409633, 'sub': 0.758224712421147, 'col': 0.9459375622542738, 'lambda': 0.8580558264531805, 'thr_pct': 97} | Inner PnL: -4798
+2026-07-03 05:41:32,551 [INFO] \U0001f680 B\u1eaft \u0111\u1ea7u train nh�nh [m1_top3]...
+2026-07-03 05:41:32,552 [INFO] \u2696\ufe0f Scale Pos Weight = 999.00 (Pos: 722, Neg: 721278)
+2026-07-03 05:41:40,157 [INFO] \u2705 \u0110� train xong [top3]. Train PR-AUC = 0.0022 | Validation PR-AUC = 0.0026
+2026-07-03 05:42:13,200 [INFO] 
+[WFO] Fold 2/5: Train 2016-06-01\u21922020-02-29 (1352000 rows) | Val 2020-03-16\u21922021-03-16 (340000 rows)
+
+==================================================
+BẮT ĐẦU MODEL: m1_combo2 LÚC 2026-07-03 05:47:00.016458
+==================================================
+2026-07-03 05:47:01,422 [INFO] \u0110ang chu\u1ea9n b\u1ecb data cho CB2...
+2026-07-03 05:47:01,422 [INFO] \u0110ang x�y d\u1ef1ng dataset CB2...
+2026-07-03 05:47:01,455 [INFO] \u26a1 [CACHE HIT] \u0110ang n\u1ea1p Feature Matrix t\u1eeb: 851e221b6fcb48bfbf56768095a8c888
+2026-07-03 05:47:01,630 [ERROR] \u274c scores_df kh�ng c� c\u1ed9t score_* n�o! Vui l�ng ch\u1ea1y l\u1ea1i ComboScoreExporter \u0111\u1ec3 t\u1ea1o d\u1eef li\u1ec7u chu\u1ea9n.
+2026-07-03 05:47:01,630 [ERROR] Dataset r\u1ed7ng.
+
+==================================================
+BẮT ĐẦU MODEL: m1_combo3 LÚC 2026-07-03 05:48:00.014455
+==================================================
+2026-07-03 05:48:01,317 [INFO] \u0110ang chu\u1ea9n b\u1ecb data cho CB3...
+2026-07-03 05:48:01,317 [ERROR] Ch\u1ec9 h\u1ed7 tr\u1ee3 cb2 \u1edf sprint n�y.
+
+==================================================
+BẮT ĐẦU MODEL: m2_match3 LÚC 2026-07-03 05:49:00.016701
+==================================================
+2026-07-03 05:49:01,408 [INFO] \u26a1 [CACHE HIT] \u0110ang n\u1ea1p Feature Matrix t\u1eeb: 3digit_MB_train
+2026-07-03 05:49:02,507 [INFO] [WFO] Loaded 3618000 rows, 3679 days range for stream 'match3'
+2026-07-03 05:49:12,728 [INFO] [WFO] 5 fold h\u1ee3p l\u1ec7 \u0111\u01b0\u1ee3c t\u1ea1o cho stream 'match3'
+2026-07-03 05:49:12,728 [INFO] 
+[WFO] Fold 1/5: Train 2016-06-01\u21922018-06-01 (722000 rows) | Val 2018-06-17\u21922019-06-17 (362000 rows)
+2026-07-03 05:57:44,793 [INFO]   Best gene: {'max_depth': 5, 'lr': 0.0644813569869897, 'sub': 0.6258578307690748, 'col': 0.6551862297187815, 'lambda': 3.996186139674825, 'thr_pct': 97} | Inner PnL: -4308
+2026-07-03 05:57:45,272 [INFO] \U0001f680 B\u1eaft \u0111\u1ea7u train nh�nh [m2_match3] v\u1edbi XGBRegressor (Poisson)...
+2026-07-03 05:58:31,634 [INFO] 
+[WFO] Fold 2/5: Train 2016-06-01\u21922020-02-29 (1352000 rows) | Val 2020-03-16\u21922021-03-16 (340000 rows)
+
+==================================================
+BẮT ĐẦU MODEL: m2_top3 LÚC 2026-07-03 06:03:00.001893
+==================================================
+2026-07-03 06:03:01,413 [INFO] \u26a1 [CACHE HIT] \u0110ang n\u1ea1p Feature Matrix t\u1eeb: 3digit_MB_train
+2026-07-03 06:03:02,547 [INFO] [WFO] Loaded 3618000 rows, 3679 days range for stream 'top3'
+2026-07-03 06:03:12,746 [INFO] [WFO] 5 fold h\u1ee3p l\u1ec7 \u0111\u01b0\u1ee3c t\u1ea1o cho stream 'top3'
+2026-07-03 06:03:12,746 [INFO] 
+[WFO] Fold 1/5: Train 2016-06-01\u21922018-06-01 (722000 rows) | Val 2018-06-17\u21922019-06-17 (362000 rows)
+2026-07-03 06:11:31,823 [INFO]   Best gene: {'max_depth': 2, 'lr': 0.011309130735409633, 'sub': 0.758224712421147, 'col': 0.9459375622542738, 'lambda': 0.8580558264531805, 'thr_pct': 97} | Inner PnL: -4798
+2026-07-03 06:11:32,327 [INFO] \U0001f680 B\u1eaft \u0111\u1ea7u train nh�nh [m2_top3]...
+2026-07-03 06:11:32,329 [INFO] \u2696\ufe0f Scale Pos Weight = 999.00 (Pos: 722, Neg: 721278)
+2026-07-03 06:11:39,877 [INFO] \u2705 \u0110� train xong [top3]. Train PR-AUC = 0.0022 | Validation PR-AUC = 0.0026
+2026-07-03 06:12:11,906 [INFO] 
+[WFO] Fold 2/5: Train 2016-06-01\u21922020-02-29 (1352000 rows) | Val 2020-03-16\u21922021-03-16 (340000 rows)
+
+==================================================
+BẮT ĐẦU MODEL: m2_combo2 LÚC 2026-07-03 06:16:00.009668
+==================================================
+2026-07-03 06:16:01,482 [INFO] \u0110ang chu\u1ea9n b\u1ecb data cho CB2...
+2026-07-03 06:16:01,482 [INFO] \u0110ang x�y d\u1ef1ng dataset CB2...
+2026-07-03 06:16:01,515 [INFO] \u26a1 [CACHE HIT] \u0110ang n\u1ea1p Feature Matrix t\u1eeb: 851e221b6fcb48bfbf56768095a8c888
+2026-07-03 06:16:01,688 [ERROR] \u274c scores_df kh�ng c� c\u1ed9t score_* n�o! Vui l�ng ch\u1ea1y l\u1ea1i ComboScoreExporter \u0111\u1ec3 t\u1ea1o d\u1eef li\u1ec7u chu\u1ea9n.
+2026-07-03 06:16:01,688 [ERROR] Dataset r\u1ed7ng.
+
+==================================================
+BẮT ĐẦU MODEL: m2_combo3 LÚC 2026-07-03 06:17:00.011207
+==================================================
+2026-07-03 06:17:01,318 [INFO] \u0110ang chu\u1ea9n b\u1ecb data cho CB3...
+2026-07-03 06:17:01,318 [ERROR] Ch\u1ec9 h\u1ed7 tr\u1ee3 cb2 \u1edf sprint n�y.
+
+==================================================
+BẮT ĐẦU MODEL: m3_match3 LÚC 2026-07-03 06:18:00.008588
+==================================================
+2026-07-03 06:18:01,305 [INFO] \u26a1 [CACHE HIT] \u0110ang n\u1ea1p Feature Matrix t\u1eeb: 3digit_MB_train
+2026-07-03 06:18:02,398 [INFO] [WFO] Loaded 3618000 rows, 3679 days range for stream 'match3'
+2026-07-03 06:18:12,675 [INFO] [WFO] 5 fold h\u1ee3p l\u1ec7 \u0111\u01b0\u1ee3c t\u1ea1o cho stream 'match3'
+2026-07-03 06:18:12,675 [INFO] 
+[WFO] Fold 1/5: Train 2016-06-01\u21922018-06-01 (722000 rows) | Val 2018-06-17\u21922019-06-17 (362000 rows)
+2026-07-03 06:26:44,878 [INFO]   Best gene: {'max_depth': 5, 'lr': 0.0644813569869897, 'sub': 0.6258578307690748, 'col': 0.6551862297187815, 'lambda': 3.996186139674825, 'thr_pct': 97} | Inner PnL: -4308
+2026-07-03 06:26:45,327 [INFO] \U0001f680 B\u1eaft \u0111\u1ea7u train nh�nh [m3_match3] v\u1edbi XGBRegressor (Poisson)...
+2026-07-03 06:27:31,917 [INFO] 
+[WFO] Fold 2/5: Train 2016-06-01\u21922020-02-29 (1352000 rows) | Val 2020-03-16\u21922021-03-16 (340000 rows)
+
+==================================================
+BẮT ĐẦU MODEL: m3_top3 LÚC 2026-07-03 06:32:00.005368
+==================================================
+2026-07-03 06:32:01,515 [INFO] \u26a1 [CACHE HIT] \u0110ang n\u1ea1p Feature Matrix t\u1eeb: 3digit_MB_train
+2026-07-03 06:32:02,627 [INFO] [WFO] Loaded 3618000 rows, 3679 days range for stream 'top3'
+2026-07-03 06:32:13,093 [INFO] [WFO] 5 fold h\u1ee3p l\u1ec7 \u0111\u01b0\u1ee3c t\u1ea1o cho stream 'top3'
+2026-07-03 06:32:13,093 [INFO] 
+[WFO] Fold 1/5: Train 2016-06-01\u21922018-06-01 (722000 rows) | Val 2018-06-17\u21922019-06-17 (362000 rows)
+2026-07-03 06:40:31,875 [INFO]   Best gene: {'max_depth': 2, 'lr': 0.011309130735409633, 'sub': 0.758224712421147, 'col': 0.9459375622542738, 'lambda': 0.8580558264531805, 'thr_pct': 97} | Inner PnL: -4798
+2026-07-03 06:40:32,351 [INFO] \U0001f680 B\u1eaft \u0111\u1ea7u train nh�nh [m3_top3]...
+2026-07-03 06:40:32,352 [INFO] \u2696\ufe0f Scale Pos Weight = 999.00 (Pos: 722, Neg: 721278)
+2026-07-03 06:40:39,889 [INFO] \u2705 \u0110� train xong [top3]. Train PR-AUC = 0.0022 | Validation PR-AUC = 0.0026
+2026-07-03 06:41:13,281 [INFO] 
+[WFO] Fold 2/5: Train 2016-06-01\u21922020-02-29 (1352000 rows) | Val 2020-03-16\u21922021-03-16 (340000 rows)
+
+==================================================
+BẮT ĐẦU MODEL: m3_combo2 LÚC 2026-07-03 06:46:00.010877
+==================================================
+2026-07-03 06:46:01,441 [INFO] \u0110ang chu\u1ea9n b\u1ecb data cho CB2...
+2026-07-03 06:46:01,441 [INFO] \u0110ang x�y d\u1ef1ng dataset CB2...
+2026-07-03 06:46:01,477 [INFO] \u26a1 [CACHE HIT] \u0110ang n\u1ea1p Feature Matrix t\u1eeb: 851e221b6fcb48bfbf56768095a8c888
+2026-07-03 06:46:01,655 [ERROR] \u274c scores_df kh�ng c� c\u1ed9t score_* n�o! Vui l�ng ch\u1ea1y l\u1ea1i ComboScoreExporter \u0111\u1ec3 t\u1ea1o d\u1eef li\u1ec7u chu\u1ea9n.
+2026-07-03 06:46:01,655 [ERROR] Dataset r\u1ed7ng.
+
+==================================================
+BẮT ĐẦU MODEL: m3_combo3 LÚC 2026-07-03 06:47:00.007639
+==================================================
+2026-07-03 06:47:01,310 [INFO] \u0110ang chu\u1ea9n b\u1ecb data cho CB3...
+2026-07-03 06:47:01,310 [ERROR] Ch\u1ec9 h\u1ed7 tr\u1ee3 cb2 \u1edf sprint n�y.
+
+==================================================
+BẮT ĐẦU MODEL: m8_consensus LÚC 2026-07-03 06:48:00.014446
+==================================================
+2026-07-03 06:48:01,325 [INFO] \u26a1 [CACHE HIT] \u0110ang n\u1ea1p Feature Matrix t\u1eeb: 851e221b6fcb48bfbf56768095a8c888
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\trainer_m8_consensus.py", line 306, in <module>
+    trainer.run_infinite_loop(loops=1)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\trainer_m8_consensus.py", line 289, in run_infinite_loop
+    print(f"\n===== M8 V�NG L\u1eb6P #{i+1}/{loops} ====")
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\WindowsApps\PythonSoftwareFoundation.Python.3.13_3.13.3824.0_x64__qbz5n2kfra8p0\Lib\encodings\cp1252.py", line 19, in encode
+    return codecs.charmap_encode(input,self.errors,encoding_table)[0]
+           ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'charmap' codec can't encode character '\u1eb6' in position 17: character maps to <undefined>
+
+==================================================
+BẮT ĐẦU MODEL: m4_meta_evolution LÚC 2026-07-03 06:49:00.010943
+==================================================
+2026-07-03 06:49:01,380 [INFO] \U0001f680 B\u1eaft \u0111\u1ea7u hu\u1ea5n luy\u1ec7n M4 Meta-Evolution t\u1eeb Database (MLOps V2)...
+2026-07-03 06:49:01,396 [INFO] \u0110ang train Meta Model cho stream: match2 v\u1edbi 15 m\u1eabu...
+2026-07-03 06:49:01,399 [INFO] \U0001f9e0 [META-MODEL match2] Tr\u1ecdng s\u1ed1 M1: -0.341 | M2: 0.147 | M3: -0.370 | Bias: 0.227
+2026-07-03 06:49:01,404 [INFO] \u0110ang train Meta Model cho stream: top_2 v\u1edbi 4 m\u1eabu...
+2026-07-03 06:49:01,405 [INFO] \U0001f9e0 [META-MODEL top_2] Tr\u1ecdng s\u1ed1 M1: 0.000 | M2: 0.000 | M3: 0.000 | Bias: 0.000
+2026-07-03 06:49:01,412 [WARNING] \u26a0\ufe0f B\u1ecf qua stream match3 do d\u1eef li\u1ec7u status ch\u1ec9 c� 1 class ([0.]).
+2026-07-03 06:49:01,418 [INFO] \u0110ang train Meta Model cho stream: top2 v\u1edbi 9 m\u1eabu...
+2026-07-03 06:49:01,421 [INFO] \U0001f9e0 [META-MODEL top2] Tr\u1ecdng s\u1ed1 M1: -0.048 | M2: -0.001 | M3: 0.225 | Bias: -0.040
+2026-07-03 06:49:01,427 [WARNING] \u26a0\ufe0f B\u1ecf qua stream top3 do d\u1eef li\u1ec7u status ch\u1ec9 c� 1 class ([0.]).
+2026-07-03 06:49:01,432 [INFO] \u0110ang train Meta Model cho stream: combo2 v\u1edbi 2 m\u1eabu...
+2026-07-03 06:49:01,433 [INFO] \U0001f9e0 [META-MODEL combo2] Tr\u1ecdng s\u1ed1 M1: -0.030 | M2: 0.036 | M3: 0.063 | Bias: -0.015
+2026-07-03 06:49:01,439 [WARNING] \u26a0\ufe0f B\u1ecf qua stream combo3 do d\u1eef li\u1ec7u status ch\u1ec9 c� 1 class ([0]).
+2026-07-03 06:49:01,441 [INFO] \u2705 \u0110� l\u01b0u M4 Meta-Evolution model t\u1ea1i cache/models/m4_meta_evolution.pkl
+
+==================================================
+BẮT ĐẦU MODEL: m1_match2 LÚC 2026-07-03 06:50:00.002433
+==================================================
+2026-07-03 06:50:01,271 [INFO] \u26a1 [CACHE HIT] \u0110ang n\u1ea1p Feature Matrix t\u1eeb: 851e221b6fcb48bfbf56768095a8c888
+2026-07-03 06:50:01,494 [INFO] [WFO] Loaded 360900 rows, 3670 days range for stream 'match2'
+2026-07-03 06:50:02,454 [INFO] [WFO] 5 fold h\u1ee3p l\u1ec7 \u0111\u01b0\u1ee3c t\u1ea1o cho stream 'match2'
+2026-07-03 06:50:02,454 [INFO] 
+[WFO] Fold 1/5: Train 2016-06-10\u21922018-06-10 (72200 rows) | Val 2018-06-26\u21922019-06-26 (36200 rows)
+2026-07-03 06:51:19,049 [INFO]   Best gene: {'max_depth': 5, 'lr': 0.11926485226202745, 'sub': 0.7700480793254768, 'col': 0.7494148901974667, 'lambda': 2.2716711294608105, 'thr_pct': 97} | Inner PnL: -1377
+2026-07-03 06:51:19,121 [INFO] \U0001f680 B\u1eaft \u0111\u1ea7u train HIERARCHICAL nh�nh [m1_match2]...
+2026-07-03 06:51:19,141 [INFO] --- Generating Macro Labels ---
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\trainer_match2.py", line 22, in <module>
+    trainer.run_infinite_loop(loops=args.loops)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\base_stream_trainer.py", line 577, in run_infinite_loop
+    self.train(X_tr, y_tr, X_inner_val, y_inner_val, loop_id=fold.fold_id)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\hierarchical_trainer.py", line 156, in train
+    y_train_macro_s = compute_macro_labels(X_train.index, y_train.values, groups_train)
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\hierarchical_trainer.py", line 148, in compute_macro_labels
+    y_macro[d_mask & (d_groups == g)] = 1.0
+            ~~~~~~~^~~~~~~~~~~~~~~~~
+ValueError: operands could not be broadcast together with shapes (72200,) (100,) 
+
+==================================================
+BẮT ĐẦU MODEL: m1_top2 LÚC 2026-07-03 06:52:00.009254
+==================================================
+2026-07-03 06:52:01,338 [INFO] \u26a1 [CACHE HIT] \u0110ang n\u1ea1p Feature Matrix t\u1eeb: 851e221b6fcb48bfbf56768095a8c888
+2026-07-03 06:52:01,568 [INFO] [WFO] Loaded 360900 rows, 3670 days range for stream 'top2'
+2026-07-03 06:52:02,540 [INFO] [WFO] 5 fold h\u1ee3p l\u1ec7 \u0111\u01b0\u1ee3c t\u1ea1o cho stream 'top2'
+2026-07-03 06:52:02,540 [INFO] 
+[WFO] Fold 1/5: Train 2016-06-10\u21922018-06-10 (72200 rows) | Val 2018-06-26\u21922019-06-26 (36200 rows)
+2026-07-03 06:53:15,236 [INFO]   Best gene: {'max_depth': 4, 'lr': 0.14974466989698354, 'sub': 0.625966005018041, 'col': 0.7616842939755256, 'lambda': 0.5030131603777859, 'thr_pct': 97} | Inner PnL: 47
+2026-07-03 06:53:15,315 [INFO] \U0001f680 B\u1eaft \u0111\u1ea7u train HIERARCHICAL nh�nh [m1_top2]...
+2026-07-03 06:53:15,328 [INFO] --- Generating Macro Labels ---
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\trainer_top2.py", line 22, in <module>
+    trainer.run_infinite_loop(loops=args.loops)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\base_stream_trainer.py", line 577, in run_infinite_loop
+    self.train(X_tr, y_tr, X_inner_val, y_inner_val, loop_id=fold.fold_id)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\hierarchical_trainer.py", line 156, in train
+    y_train_macro_s = compute_macro_labels(X_train.index, y_train.values, groups_train)
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\hierarchical_trainer.py", line 153, in compute_macro_labels
+    y_macro[d_mask & (d_groups == g)] = 1.0
+            ~~~~~~~^~~~~~~~~~~~~~~~~
+ValueError: operands could not be broadcast together with shapes (72200,) (100,) 
+
+==================================================
+BẮT ĐẦU MODEL: m2_match2 LÚC 2026-07-03 06:54:00.008877
+==================================================
+2026-07-03 06:54:01,365 [INFO] \u26a1 [CACHE HIT] \u0110ang n\u1ea1p Feature Matrix t\u1eeb: 851e221b6fcb48bfbf56768095a8c888
+2026-07-03 06:54:01,589 [INFO] [WFO] Loaded 360900 rows, 3670 days range for stream 'match2'
+2026-07-03 06:54:02,574 [INFO] [WFO] 5 fold h\u1ee3p l\u1ec7 \u0111\u01b0\u1ee3c t\u1ea1o cho stream 'match2'
+2026-07-03 06:54:02,574 [INFO] 
+[WFO] Fold 1/5: Train 2016-06-10\u21922018-06-10 (72200 rows) | Val 2018-06-26\u21922019-06-26 (36200 rows)
+2026-07-03 06:56:16,142 [INFO]   Best gene: {'max_depth': 5, 'lr': 0.11926485226202745, 'sub': 0.7700480793254768, 'col': 0.7494148901974667, 'lambda': 2.2716711294608105, 'thr_pct': 97} | Inner PnL: -1377
+2026-07-03 06:56:16,305 [INFO] \U0001f680 B\u1eaft \u0111\u1ea7u train HIERARCHICAL nh�nh [m2_match2]...
+2026-07-03 06:56:16,318 [INFO] --- Generating Macro Labels ---
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\trainer_match2.py", line 22, in <module>
+    trainer.run_infinite_loop(loops=args.loops)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\base_stream_trainer.py", line 577, in run_infinite_loop
+    self.train(X_tr, y_tr, X_inner_val, y_inner_val, loop_id=fold.fold_id)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\hierarchical_trainer.py", line 156, in train
+    y_train_macro_s = compute_macro_labels(X_train.index, y_train.values, groups_train)
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\hierarchical_trainer.py", line 148, in compute_macro_labels
+    y_macro[d_mask & (d_groups == g)] = 1.0
+            ~~~~~~~^~~~~~~~~~~~~~~~~
+ValueError: operands could not be broadcast together with shapes (72200,) (100,) 
+
+==================================================
+BẮT ĐẦU MODEL: m2_top2 LÚC 2026-07-03 06:57:00.008814
+==================================================
+2026-07-03 06:57:01,368 [INFO] \u26a1 [CACHE HIT] \u0110ang n\u1ea1p Feature Matrix t\u1eeb: 851e221b6fcb48bfbf56768095a8c888
+2026-07-03 06:57:01,589 [INFO] [WFO] Loaded 360900 rows, 3670 days range for stream 'top2'
+2026-07-03 06:57:02,563 [INFO] [WFO] 5 fold h\u1ee3p l\u1ec7 \u0111\u01b0\u1ee3c t\u1ea1o cho stream 'top2'
+2026-07-03 06:57:02,563 [INFO] 
+[WFO] Fold 1/5: Train 2016-06-10\u21922018-06-10 (72200 rows) | Val 2018-06-26\u21922019-06-26 (36200 rows)
+2026-07-03 06:59:09,699 [INFO]   Best gene: {'max_depth': 4, 'lr': 0.14974466989698354, 'sub': 0.625966005018041, 'col': 0.7616842939755256, 'lambda': 0.5030131603777859, 'thr_pct': 97} | Inner PnL: 47
+2026-07-03 06:59:09,889 [INFO] \U0001f680 B\u1eaft \u0111\u1ea7u train HIERARCHICAL nh�nh [m2_top2]...
+2026-07-03 06:59:09,910 [INFO] --- Generating Macro Labels ---
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\trainer_top2.py", line 22, in <module>
+    trainer.run_infinite_loop(loops=args.loops)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\base_stream_trainer.py", line 577, in run_infinite_loop
+    self.train(X_tr, y_tr, X_inner_val, y_inner_val, loop_id=fold.fold_id)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\hierarchical_trainer.py", line 156, in train
+    y_train_macro_s = compute_macro_labels(X_train.index, y_train.values, groups_train)
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\hierarchical_trainer.py", line 153, in compute_macro_labels
+    y_macro[d_mask & (d_groups == g)] = 1.0
+            ~~~~~~~^~~~~~~~~~~~~~~~~
+ValueError: operands could not be broadcast together with shapes (72200,) (100,) 
+
+==================================================
+BẮT ĐẦU MODEL: m3_match2 LÚC 2026-07-03 07:00:00.006413
+==================================================
+2026-07-03 07:00:01,366 [INFO] \u26a1 [CACHE HIT] \u0110ang n\u1ea1p Feature Matrix t\u1eeb: 851e221b6fcb48bfbf56768095a8c888
+2026-07-03 07:00:01,591 [INFO] [WFO] Loaded 360900 rows, 3670 days range for stream 'match2'
+2026-07-03 07:00:02,551 [INFO] [WFO] 5 fold h\u1ee3p l\u1ec7 \u0111\u01b0\u1ee3c t\u1ea1o cho stream 'match2'
+2026-07-03 07:00:02,551 [INFO] 
+[WFO] Fold 1/5: Train 2016-06-10\u21922018-06-10 (72200 rows) | Val 2018-06-26\u21922019-06-26 (36200 rows)
+2026-07-03 07:01:25,485 [INFO]   Best gene: {'max_depth': 5, 'lr': 0.11926485226202745, 'sub': 0.7700480793254768, 'col': 0.7494148901974667, 'lambda': 2.2716711294608105, 'thr_pct': 97} | Inner PnL: -1377
+2026-07-03 07:01:25,573 [INFO] \U0001f680 B\u1eaft \u0111\u1ea7u train HIERARCHICAL nh�nh [m3_match2]...
+2026-07-03 07:01:25,585 [INFO] --- Generating Macro Labels ---
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\trainer_match2.py", line 22, in <module>
+    trainer.run_infinite_loop(loops=args.loops)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\base_stream_trainer.py", line 577, in run_infinite_loop
+    self.train(X_tr, y_tr, X_inner_val, y_inner_val, loop_id=fold.fold_id)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\hierarchical_trainer.py", line 156, in train
+    y_train_macro_s = compute_macro_labels(X_train.index, y_train.values, groups_train)
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\hierarchical_trainer.py", line 148, in compute_macro_labels
+    y_macro[d_mask & (d_groups == g)] = 1.0
+            ~~~~~~~^~~~~~~~~~~~~~~~~
+ValueError: operands could not be broadcast together with shapes (72200,) (100,) 
+
+==================================================
+BẮT ĐẦU MODEL: m3_top2 LÚC 2026-07-03 07:02:00.013051
+==================================================
+2026-07-03 07:02:01,351 [INFO] \u26a1 [CACHE HIT] \u0110ang n\u1ea1p Feature Matrix t\u1eeb: 851e221b6fcb48bfbf56768095a8c888
+2026-07-03 07:02:01,573 [INFO] [WFO] Loaded 360900 rows, 3670 days range for stream 'top2'
+2026-07-03 07:02:02,558 [INFO] [WFO] 5 fold h\u1ee3p l\u1ec7 \u0111\u01b0\u1ee3c t\u1ea1o cho stream 'top2'
+2026-07-03 07:02:02,558 [INFO] 
+[WFO] Fold 1/5: Train 2016-06-10\u21922018-06-10 (72200 rows) | Val 2018-06-26\u21922019-06-26 (36200 rows)
+2026-07-03 07:03:21,058 [INFO]   Best gene: {'max_depth': 4, 'lr': 0.14974466989698354, 'sub': 0.625966005018041, 'col': 0.7616842939755256, 'lambda': 0.5030131603777859, 'thr_pct': 97} | Inner PnL: 47
+2026-07-03 07:03:21,161 [INFO] \U0001f680 B\u1eaft \u0111\u1ea7u train HIERARCHICAL nh�nh [m3_top2]...
+2026-07-03 07:03:21,177 [INFO] --- Generating Macro Labels ---
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\trainer_top2.py", line 22, in <module>
+    trainer.run_infinite_loop(loops=args.loops)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\base_stream_trainer.py", line 577, in run_infinite_loop
+    self.train(X_tr, y_tr, X_inner_val, y_inner_val, loop_id=fold.fold_id)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\hierarchical_trainer.py", line 156, in train
+    y_train_macro_s = compute_macro_labels(X_train.index, y_train.values, groups_train)
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\hierarchical_trainer.py", line 153, in compute_macro_labels
+    y_macro[d_mask & (d_groups == g)] = 1.0
+            ~~~~~~~^~~~~~~~~~~~~~~~~
+ValueError: operands could not be broadcast together with shapes (72200,) (100,) 
+
+==================================================
+BẮT ĐẦU MODEL: m1_match3 LÚC 2026-07-03 07:04:00.006849
+==================================================
+2026-07-03 07:04:01,332 [INFO] \u26a1 [CACHE HIT] \u0110ang n\u1ea1p Feature Matrix t\u1eeb: 3digit_MB_train
+2026-07-03 07:04:02,429 [INFO] [WFO] Loaded 3618000 rows, 3679 days range for stream 'match3'
+2026-07-03 07:04:12,634 [INFO] [WFO] 5 fold h\u1ee3p l\u1ec7 \u0111\u01b0\u1ee3c t\u1ea1o cho stream 'match3'
+2026-07-03 07:04:12,634 [INFO] 
+[WFO] Fold 1/5: Train 2016-06-01\u21922018-06-01 (722000 rows) | Val 2018-06-17\u21922019-06-17 (362000 rows)
+2026-07-03 07:12:43,786 [INFO]   Best gene: {'max_depth': 5, 'lr': 0.0644813569869897, 'sub': 0.6258578307690748, 'col': 0.6551862297187815, 'lambda': 3.996186139674825, 'thr_pct': 97} | Inner PnL: -4308
+2026-07-03 07:12:44,299 [INFO] \U0001f680 B\u1eaft \u0111\u1ea7u train nh�nh [m1_match3] v\u1edbi XGBRegressor (Poisson)...
+2026-07-03 07:13:30,772 [INFO] 
+[WFO] Fold 2/5: Train 2016-06-01\u21922020-02-29 (1352000 rows) | Val 2020-03-16\u21922021-03-16 (340000 rows)
+
+==================================================
+BẮT ĐẦU MODEL: m1_top3 LÚC 2026-07-03 07:17:00.013412
+==================================================
+2026-07-03 07:17:01,475 [INFO] \u26a1 [CACHE HIT] \u0110ang n\u1ea1p Feature Matrix t\u1eeb: 3digit_MB_train
+2026-07-03 07:17:02,586 [INFO] [WFO] Loaded 3618000 rows, 3679 days range for stream 'top3'
+2026-07-03 07:17:13,273 [INFO] [WFO] 5 fold h\u1ee3p l\u1ec7 \u0111\u01b0\u1ee3c t\u1ea1o cho stream 'top3'
+2026-07-03 07:17:13,273 [INFO] 
+[WFO] Fold 1/5: Train 2016-06-01\u21922018-06-01 (722000 rows) | Val 2018-06-17\u21922019-06-17 (362000 rows)
+2026-07-03 07:25:31,971 [INFO]   Best gene: {'max_depth': 2, 'lr': 0.011309130735409633, 'sub': 0.758224712421147, 'col': 0.9459375622542738, 'lambda': 0.8580558264531805, 'thr_pct': 97} | Inner PnL: -4798
+2026-07-03 07:25:32,482 [INFO] \U0001f680 B\u1eaft \u0111\u1ea7u train nh�nh [m1_top3]...
+2026-07-03 07:25:32,483 [INFO] \u2696\ufe0f Scale Pos Weight = 999.00 (Pos: 722, Neg: 721278)
+2026-07-03 07:25:40,111 [INFO] \u2705 \u0110� train xong [top3]. Train PR-AUC = 0.0022 | Validation PR-AUC = 0.0026
+2026-07-03 07:26:12,999 [INFO] 
+[WFO] Fold 2/5: Train 2016-06-01\u21922020-02-29 (1352000 rows) | Val 2020-03-16\u21922021-03-16 (340000 rows)
+2026-07-03 07:41:10,558 [INFO]   Best gene: {'max_depth': 5, 'lr': 0.025290180020741435, 'sub': 0.9928589060802071, 'col': 0.8410829521466795, 'lambda': 0.9847754062542002, 'thr_pct': 97} | Inner PnL: -9044
+2026-07-03 07:41:11,560 [INFO] \U0001f680 B\u1eaft \u0111\u1ea7u train nh�nh [m1_top3]...
+2026-07-03 07:41:11,562 [INFO] \u2696\ufe0f Scale Pos Weight = 999.00 (Pos: 1352, Neg: 1350648)
+2026-07-03 07:41:11,562 [INFO] \U0001f9e0 Warm Start: Ti\u1ebfp t\u1ee5c h\u1ecdc t\u1eeb Memory tr\u01b0\u1edbc \u0111� (Checkpoint)!
+2026-07-03 07:41:28,547 [INFO] \u2705 \u0110� train xong [top3]. Train PR-AUC = 0.0100 | Validation PR-AUC = 0.0151
+2026-07-03 07:41:59,673 [INFO] 
+[WFO] Fold 3/5: Train 2016-06-01\u21922021-11-28 (1964000 rows) | Val 2021-12-14\u21922022-12-14 (362000 rows)
+2026-07-03 08:02:43,637 [INFO]   Best gene: {'max_depth': 4, 'lr': 0.01011540042133589, 'sub': 0.7648922471578697, 'col': 0.6211169970178564, 'lambda': 0.6973212890888008, 'thr_pct': 97} | Inner PnL: -13120
+2026-07-03 08:02:45,012 [INFO] \U0001f680 B\u1eaft \u0111\u1ea7u train nh�nh [m1_top3]...
+2026-07-03 08:02:45,014 [INFO] \u2696\ufe0f Scale Pos Weight = 999.00 (Pos: 1964, Neg: 1962036)
+2026-07-03 08:02:45,014 [INFO] \U0001f9e0 Warm Start: Ti\u1ebfp t\u1ee5c h\u1ecdc t\u1eeb Memory tr\u01b0\u1edbc \u0111� (Checkpoint)!
+
+==================================================
+BẮT ĐẦU MODEL: m1_combo2 LÚC 2026-07-03 08:03:00.012537
+==================================================
+2026-07-03 08:03:01,473 [INFO] \u0110ang chu\u1ea9n b\u1ecb data cho CB2...
+2026-07-03 08:03:01,473 [INFO] \u0110ang x�y d\u1ef1ng dataset CB2...
+2026-07-03 08:03:01,509 [INFO] \u26a1 [CACHE HIT] \u0110ang n\u1ea1p Feature Matrix t\u1eeb: 851e221b6fcb48bfbf56768095a8c888
+2026-07-03 08:03:02,193 [ERROR] \u274c scores_df kh�ng c� c\u1ed9t score_* n�o! Vui l�ng ch\u1ea1y l\u1ea1i ComboScoreExporter \u0111\u1ec3 t\u1ea1o d\u1eef li\u1ec7u chu\u1ea9n.
+2026-07-03 08:03:02,193 [ERROR] Dataset r\u1ed7ng.
+
+==================================================
+BẮT ĐẦU MODEL: m1_combo3 LÚC 2026-07-03 08:04:00.007378
+==================================================
+2026-07-03 08:04:01,309 [INFO] \u0110ang chu\u1ea9n b\u1ecb data cho CB3...
+2026-07-03 08:04:01,309 [ERROR] Ch\u1ec9 h\u1ed7 tr\u1ee3 cb2 \u1edf sprint n�y.
+
+==================================================
+BẮT ĐẦU MODEL: m2_match3 LÚC 2026-07-03 08:05:00.007135
+==================================================
+2026-07-03 08:05:01,340 [INFO] \u26a1 [CACHE HIT] \u0110ang n\u1ea1p Feature Matrix t\u1eeb: 3digit_MB_train
+2026-07-03 08:05:04,374 [INFO] [WFO] Loaded 3618000 rows, 3679 days range for stream 'match3'
+2026-07-03 08:05:15,002 [INFO] [WFO] 5 fold h\u1ee3p l\u1ec7 \u0111\u01b0\u1ee3c t\u1ea1o cho stream 'match3'
+2026-07-03 08:05:15,002 [INFO] 
+[WFO] Fold 1/5: Train 2016-06-01\u21922018-06-01 (722000 rows) | Val 2018-06-17\u21922019-06-17 (362000 rows)
+
+==================================================
+BẮT ĐẦU MODEL: m1_match3 LÚC 2026-07-03 08:27:00.008082
+==================================================
+2026-07-03 08:27:01,778 [INFO] \u26a1 [CACHE HIT] \u0110ang n\u1ea1p Feature Matrix t\u1eeb: 3digit_MB_train
+2026-07-03 08:27:05,678 [INFO] [WFO] Loaded 3618000 rows, 3679 days range for stream 'match3'
+2026-07-03 08:27:17,474 [INFO] [WFO] 5 fold h\u1ee3p l\u1ec7 \u0111\u01b0\u1ee3c t\u1ea1o cho stream 'match3'
+2026-07-03 08:27:17,475 [INFO] 
+[WFO] Fold 1/5: Train 2016-06-01\u21922018-06-01 (722000 rows) | Val 2018-06-17\u21922019-06-17 (362000 rows)
