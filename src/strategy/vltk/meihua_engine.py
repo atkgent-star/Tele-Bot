@@ -73,3 +73,49 @@ class MeihuaEngine:
                 "hexagram_id": f"{upper_trigram}-{lower_trigram}"
             }
         }
+
+    @classmethod
+    def generate_signals_3d(cls, seed_5d: str) -> dict:
+        if not seed_5d or len(seed_5d) != 5:
+            return {"engine": "MH", "variant": "TienThien_3D", "signals": {}, "metadata": {}}
+            
+        sum_upper = int(seed_5d[0]) + int(seed_5d[1])
+        sum_lower = int(seed_5d[2]) + int(seed_5d[3]) + int(seed_5d[4])
+        sum_total = sum_upper + sum_lower
+        
+        upper_trigram = cls.get_trigram(sum_upper)
+        lower_trigram = cls.get_trigram(sum_lower)
+        moving_line = cls.get_moving_line(sum_total)
+        
+        signals_3d = {}
+        
+        # Combo 3 chiều: Upper + Lower + Moving
+        combo1 = f"{upper_trigram}{lower_trigram}{moving_line}"
+        combo2 = f"{lower_trigram}{upper_trigram}{moving_line}"
+        combo3 = f"{moving_line}{upper_trigram}{lower_trigram}"
+        combo4 = f"{upper_trigram}{moving_line}{lower_trigram}"
+        
+        for c in [combo1, combo2, combo3, combo4]:
+            if len(c) == 3 and c.isdigit():
+                signals_3d[c.zfill(3)] = {"s": "Trigram3D"}
+                
+        # Lấy cặp 2 chữ số (của 2D) ghép với số còn lại
+        for num in cls.TRIGRAM_NUMBERS[upper_trigram]:
+            signals_3d[f"{moving_line}{num}"] = {"s": "Thuong_Dong_3D"}
+            signals_3d[f"{num}{moving_line}"] = {"s": "Thuong_Dong_3D"}
+        for num in cls.TRIGRAM_NUMBERS[lower_trigram]:
+            signals_3d[f"{moving_line}{num}"] = {"s": "Ha_Dong_3D"}
+            signals_3d[f"{num}{moving_line}"] = {"s": "Ha_Dong_3D"}
+            
+        return {
+            "engine": "MH",
+            "variant": "TienThien_3D",
+            "signals": signals_3d,
+            "metadata": {
+                "upper_trigram": upper_trigram,
+                "lower_trigram": lower_trigram,
+                "moving_line": moving_line,
+                "hexagram_id": f"{upper_trigram}-{lower_trigram}"
+            }
+        }
+

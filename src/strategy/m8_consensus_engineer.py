@@ -105,7 +105,7 @@ def build_consensus_matrix(
     for model_id in champion_ids_m2:
         model = model_loader_fn(model_id)
         if model is None: continue
-        features = _get_model_features(df_historical, model_id)
+        features = _get_model_features(df_historical, model_id, model=model)
         proba = model.predict_proba(features)[:, 1]
         all_m2_probas.append(proba)
 
@@ -113,7 +113,7 @@ def build_consensus_matrix(
     for model_id in champion_ids_t2:
         model = model_loader_fn(model_id)
         if model is None: continue
-        features = _get_model_features(df_historical, model_id)
+        features = _get_model_features(df_historical, model_id, model=model)
         proba = model.predict_proba(features)[:, 1]
         all_t2_probas.append(proba)
 
@@ -152,25 +152,31 @@ def build_consensus_matrix(
     return X, y
 
 
-def _get_model_features(df: pd.DataFrame, model_id: str) -> pd.DataFrame:
+def _get_model_features(df: pd.DataFrame, model_id: str, model=None) -> pd.DataFrame:
     """
     Helper: Lấy đúng feature columns cho một model cụ thể.
     """
-    feature_meta_path = Path("models_champion") / f"{model_id}.json"
-    if feature_meta_path.exists():
+    if model is not None:
         try:
-            model_meta = json.loads(feature_meta_path.read_text())
-            if "feature_columns" in model_meta:
-                feature_cols = model_meta["feature_columns"]
-                available = [c for c in feature_cols if c in df.columns]
-                return df[available].select_dtypes(include=[np.number]).fillna(0)
+            if hasattr(model, '_b'):
+                feature_cols = model._b.feature_names
+            elif hasattr(model, 'get_booster'):
+                feature_cols = model.get_booster().feature_names
+            else:
+                feature_cols = None
+                
+            if feature_cols:
+                # Add missing columns with 0
+                for c in feature_cols:
+                    if c not in df.columns:
+                        df[c] = 0
+                return df[feature_cols].fillna(0)
         except Exception as e:
-            print(f"[M8 ENGINEER] Error reading feature cols for {model_id}: {e}")
+            print(f"[M8 ENGINEER] Could not extract features from model {model_id}: {e}")
 
-    # Dinh So architecture usually drops target columns and keeps numeric
+    # Fallback
     exclude_cols = ["date", "result", "match_2_hits", "is_top_2", "is_combo_2", "is_combo_3", "is_combo_4", "day_of_week"]
     available = [c for c in df.columns if c not in exclude_cols]
-    
     return df[available].select_dtypes(include=[np.number]).fillna(0)
 
 

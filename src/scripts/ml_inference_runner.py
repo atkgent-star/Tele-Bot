@@ -54,17 +54,21 @@ def main():
     # PHASE 4.5: M4 Meta-Evolution
     proba_dict = run_m4_meta_evolution(proba_dict)
     
-    # PHASE 4.6: Combo Meta-Learner (Layer 2)
-    combo_results = run_combo_meta_inference(infer_date)
-
     # PHASE 5: Lưu vào DB (Lưu M1/M2/M3 trước)
     save_all_signals_to_db(proba_dict, m3_allocation, infer_date)
     
-    # PHASE 4.8: M8 Top-K Consensus (Chạy M8 sau khi đã xóa PENDING trong ngày)
-    m8_results = run_m8_phase(df_infer, day_data_numbers, infer_date)
-    
-    # PHASE 6: Gửi Telegram
+    # PHASE 6: Gửi Telegram (Gửi trước khi chạy Combo/M8 để phòng ngừa crash OOM)
     send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_allocations, drawdown_warnings)
+
+    # PHASE 4.6: Combo Meta-Learner (Layer 2)
+    try:
+        combo_results = run_combo_meta_inference(infer_date)
+    except Exception as e:
+        print(f"Lỗi Combo Meta Inference: {e}")
+        combo_results = []
+
+    # PHASE 4.8: M8 Top-K Consensus
+    m8_results = run_m8_phase(df_infer, day_data_numbers, infer_date)
     
     # Auto-trigger grading
     print("\n💯 Đang tự động chấm điểm cho các ngày có kết quả mới...")

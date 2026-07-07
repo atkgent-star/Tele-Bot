@@ -85,3 +85,54 @@ class MeihuaTimeEngine:
             "signals": sorted(list(signals)),
             "metadata": metadata
         }
+
+    @classmethod
+    def generate_signals_3d(cls, date_str: str, region: str) -> dict:
+        if region not in cls.REGIONS:
+            return {"engine": "MH-Time", "variant": "TiênThiên_3D", "signals": [], "metadata": {}}
+
+        signals_3d = set()
+        metadata = {}
+
+        try:
+            time_info = cls.REGIONS[region]
+            dt = datetime.strptime(f"{date_str} {time_info['hour']}:{time_info['minute']}", "%Y-%m-%d %H:%M")
+            
+            result = MeihuaOracle.cast_by_time(dt)
+            upper_idx = result["upper_trigram_idx"]
+            lower_idx = result["lower_trigram_idx"]
+            changing_line = result["changing_line"]
+            
+            # Tổ hợp 3D Quẻ Chủ
+            signals_3d.add(f"{upper_idx}{lower_idx}{changing_line}")
+            signals_3d.add(f"{lower_idx}{upper_idx}{changing_line}")
+            signals_3d.add(f"{changing_line}{upper_idx}{lower_idx}")
+            signals_3d.add(f"{upper_idx}{changing_line}{lower_idx}")
+            
+            # Quẻ Biến
+            changed_upper_idx = upper_idx
+            changed_lower_idx = lower_idx
+            
+            if changing_line <= 3:
+                changed_lower_idx = cls.get_changed_trigram_idx(lower_idx, changing_line)
+            else:
+                changed_upper_idx = cls.get_changed_trigram_idx(upper_idx, changing_line - 3)
+                
+            signals_3d.add(f"{changed_upper_idx}{changed_lower_idx}{changing_line}")
+            signals_3d.add(f"{changed_lower_idx}{changed_upper_idx}{changing_line}")
+            signals_3d.add(f"{changing_line}{changed_upper_idx}{changed_lower_idx}")
+
+            metadata["upper_idx"] = upper_idx
+            metadata["lower_idx"] = lower_idx
+            metadata["changing_line"] = changing_line
+
+        except Exception as e:
+            metadata["error"] = str(e)
+            
+        return {
+            "engine": "MH-Time",
+            "variant": "TiênThiên_3D",
+            "signals": sorted(list(signals_3d)),
+            "metadata": metadata
+        }
+

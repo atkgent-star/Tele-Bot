@@ -1,9 +1,9 @@
+from __future__ import annotations
 # src/strategy/trainers/trainer_m8_consensus.py
 """
 M8 Trainer — Multi-Output XGBoost với Block Random Split 50/50.
 Kế thừa BaseStreamTrainer để đảm bảo chuẩn MLOps V2.
 """
-from __future__ import annotations
 import pickle
 import json
 import numpy as np
@@ -173,7 +173,8 @@ class TrainerM8Consensus(BaseStreamTrainer):
 
         for i, target in enumerate(target_names):
             proba = all_probas[i][:, 1]
-            auc = roc_auc_score(y_val[target], proba)
+            y_binary = (y_val[target] > 0).astype(int)
+            auc = roc_auc_score(y_binary, proba)
             metrics[target] = round(auc, 4)
             print(f"[M8 EVAL] AUC {target}: {auc:.4f}")
 
@@ -242,6 +243,22 @@ class TrainerM8Consensus(BaseStreamTrainer):
 
         print(f"[M8 TRAINER] Model promoted → {model_path}")
         print(f"[M8 TRAINER] Metrics: {metrics}")
+
+        # HOT-SWAP SIGNAL: Ghi marker để engine biết có champion mới → trigger inference ngầm (Không gửi Telegram spam)
+        try:
+            marker_path = "cache/models/.new_champion_ready"
+            marker_data = {
+                "stream": "m8_consensus",
+                "champion_path": str(model_path),
+                "oos_pnl": metrics.get("holdout_pnl", 0),
+                "promoted_at": str(pd.Timestamp.now()),
+            }
+            with open(marker_path, "w", encoding="utf-8") as _mf:
+                json.dump(marker_data, _mf)
+            print(f"[HOT-SWAP] Signal written: {marker_path} → engine will update DB silently.")
+        except Exception as _me:
+            print(f"[HOT-SWAP] Không thể ghi marker: {_me}")
+
         return True
 
     # ─────────────────────────────────────────
@@ -261,6 +278,8 @@ class TrainerM8Consensus(BaseStreamTrainer):
             # get_champions() trả về tên file ngưyên vẹn, ví dụ: 'MB_m2_match2_win_362050.json'
             # load_champion_by_filename() dùng tên file đó để tìm trực tiếp trong models_champion/
             def default_loader(name):
+                if not name.endswith('.json'):
+                    name = name + '.json'
                 booster = load_champion_by_filename(name)
                 if booster is None:
                     return None
@@ -286,7 +305,7 @@ class TrainerM8Consensus(BaseStreamTrainer):
         df_full = fe.build_dataset(region_code="MB", use_cache=True)
 
         for i in range(loops):
-            print(f"\n===== M8 VÒNG LẶP #{i+1}/{loops} ====")
+            print(f"\n===== M8 VONG LAP #{i+1}/{loops} ====")
             X, y = self.prepare_m8_features(df_full, model_loader_fn)
             X_train, X_val, y_train, y_val = self.split_data(X, y, df_full)
             

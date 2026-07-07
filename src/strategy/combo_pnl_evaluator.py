@@ -32,12 +32,15 @@ def evaluate_combo_pnl(
         "pred": val_preds,
         "label": pair_labels
     })
+    # Chuyển tuple thành chuỗi để dễ xử lý
+    df["pair"] = [str(x) for x in pair_indices]
     
     # Do list tuple không gán thẳng vào cột df dễ dàng, ta sẽ tính tổng pnl
     n_bets = 0
     n_wins = 0
     total_pnl = 0.0
     daily_pnl = {}
+    trades_log = []
     
     # Group by date
     for date, group in df.groupby("date"):
@@ -57,6 +60,19 @@ def evaluate_combo_pnl(
         total_pnl += pnl_today
         daily_pnl[date] = pnl_today
         
+        # Ghi log chi tiết
+        for _, row in top_k_group.iterrows():
+            is_win = bool(row["label"])
+            pnl_trade = win_payout - cost_per_ticket if is_win else -cost_per_ticket
+            trades_log.append({
+                "date": str(row["date"]),
+                "pair": row["pair"],
+                "score": float(row["pred"]),
+                "allocated": True,
+                "hit": is_win,
+                "pnl": float(pnl_trade)
+            })
+        
     win_rate = (n_wins / n_bets * 100.0) if n_bets > 0 else 0.0
     
     return {
@@ -64,5 +80,6 @@ def evaluate_combo_pnl(
         "n_bets": n_bets,
         "n_wins": n_wins,
         "win_rate": round(win_rate, 2),
-        "daily_pnl": daily_pnl
+        "daily_pnl": daily_pnl,
+        "trades": trades_log
     }

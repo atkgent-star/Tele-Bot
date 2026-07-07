@@ -78,3 +78,64 @@ class QimenTimeEngine:
             "signals": sorted(list(signals)),
             "metadata": metadata
         }
+
+    @classmethod
+    def generate_signals_3d(cls, qimen_data: dict) -> dict:
+        """
+        Sinh 3D signals từ Trực Sử (Môn) + Trực Phù (Tinh) + Shadow Môn.
+        Cố ý BỎ Shadow Tinh để giữ signal coverage ~5-10% thay vì ~12%.
+        ML model tự học weighted combination với các engine khác.
+        """
+        if not qimen_data:
+            return {"engine": "QM-Time", "variant": "DoorStar_3D", "signals": [], "metadata": {}}
+
+        signals_3d = set()
+        metadata = {}
+
+        try:
+            zhi_shi = qimen_data.get("zhiShi", "") or qimen_data.get("zhiShiMen", "")
+            zhi_fu = qimen_data.get("zhiFu", "") or qimen_data.get("zhiFuXing", "")
+            
+            door_num = ""
+            star_num = ""
+            
+            for key, val in cls.DOORS.items():
+                if key in zhi_shi:
+                    door_num = val
+                    break
+            
+            for key, val in cls.STARS.items():
+                if key in zhi_fu:
+                    star_num = val
+                    break
+            
+            if door_num and star_num:
+                # Chỉ dùng 3 giá trị: Door, Star, Door Shadow (bỏ Star Shadow)
+                # Shadow Dương của Lạc Thư: 1↔6, 2↔7, 3↔8, 4↔9, 5↔0
+                door_shadow = str((int(door_num) + 5) % 10)
+                
+                # 3 giá trị cốt lõi
+                core_vals = [door_num, star_num, door_shadow]
+                
+                import itertools
+                # combinations_with_replacement(3 values, 3) = C(5,3) = 10 combos
+                # × set(permutations) ≈ 20-50 signals ≈ 2-5% của 1000
+                for combo in itertools.combinations_with_replacement(core_vals, 3):
+                    for p in set(itertools.permutations(combo)):
+                        signals_3d.add("".join(p))
+
+                metadata["door_num"] = door_num
+                metadata["star_num"] = star_num
+                metadata["door_shadow"] = door_shadow
+                
+        except Exception as e:
+            metadata["error"] = str(e)
+            
+        return {
+            "engine": "QM-Time",
+            "variant": "DoorStar_3D",
+            "signals": sorted(list(signals_3d)),
+            "metadata": metadata
+        }
+
+

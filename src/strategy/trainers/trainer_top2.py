@@ -16,7 +16,9 @@ if __name__ == "__main__":
     parser.add_argument("--region", type=str, default="MB")
     parser.add_argument("--module", type=str, default="m1", choices=["m1", "m2", "m3"],
                         help="Module variant: m1=Statistical, m2=VLTK Personal, m3=Autoregressive")
+    parser.add_argument("--budget", type=float, default=0,
+                        help="Time budget (giay). 0 = khong gioi han")
     args = parser.parse_args()
-    
+
     trainer = Top2Trainer(module_name=args.module)
-    trainer.run_infinite_loop(loops=args.loops)
+    trainer.run_infinite_loop(loops=args.loops, time_budget_seconds=args.budget)

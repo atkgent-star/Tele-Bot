@@ -145,13 +145,13 @@ class HierarchicalStreamTrainer(BaseStreamTrainer):
                     max_hits = max(group_hits.values()) if group_hits else 0
                     for g in unique_g:
                         if group_hits[g] >= max_hits and max_hits > 0:
-                            y_macro[d_mask & (d_groups == g)] = 1.0
+                            y_macro[d_mask & (groups == g)] = 1.0
                 elif self.stream_name == "top2":
                     # Chỉ có 1 hit, nhóm chứa hit có label = 1
                     for g in unique_g:
                         if group_hits[g] > 0:
-                            y_macro[d_mask & (d_groups == g)] = 1.0
-            return pd.Series(y_macro, index=y_vals.index)
+                            y_macro[d_mask & (groups == g)] = 1.0
+            return pd.Series(y_macro, index=X_idx)
 
         y_train_macro_s = compute_macro_labels(X_train.index, y_train.values, groups_train)
         y_val_macro_s = compute_macro_labels(X_val.index, y_val.values, groups_val)

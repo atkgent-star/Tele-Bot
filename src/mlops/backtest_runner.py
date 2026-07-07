@@ -3,6 +3,7 @@ import pandas as pd
 from typing import Dict
 from src.data.partition_loader import PartitionGuardedLoader
 from src.data.feature_cache import FeatureCacheManager
+from src.strategy.feature_engineer import FeatureEngineer
 from src.strategy.trainers.trainer_match2 import Match2Trainer
 from src.strategy.trainers.trainer_combo2 import Combo2Trainer
 from src.strategy.trainers.trainer_combo3 import Combo3Trainer
@@ -37,7 +38,7 @@ class BacktestRunner:
         logger.info("⚙️ Bắt đầu Full Backtest MLOps v2.0...")
         
         # 1. Load Data
-        df = self.cache_mgr.get_or_build(start_date=self.start_date, mode="train")
+        df = FeatureEngineer.build_dataset(start_date=self.start_date, mode="train")
         
         # 2. Áp dụng Tường lửa Random Block (Chia đôi 50/50 Train và Holdout ngẫu nhiên trên 10 năm)
         df_train = self.loader.filter_train_data(df)

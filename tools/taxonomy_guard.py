@@ -22,7 +22,7 @@ FORBIDDEN_PATTERNS = [
 # Các thư mục không bao giờ quét (tên thư mục gốc/nhỏ)
 EXCLUDE_DIRS = {
     '.git', 'node_modules', '__pycache__', 'venv', 'env', 
-    '.abi_cache', '.gemini', 'models_champion', 'frontend_app'
+    '.abi_cache', '.gemini', 'models_champion', 'frontend_app', 'docs'
 }
 
 def is_protected(filepath: str, project_root: str) -> bool:

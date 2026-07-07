@@ -279,6 +279,11 @@ def run_m8_phase(df_infer, day_data_numbers, infer_date):
                 if combos:
                     db_m8 = SessionLocal()
                     try:
+                        # Xóa kết quả cũ trong ngày để tránh trùng lặp
+                        db_m8.query(ModelSignal).filter_by(
+                            date=infer_date, region="MB", model_name="m8_consensus"
+                        ).delete()
+                        
                         for combo in combos:
                             str_nums = [f"{n:02d}" for n in combo["numbers"]]
                             signal = ModelSignal(
@@ -326,81 +331,88 @@ def run_combo_meta_inference(infer_date: str) -> list:
         print(f"❌ ComboScoreExporter lỗi: {e}")
         return []
         
-    # 2. Xây dựng feature tổ hợp cho ngày hôm nay
-    try:
-        print("  - Xây dựng ma trận tổ hợp (ComboFeatureEngineer)...")
-        cfe = ComboFeatureEngineer()
-        cb2_df = cfe.build_cb2_dataset()
-        day_cb2 = cb2_df[cb2_df["date"] == infer_date].copy() if not cb2_df.empty else pd.DataFrame()
-    except Exception as e:
-        print(f"❌ Lỗi build_cb2_dataset: {e}")
-        return []
-        
-    if day_cb2.empty:
-        print("⚠️ Không có data CB2 cho ngày hôm nay.")
-        return []
-        
+    # 2 & 3. Xây dựng feature và Inference cho từng module
     combo_results = []
-    
-    # 3. Load Meta Champion CB2
-    files = glob.glob("models_champion/*_m1_combo2_win_*.json")
-    if not files:
-        print("⚠️ Chưa có model m1_combo2")
-        return []
-        
-    def get_pnl(f):
-        try: return int(f.split("_win_")[-1].split(".json")[0])
-        except: return -999999
-        
-    best_file = max(files, key=get_pnl)
-    strategy_file = best_file.replace(".json", "_threshold.json")
-    
-    try:
-        meta_model = xgb.Booster()
-        meta_model.load_model(best_file)
-        print(f"✅ Đã nạp CB2 Meta Champion: {os.path.basename(best_file)}")
-        
-        with open(strategy_file, "r") as f:
-            strategy = json.load(f)
-            
-        top_k = strategy.get("top_k", 2)
-        features = strategy.get("features", [])
-        
-        X_infer = day_cb2[features]
-        preds = meta_model.predict(xgb.DMatrix(X_infer))
-        day_cb2["meta_score"] = preds
-        
-        top_k_df = day_cb2.sort_values(by="meta_score", ascending=False).head(top_k)
-        
-        db_cb = SessionLocal()
+    modules = ["m1", "m2", "m3"]
+    for module in modules:
         try:
-            for _, row in top_k_df.iterrows():
-                str_nums = [f"{int(row['num_a']):02d}", f"{int(row['num_b']):02d}"]
-                score = float(row["meta_score"])
-                signal = ModelSignal(
-                    date=infer_date,
-                    region="MB",
-                    model_name="cb2_meta",
-                    predicted_numbers=json.dumps([{"stream": "cb2", "numbers": str_nums}]),
-                    confidence_score=score,
-                    status="PENDING",
-                    tag="[META - COMBO 2]"
-                )
-                db_cb.add(signal)
-                combo_results.append({
-                    "combo_type": "cb2",
-                    "numbers": [int(row["num_a"]), int(row["num_b"])],
-                    "joint_proba": score
-                })
-            db_cb.commit()
-            print(f"✅ Đã chốt {len(combo_results)} vé Combo 2 từ Meta-Learner.")
+            print(f"  - Xây dựng ma trận tổ hợp (ComboFeatureEngineer) cho {module}...")
+            cfe = ComboFeatureEngineer()
+            cb2_df = cfe.build_cb2_dataset(module_name=module)
+            day_cb2 = cb2_df[cb2_df["date"] == infer_date].copy() if not cb2_df.empty else pd.DataFrame()
         except Exception as e:
-            db_cb.rollback()
-            print(f"❌ Lỗi lưu CB2 DB: {e}")
-        finally:
-            db_cb.close()
+            print(f"❌ Lỗi build_cb2_dataset cho {module}: {e}")
+            continue
             
-    except Exception as e:
-        print(f"❌ Lỗi suy luận CB2 Meta: {e}")
+        if day_cb2.empty:
+            print(f"⚠️ Không có data CB2 cho {module} ngày hôm nay.")
+            continue
+            
+        files = glob.glob(f"models_champion/*_{module}_combo2_win_*.json")
+        if not files:
+            print(f"⚠️ Chưa có model {module}_combo2")
+            continue
+            
+        def get_pnl(f):
+            try: return int(f.split("_win_")[-1].split(".json")[0])
+            except: return -999999
+            
+        best_file = max(files, key=get_pnl)
+        strategy_file = best_file.replace(".json", "_threshold.json")
         
+        try:
+            meta_model = xgb.Booster()
+            meta_model.load_model(best_file)
+            print(f"✅ Đã nạp CB2 Meta Champion ({module}): {os.path.basename(best_file)}")
+            
+            with open(strategy_file, "r") as f:
+                strategy = json.load(f)
+                
+            top_k = strategy.get("top_k", 2)
+            features = strategy.get("features", [])
+            
+            X_infer = day_cb2[features]
+            preds = meta_model.predict(xgb.DMatrix(X_infer))
+            day_cb2["meta_score"] = preds
+            
+            top_k_df = day_cb2.sort_values(by="meta_score", ascending=False).head(top_k)
+            
+            db_cb = SessionLocal()
+            try:
+                # Xóa kết quả cũ trong ngày để tránh trùng lặp
+                model_db_name = f"{module}_combo2"
+                db_cb.query(ModelSignal).filter_by(
+                    date=infer_date, region="MB", model_name=model_db_name
+                ).delete()
+                
+                for _, row in top_k_df.iterrows():
+                    str_nums = [f"{int(row['num_a']):02d}", f"{int(row['num_b']):02d}"]
+                    score = float(row["meta_score"])
+                    signal = ModelSignal(
+                        date=infer_date,
+                        region="MB",
+                        model_name=model_db_name,
+                        predicted_numbers=json.dumps([{"stream": "cb2", "numbers": str_nums}]),
+                        confidence_score=score,
+                        status="PENDING",
+                        tag=f"[META - COMBO 2 - {module.upper()}]"
+                    )
+                    db_cb.add(signal)
+                    combo_results.append({
+                        "combo_type": "cb2",
+                        "module": module,
+                        "numbers": [int(row["num_a"]), int(row["num_b"])],
+                        "joint_proba": score
+                    })
+                db_cb.commit()
+                print(f"✅ Đã chốt {len(top_k_df)} vé Combo 2 từ {module.upper()}.")
+            except Exception as e:
+                db_cb.rollback()
+                print(f"❌ Lỗi lưu CB2 DB ({module}): {e}")
+            finally:
+                db_cb.close()
+                
+        except Exception as e:
+            print(f"❌ Lỗi suy luận CB2 Meta ({module}): {e}")
+            
     return combo_results

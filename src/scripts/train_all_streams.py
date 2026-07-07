@@ -100,7 +100,11 @@ def main():
                     
                     # Chạy process dưới mức ưu tiên thấp để không gây lag máy
                     creationflags = 0x00004000 if os.name == 'nt' else 0 # BELOW_NORMAL_PRIORITY_CLASS
-                    p = subprocess.Popen(task_info['cmd'], creationflags=creationflags)
+                    env = os.environ.copy()
+                    env["OMP_NUM_THREADS"] = "2"      # Giới hạn OpenMP (XGBoost, NumPy, Scikit-learn)
+                    env["MKL_NUM_THREADS"] = "2"      # Giới hạn Intel MKL (thường đi kèm numpy)
+                    env["DINHSO_MAX_THREADS"] = "2"   # Biến nội bộ cho base_stream_trainer
+                    p = subprocess.Popen(task_info['cmd'], creationflags=creationflags, env=env)
                     active_processes.append(p)
                     
                     task_index += 1

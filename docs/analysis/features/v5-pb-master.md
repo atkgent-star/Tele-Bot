@@ -302,3 +302,6 @@ SAU KHI CÓ epic0_validation_report.json:
 
 *V5-MASTER — Hội Đồng Đa Ngành — Hợp nhất 2026-07-02*
 *Nguồn: v5-agentic-upgrade-brief-v5.1.md + v5-agentic-upgrade-brief-v5.2.md*
+
+### Phân Tích Bổ Sung (Satellite Documents)
+- [Phân Tích Blast Radius Bug Combo & Match3 (Sprint 35)](combo-bugs-analysis.md)

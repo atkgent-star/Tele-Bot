@@ -4,6 +4,7 @@ from datetime import datetime
 import schedule
 from src.data.feature_cache import FeatureCacheManager
 from src.mlops.backtest_runner import BacktestRunner
+from src.strategy.feature_engineer import FeatureEngineer
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
@@ -33,7 +34,8 @@ class NightlyMaintenance:
             
             # Bước 2: Build Cache mới (Mất 1-2 phút)
             logger.info("Bước 2: Nạp dữ liệu ngày hôm nay và Build Matrix...")
-            self.cache_mgr.get_or_build(mode="train", force_rebuild=True)
+            FeatureEngineer.build_dataset(mode="train", use_cache=False)
+            FeatureEngineer.build_3digit_dataset(mode="train", use_cache=False)
             
             # Bước 3: Incremental Training & Evaluate
             logger.info("Bước 3: Huấn luyện lại Model và Đánh giá (Promote Gate)...")

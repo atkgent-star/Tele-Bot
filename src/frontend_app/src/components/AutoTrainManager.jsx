@@ -61,17 +61,19 @@ const TIER_CLASSES = {
 const DEFAULT_CONFIG = {
   full_train: {
     enabled: true,
-    start_hour: 22,
-    start_minute: 30,
-    end_hour: 5,
+    start_hour: 3,
+    start_minute: 2,
+    end_hour: 7,
     end_minute: 30,
-    cpu_limit_pct: 80,
+    cpu_limit_pct: 70,
     priority_class: 'BELOW_NORMAL',
+    max_ram_mb: 4096,
   },
   background_train: {
-    enabled: true,
-    cpu_limit_pct: 30,
+    enabled: false,  // Mặc định TẮT (Default OFF)
+    cpu_limit_pct: 20,
     priority_class: 'IDLE',
+    max_ram_mb: 2048,
   },
   models: ALL_MODELS.filter(m => m.default).map(m => m.id),
 };
@@ -296,19 +298,52 @@ export default function AutoTrainManager() {
                 <div className="w-9 h-5 bg-gray-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600" />
               </label>
             </div>
-            <div>
-              <div className="flex justify-between text-[10px] text-gray-500 mb-1">
-                <span className="uppercase">CPU Limit (Background)</span>
-                <span className="text-blue-400 font-bold">≤ {bg.cpu_limit_pct}%</span>
+
+            {/* Cảnh báo khi bật Background Train */}
+            {bg.enabled && (
+              <div className="mb-3 px-3 py-2 bg-amber-500/10 border border-amber-500/30 rounded-lg">
+                <p className="text-[10px] text-amber-400 leading-relaxed">
+                  ⚠️ <strong>Cảnh báo:</strong> Background Train hoạt động ngoài khung giờ đêm.
+                  Đảm bảo máy có RAM trống ≥ ngưỡng bên dưới trước khi bật.
+                </p>
               </div>
-              <input
-                type="range" min="10" max="50" step="5"
-                value={bg.cpu_limit_pct}
-                onChange={e => updateBackground('cpu_limit_pct', Number(e.target.value))}
-                className="w-full accent-blue-500"
-              />
-              <p className="text-[10px] text-gray-500 mt-2">
-                Ngoài Full Train Window — chạy với priority IDLE để không ảnh hưởng hệ thống.
+            )}
+
+            <div className="space-y-3 opacity-[var(--op)] transition-opacity" style={{ '--op': bg.enabled ? 1 : 0.4 }}>
+              {/* CPU Limit Slider */}
+              <div>
+                <div className="flex justify-between text-[10px] text-gray-500 mb-1">
+                  <span className="uppercase">CPU Limit (Background)</span>
+                  <span className="text-blue-400 font-bold">≤ {bg.cpu_limit_pct}%</span>
+                </div>
+                <input
+                  type="range" min="10" max="50" step="5"
+                  value={bg.cpu_limit_pct}
+                  onChange={e => updateBackground('cpu_limit_pct', Number(e.target.value))}
+                  className="w-full accent-blue-500"
+                />
+              </div>
+
+              {/* RAM Guard Slider */}
+              <div>
+                <div className="flex justify-between text-[10px] text-gray-500 mb-1">
+                  <span className="uppercase">RAM tối thiểu cần còn trống</span>
+                  <span className="text-teal-400 font-bold">≥ {(bg.max_ram_mb || 2048)} MB</span>
+                </div>
+                <input
+                  type="range" min="512" max="8192" step="512"
+                  value={bg.max_ram_mb || 2048}
+                  onChange={e => updateBackground('max_ram_mb', Number(e.target.value))}
+                  className="w-full accent-teal-500"
+                />
+                <div className="flex justify-between text-[10px] text-gray-600 mt-0.5">
+                  <span>512 MB</span>
+                  <span>8 GB</span>
+                </div>
+              </div>
+
+              <p className="text-[10px] text-gray-500">
+                Ngoài Full Train Window — chạy IDLE priority. Nếu RAM còn trống &lt; ngưỡng, trainer sẽ tự động bỏ qua và thử lại phút sau.
               </p>
             </div>
           </div>

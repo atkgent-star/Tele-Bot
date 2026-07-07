@@ -110,3 +110,59 @@ class BaziTimeEngine:
             "signals": sorted(list(signals)),
             "metadata": metadata
         }
+
+    @classmethod
+    def generate_signals_3d(cls, bazi_data: dict) -> dict:
+        """
+        Sinh 3D signals từ 2 trụ quan trọng nhất: Day Stem + Hour Stem.
+        Cố ý BỎ Branch để giảm signal coverage xuống ~5-8% thay vì 72%.
+        ML model sẽ tự học weighted combination của engine này với các engine khác.
+        """
+        result = cls.generate_signals(bazi_data)
+        md = result["metadata"]
+        
+        base_nums = {
+            "Mộc": ["3", "8"],
+            "Hỏa": ["2", "7"],
+            "Thổ": ["5", "0"],
+            "Kim": ["4", "9"],
+            "Thủy": ["1", "6"]
+        }
+        
+        # Chỉ lấy 2 Can (Stem) chính — bỏ Chi (Branch)
+        key_elems = [
+            md.get("day_stem_element"),   # Thiên Can Ngày — quan trọng nhất
+            md.get("hour_stem_element"),  # Thiên Can Giờ — quan trọng thứ 2
+        ]
+        valid_elems = [e for e in key_elems if e]
+        
+        if not valid_elems:
+            return {"engine": "BZ-Time", "variant": "DayHour_3D", "signals": [], "metadata": md}
+        
+        available_digits = []
+        for e in valid_elems:
+            available_digits.extend(base_nums[e])
+        # Dedupe nhưng giữ thứ tự (Day Stem ưu tiên hơn)
+        seen = set()
+        unique_digits = []
+        for d in available_digits:
+            if d not in seen:
+                seen.add(d)
+                unique_digits.append(d)
+        
+        signals_3d = set()
+        import itertools
+        # combinations_with_replacement(max 4 digits, 3)
+        # Nếu 2 phần tử khác → 4 digits → ~20 combos × avg 3.5 perms ≈ 40-60 signals (~5%)
+        # Nếu 2 phần tử giống → 2 digits → 4 combos × avg 2 perms ≈ 8 signals (<1%)
+        for combo in itertools.combinations_with_replacement(unique_digits, 3):
+            for p in set(itertools.permutations(combo)):
+                signals_3d.add("".join(p))
+                        
+        return {
+            "engine": "BZ-Time",
+            "variant": "DayHour_3D",
+            "signals": sorted(list(signals_3d)),
+            "metadata": md
+        }
+

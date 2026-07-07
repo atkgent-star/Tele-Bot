@@ -51,3 +51,42 @@ class Module1Allocator:
         logger.info(f"Anti-Sniper Avg Penalty: {avg_penalty:.4f} -> Final Kelly Multiplier: {final_multiplier:.4f}")
         
         return final_multiplier
+
+
+def run_kelly_allocation(proba_dict: dict) -> tuple:
+    """
+    Facade cho Module1Allocator — được gọi từ ml_inference_runner và post_train_inference_job.
+    Returns: (kelly_allocations, drawdown_warnings)
+    Nếu proba_dict là None hoặc rỗng, trả về (None, None) an toàn.
+    (Safe facade called from ml_inference_runner and post_train_inference_job)
+    """
+    if not proba_dict:
+        return None, None
+
+    try:
+        allocator = Module1Allocator()
+        streams = ["match2", "top2", "match3", "top3"]
+        kelly_allocations = {}
+        drawdown_warnings = {}
+
+        for stream in streams:
+            p_m1 = max(proba_dict.get(f"m1_{stream}", {}).values(), default=0.0)
+            p_m2 = max(proba_dict.get(f"m2_{stream}", {}).values(), default=0.0)
+            p_m3 = max(proba_dict.get(f"m3_{stream}", {}).values(), default=0.0)
+
+            if p_m1 + p_m2 + p_m3 == 0.0:
+                continue
+
+            multiplier = allocator.calculate_final_kelly_multiplier(p_m1, p_m2, p_m3, stream)
+            base_kelly = 0.15  # 15% Kelly mặc định
+            final_kelly = base_kelly * multiplier
+            kelly_allocations[stream] = round(final_kelly, 4)
+
+            if multiplier < 0.5:
+                drawdown_warnings[f"m1_{stream}"] = f"Kelly giảm mạnh ({multiplier:.2f}x) do phân kỳ cao"
+
+        return kelly_allocations, drawdown_warnings if drawdown_warnings else None
+
+    except Exception as e:
+        logger.warning(f"run_kelly_allocation lỗi (bỏ qua, không ảnh hưởng inference): {e}")
+        return None, None

@@ -37,3 +37,25 @@ class NumerologyEngine:
             "signals": signals_dict,
             "metadata": {"core_number": core_num}
         }
+
+    @classmethod
+    def generate_signals_3d(cls, seed_5d: str) -> dict:
+        core_num = cls.get_core_number(seed_5d)
+        if core_num == 0:
+            return {"engine": "NUM", "variant": "5digit_3D", "signals": {}, "metadata": {}}
+            
+        signals_dict = {}
+        for i in range(1000):
+            s_tong = sum(int(d) for d in f"{i:03d}")
+            while s_tong > 9:
+                s_tong = sum(int(d) for d in str(s_tong))
+            if s_tong == core_num:
+                signals_dict[f"{i:03d}"] = {"s": "Core_Num_3D"}
+                
+        return {
+            "engine": "NUM",
+            "variant": "5digit_3D",
+            "signals": signals_dict,
+            "metadata": {"core_number": core_num}
+        }
+

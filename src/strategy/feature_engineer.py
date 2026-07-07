@@ -592,15 +592,44 @@ class FeatureEngineer:
                 exclude_cols = ['head', 'tail', 'sum_2', 'is_double', 'match_2_hits', 'match_2_hits_next_3_days', 
                                 'is_top_2', 'match_3_hits', 'is_top_3', 'combo_2_hits', 'combo_3_hits', 
                                 'is_in_news', 'trending_score']
-                for col in base_df.columns:
-                    if col.startswith('m2_') or col.startswith('m3_'):
-                        exclude_cols.append(col)
+                # Lọc bỏ m2_, m3_ 2D khỏi base_df, vì ta sẽ dùng M2/M3 3D
+                exclude_cols.extend([c for c in base_df.columns if c.startswith('m2_') or c.startswith('m3_')])
 
                 keep_cols = [c for c in base_df.columns if c not in exclude_cols]
                 
                 # Group by date and map number -> features
                 for date_val, group in base_df[keep_cols].groupby('date'):
                     base_features[date_val] = group.set_index('number').to_dict('index')
+
+            # Load 3D Signals từ Parquet (os và json đã import ở đầu file)
+            data_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../docs/data')
+            
+            user_vltk_dict_3d = {}
+            m2_path_3d = os.path.join(data_dir, 'm2_signals_3d.parquet')
+            if os.path.exists(m2_path_3d):
+                m2_df = pd.read_parquet(m2_path_3d)
+                m2_df = m2_df[m2_df['region'] == region_code]
+                for _, r in m2_df.iterrows():
+                    d = r['date']
+                    if d not in user_vltk_dict_3d:
+                        user_vltk_dict_3d[d] = {}
+                    raw = json.loads(r['signal_list']) if r['signal_list'] else []
+                    sigs = raw if isinstance(raw, list) else list(raw.keys())
+                    key = f"m2_{r['user_id_hash']}_{r['engine']}"
+                    user_vltk_dict_3d[d][key] = sigs
+
+            vltk_dict_3d = {}
+            m3_path_3d = os.path.join(data_dir, 'm3_signals_3d.parquet')
+            if os.path.exists(m3_path_3d):
+                m3_df = pd.read_parquet(m3_path_3d)
+                for _, r in m3_df.iterrows():
+                    d = r['date']
+                    if d not in vltk_dict_3d:
+                        vltk_dict_3d[d] = {}
+                    raw = json.loads(r['signal_list']) if r['signal_list'] else []
+                    sigs = raw if isinstance(raw, list) else list(raw.keys())
+                    key = f"m3_{r['engine']}_{r['variant']}"
+                    vltk_dict_3d[d][key] = sigs
 
             rows = []
             
@@ -641,6 +670,15 @@ class FeatureEngineer:
                     for k, v in last2_features.items():
                         if k not in row:
                             row[k] = v
+                            
+                    # Thêm features M2/M3 3D
+                    user_m2 = user_vltk_dict_3d.get(date_str, {})
+                    for m2_k, m2_sigs in user_m2.items():
+                        row[m2_k] = 1 if num_str in m2_sigs else 0
+                        
+                    user_m3 = vltk_dict_3d.get(date_str, {})
+                    for m3_k, m3_sigs in user_m3.items():
+                        row[m3_k] = 1 if num_str in m3_sigs else 0
                             
                     rows.append(row)
                     

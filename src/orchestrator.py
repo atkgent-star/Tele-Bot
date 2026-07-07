@@ -86,9 +86,9 @@ def run_full_pipeline(mode: str = "daily", process_tracker=None):
         run_subprocess(f'"{sys.executable}" -m src.scripts.astro_aggregator --days 7', "scraping_astro", process_tracker)
         PIPELINE_STATUS["progress_pct"] = 40
         
-        PIPELINE_STATUS["progress_pct"] = 60
-
         if PIPELINE_STATUS.get("current_stage") != "idle":
+            run_subprocess(f'"{sys.executable}" -m src.scripts.export_to_parquet', "export_to_parquet", process_tracker)
+            PIPELINE_STATUS["progress_pct"] = 60
             # BƯỚC 2.5: Refresh Parquet Cache cho M3_Top (feature matrix mới nhất)
             run_subprocess(f'"{sys.executable}" -m src.strategy.cache_m3_top_parquet', "m3_cache_refresh", process_tracker)
             PIPELINE_STATUS["progress_pct"] = 65

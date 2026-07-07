@@ -150,7 +150,7 @@ def evaluate_daily_predictions(target_date: Optional[str] = None):
                 # is_top3   : Top3 / 3-Digit (3 chữ số cuối giải ĐB)
                 is_top3    = any(k in model_name for k in ["top_3", "top3", "3cang", "3_cang", "l3_cang"])
                 # Combo và M8 giữ nguyên
-                is_xien    = any(k in model_name for k in ["combo_2", "combo_3", "combo2", "combo3", "xien"])
+                is_xien    = any(k in model_name for k in ["combo_2", "combo_3", "combo2", "combo3", "xien", "cb2_meta", "cb3_meta"])
                 is_m8_combo = "m8_consensus" in model_name
                 # ─────────────────────────────────────────────────────────────────
 
@@ -184,9 +184,8 @@ def evaluate_daily_predictions(target_date: Optional[str] = None):
                 payouts = payout_config.get(region, payout_config["MB"])
 
                 if is_match3:
-                    # Match3 dùng payout của match2 vì cùng kiểu đặt nháy
-                    cost_per_num   = payouts.get("match2_cost", 27.0)
-                    reward_per_num = payouts.get("match2_payout", 80.0)
+                    cost_per_num   = payouts.get("match3_cost", 23.0)
+                    reward_per_num = payouts.get("match3_payout", 400.0)
                 elif is_match2:
                     cost_per_num   = payouts.get("match2_cost", 27.0)
                     reward_per_num = payouts.get("match2_payout", 80.0)

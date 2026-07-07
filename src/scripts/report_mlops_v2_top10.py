@@ -86,6 +86,41 @@ def read_oos_audit(champion_json_path: str) -> dict:
         if len(pnl_arr) > 0 and pnl_arr.std() > 0 else 0.0
     )
 
+    # Tính streaks và last win date
+    current_win_streak = 0
+    current_lose_streak = 0
+    max_win_streak = 0
+    max_lose_streak = 0
+    temp_win = 0
+    temp_lose = 0
+    last_win_date = "N/A"
+    
+    for d in dates_sorted:
+        pnl = daily[d]
+        if pnl > 0:
+            temp_win += 1
+            if temp_lose > 0:
+                max_lose_streak = max(max_lose_streak, temp_lose)
+                temp_lose = 0
+            last_win_date = d
+        else:
+            temp_lose += 1
+            if temp_win > 0:
+                max_win_streak = max(max_win_streak, temp_win)
+                temp_win = 0
+                
+    max_win_streak = max(max_win_streak, temp_win)
+    max_lose_streak = max(max_lose_streak, temp_lose)
+    
+    # Current streaks (đếm ngược từ cuối)
+    for d in reversed(dates_sorted):
+        if daily[d] > 0:
+            if current_lose_streak > 0: break
+            current_win_streak += 1
+        else:
+            if current_win_streak > 0: break
+            current_lose_streak += 1
+
     return {
         "net_pnl":            sum(t.get("pnl", 0) for t in trades),
         "n_bets":             len(allocated),
@@ -98,7 +133,11 @@ def read_oos_audit(champion_json_path: str) -> dict:
         "date_range":         f"{dates_sorted[0]} → {dates_sorted[-1]}" if dates_sorted else "",
         "wfo_certified":      True,
         "daily_pnl_series":   [{"date": d, "pnl": daily[d]} for d in dates_sorted],
-        "last_win_date":      dates_sorted[-1] if dates_sorted and pnl_values[-1] > 0 else "N/A"
+        "last_win_date":      last_win_date,
+        "current_win_streak": current_win_streak,
+        "current_lose_streak": current_lose_streak,
+        "max_win_streak":     max_win_streak,
+        "max_lose_streak":    max_lose_streak
     }
 
 def detect_stream_type(model_filename: str) -> str:
@@ -133,6 +172,8 @@ def build_leaderboard() -> list:
         stats["name"] = os.path.basename(path).replace(".json", "")
         stats["stream_type"] = detect_stream_type(stats["name"])
         stats["model_type"] = detect_model_type(stats["name"])
+        # Phân tích region từ tên model (ví dụ MB_m1...)
+        stats["region"] = stats["name"].split("_")[0] if "_" in stats["name"] else "MB"
         
         # Lấy threshold details (DL-7)
         threshold_path = path.replace(".json", "_threshold.json")

@@ -133,8 +133,10 @@ if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser()
     parser.add_argument("--module", type=str, default="m1", help="m1, m2 or m3")
-    parser.add_argument("--loops", type=int, default=1, help="Số vòng walk-forward")
+    parser.add_argument("--loops", type=int, default=1, help="(deprecated) kept for backward compat")
+    parser.add_argument("--budget", type=float, default=0,
+                        help="Time budget (giay). 0 = khong gioi han (n_folds=5, n_trials=50)")
     args = parser.parse_args()
-    
+
     trainer = TrainerMatch3(module_name=args.module)
-    trainer.run_infinite_loop(loops=args.loops)
+    trainer.run_infinite_loop(loops=args.loops, time_budget_seconds=args.budget)

@@ -35,7 +35,7 @@ class ComboMetaTrainer(BaseStreamTrainer):
 
         logger.info(f"Đang chuẩn bị data cho {self.stream_name.upper()}...")
         if self.stream_name == "cb2":
-            df_full = self.combo_fe.build_cb2_dataset()
+            df_full = self.combo_fe.build_cb2_dataset(module_name=self.module_name)
         else:
             logger.error("Chỉ hỗ trợ cb2 ở sprint này.")
             return
@@ -46,10 +46,11 @@ class ComboMetaTrainer(BaseStreamTrainer):
             
         try:
             payout_cfg = get_payout_config("MB", "offline")
-            cost_per_bet = float(payout_cfg.get(f"{self.stream_name}_cost", 46.0))
-            win_payout   = float(payout_cfg.get(f"{self.stream_name}_payout", 170.0))
+            mapped_stream = "combo2" if self.stream_name == "cb2" else "combo3"
+            cost_per_bet = float(payout_cfg.get(f"{mapped_stream}_cost", 1.0))
+            win_payout   = float(payout_cfg.get(f"{mapped_stream}_payout", 10.0))
         except Exception:
-            cost_per_bet, win_payout = 46.0, 170.0
+            cost_per_bet, win_payout = 1.0, 10.0
             
         unique_dates = np.array(sorted(df_full['date'].unique()))
         n_total_days = len(unique_dates)
@@ -119,6 +120,7 @@ class ComboMetaTrainer(BaseStreamTrainer):
                             best_n_bets = res["n_bets"]
                             best_n_wins = res["n_wins"]
                             best_win_rate = res["win_rate"]
+                            best_trades = res["trades"]
                             
                     if best_top_k is not None and best_pnl_scan > 0:
                         holdout_pnl = best_pnl_scan
@@ -162,23 +164,19 @@ class ComboMetaTrainer(BaseStreamTrainer):
                             "features": features
                         }, _tf, indent=2)
                         
-                    # MOCK OOS AUDIT LOG TO PASS DUMB REPORTER VALIDATION
+                    # Ghi OOS AUDIT LOG CHI TIẾT
                     audit_path = champion_json_path.replace(".json", "_oos_audit.jsonl")
                     with open(audit_path, "w", encoding="utf-8") as _af:
-                        # Dummy Header to pass verification
+                        # Header
                         _af.write(json.dumps({
                             "_type": "AUDIT_HEADER",
-                            "n_rows_expected": 1,
+                            "n_rows_expected": len(best_trades),
                             "total_pnl_expected": int(holdout_pnl),
                             "schema_version": "v2.5_wfo"
-                        }) + "\\n")
-                        # Dummy trade to pass PnL check
-                        _af.write(json.dumps({
-                            "date": "2026-06-30",
-                            "allocated": True,
-                            "hit": True,
-                            "pnl": int(holdout_pnl)
-                        }) + "\\n")
+                        }) + "\n")
+                        # Ghi từng lệnh
+                        for trade in best_trades:
+                            _af.write(json.dumps(trade) + "\n")
                 except Exception as e:
                     logger.warning(f"  ⚠️ Không save được JSON meta champion: {e}")
 

@@ -60,3 +60,50 @@ class WuxingEngine:
                 "element_counts": counts
             }
         }
+
+    @classmethod
+    def generate_signals_3d(cls, seed_5d: str) -> dict:
+        if not seed_5d or len(seed_5d) != 5:
+            return {"engine": "WX", "variant": "BongDuong_3D", "signals": {}, "metadata": {}}
+            
+        # 1. Tìm Dominant Element của 5 số
+        counts = {'Mộc': 0, 'Hỏa': 0, 'Thổ': 0, 'Kim': 0, 'Thủy': 0}
+        for d in seed_5d:
+            counts[cls.ELEMENT_MAP[d]] += 1
+            
+        dominant_element = max(counts, key=counts.get)
+        
+        # 2. Lấy 3 số cuối để sinh Shadow Dương 3D
+        last_3 = seed_5d[-3:]
+        bong_duong_sig = cls.BONG_DUONG[last_3[0]] + cls.BONG_DUONG[last_3[1]] + cls.BONG_DUONG[last_3[2]]
+        
+        signals_dict = {}
+        signals_dict[bong_duong_sig] = {"s": "Bong_Duong_3D"}
+        
+        # Sinh permutations của Shadow dương 3D
+        import itertools
+        perms = ["".join(p) for p in itertools.permutations(bong_duong_sig)]
+        for p in perms:
+            if p not in signals_dict:
+                signals_dict[p] = {"s": "Bong_Duong_3D_Perm"}
+        
+        # 3. Kết hợp Dominant Element (3D)
+        dom_nums = [k for k, v in cls.ELEMENT_MAP.items() if v == dominant_element]
+        # Tạo tổ hợp 3 số từ 2 số dominant (VD: 0, 5 -> 000, 005, 050, 055, 500, 505, 550, 555)
+        for i in dom_nums:
+            for j in dom_nums:
+                for k in dom_nums:
+                    sig = i + j + k
+                    if sig not in signals_dict:
+                        signals_dict[sig] = {"s": "Bong_Dominant_3D"}
+                        
+        return {
+            "engine": "WX",
+            "variant": "BongDuong_3D",
+            "signals": signals_dict,
+            "metadata": {
+                "dominant_element": dominant_element,
+                "element_counts": counts
+            }
+        }
+

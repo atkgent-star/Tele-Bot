@@ -41,8 +41,10 @@ class ComboScoreExporter:
         """
         logger.info(f"Bắt đầu export scores cho {self.region}")
         
-        # 1. Lấy Full Dataset
-        df_full = self.fe.build_dataset(region_code=self.region, use_cache=True)
+        # 1. Lấy Full Dataset (giới hạn 90 ngày để tránh OOM nhưng đủ cho rolling 30 ngày)
+        import datetime
+        start_date = (datetime.date.today() - datetime.timedelta(days=90)).isoformat()
+        df_full = self.fe.build_dataset(region_code=self.region, start_date=start_date, use_cache=False, mode="all")
         if df_full.empty:
             logger.error("Dataset rỗng.")
             return pd.DataFrame()
@@ -63,10 +65,8 @@ class ComboScoreExporter:
             if t in X_infer.columns:
                 X_infer = X_infer.drop(columns=[t])
                 
-        # factorize
-        for col in X_infer.columns:
-            if not pd.api.types.is_numeric_dtype(X_infer[col]):
-                X_infer[col] = pd.factorize(X_infer[col])[0].astype(float)
+        # Dùng get_dummies để sinh ra đúng các feature model đã học
+        X_infer = pd.get_dummies(X_infer).astype(float)
                 
         # 2. Score với từng model
         for model_path in base_models:
@@ -81,8 +81,15 @@ class ComboScoreExporter:
                     model = xgb.Booster()
                     model.load_model(model_path)
                     
+                    # Đọc feature names nếu có lưu
+                    feats = model.feature_names
+                    if feats is not None:
+                        X_input = X_infer.reindex(columns=feats, fill_value=0.0)
+                    else:
+                        X_input = X_infer
+                        
                     # Chuyển đổi DataFrame sang DMatrix để dự báo
-                    dmatrix = xgb.DMatrix(X_infer)
+                    dmatrix = xgb.DMatrix(X_input)
                     preds = model.predict(dmatrix)
                 else:
                     model = joblib.load(model_path)
@@ -90,7 +97,8 @@ class ComboScoreExporter:
                     feats = getattr(model, "feature_names_in_", None)
                     if feats is not None:
                         available_feats = [f for f in feats if f in X_infer.columns]
-                        X_input = X_infer[available_feats]
+                        # Reindex để bù vào các feature get_dummies bị thiếu
+                        X_input = X_infer.reindex(columns=feats, fill_value=0.0)
                     else:
                         X_input = X_infer
                     preds = model.predict_proba(X_input)[:, 1]

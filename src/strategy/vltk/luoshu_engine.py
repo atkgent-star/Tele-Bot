@@ -57,3 +57,42 @@ class LuoshuEngine:
                 "luoshu_translated": ls_translated
             }
         }
+
+    @classmethod
+    def generate_signals_3d(cls, seed_5d: str) -> dict:
+        if not seed_5d or len(seed_5d) != 5:
+            return {"engine": "LS", "variant": "DoiXung_3D", "signals": {}, "metadata": {}}
+            
+        # 1. Dịch mã 5 chữ số sang dạng Đối Xung Lạc Thư
+        ls_translated = "".join(cls.OPPOSITES[d] for d in seed_5d)
+        
+        signals_3d = {}
+        
+        # Ghép 3 số liền kề
+        for i in range(len(ls_translated) - 2):
+            trio = ls_translated[i:i+3]
+            signals_3d[trio] = {"s": "Lien_Ke_3D"}
+            signals_3d[trio[::-1]] = {"s": "Lien_Ke_Lon_3D"}
+            
+        # Tổ hợp với Tâm (Tâm là số giữa ls_translated[2])
+        center = ls_translated[2]
+        # Đầu + Tâm + Cuối
+        sig1 = f"{ls_translated[0]}{center}{ls_translated[4]}"
+        signals_3d[sig1] = {"s": "Dau_Tam_Cuoi_3D"}
+        signals_3d[sig1[::-1]] = {"s": "Dau_Tam_Cuoi_Lon_3D"}
+        
+        # Các số còn lại
+        sig2 = f"{ls_translated[1]}{center}{ls_translated[3]}"
+        signals_3d[sig2] = {"s": "Cac_So_Con_Lai_3D"}
+        signals_3d[sig2[::-1]] = {"s": "Cac_So_Con_Lai_Lon_3D"}
+        
+        return {
+            "engine": "LS",
+            "variant": "DoiXung_3D",
+            "signals": signals_3d,
+            "metadata": {
+                "original": seed_5d,
+                "luoshu_translated": ls_translated
+            }
+        }
+

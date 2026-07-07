@@ -202,6 +202,44 @@ class UserVLTKSignal(Base):
         UniqueConstraint('user_id_hash', 'date', 'region', 'engine', 'variant', name='_user_date_region_engine_variant_uc'),
     )
 
+class VLTKSignal3D(Base):
+    """Bảng lưu trữ tín hiệu Autoregressive Feedback từ 5 Engine Huyền học nhưng ở dạng 3D (000-999)"""
+    __tablename__ = 'table_vltk_signals_3d'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    date = Column(String(10), index=True) # YYYY-MM-DD
+    engine = Column(String(15), index=True) # 'NUM', 'WX', 'MH', 'IC', 'LS'
+    variant = Column(String(15)) # 'TiênThiên', 'HậuThiên', '5digit'
+    
+    signal_list = Column(Text) # Chuỗi JSON, VD: '["012", "345", "678"]'
+    hit_count = Column(Integer, default=-1) # -1 = Pending
+    created_at = Column(DateTime, default=datetime.utcnow)
+    
+    from sqlalchemy import UniqueConstraint
+    __table_args__ = (
+        UniqueConstraint('date', 'engine', 'variant', name='_date_engine_variant_3d_uc'),
+    )
+
+class UserVLTKSignal3D(Base):
+    """Bảng lưu trữ tín hiệu cá nhân hóa VLTK (Layer 1A) dạng 3D (000-999)"""
+    __tablename__ = 'table_user_vltk_signals_3d'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id_hash = Column(String, index=True) # Hash UUID
+    date = Column(String(10), index=True) # YYYY-MM-DD
+    region = Column(String(2), index=True) # MB, MT, MN
+    engine = Column(String(15), index=True) # 'BZ-Time', 'QM-Time', 'MH-Time', 'BZ-Personal', 'QM-Personal'
+    variant = Column(String(15)) 
+    
+    signal_list = Column(Text) # Chuỗi JSON, VD: '["012", "345", "678"]'
+    hit_count = Column(Integer, default=-1) # -1 = Pending
+    created_at = Column(DateTime, default=datetime.utcnow)
+    
+    from sqlalchemy import UniqueConstraint
+    __table_args__ = (
+        UniqueConstraint('user_id_hash', 'date', 'region', 'engine', 'variant', name='_user_date_region_engine_variant_3d_uc'),
+    )
+
 
 # Tạo connection (Dùng SQLite cục bộ siêu tốc độ)
 engine = create_engine('sqlite:///dinhso.db', connect_args={"check_same_thread": False})

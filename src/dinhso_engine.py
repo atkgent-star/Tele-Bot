@@ -47,36 +47,28 @@ AUTOTRAIN_CONFIG_FILE = "autotrain_config.json"
 MAX_CONCURRENT_TRAINERS = 1
 
 TRAINER_SCRIPT_MAP = {
-    # === LEGACY MODELS ===
-    "base_stream": "src/strategy/trainers/base_stream_trainer.py",
-    "vip_ensemble": "src/strategy/trainers/trainer_vip_ensemble.py",
-    "de": "src/strategy/trainers/trainer_de.py",
-    "combo_legacy": "src/strategy/trainers/trainer_combo_legacy.py",
+    # === LEGACY MODELS CẦN THEO DÕI THÊM ===
     "l2_khung3": "src/strategy/trainers/trainer_l2_khung3.py",
     "l2_intraday": "src/strategy/trainers/trainer_l2_intraday.py",
-    "news": "src/strategy/trainers/trainer_news.py",
-    "ensemble": "src/strategy/trainers/trainer_vip_ensemble_v2.py",
+    
     # === MODULE 1 — Thống Kê Vĩ Mô ===
     "m1_match2": "src/strategy/trainers/trainer_match2.py",
     "m1_match3": "src/strategy/trainers/trainer_match3.py",
     "m1_top2":   "src/strategy/trainers/trainer_top2.py",
     "m1_top3":   "src/strategy/trainers/trainer_top3.py",
-    "m1_combo2": "src/strategy/trainers/trainer_combo_meta.py",
-    "m1_combo3": "src/strategy/trainers/trainer_combo_meta.py",
+    
     # === MODULE 2 — VLTK Cá Nhân Hóa ===
     "m2_match2": "src/strategy/trainers/trainer_match2.py",
     "m2_match3": "src/strategy/trainers/trainer_match3.py",
     "m2_top2":   "src/strategy/trainers/trainer_top2.py",
     "m2_top3":   "src/strategy/trainers/trainer_top3.py",
-    "m2_combo2": "src/strategy/trainers/trainer_combo_meta.py",
-    "m2_combo3": "src/strategy/trainers/trainer_combo_meta.py",
+    
     # === MODULE 3 — Autoregressive (dùng m3_ features) ===
     "m3_match2": "src/strategy/trainers/trainer_match2.py",
     "m3_match3": "src/strategy/trainers/trainer_match3.py",
     "m3_top2":   "src/strategy/trainers/trainer_top2.py",
     "m3_top3":   "src/strategy/trainers/trainer_top3.py",
-    "m3_combo2": "src/strategy/trainers/trainer_combo_meta.py",
-    "m3_combo3": "src/strategy/trainers/trainer_combo_meta.py",
+    
     # === MODULE 4 & 8 — META & CONSENSUS ===
     "m4_meta_evolution": "src/scripts/train_m4_meta.py",
     "m8_consensus": "src/strategy/trainers/trainer_m8_consensus.py",
@@ -150,6 +142,36 @@ def _enforce_cpu_limit(process: subprocess.Popen, cpu_limit_pct: int, stop_evt: 
     # Đã chuyển sang dùng Biến môi trường (OMP_NUM_THREADS, n_jobs) để kiểm soát CPU ở cấp C++.
     # Bỏ cơ chế suspend() cũ vì psutil có thể gây dead-lock nếu tiến trình bị treo.
     pass
+
+def _get_free_ram_mb() -> float:
+    """Trả về dung lượng RAM khả dụng trên toàn hệ thống (tính bằng MB).
+    Returns available system RAM in MB (not just this process).
+    """
+    return _psutil.virtual_memory().available / (1024 * 1024)
+
+def _force_kill_process_tree(p: subprocess.Popen, label: str = ""):
+    """
+    Kill toàn bộ cây tiến trình con (cascade kill).
+    Dùng taskkill /F /T trên Windows để không để lại Orphan Process.
+    """
+    if p is None or p.poll() is not None:
+        return  # Đã chết rồi, bỏ qua
+    pid = p.pid
+    try:
+        if os.name == 'nt':
+            result = subprocess.run(
+                ["taskkill", "/F", "/T", "/PID", str(pid)],
+                capture_output=True, timeout=10
+            )
+            logger.info(f"[Kill] taskkill /F /T /PID {pid} ({label}) → rc={result.returncode}")
+        else:
+            import signal
+            os.killpg(os.getpgid(pid), signal.SIGKILL)
+    except subprocess.TimeoutExpired:
+        logger.warning(f"[Kill] taskkill timeout cho PID {pid}. Process có thể vẫn còn sống.")
+    except Exception as e:
+        logger.warning(f"[Kill] Không thể kill PID {pid} ({label}): {e}")
+
 # ──────────────────────────────────────────────────────────────────────
 
 # === ROUND-ROBIN DISPATCHER STATE ===
@@ -182,7 +204,30 @@ def master_dispatcher_job():
     if not active_models:
         return
 
-    # --- FIX BUG 2: Dynamic Inference Trigger ---
+    # --- HOT-SWAP: Kiểm tra marker champion mới từ trainer ---
+    # Nếu trainer nào vừa lưu champion thành công, nó ghi file .new_champion_ready
+    # Engine sẽ trigger inference ngay trong ngày (không chờ đến cuối window)
+    _marker_path = "cache/models/.new_champion_ready"
+    if os.path.exists(_marker_path):
+        try:
+            with open(_marker_path, "r", encoding="utf-8") as _mf:
+                _marker = json.load(_mf)
+            _promoted_stream = _marker.get("stream", "unknown")
+            _oos_pnl = _marker.get("oos_pnl", 0)
+            logger.info(
+                f"[HOT-SWAP] Champion moi: '{_promoted_stream}' | OOS PnL={_oos_pnl:,} | "
+                f"Trigger inference ngay..."
+            )
+            os.remove(_marker_path)  # Xoá marker trước khi trigger để tránh trigger 2 lần
+            _threading.Thread(target=post_train_inference_job, kwargs={"send_telegram": False}, daemon=True).start()
+        except Exception as _he:
+            logger.warning(f"[HOT-SWAP] Loi xu ly marker: {_he}")
+            try:
+                os.remove(_marker_path)
+            except Exception:
+                pass
+
+    # --- FIX BUG 2: Dynamic Inference Trigger (cuối window) ---
     global LAST_INFERENCE_DATE
     from datetime import time as _dtime
     today_str = datetime.now().strftime("%Y-%m-%d")
@@ -200,8 +245,9 @@ def master_dispatcher_job():
                 logger.info(f"⏰ [Dynamic Trigger] Kích hoạt Post-Train Inference cho ngày {today_str} lúc {pt_time}")
                 LAST_INFERENCE_DATE = today_str # Đánh dấu đã chạy hôm nay
                 # Gọi async (không block dispatcher)
-                _threading.Thread(target=post_train_inference_job).start()
+                _threading.Thread(target=post_train_inference_job, kwargs={"send_telegram": True}).start()
     # --------------------------------------------
+
 
     _mode, _cpu_limit, _priority_cls, _time_per_model = _get_train_mode(config)
     
@@ -210,7 +256,7 @@ def master_dispatcher_job():
             logger.info("[Round-Robin] TẮT Train. Terminating trainer...")
             if RR_STOP_EVT: RR_STOP_EVT.set()
             try:
-                RR_CURRENT_PROCESS.terminate()
+                _force_kill_process_tree(RR_CURRENT_PROCESS, label="OFF")
             except Exception as e:
                 pass
             RR_CURRENT_PROCESS = None
@@ -237,15 +283,28 @@ def master_dispatcher_job():
                 logger.info(f"[Round-Robin] [{elapsed:.1f}ph/{TIME_PER_MODEL_MINUTES}ph] Model '{current_model}' hết slot. Luân chuyển sang model tiếp theo...")
                 if RR_STOP_EVT: RR_STOP_EVT.set()
                 try:
-                    RR_CURRENT_PROCESS.terminate()
+                    _force_kill_process_tree(RR_CURRENT_PROCESS, label=current_model)
                 except Exception as e:
-                    logger.warning(f"[Round-Robin] Terminate failed (ignored): {e}")
+                    logger.warning(f"[Round-Robin] Kill exception (ignored): {e}")
                 RR_CURRENT_PROCESS = None
                 RR_CURRENT_START_TIME = None
                 RR_CURRENT_INDEX = (RR_CURRENT_INDEX + 1) % len(active_models)
             else:
                 # Vẫn trong giời hạn, để yên cho nó chạy (Still within time limit, let it run)
                 return
+
+    # --- Kiểm tra RAM khả dụng trước khi spawn (RAM Guard) ---
+    max_ram_mb = config.get(_mode.lower() + "_train" if _mode != "FULL" else "full_train", {}).get("max_ram_mb", 2048)
+    _bg_cfg_key = "background_train" if _mode == "BACKGROUND" else "full_train"
+    max_ram_mb = config.get(_bg_cfg_key, {}).get("max_ram_mb", 2048 if _mode == "BACKGROUND" else 4096)
+    free_ram = _get_free_ram_mb()
+    if free_ram < max_ram_mb:
+        logger.warning(
+            f"[RAM Guard] Huỷ spawn '{active_models[RR_CURRENT_INDEX % len(active_models)]}': "
+            f"RAM khả dụng {free_ram:.0f}MB < ngưỡng {max_ram_mb}MB. "
+            f"Đợi slot tiếp theo (1 phút)."
+        )
+        return
 
     # --- Khởi động model tiếp theo trong vòng ---
     model_id = active_models[RR_CURRENT_INDEX % len(active_models)]
@@ -258,7 +317,8 @@ def master_dispatcher_job():
 
     # Trích xuất --module flag cho M1/M2/M3 (Extract module flag for trainers shared across modules)
     module_name = script_path.replace('.py', '').replace('/', '.').replace('\\', '.')
-    cmd_args = [sys.executable, "-m", module_name, "--loops", "999"]
+    budget_secs = int(TIME_PER_MODEL_MINUTES * 60)
+    cmd_args = [sys.executable, "-m", module_name, "--budget", str(budget_secs)]
     module_flag_str = ""
     parts = model_id.split("_")
     if parts[0] in ("m1", "m2", "m3"):
@@ -314,6 +374,7 @@ def master_dispatcher_job():
         stdout=trainer_log_file,
         stderr=subprocess.STDOUT
     )
+    trainer_log_file.close()  # FIX B6: Đóng handle ngay sau Popen — child process đã inherit fd riêng (Close in parent; child holds its own OS fd)
     RR_CURRENT_START_TIME = datetime.now()
     
     # FIX B2: Dọn dẹp process đã dead trước khi append (Purge dead processes before appending)
@@ -376,14 +437,14 @@ def scheduled_weekly_job():
     run_full_pipeline(mode="weekly", process_tracker=RUNNING_PROCESSES)
 
 
-def post_train_inference_job():
+def post_train_inference_job(send_telegram: bool = True):
     """
-    [POST-TRAIN AUTO INFERENCE] Chạy tự động sau khi kết thúc Full Train window (17:30).
-    Quy trình: Load champion models mới nhất → Inference cho hôm nay
-               → Lưu DB → Gửi Telegram.
-    (Runs automatically after Full Train ends: load new models, run inference, save to DB, send Telegram)
+    [POST-TRAIN AUTO INFERENCE] 
+    Nếu send_telegram=True: Chạy sau Full Train window (17:30) → Bắn Telegram báo cáo cuối ngày.
+    Nếu send_telegram=False: Được gọi bởi Hot-Swap khi có model mới → Chỉ cập nhật DB ngầm.
     """
-    logger.info("⏰ [POST-TRAIN] BẮt đầu chuỗi: Inference → DB → Telegram...")
+    _mode_label = "POST-TRAIN" if send_telegram else "HOT-SWAP"
+    logger.info(f"⏰ [{_mode_label}] BẮt đầu chuỗi: Inference → DB...")
     try:
         from src.pipeline.model_inference import (
             load_m1_m2_models,
@@ -421,6 +482,16 @@ def post_train_inference_job():
         # Bước 3: Chạy inference tất cả modules
         proba_dict = run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_3d, day_data_numbers_3d)
         proba_dict = run_m4_meta_evolution(proba_dict)
+
+        # Bước 3.5: Kelly Allocation — phải sau khi có proba_dict thật
+        kelly_allocations = None
+        drawdown_warnings = None
+        try:
+            from src.pipeline.allocation import run_kelly_allocation
+            kelly_allocations, drawdown_warnings = run_kelly_allocation(proba_dict)
+        except Exception as alloc_err:
+            logger.warning(f"[POST-TRAIN] run_kelly_allocation thất bại (không ảnh hưởng các bước khác): {alloc_err}")
+
         try:
             combo_results = run_combo_meta_inference(infer_date)
         except Exception as combo_err:
@@ -434,7 +505,7 @@ def post_train_inference_job():
         except Exception as m8_err:
             logger.warning(f"[POST-TRAIN] M8 phase that bai (khong anh huong cac buoc khac): {m8_err}")
 
-        # Bước 5: Chấm điểm các ngày cũ cón PENDING
+        # Bước 5: Chấm điểm các ngày cũ còn PENDING
         try:
             from src.strategy.grading_engine import evaluate_daily_predictions
             evaluate_daily_predictions()
@@ -442,11 +513,13 @@ def post_train_inference_job():
             logger.warning(f"[POST-TRAIN] Grading thất bại (không ảnh hưởng các bước khác): {e}")
 
         # Bước 6: Gửi Telegram
-        send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_allocations, drawdown_warnings)
-
-        logger.info(f"✅ [POST-TRAIN] Hoàn tất! Inference cho ngày {infer_date} đã lưu DB và gửi Telegram.")
+        if send_telegram:
+            send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_allocations, drawdown_warnings)
+            logger.info(f"✅ [POST-TRAIN] Hoàn tất! Inference cho ngày {infer_date} đã lưu DB và gửi Telegram.")
+        else:
+            logger.info(f"✅ [HOT-SWAP] Hoàn tất! Model mới đã được sync ngầm vào DB (Không gửi Telegram).")
     except Exception as e:
-        logger.error(f"❌ [POST-TRAIN] Lỗi trong chuỗi Post-Train Inference: {e}", exc_info=True)
+        logger.error(f"❌ [INFERENCE_JOB] Lỗi trong chuỗi Inference: {e}", exc_info=True)
 
 # --- QUẢN LÝ TELEGRAM BOT TASKS ---
 bot_polling_task = None
@@ -555,7 +628,7 @@ async def lifespan(app: FastAPI):
     for p in RUNNING_PROCESSES:
         if p and p.poll() is None:
             try:
-                p.terminate()
+                _force_kill_process_tree(p, label="Lifespan_Shutdown")
             except Exception:
                 pass
     RUNNING_PROCESSES.clear()
@@ -656,10 +729,19 @@ def update_schedule(settings: ScheduleSettings):
 
         # Reschedule job in AsyncIOScheduler
         hour, minute = map(int, settings.full_pipeline_time.split(":"))
-        scheduler.reschedule_job(
-            job_id='daily_full_pipeline',
-            trigger=CronTrigger(hour=hour, minute=minute)
-        )
+        try:
+            scheduler.reschedule_job(
+                job_id='daily_ingestion_and_inference_1',
+                trigger=CronTrigger(hour=hour, minute=minute)
+            )
+        except Exception as e:
+            logger.warning(f"Không thể reschedule job hiện tại, thử tạo mới: {e}")
+            scheduler.add_job(
+                scheduled_daily_job,
+                CronTrigger(hour=hour, minute=minute),
+                id='daily_ingestion_and_inference_1',
+                replace_existing=True
+            )
         
         logger.info(f"✅ Đã cập nhật lịch Full Pipeline sang {hour:02d}:{minute:02d}. Silent Train: {settings.silent_train_all_day}")
         
@@ -872,17 +954,19 @@ def save_payout_settings(req: PayoutSettings):
 
 class FullTrainWindow(BaseModel):
     enabled: bool = True
-    start_hour: int = 22
-    start_minute: int = 30
-    end_hour: int = 5
+    start_hour: int = 3
+    start_minute: int = 2
+    end_hour: int = 7
     end_minute: int = 30
-    cpu_limit_pct: int = 80
+    cpu_limit_pct: int = 70
     priority_class: str = "BELOW_NORMAL"
+    max_ram_mb: int = 4096  # Ngưỡng RAM tối thiểu còn trống để được phép spawn (MB free required)
 
 class BackgroundTrainConfig(BaseModel):
-    enabled: bool = True
-    cpu_limit_pct: int = 30
+    enabled: bool = False  # Mặc định TẮT — phải bật thủ công qua UI (Default OFF — enable via UI)
+    cpu_limit_pct: int = 20
     priority_class: str = "IDLE"
+    max_ram_mb: int = 2048  # Ngưỡng RAM tối thiểu còn trống để được phép spawn (MB free required)
 
 class AutoTrainConfig(BaseModel):
     full_train: FullTrainWindow = FullTrainWindow()
@@ -894,12 +978,12 @@ def get_autotrain_config():
     if os.path.exists(AUTOTRAIN_CONFIG_FILE):
         with open(AUTOTRAIN_CONFIG_FILE, "r", encoding="utf-8") as f:
             return json.load(f)
-    # FIX B4: Trả về schema v3.0 đầy đủ thay vì schema cũ (Return v3.0 schema as fallback)
+    # Fallback schema v3.1 — background_train tắt mặc định (Default OFF for safety)
     return {
-        "full_train": {"enabled": True, "start_hour": 22, "start_minute": 30,
-                       "end_hour": 5, "end_minute": 30, "cpu_limit_pct": 80,
-                       "priority_class": "BELOW_NORMAL"},
-        "background_train": {"enabled": True, "cpu_limit_pct": 30, "priority_class": "IDLE"},
+        "full_train": {"enabled": True, "start_hour": 3, "start_minute": 2,
+                       "end_hour": 7, "end_minute": 30, "cpu_limit_pct": 70,
+                       "priority_class": "BELOW_NORMAL", "max_ram_mb": 4096},
+        "background_train": {"enabled": False, "cpu_limit_pct": 20, "priority_class": "IDLE", "max_ram_mb": 2048},
         "models": []
     }
 
@@ -908,20 +992,7 @@ def save_autotrain_config(req: AutoTrainConfig):
     with open(AUTOTRAIN_CONFIG_FILE, "w", encoding="utf-8") as f:
         json.dump(req.model_dump(), f, indent=4)
         
-    # Cập nhật ngay lập tức lịch gửi Telegram (Post-Train) để không phải restart server
-    if req.full_train.enabled:
-        end_h = req.full_train.end_hour
-        end_m = req.full_train.end_minute
-        total_m = end_h * 60 + end_m + 5
-        pt_hour, pt_minute = total_m // 60 % 24, total_m % 60
-        try:
-            scheduler.reschedule_job(
-                'post_train_inference',
-                trigger=CronTrigger(hour=pt_hour, minute=pt_minute)
-            )
-            logger.info(f"✅ Đã dời lịch Post-Train Telegram sang {pt_hour:02d}:{pt_minute:02d}")
-        except Exception as e:
-            logger.warning(f"⚠️ Không thể reschedule post_train_inference: {e}")
+    # Đã chuyển sang cơ chế Dynamic Trigger ở master_dispatcher_job nên không cần dùng APScheduler nữa.
             
     return {"success": True, "message": "Đã lưu cấu hình và đồng bộ lịch Telegram"}
 
@@ -1036,16 +1107,22 @@ def get_daily_grades(date: Optional[str] = None):
         signals = db.query(ModelSignal).filter(ModelSignal.date == date).order_by(ModelSignal.actual_pnl.desc()).all()
         result = []
         for s in signals:
+            # Giải mã predicted_numbers — hỗ trợ cả flat list và nested dict (stream/numbers)
             try:
-                preds = json.loads(s.predicted_numbers)
-                if not isinstance(preds, list):
-                    preds = [str(preds)]
+                raw = json.loads(s.predicted_numbers)
+                if isinstance(raw, list) and len(raw) > 0 and isinstance(raw[0], dict):
+                    preds = []
+                    for alloc in raw:
+                        preds.extend([str(n) for n in alloc.get("numbers", [])])
+                else:
+                    preds = [str(x) for x in raw] if isinstance(raw, list) else [str(raw)]
             except:
                 preds = [str(s.predicted_numbers)]
                 
             region = s.region or "MB"
             model_name = s.model_name.lower()
-            is_lo = any(k in model_name for k in ["match_2", "match2", "ensemble", "lo2", "khung3", "intraday"])
+            # Giữ đồng bộ với grading_engine.py (bao gồm m4_meta)
+            is_lo = any(k in model_name for k in ["match_2", "match2", "ensemble", "lo2", "khung3", "intraday", "m4_meta"])
             
             if is_lo:
                 actuals = get_actual_lo_results(db, s.date, region)
@@ -1053,6 +1130,7 @@ def get_daily_grades(date: Optional[str] = None):
                 actuals = get_actual_results(db, s.date, region)
                 
             hits = [p for p in preds if p in actuals]
+            unique_hits = list(dict.fromkeys(hits))  # Dedup, giữ thứ tự (Deduplicate, preserve order)
             actual_str = ", ".join(actuals[:10]) + ("..." if len(actuals)>10 else "") if actuals else "Chưa có draw_result"
             
             result.append({
@@ -1065,7 +1143,7 @@ def get_daily_grades(date: Optional[str] = None):
                 "actual_pnl": s.actual_pnl,
                 "status": s.status,
                 "actual_results": actual_str,
-                "hit_numbers": ", ".join(hits) if hits else ""
+                "hit_numbers": ", ".join(unique_hits) if unique_hits else ""
             })
         return {"success": True, "date": date, "data": result}
     except Exception as e:
@@ -1120,9 +1198,9 @@ def get_latest_predictions():
         
         result = []
         for s in signals:
-            # Bỏ qua các tín hiệu có độ tự tin quá thấp (dưới 1%)
-            if s.confidence_score is not None and s.confidence_score < 0.01:
-                continue
+            # Không bỏ qua các tín hiệu có độ tự tin thấp vì XGBoost Top2 base rate = 0.01
+            # if s.confidence_score is not None and s.confidence_score < 0.01:
+            #     continue
                 
             try:
                 nums = json.loads(s.predicted_numbers) if s.predicted_numbers else []
@@ -1157,7 +1235,9 @@ def get_leaderboard():
             
             # Bridge the gap: Frontend expects a flat 'champions' list with 'rank'
             champions_flat = []
-            if "champions_by_stream" in data:
+            if "champions" in data and isinstance(data["champions"], list):
+                champions_flat.extend(data["champions"])
+            elif "champions_by_stream" in data:
                 for stream, champs in data["champions_by_stream"].items():
                     champions_flat.extend(champs)
             
@@ -1181,9 +1261,14 @@ def get_leaderboard():
                     else:
                         model_prefix = model_name_full
                         
-                    # Tìm tín hiệu PENDING mới nhất của model này (khớp theo prefix)
+                    # Ánh xạ tên model combo với tên lưu trong DB (Map combo models to DB names)
+                    db_model_name = model_prefix
+                    if "combo2" in model_prefix: db_model_name = "cb2_meta"
+                    elif "combo3" in model_prefix: db_model_name = "cb3_meta"
+                        
+                    # Tìm tín hiệu PENDING mới nhất của model này
                     pending_signal = db.query(ModelSignal).filter(
-                        ModelSignal.model_name == model_prefix,
+                        ModelSignal.model_name == db_model_name,
                         ModelSignal.status == "PENDING"
                     ).order_by(ModelSignal.date.desc()).first()
                     

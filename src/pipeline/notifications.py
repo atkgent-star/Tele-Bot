@@ -5,19 +5,17 @@ import subprocess
 def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_allocations=None, drawdown_warnings=None):
     """Gửi Telegram Report"""
     print("\n[DEBUG] Đang chuẩn bị gửi Telegram Report...")
-    sys.stdout.flush()
     try:
         from src.notifications.telegram_notifier import send_telegram_alert
         print("[DEBUG] Đã import xong send_telegram_alert")
-        sys.stdout.flush()
         
         m1_match2_nums = []
         if "m1_match2" in proba_dict and proba_dict["m1_match2"]:
-            m1_match2_nums = [f"{n:02d}" for n, p in sorted(proba_dict["m1_match2"].items(), key=lambda x: x[1], reverse=True)[:3]]
+            m1_match2_nums = [f"{n:02d}" for n, p in sorted(proba_dict["m1_match2"].items(), key=lambda x: x[1], reverse=True)[:4]]
             
         m1_top2_nums = []
         if "m1_top2" in proba_dict and proba_dict["m1_top2"]:
-            m1_top2_nums = [f"{n:02d}" for n, p in sorted(proba_dict["m1_top2"].items(), key=lambda x: x[1], reverse=True)[:3]]
+            m1_top2_nums = [f"{n:02d}" for n, p in sorted(proba_dict["m1_top2"].items(), key=lambda x: x[1], reverse=True)[:4]]
             
         m3_nums = []
         if m3_allocation and isinstance(m3_allocation, dict):
@@ -29,11 +27,16 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
                 if "numbers" in alloc:
                     m3_nums.extend([str(n) for n in alloc["numbers"]])
                     
-        top_consensus = m1_match2_nums[0] if m1_match2_nums else "N/A"
-        top_conf = 0.0
-        if "m1_match2" in proba_dict and proba_dict["m1_match2"]:
-            top_conf = float(sorted(proba_dict["m1_match2"].items(), key=lambda x: x[1], reverse=True)[0][1] * 100)
+        m4_meta_nums = []
+        if "m4_meta_evolution" in proba_dict and proba_dict["m4_meta_evolution"]:
+            m4_meta_nums = [f"{n:02d}" for n, p in sorted(proba_dict["m4_meta_evolution"].items(), key=lambda x: x[1], reverse=True)[:4]]
             
+        top_consensus = m4_meta_nums[0] if m4_meta_nums else (m1_match2_nums[0] if m1_match2_nums else "N/A")
+        top_conf = 0.0
+        if "m4_meta_evolution" in proba_dict and proba_dict["m4_meta_evolution"]:
+            top_conf = float(sorted(proba_dict["m4_meta_evolution"].items(), key=lambda x: x[1], reverse=True)[0][1] * 100)
+        elif "m1_match2" in proba_dict and proba_dict["m1_match2"]:
+            top_conf = float(sorted(proba_dict["m1_match2"].items(), key=lambda x: x[1], reverse=True)[0][1] * 100)
         INITIAL_BALANCE = 10_000_000
         kelly_text = "15.0% vốn (Mặc định)"
         drawdown_text = "Không xác định"
@@ -67,15 +70,19 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
         print("[DEBUG] Đã build xong report text. Bắt đầu gọi send_telegram_alert() qua Subprocess...")
         sys.stdout.flush()
         
-        os.makedirs(".abi_cache/tmp", exist_ok=True)
-        with open(".abi_cache/tmp/telegram_msg.txt", "w", encoding="utf-8") as f:
+        project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        tmp_dir = os.path.join(project_root, ".abi_cache", "tmp")
+        msg_file = os.path.join(tmp_dir, "telegram_msg.txt")
+        
+        os.makedirs(tmp_dir, exist_ok=True)
+        with open(msg_file, "w", encoding="utf-8") as f:
             f.write(report)
             
         subprocess.run([sys.executable, "-c", 
-            "import sys; sys.stdout.reconfigure(encoding='utf-8'); sys.path.append('.'); "
-            "from src.notifications.telegram_notifier import send_telegram_alert; "
-            "msg = open('.abi_cache/tmp/telegram_msg.txt', encoding='utf-8').read(); "
-            "send_telegram_alert(msg)"
+            f"import sys\nsys.stdout.reconfigure(encoding='utf-8')\nsys.path.append('{project_root.replace(chr(92), '/')}'); "
+            "\nfrom src.notifications.telegram_notifier import send_telegram_alert"
+            f"\nmsg = open(r'{msg_file}', encoding='utf-8').read()"
+            "\nif not send_telegram_alert(msg): sys.exit(1)"
         ], check=True)
         
         print("✅ Đã gửi Telegram report!")

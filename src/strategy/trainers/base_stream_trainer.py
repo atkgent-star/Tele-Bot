@@ -81,7 +81,7 @@ class BaseStreamTrainer(ABC):
         """Hook để override điều kiện promote (Top3 cho phép PnL âm)."""
         return -999999999.0
         
-    def prepare_data(self, df: pd.DataFrame, target_col: str) -> Tuple[pd.DataFrame, pd.Series]:
+    def prepare_data(self, df: pd.DataFrame, target_col: str):
         """Tách X và y"""
         features = self.get_features(df.columns.tolist())
         missing_cols = [col for col in features if col not in df.columns]
@@ -89,9 +89,24 @@ class BaseStreamTrainer(ABC):
             raise ValueError(f"Thiếu các cột Feature sau trong tập dữ liệu: {missing_cols}")
             
         X = df[features].copy()
-        # Sử dụng One-Hot Encoding (get_dummies) thay vì factorize để đảm bảo tính đồng nhất 
-        # features giữa Train và Inference, ngăn chặn Data Leakage (Scrambled Categories).
-        X = pd.get_dummies(X).astype(float)
+        
+        # Incremental Label Encoding thay cho get_dummies (Tiết kiệm RAM 10x-30x)
+        if not hasattr(self, 'encode_maps') or self.encode_maps is None:
+            self.encode_maps = {}
+            
+        for col in X.select_dtypes(include=['object', 'category']).columns:
+            X[col] = X[col].astype(str)
+            if col not in self.encode_maps:
+                self.encode_maps[col] = {}
+            
+            mapping = self.encode_maps[col]
+            for val in X[col].unique():
+                if val not in mapping:
+                    mapping[val] = len(mapping)
+                    
+            X[col] = X[col].map(mapping).fillna(-1).astype(int)
+            
+        X = X.astype(float)
                 
         y = df[target_col].astype(int)
         y = np.clip(y, 0, 1) # Binarize cho bài toán classification
@@ -147,11 +162,12 @@ class BaseStreamTrainer(ABC):
             safe_n_jobs = max(1, min(4, cpu_cores // 3))
 
         base_params = {
-            'n_estimators': 200,           # Giảm từ 500 xuống 200 cây để chống Overfitting
+            'n_estimators': 300,           # Tăng lên 300 vì đã có Early Stopping 20 rounds
             'scale_pos_weight': spw,
             'eval_metric': 'aucpr',        # Chuyển sang PR-AUC theo khuyến nghị của DS Review Board
             'random_state': 42 + loop_id,  # Diversity: mỗi Chuyên Gia một seed khác nhau
-            'n_jobs': safe_n_jobs
+            'n_jobs': safe_n_jobs,
+            'nthread': safe_n_jobs
         }
         base_params.update(self.get_hyperparams())
         
@@ -161,7 +177,8 @@ class BaseStreamTrainer(ABC):
         
         fit_params = {
             'eval_set': [(X_val, y_val)],
-            'verbose': False
+            'verbose': False,
+            'early_stopping_rounds': 20
         }
         
         if existing_model is not None and hasattr(existing_model, "get_booster"):
@@ -249,16 +266,37 @@ class BaseStreamTrainer(ABC):
         """Trả về xác suất [0.0 -> 1.0]"""
         import pandas as pd
         import numpy as np
+        import glob
+        import json
+        
         if self.model is None:
             raise ValueError("Mô hình chưa được khởi tạo!")
             
         features = self.get_features(X.columns.tolist())
         X_infer = X[features].copy()
         
-        try:
+        # Thử load encode_maps nếu chưa có (trong trường hợp Inference load model từ disk)
+        if not hasattr(self, 'encode_maps'):
+            prefix = f"MB_{self.module_name}_{self.stream_name}"
+            maps_files = glob.glob(f"models_champion/{prefix}_win_*_encode_maps.json")
+            if maps_files:
+                try:
+                    with open(maps_files[0], "r", encoding="utf-8") as f:
+                        self.encode_maps = json.load(f)
+                except Exception:
+                    pass
+                    
+        # Apply Label Encoding nếu có maps (mô hình chuẩn mới), ngược lại dùng get_dummies (Legacy fallback)
+        if getattr(self, 'encode_maps', None):
+            for col, mapping in self.encode_maps.items():
+                if col in X_infer.columns:
+                    X_infer[col] = X_infer[col].astype(str).map(mapping).fillna(-1).astype(int)
             X_infer = X_infer.astype(float)
-        except Exception:
-            X_infer = pd.get_dummies(X_infer).astype(float)
+        else:
+            try:
+                X_infer = X_infer.astype(float)
+            except Exception:
+                X_infer = pd.get_dummies(X_infer).astype(float)
             
         # Đảm bảo khớp với model's feature_names
         if self.model and hasattr(self.model, "feature_names_in_"):
@@ -271,8 +309,11 @@ class BaseStreamTrainer(ABC):
         """Unified predict interface cho cả Classifier và Regressor"""
         import xgboost as xgb
         import numpy as np
-        if isinstance(self.model, xgb.XGBClassifier):
-            return self.model.predict_proba(X)[:, 1]
+        if hasattr(self.model, 'predict_proba'):
+            probas = self.model.predict_proba(X)
+            if len(probas.shape) == 2:
+                return probas[:, 1]
+            return probas
         else:
             raw = self.model.predict(X)
             mn, mx = raw.min(), raw.max()
@@ -358,14 +399,19 @@ class BaseStreamTrainer(ABC):
         prefix = f"MB_{self.module_name}_{self.stream_name}"
         base   = f"models_champion/{prefix}_win_{int(oos_pnl)}"
 
-        # Xóa các champion cũ .json
+        # Xóa các champion cũ .json (Bảo vệ: _threshold, _oos_audit, _encode_maps)
         for f in glob.glob(f"models_champion/{prefix}_win_*.json"):
-            if not f.endswith("_threshold.json") and "_oos_audit" not in f:
+            if not f.endswith("_threshold.json") and "_oos_audit" not in f and "_encode_maps" not in f:
                 os.remove(f)
                 logger.info(f"🗑️ Removed old champion: {f}")
 
         # 1. Model weights
         self.model.get_booster().save_model(f"{base}.json")
+        
+        # 1.5. Encode maps metadata (Blocker cho Inference)
+        if getattr(self, 'encode_maps', None):
+            with open(f"{base}_encode_maps.json", "w", encoding="utf-8") as f:
+                json.dump(self.encode_maps, f, ensure_ascii=False, indent=2)
 
         # 2. Gene + threshold metadata + DL-7 Lineage
         with open(f"{base}_threshold.json", "w") as f:
@@ -424,13 +470,23 @@ class BaseStreamTrainer(ABC):
 
         logger.info(f"🏆 Champion saved: {base}.json | OOS PnL={int(oos_pnl):,} | WFO Certified")
 
-        # FIX BUG: Regenerate leaderboard so it points to the new JSON and doesn't get missing files
+        # HOT-SWAP SIGNAL: Ghi marker để engine biết có champion mới → trigger inference ngay
+        # Engine sẽ đọc file này trong master_dispatcher_job và kích hoạt post_train_inference_job
         try:
-            from src.scripts.report_mlops_v2_top10 import run as rebuild_leaderboard
-            rebuild_leaderboard()
-            logger.info("🔄 Leaderboard (holdout_results.json) updated successfully.")
-        except Exception as e:
-            logger.error(f"❌ Failed to update leaderboard: {e}")
+            import json as _json
+            marker_path = "cache/models/.new_champion_ready"
+            marker_data = {
+                "stream": f"{self.module_name}_{self.stream_name}",
+                "champion_path": f"{base}.json",
+                "oos_pnl": int(oos_pnl),
+                "promoted_at": str(pd.Timestamp.now()),
+            }
+            with open(marker_path, "w", encoding="utf-8") as _mf:
+                _json.dump(marker_data, _mf)
+            logger.info(f"[HOT-SWAP] Signal written: {marker_path} → engine will trigger inference.")
+        except Exception as _me:
+            logger.warning(f"[HOT-SWAP] Khong the ghi marker: {_me}")
+
 
     def get_target_col(self):
         target_map = {
@@ -443,16 +499,49 @@ class BaseStreamTrainer(ABC):
         }
         return target_map.get(self.stream_name, "match_2_hits")
 
-    def run_infinite_loop(self, loops: int = 1):
+    def run_infinite_loop(self, loops: int = 1, time_budget_seconds: float = 0):
         """
         Walk-Forward Optimization: Expanding Window + Nested Optuna.
         Kết quả: Champion model được chứng nhận bằng OOS audit log.
+
+        Args:
+            time_budget_seconds: Thời gian tối đa được phép chạy (giây).
+                Nếu = 0 → không giới hạn (chạy toàn bộ n_folds=5, n_trials=50).
+                Nếu > 0 → Tự động tính n_folds (3-5) và timeout Optuna per fold
+                để đảm bảo hoàn thành trong slot thời gian.
         """
+        import time as _time
+        _wall_start = _time.time()
+
         from src.strategy.wfo_splitter import WFOSplitter
         import optuna, os
         import numpy as np
         from src.strategy.evolutionary_gym import get_payout_config
         optuna.logging.set_verbosity(optuna.logging.WARNING)
+
+        # --- Time-Aware Budget Planning ---
+        # Ước tính dựa trên kinh nghiệm thực đo:
+        #   - Mỗi fold Optuna (50 trials): ~15-20 phút
+        #   - Bước train full + save champion: ~3 phút
+        _OVERHEAD_FINAL_SECS = 300      # 5 phút cho Retrain 100% data + Save
+        _SECS_PER_FOLD_EST   = 14 * 60  # ~14 phút/fold (ước lượng thận trọng)
+        _MIN_OPTUNA_TRIALS   = 15       # Optuna tối thiểu để học được
+        _MAX_OPTUNA_TRIALS   = 50       # Optuna tối đa (hiệu suất giảm dần)
+
+        if time_budget_seconds > 0:
+            usable = time_budget_seconds - _OVERHEAD_FINAL_SECS
+            _n_folds = max(3, min(5, int(usable // _SECS_PER_FOLD_EST)))
+            _optuna_timeout_per_fold = max(
+                _MIN_OPTUNA_TRIALS * 15,  # Ít nhất 15s * 15 trials = 225s
+                (usable / _n_folds) * 0.80  # 80% slot dành cho Optuna, 20% train
+            )
+            logger.info(
+                f"[TIME-AWARE] Budget={time_budget_seconds/60:.0f}m | "
+                f"n_folds={_n_folds} | optuna_timeout/fold={_optuna_timeout_per_fold/60:.1f}m"
+            )
+        else:
+            _n_folds = 5
+            _optuna_timeout_per_fold = None  # Không giới hạn → dùng n_trials=50
 
         os.makedirs("models", exist_ok=True)
         os.makedirs("models_champion", exist_ok=True)
@@ -461,9 +550,15 @@ class BaseStreamTrainer(ABC):
         target_col = self.get_target_col()
 
         try:
+            mapped_stream_name = self.stream_name
+            if mapped_stream_name == "cb2":
+                mapped_stream_name = "combo2"
+            elif mapped_stream_name == "cb3":
+                mapped_stream_name = "combo3"
+                
             payout_cfg = get_payout_config("MB", "offline")
-            cost = float(payout_cfg.get(f"{self.stream_name}_cost", 23.0))
-            win_payout   = float(payout_cfg.get(f"{self.stream_name}_payout", 80.0))
+            cost = float(payout_cfg.get(f"{mapped_stream_name}_cost", 23.0))
+            win_payout   = float(payout_cfg.get(f"{mapped_stream_name}_payout", 80.0))
         except Exception:
             cost, win_payout = 23.0, 80.0
 
@@ -495,7 +590,7 @@ class BaseStreamTrainer(ABC):
         except:
             schema_hash = "unknown"
 
-        splitter = WFOSplitter(n_folds=5, val_window_days=365, gap_days=16, min_train_days=730)
+        splitter = WFOSplitter(n_folds=_n_folds, val_window_days=365, gap_days=16, min_train_days=730)
         folds    = list(splitter.split(df_full))
         
         if not folds:
@@ -552,9 +647,32 @@ class BaseStreamTrainer(ABC):
                 storage=db_path,
                 load_if_exists=True,
             )
-            study.optimize(optuna_objective, n_trials=50, n_jobs=1, show_progress_bar=False)
+            existing_trials = len(study.trials)
+            trials_to_run = _MAX_OPTUNA_TRIALS - existing_trials
+
+            if trials_to_run > 0:
+                logger.info(f"  [Resume] Fold {fold.fold_id}: Chạy thêm {trials_to_run} trials (Đã có {existing_trials})...")
+                if _optuna_timeout_per_fold is not None:
+                    study.optimize(
+                        optuna_objective,
+                        timeout=_optuna_timeout_per_fold,
+                        n_trials=trials_to_run,
+                        n_jobs=1,
+                        show_progress_bar=False
+                    )
+                else:
+                    study.optimize(optuna_objective, n_trials=trials_to_run, n_jobs=1, show_progress_bar=False)
+            else:
+                logger.info(f"  [Resume] Fold {fold.fold_id}: Đã đủ {existing_trials} trials. Bỏ qua.")
+
             best_gene = study.best_params
-            logger.info(f"  Best gene: {best_gene} | Inner PnL: {study.best_value:.0f}")
+            _best_value = study.best_value
+            logger.info(f"  Best gene: {best_gene} | Inner PnL: {_best_value:.0f}")
+
+            # === MEMORY CLEANUP sau mỗi Optuna fold ===
+            del study
+            import gc
+            gc.collect()
 
             # Ghi đè tham số để train cho Val OOS
             original_get_hyperparams = self.get_hyperparams
@@ -611,6 +729,16 @@ class BaseStreamTrainer(ABC):
                     "pnl":          int(pnl),
                     "train_period": f"{fold.train_start}→{fold.train_end}",
                 })
+
+            # === WFO FOLD CLEANUP: Giải phóng RAM trước khi bước sang fold tiếp theo ===
+            try:
+                del df_train, df_val, X_tr, y_tr, X_inner_val, y_inner_val
+                del X_val, y_val_raw, val_preds
+            except NameError:
+                pass  # Bỏ qua nếu biến chưa được tạo (fold bị skip do exception)
+            import gc
+            gc.collect()
+            logger.info(f"[WFO] Fold {fold.fold_id} cleanup done. RAM freed.")
 
         if best_gene is None or not oos_log:
             raise RuntimeError(
