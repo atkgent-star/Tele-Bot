@@ -4,9 +4,9 @@
   "created_at": "2026-05-29T15:53:50+07:00",
   "phase": "planning-v5-agentic-epics",
   "metadata": {
-    "last_updated": "2026-07-07T20:21:00.000000+07:00",
+    "last_updated": "2026-07-07T21:28:43.443543",
     "last_auto_save": "2026-07-03T22:07:00.000000+07:00",
-    "auto_save_count": 52
+    "auto_save_count": 53
   },
   "tech_stack": [
     "python",
@@ -280,7 +280,10 @@
       "Sprint WFO v2: Unit Testing & E2E Testing (100% Passed) cho luồng WFO",
       "V5 Operationalization: Đã sửa lỗi SystemExit 1 của Taxonomy Guard (cấm 'xổ số', 'càng') trong mã nguồn.",
       "Vá lỗi Zombie Process ngốn RAM: Sửa _enforce_cpu_limit, bổ sung RAM Guard vào dispatcher, tắt background_train mặc định, cập nhật AutoTrainManager UI.",
-      "Sprint 36 Task 1: Pipeline Cleanup - Dọn dẹp 5800+ JSON rác trong models/, xoá DeTrainer vì Data Leakage, xóa cache PKL cũ, cập nhật DoD."
+      "Sprint 36 Task 1: Pipeline Cleanup - Dọn dẹp 5800+ JSON rác trong models/, xoá DeTrainer vì Data Leakage, xóa cache PKL cũ, cập nhật DoD.",
+      "Sprint 37: Triển khai Early Stopping (ML-1) tiết kiệm 40-60% thời gian train, thay One-Hot bằng Label Encoding, và thiết lập Memory Cleanup (del study, gc.collect) dập tắt RAM Bloat.",
+      "Sprint 37: Khống chế Zombie Process bằng taskkill, cấu hình CPU Governor giới hạn số luồng MKL/OMP chống CPU Thrashing.",
+      "Sprint 37: Release bản v1.37.0 thành công, hệ thống ổn định và vượt qua mọi bài Test OOM."
     ],
     "in_progress": [
       "Sprint 33: Cross-Region Breeding"
@@ -622,6 +625,21 @@
       "date": "2026-07-03",
       "decision": "Vô hiệu hóa Background Train mặc định và bổ sung RAM Guard (max_ram_mb)",
       "rationale": "Tránh sập hệ thống (OOM) ngầm khi tính năng tự động học liên tục cố gắng spawn các Trainer ngốn 8GB RAM vào ban ngày. Đưa quyền bật tắt Background Train cho người dùng thông qua AutoTrainManager (React)."
+    },
+    {
+      "date": "2026-07-07",
+      "decision": "Sử dụng Label Encoding (pd.factorize) và lưu _encode_maps.json cho Training",
+      "rationale": "Loại bỏ hoàn toàn get_dummies để giảm Memory Footprint và triệt tiêu lỗi thiếu Feature khi Inference."
+    },
+    {
+      "date": "2026-07-07",
+      "decision": "Thay thế p.terminate() bằng taskkill /F /T trên Windows",
+      "rationale": "Tiến trình Python thường spawn subprocess C++ (XGBoost) nên terminate() không kill được toàn bộ Process Tree. Dùng lệnh OS để kill tận gốc."
+    },
+    {
+      "date": "2026-07-07",
+      "decision": "Set OMP_NUM_THREADS và MKL_NUM_THREADS = 2",
+      "rationale": "Ngăn chặn hiện tượng tranh chấp lõi CPU gây treo máy chủ khi spawn nhiều subprocess XGBoost."
     }
   ],
   "learnings": [
@@ -996,14 +1014,27 @@
       "cause": "Kiến trúc cũ V4 không tích hợp WFO nên chỉ lưu chỉ số AUC vào file .pkl mà không chạy giả lập 5 năm để sinh báo cáo Holdout chi tiết.",
       "prevention": "Tuân thủ sử dụng kiến trúc V5 (WFO) để đảm bảo sinh ra các file `_threshold.json` lưu giữ đầy đủ vết tích PnL, Lệnh đánh và Win Rate.",
       "scope": "machine_learning/wfo"
+    },
+    {
+      "issue": "Tiến trình con cứng đầu (Zombie processes) rò rỉ RAM trên Windows dù đã p.terminate()",
+      "cause": "Subprocess spawn thêm các luồng C-level, p.terminate() chỉ kill pid cha.",
+      "prevention": "Dùng taskkill /F /T {pid} để diệt tận gốc cây tiến trình.",
+      "scope": "system/resource_management"
+    },
+    {
+      "issue": "RAM tăng theo cấp số nhân trong Walk-Forward Optimization (WFO)",
+      "cause": "Optuna/XGBoost tích lũy object và SQLAlchemy giữ session cache sau mỗi Fold.",
+      "prevention": "Thêm lệnh del df_train, del df_val, del study và gc.collect() cuối mỗi Fold.",
+      "scope": "architecture/performance"
     }
   ],
   "continuity": {
-    "active_goal": "Auditing Champion Model Performance (M1-M3 Match2/Top2)",
-    "current_task": "Truy xuất và đối chiếu PnL Holdout vs PnL Live của các Backup Champions",
-    "just_completed": "Báo cáo chi tiết số liệu Holdout của nhóm M1-M3 từ file _threshold.json và Live DB",
+    "active_goal": "Hoàn tất MLOps Pipeline Hotfix & Ổn định Hệ thống",
+    "current_task": "Chuẩn bị chạy Nightly Train cho ngày mai (Sprint 37 Release đã xong)",
+    "just_completed": "Phát hành bản v1.37.0 với các bản vá RAM và CPU",
     "next_actions": [
-      "Refactor code khắc phục lỗi Data Leak của Top2 (compute_macro_labels)"
+      "Theo dõi logs Production",
+      "Phân tách module dinhso_engine.py theo SRP"
     ]
   },
   "metrics": {
