@@ -2,11 +2,11 @@
   "project_name": "Dinh So",
   "project_type": "python-backend",
   "created_at": "2026-05-29T15:53:50+07:00",
-  "phase": "planning-v5-agentic-epics",
+  "phase": "sprint42-evolutionary-renaissance",
   "metadata": {
-    "last_updated": "2026-07-07T21:28:43.443543",
-    "last_auto_save": "2026-07-03T22:07:00.000000+07:00",
-    "auto_save_count": 53
+    "last_updated": "2026-07-09T20:25:48.456974",
+    "last_auto_save": "2026-07-09T20:25:48.456991",
+    "auto_save_count": 56
   },
   "tech_stack": [
     "python",
@@ -89,7 +89,9 @@
     "v5_agentic_epics": "docs/planning/v5-agentic-epics.md",
     "v5_agentic_user_stories": "docs/planning/v5-agentic-user-stories.md",
     "zombie_process_rca": "docs/analysis/features/zombie-process-root-cause.md",
-    "sprint_36_cleanup_plan": "docs/stories/sprint-36-pipeline-cleanup-plan.md"
+    "sprint_36_cleanup_plan": "docs/stories/sprint-36-pipeline-cleanup-plan.md",
+    "sprint_41_prd": "docs/planning/prd-epic12-sprint41.md",
+    "sprint_42_plan": "docs/stories/sprint42-evolutionary-renaissance.md"
   },
   "key_files": {
     "feature_engineer": "src/strategy/feature_engineer.py",
@@ -120,6 +122,9 @@
     "run_live_trading": "src/scripts/run_live_trading.py",
     "market_defenders": "src/strategy/market_defenders.py",
     "prewarm_m6_calibrator": "src/scripts/prewarm_m6_calibrator.py",
+    "b1_regime_radar": "src/strategy/b1_regime_radar.py",
+    "b2_calibrator": "src/strategy/b2_calibrator.py",
+    "a_allocator_vanguard": "src/strategy/a_allocator.py",
     "phase_b_readiness": "src/strategy/phase_b_readiness.py",
     "backfill_vltk_signals": "src/scripts/backfill_vltk_signals.py",
     "meta_learner_deb": "src/models/meta_learner_brier_deb.py",
@@ -133,7 +138,10 @@
     "autotrain_frontend": "src/frontend_app/src/components/AutoTrainManager.jsx",
     "wfo_splitter": "src/strategy/wfo_splitter.py",
     "dumb_reporter": "src/scripts/report_mlops_v2_top10.py",
-    "quant_export": "src/scripts/export_quant_pack.py"
+    "quant_export": "src/scripts/export_quant_pack.py",
+    "b3_circuit_breaker": "src/strategy/b3_circuit_breaker.py",
+    "run_b3_circuit_breaker": "src/scripts/run_b3_circuit_breaker.py",
+    "rollback_procedures": "docs/planning/rollback-procedures.md"
   },
   "trainers_inventory": {
     "trainer_vip_ensemble": {
@@ -283,7 +291,11 @@
       "Sprint 36 Task 1: Pipeline Cleanup - Dọn dẹp 5800+ JSON rác trong models/, xoá DeTrainer vì Data Leakage, xóa cache PKL cũ, cập nhật DoD.",
       "Sprint 37: Triển khai Early Stopping (ML-1) tiết kiệm 40-60% thời gian train, thay One-Hot bằng Label Encoding, và thiết lập Memory Cleanup (del study, gc.collect) dập tắt RAM Bloat.",
       "Sprint 37: Khống chế Zombie Process bằng taskkill, cấu hình CPU Governor giới hạn số luồng MKL/OMP chống CPU Thrashing.",
-      "Sprint 37: Release bản v1.37.0 thành công, hệ thống ổn định và vượt qua mọi bài Test OOM."
+      "Sprint 37: Release bản v1.37.0 thành công, hệ thống ổn định và vượt qua mọi bài Test OOM.",
+      "Sprint 40: B2 Calibrator (Bộ Nắn Chỉnh Xác Suất) - Khử lạm phát xác suất (Overconfidence) dùng Platt Scaling & Isotonic Regression.",
+      "Sprint 40.5: A_Allocator Final Retrain - Huấn luyện lại Meta-Model chống Distribution Shift bằng dữ liệu đã Calibrated.",
+      "Epic 12 (Sprint 41): B3 Circuit Breaker (KL Divergence + Isolation Forest) đã đóng, đảm bảo an toàn vốn trong sự cố thiên nga đen.",
+      "Sprint 42 Planning: Hoàn thiện bản đồ phục hưng Kỷ Nguyên Tiến Hóa, vá 4 lỗ hổng chí mạng của V5 (Data Leakage, TPE Gradient Flattening, M8 Fake Pass, Outer Gate)."
     ],
     "in_progress": [
       "Sprint 33: Cross-Region Breeding"
@@ -347,10 +359,31 @@
       "2026-07-02: Khởi động nâng cấp V5.1. Nạp Product Brief V5.1 (đã duyệt bởi Hội đồng đa ngành) và thiết lập Epic 0 làm Validation Gate bắt buộc trước khi code.",
       "2026-07-03: Khắc phục hiện tượng Zombie Process ngốn RAM. Sửa lỗi CPU Governor, thêm RAM Guard (max_ram_mb) cho Master Dispatcher và tắt Background Train mặc định.",
       "2026-07-03: Thực thi Sprint 36 - Dọn dẹp 5800+ JSON rác, xóa vĩnh viễn DeTrainer (khắc phục Data Leakage), xóa Combo Legacy.",
-      "2026-07-07: Khắc phục lỗi Telegram False Positive và cập nhật module gửi tin sang kiến trúc urllib.request để vượt tường lửa MetLife triệt để giống AI Trading."
+      "2026-07-07: Khắc phục lỗi Telegram False Positive và cập nhật module gửi tin sang kiến trúc urllib.request để vượt tường lửa MetLife triệt để giống AI Trading.",
+      "2026-07-09: Lập kế hoạch Sprint 41 - B3 Circuit Breaker (PRD, Epics, User Stories) và cập nhật Doc Ops để đóng Epic 12.",
+      "2026-07-09: Implement B3_CircuitBreaker (KL Divergence + Isolation Forest trên frequency distribution vectors 100D) — TDD 7/7 tests PASSED.",
+      "2026-07-09: Sửa 4 gap nghiêm trọng: shadow_mode_start_date không xóa sau Auto-Reset/manual_reset, IF dùng scalar 1D thay vì frequency vector, double-read system_state.json trong dinhso_engine.",
+      "2026-07-09: Wire B3 vào orchestrator.py Step 4.9 (exit code 3 = HARD STOP) và thay mock B3 trong dinhso_engine.py bằng single-read JSON.",
+      "2026-07-09: Thêm Telegram alert thực sự (trip lần đầu + escalation >14 ngày), implement POST /api/defenses/b3/reset endpoint, cập nhật PRD checkboxes — EPIC 12 Sprint 41 CLOSED.",
+      "2026-07-09: Khắc phục lỗi False Alarm (cảnh báo lỗi hệ thống) khi B3 nổ exit code 3 ở orchestrator, và cấu hình sys.exit(0) tường minh cho trường hợp Bypass do thiếu data."
     ]
   },
   "decisions": [
+    {
+      "date": "2026-07-09",
+      "decision": "B3 Circuit Breaker dùng frequency distribution vectors 100D thay vì scalar 1D cho Isolation Forest",
+      "rationale": "IF train trên raw integer scalar không bổ sung thêm gì so với KL Divergence. Chuyển sang sliding-window frequency vector 100D giúp IF phát hiện dị thường phân phối theo hướng khác, bổ trợ thực sự cho KL."
+    },
+    {
+      "date": "2026-07-09",
+      "decision": "B3 dùng exit code 3 để signal HARD STOP về orchestrator thay vì raise Exception",
+      "rationale": "Subprocess model của orchestrator.py dùng CalledProcessError. Exit code 3 là convention riêng của B3, tách biệt với lỗi thực (exit 1) — cho phép orchestrator xử lý graceful shutdown mà không bị nhầm với crash."
+    },
+    {
+      "date": "2026-07-09",
+      "decision": "shadow_mode_start_date phải được xóa (set None) khi Auto-Reset hoặc manual_reset",
+      "rationale": "Nếu không xóa, lần trip thứ 2 sau khi reset sẽ thừa kế shadow_mode_start_date cũ → Shadow Mode không được kích hoạt đúng 7 ngày mới → B3 bắt lỗi thật nhưng vẫn HARD STOP ngay (không có safety window)."
+    },
     {
       "date": "2026-05-30",
       "decision": "Sử dụng ProcessPoolExecutor cho APScheduler trong dinhso_engine.py",
@@ -573,7 +606,7 @@
     },
     {
       "date": "2026-06-26",
-      "decision": "Adaptive Time Slicing: time_per_model = window_min / n_models",
+      "decision": "Adaptive Time Slicing: time_per_model = max(window_min / n_models, 5)",
       "rationale": "Phân bổ công bằng thời gian train cho tất cả model trong khung giờ người dùng cấu hình."
     },
     {
@@ -589,7 +622,7 @@
     {
       "date": "2026-06-27",
       "decision": "Xây dựng Layer 2 Combo Meta-Learner thay vì nâng cấp Layer 1 Combo Trainer",
-      "rationale": "Layer 1 Combo dùng target số đơn lẻ → Train-Serve Skew (Lãi Ảo). Layer 2 train trực tiếp trên tổ hợp thật (pair/triplet) với PnL evaluator đúng luật Xiên."
+      "rationale": "Layer 1 Combo dùng target đơn lẻ → Train-Serve Skew (Lãi Ảo). Layer 2 train trực tiếp trên tổ hợp thật (pair/triplet) với PnL evaluator đúng luật Xiên."
     },
     {
       "date": "2026-06-27",
@@ -640,9 +673,35 @@
       "date": "2026-07-07",
       "decision": "Set OMP_NUM_THREADS và MKL_NUM_THREADS = 2",
       "rationale": "Ngăn chặn hiện tượng tranh chấp lõi CPU gây treo máy chủ khi spawn nhiều subprocess XGBoost."
+    },
+    {
+      "date": "2026-07-09",
+      "decision": "Thay thế Sudden Death fitness = -99999999 bằng Penalty lũy tiến",
+      "rationale": "Tránh làm phẳng Gradient của TPE trong Optuna, giúp thuật toán tiếp tục học cách tối ưu PnL."
+    },
+    {
+      "date": "2026-07-09",
+      "decision": "Bổ sung shift(1) cho các feature phong độ của A_Allocator",
+      "rationale": "Chặn triệt để Data Leakage, đảm bảo A_Allocator không nhìn trộm tương lai ngày T để quyết định vốn cho ngày T."
+    },
+    {
+      "date": "2026-07-09",
+      "decision": "Tích hợp Outer Gate Check",
+      "rationale": "Chặn các Agent có chuỗi thua OOS quá lớn, dù cho PnL trung bình (được Optuna ưu tiên) vẫn dương."
+    },
+    {
+      "date": "2026-07-09",
+      "decision": "M8 bắt buộc chạy PnL Simulation",
+      "rationale": "Khắc phục lỗ hổng Fake Pass-through khi max_drawdown luôn mặc định bằng 0.0."
     }
   ],
   "learnings": [
+    {
+      "issue": "Báo động giả (False Alarm) Telegram khi B3 kích hoạt HARD STOP",
+      "cause": "Orchestrator bắt lỗi `subprocess.CalledProcessError` (khi B3 trả về exit code 3) và gộp chung vào nhánh xử lý Exception chung (gọi hàm `send_telegram_alert` thông báo lỗi) trước khi rẽ nhánh ngắt pipeline.",
+      "prevention": "Xử lý bóc tách exit code. Đặt điều kiện `if e.returncode == 3: raise` để bỏ qua việc gửi tin nhắn lỗi chung, vì B3 đã tự có cơ chế gửi Telegram riêng thông báo Thiên Nga Đen.",
+      "scope": "system/orchestration"
+    },
     {
       "issue": "Hệ thống MLOps bị từ chối PnL liên tục do Threshold tĩnh (0.55)",
       "cause": "Thuật toán Classification (XGBoost) không thể tự điều chỉnh ngưỡng probability cut-off. Đặc thù xổ số có xác suất trúng (base rate) rất thấp (< 0.27) nên xác suất model xuất ra thường rất nhỏ (0.1 -> 0.35). Nếu đặt cứng threshold = 0.55, mô hình sẽ không bao giờ ra lệnh (luôn đoán 0).",
@@ -1026,15 +1085,46 @@
       "cause": "Optuna/XGBoost tích lũy object và SQLAlchemy giữ session cache sau mỗi Fold.",
       "prevention": "Thêm lệnh del df_train, del df_val, del study và gc.collect() cuối mỗi Fold.",
       "scope": "architecture/performance"
+    },
+    {
+      "issue": "Discrepancy giữa PnL Holdout (âm) và Live Trading (dương)",
+      "cause": "Có dấu hiệu bi quan (Pessimistic Bug) trong hệ thống Holdout/Simulation hoặc Evaluation Pipeline (VD: lệch ngày, lỗi ghi log, khác biệt cost/payout) khiến mô phỏng đánh giá thấp năng lực của model, trong khi Live Ingestion lại hoạt động đúng.",
+      "prevention": "Đã thảo luận và quyết định TÁCH riêng thành EPIC 13 / MLOps & Evaluation Integrity Phase để Audit luồng Holdout. KHÔNG ĐƯA vào EPIC 12 (Vanguard Architecture) để tránh Scope Creep và rủi ro sập hệ thống.",
+      "scope": "qa/evaluation_pipeline"
+    },
+    {
+      "issue": "Lỗi gửi Telegram (API timeout/blocked) mặc dù đã dùng DoH Bypass",
+      "cause": "1. Nhà mạng/Firewall thỉnh thoảng chặn đứng (rate-limit/timeout) IP dự phòng 149.154.167.220. 2. Code cũ ghim cứng lấy đúng 1 IP đầu tiên trong danh sách fallback, nên dù retry 3 lần vẫn đâm đầu vào IP đã chết.",
+      "prevention": "Thiết kế cơ chế IP Rotation: Trả về toàn bộ danh sách 5 IP của Telegram. Dùng vòng lặp thử từng IP, nếu gặp IP chết/timeout thì lập tức thử IP tiếp theo. Cache lại IP vừa gửi thành công lên đầu mảng để tăng tốc.",
+      "scope": "system/networking"
+    },
+    {
+      "issue": "Optuna TPE bị chết cứng (Gradient Flattening) do trả về -99999999",
+      "cause": "Nếu trả về cùng một hằng số cực âm cho mọi thử nghiệm thất bại, TPE không thể phân biệt trial nào tốt hơn trial nào.",
+      "prevention": "Sử dụng hàm penalty lũy tiến phụ thuộc vào thời gian sống sót (days survived).",
+      "scope": "machine_learning/optimization"
+    },
+    {
+      "issue": "A_Allocator học từ Data bị Look-ahead Bias",
+      "cause": "Tính toán chuỗi thắng/thua (streak) và drawdown trên ngày T rồi dùng ngay feature đó để A_Allocator cấp vốn cho giao dịch ngày T.",
+      "prevention": "Bắt buộc dùng .shift(1) trên tất cả các rolling time-series features.",
+      "scope": "machine_learning/anti-leakage"
+    },
+    {
+      "issue": "M8 Champion luôn pass Quality Gate ảo",
+      "cause": "Lấy giá trị max_drawdown từ dictionary bằng metrics.get(\"max_drawdown\", 0.0) nhưng hàm evaluate() không bao giờ tính drawdown.",
+      "prevention": "Ép M8 phải chạy giả lập Backtester (PnL Simulation) bên trong vòng lặp WFO.",
+      "scope": "qa/quality_gate"
     }
   ],
   "continuity": {
-    "active_goal": "Hoàn tất MLOps Pipeline Hotfix & Ổn định Hệ thống",
-    "current_task": "Chuẩn bị chạy Nightly Train cho ngày mai (Sprint 37 Release đã xong)",
-    "just_completed": "Phát hành bản v1.37.0 với các bản vá RAM và CPU",
+    "active_goal": "Triển khai Bước 0 & Bước 1 của Sprint 42 (Baseline Audit & Inner CV Bankroll).",
+    "current_task": "Chuẩn bị phẫu thuật base_stream_trainer.py.",
+    "just_completed": "Lập kế hoạch và rà soát triệt để kiến trúc phục hưng WFO (Sprint 42).",
     "next_actions": [
-      "Theo dõi logs Production",
-      "Phân tách module dinhso_engine.py theo SRP"
+      "Chạy Baseline Audit lưu ra cache/baseline_audit_sprint42.json",
+      "Chèn Backtester giả lập vào hàm optuna_objective",
+      "Thực thi Penalty lũy tiến"
     ]
   },
   "metrics": {

@@ -142,7 +142,7 @@ def evaluate_daily_predictions(target_date: Optional[str] = None):
                 
                 # ── Phân loại stream theo 4 flag độc lập ──────────────────────────
                 # is_match2 : Match2 (2 chữ số cuối, tính số nháy)
-                is_match2  = any(k in model_name for k in ["match_2", "match2", "ensemble", "lo2", "khung3", "intraday", "m4_meta"])
+                is_match2  = any(k in model_name for k in ["match_2", "match2", "ensemble", "lo2", "khung3", "intraday", "m4_meta", "a_allocator"])
                 # is_match3 : Match3 (3 chữ số cuối, tính số nháy)
                 is_match3  = any(k in model_name for k in ["match_3", "match3"])
                 # is_top2   : Top2 (2 chữ số cuối giải ĐB)

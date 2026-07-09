@@ -111,10 +111,16 @@ graph TD
         M2 --> |6 probas| PA2[Module 2 Allocator]
     end
 
-    %% ML Level 1
-    subgraph ML Level 1 - Meta Evolution
-        M1 --> |OOF 6 probas| M4[Module 4: Meta-Evolution]
-        M2 --> |OOF 6 probas| M4
-        M4 --> |Stacking XGBoost| Final[Final Consensus Signal]
+    %% Vanguard Architecture (Epic 12)
+    subgraph ML Level 1 - Vanguard Architecture
+        M1 --> |OOF 6 probas| A[A_Allocator: XGBoost + TimeSeriesSplit]
+        M2 --> |OOF 6 probas| A
+        
+        B1[B1 Regime Radar: HMM] -.-> |State & Cluster| B2[B2 Calibrator: Platt/Isotonic]
+        B2 -.-> |Probability Scaling| A
+        
+        B3[B3 Circuit Breaker: KL + IF] -.-> |HARD STOP SIGNAL| Final
+        
+        A --> |Dynamically Weighted Signal| Final[Final Consensus Signal]
     end
 ```

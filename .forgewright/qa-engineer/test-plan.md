@@ -1,39 +1,21 @@
-# QA Pro - WFO Champion Pipeline Fixes
-*Date: 2026-07-02 | Workflow: /qa-pro*
+# QA Pro: Test Plan cho B2 Calibrator (Sprint 40)
 
-## 🎯 Target Scope
-- `src/strategy/trainers/base_stream_trainer.py`
-- `src/strategy/wfo_splitter.py`
-- `scripts/wfo_diagnose.py`
+## 1. Mục Tiêu Kiểm Thử
+- Đảm bảo Module B2 Calibrator (Bộ Nắn Chỉnh Xác Suất) khử lạm phát đúng cấu trúc toán học của Platt Scaling và Isotonic Regression.
+- Chặn đứt gãy kết nối cơ sở dữ liệu `ModelSignal`.
+- Bảo đảm "Không Distribution Shift" khi kết nối với A_Allocator.
 
-## 🧩 The 5-Layer Quality Gate
+## 2. Phạm Vi Kiểm Thử (Scope)
+- Lớp `B2_Calibrator` (`src/strategy/b2_calibrator.py`)
+- Lệnh nắn chỉnh OOS `calibrate_array()` trong `train_allocator` (`src/strategy/a_allocator.py`)
+- Lệnh nắn chỉnh Inference `calibrate()` trong `run_m1_m2_inference` (`src/scripts/ml_inference_runner.py`)
+- Unit Test Validation (`tests/test_b2_calibrator.py`)
+- Cấu hình UI Component B2 Status trên `Overview.jsx`
 
-### Layer 1: Environment Check 
-- **Dependencies**: Verified Python environment (`.venv`). Khởi tạo các thư viện Data Science (`pandas`, `numpy`, `xgboost`, `optuna`) hoạt động trơn tru.
-- **Status**: ✅ PASS
-
-### Layer 2: Security Scanner
-- **Secrets/Prompt Injection**: Không phát hiện key cứng (hardcoded API keys), secrets, hoặc lỗ hổng injection.
-- **Data Integrity**: Bảo mật luồng dữ liệu, không ghi log ra ngoài các dữ liệu nhạy cảm của người dùng (Data points).
-- **Status**: ✅ PASS
-
-### Layer 3: Validation 
-- **Index Misalignment Guard**: Việc thêm logic kiểm tra `set(X.index).issubset(set(df.index))` đóng vai trò như một Strict Validator bảo vệ tính toàn vẹn của dữ liệu trong quá trình Cross Validation.
-- **Status**: ✅ PASS
-
-### Layer 4: Test Execution
-- **Unit Tests**: Chạy toàn bộ test case của Splitter Engine.
-  - `pytest tests/test_wfo_splitter.py`
-  - **Kết quả**: 10/10 test suites PASSED.
-- **End-to-End Test (E2E)**: Chạy `scripts/wfo_diagnose.py` giả lập 1 vòng đời Full MLOps.
-  - Khởi tạo thư mục → Tách 5 Folds → Tuning Optuna → Tính OOS PnL → Generate Champion JSON.
-  - **Kết quả**: SUCCESS (Không Crash, file được dump thành công).
-- **Status**: ✅ PASS
-
-### Layer 5: Quality Metrics
-- **Code Complexity**: Thay thế các khối Check/Try-Catch ảo tưởng bằng việc Raise Exception trực tiếp, giúp dễ debug hơn cho Engineer.
-- **Data Processing**: Dùng `.copy()` thay vì `.reset_index(drop=True)` tuân thủ nguyên tắc Immutable State trong Pandas. 
-- **Status**: ✅ PASS
-
-## 🏆 Verdict: QA PASSED
-Pipeline đã hoàn thành tất cả các bước xác thực. Lỗi WFO Blocker đã được khắc phục hoàn toàn theo chuẩn Production-grade. Có thể yên tâm Merge và triển khai (Deploy) ngay lúc này.
+## 3. The 6-Layer Quality Gate (Thiết kế Kiểm định)
+- **Layer 1 - Environment:** Frontend không bị crash do dead code, Backend không bị import vòng.
+- **Layer 2 - Security:** Module không lưu Log nhạy cảm, không có prompt injection.
+- **Layer 3 - Validation:** Schema `proba_dict` tương thích 100% trước và sau nắn chỉnh.
+- **Layer 4 - Execution:** Unit tests phải pass và Brier Score (MSE) bắt buộc phải giảm.
+- **Layer 5 - Quality Metrics:** Tốc độ query DB `ModelSignal` dưới 2 giây.
+- **Layer 6 - Alignment:** Kiểm tra chéo (Cross-check) với Sprint 40 PRD để đảm bảo đã làm đủ Isotonic Regression thay vì chỉ Fallback.

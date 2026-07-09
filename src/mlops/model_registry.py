@@ -149,11 +149,19 @@ class ModelRegistry:
             except Exception as e:
                 logger.warning(f"[ModelRegistry] Cannot load champion JSON ({best_json}): {e}")
 
-        # 2. Fallback về pkl cũ
-        latest_path = CACHE_DIR / f"{module}_{stream}_latest.pkl"
-        if latest_path.exists():
-            logger.info(f"♻️ [ModelRegistry] Fallback PKL: {latest_path.name}")
-            return joblib.load(latest_path)
+        # 2. Fallback về ubj mới (HF-1)
+        latest_ubj = CACHE_DIR / f"{module}_{stream}_latest.ubj"
+        if latest_ubj.exists():
+            logger.info(f"♻️ [ModelRegistry] Fallback UBJ: {latest_ubj.name}")
+            model = _xgb.Booster()
+            model.load_model(latest_ubj)
+            return model
+            
+        # 3. Fallback về pkl cũ
+        latest_pkl = CACHE_DIR / f"{module}_{stream}_latest.pkl"
+        if latest_pkl.exists():
+            logger.info(f"♻️ [ModelRegistry] Fallback PKL: {latest_pkl.name}")
+            return joblib.load(latest_pkl)
 
         logger.warning(f"❌ [ModelRegistry] Không tìm thấy model nào cho {module}_{stream}")
         return None

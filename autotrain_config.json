@@ -1,6 +1,6 @@
 {
     "full_train": {
-        "enabled": true,
+        "enabled": false,
         "start_hour": 21,
         "start_minute": 0,
         "end_hour": 5,

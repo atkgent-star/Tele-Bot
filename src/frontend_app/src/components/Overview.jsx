@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Activity, Database, Zap, TrendingUp, Sparkles, ShieldAlert } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { getLatestPredictions, getGradingHistory, getSystemDefenses, getSystemStats } from '../services/api';
-import MockDataBadge from './MockDataBadge';
+
 
 export default function Overview() {
   const [predictions, setPredictions] = useState([]);
@@ -74,21 +74,36 @@ export default function Overview() {
               <Activity size={18} className={defenses.m5?.state === 'Trending' ? 'text-green-500' : 'text-yellow-500'} />
             </div>
             <div>
-              <div className="text-xs text-gray-400">M5 Regime</div>
-              <div className={`text-sm font-bold flex items-center gap-2 ${defenses.m5?.state === 'Trending' ? 'text-green-400' : 'text-yellow-400'}`}>
-                {defenses.m5?.state || 'Loading...'} <span className={`w-2 h-2 rounded-full animate-pulse ${defenses.m5?.state === 'Trending' ? 'bg-green-500' : 'bg-yellow-500'}`}></span>
+              <div className="text-xs text-gray-400">B1 Regime Radar</div>
+              <div className={`text-sm font-bold flex items-center gap-2 ${defenses.b1?.state === 'Trending' ? 'text-green-400' : 'text-yellow-400'}`}>
+                {defenses.b1?.state || 'Loading...'} <span className={`w-2 h-2 rounded-full animate-pulse ${defenses.b1?.state === 'Trending' ? 'bg-green-500' : 'bg-yellow-500'}`}></span>
               </div>
             </div>
           </div>
           <div className="w-px h-8 bg-[#2e2e36]"></div>
           <div className="flex items-center gap-3">
-            <div className={`p-2 rounded-lg ${defenses.m7?.is_safe ? 'bg-purple-500/10' : 'bg-red-500/20'}`}>
-              <ShieldAlert size={18} className={defenses.m7?.is_safe ? 'text-purple-500' : 'text-red-500'} />
+            <div className={`p-2 rounded-lg ${defenses.b2?.status === 'active' ? 'bg-blue-500/10' : 'bg-gray-500/20'}`}>
+              <Zap size={18} className={defenses.b2?.status === 'active' ? 'text-blue-500' : 'text-gray-500'} />
             </div>
             <div>
-              <div className="text-xs text-gray-400">M7 Circuit Breaker</div>
-              <div className={`text-sm font-bold ${defenses.m7?.is_safe ? 'text-purple-400' : 'text-red-500'}`}>
-                {defenses.m7?.is_safe ? 'System Safe' : 'Lockdown'} ({defenses.m7?.anomaly_score?.toFixed(2) || '...'})
+              <div className="text-xs text-gray-400">B2 Calibrator</div>
+              <div className={`text-sm font-bold ${defenses.b2?.status === 'active' ? 'text-blue-400' : 'text-gray-500'}`}>
+                {defenses.b2?.status === 'active' ? 'Active' : 'Waiting'} 
+                <span className="text-xs ml-1 font-normal opacity-80">
+                  ({defenses.b2?.method === 'isotonic_regression' ? 'Isotonic' : 'Platt'})
+                </span>
+              </div>
+            </div>
+          </div>
+          <div className="w-px h-8 bg-[#2e2e36]"></div>
+          <div className="flex items-center gap-3">
+            <div className={`p-2 rounded-lg ${defenses.b3?.is_safe ? 'bg-purple-500/10' : 'bg-red-500/20'}`}>
+              <ShieldAlert size={18} className={defenses.b3?.is_safe ? 'text-purple-500' : 'text-red-500'} />
+            </div>
+            <div>
+              <div className="text-xs text-gray-400">B3 Circuit Breaker</div>
+              <div className={`text-sm font-bold ${defenses.b3?.is_safe ? 'text-purple-400' : 'text-red-500'}`}>
+                {defenses.b3?.is_safe ? 'System Safe' : 'Lockdown'} ({defenses.b3?.anomaly_score?.toFixed(2) || '...'})
               </div>
             </div>
           </div>
@@ -119,13 +134,14 @@ export default function Overview() {
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {predictions.map((p, idx) => {
-              const displayName = p.model_name.includes('meta_evolution') ? 'Meta-Evolution (Kẻ Thống Trị)' :
+              const displayName = p.model_name.includes('a_allocator') ? 'A_Allocator (Vanguard)' :
+                                  p.model_name.includes('meta_evolution') ? 'M4 Meta-Evolution' :
                                   p.model_name.includes('m1') ? `Module 1: ${p.model_name.replace('m1_', '')}` :
                                   p.model_name.includes('m2') ? `Module 2: ${p.model_name.replace('m2_', '')}` : p.model_name;
-              const colorClass = p.model_name.includes('meta_evolution') ? 'border-yellow-500/30 bg-yellow-500/5' :
+              const colorClass = (p.model_name.includes('a_allocator') || p.model_name.includes('meta_evolution')) ? 'border-yellow-500/30 bg-yellow-500/5' :
                                  p.model_name.includes('m1') ? 'border-blue-500/30 bg-blue-500/5' :
                                  'border-red-500/30 bg-red-500/5';
-              const textClass = p.model_name.includes('meta_evolution') ? 'text-yellow-400' :
+              const textClass = (p.model_name.includes('a_allocator') || p.model_name.includes('meta_evolution')) ? 'text-yellow-400' :
                                 p.model_name.includes('m1') ? 'text-blue-400' :
                                 'text-red-400';
               return (

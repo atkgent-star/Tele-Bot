@@ -6,7 +6,9 @@ tags: [phase, epic, architecture, taxonomy, allocator, guards]
 
 # EPIC 12 (Phase F): Vanguard Architecture
 
-> **Nhận định:** Đây là một Phase chiến lược (không phải Sprint đơn), bao gồm 4 Sprint con để triển khai tuần tự, cô lập rủi ro.
+> **Nhận định:** Đây là một Phase chiến lược (không phải Sprint đơn), bao gồm 5 Sprint con (38 → 41) để triển khai tuần tự, cô lập rủi ro.
+>
+> **Bản Final Review (Hội đồng):** [epic12-council-final-review.md](../analysis/features/epic12-council-final-review.md) — Bao gồm 4 vấn đề mới (V8-V11) phát hiện từ Code Audit.
 
 ---
 
@@ -40,15 +42,18 @@ tags: [phase, epic, architecture, taxonomy, allocator, guards]
 | `src/scripts/train_m4_meta.py` | Script train cho M4 cũ — cần viết lại cho A |
 | `cache/models/m4_meta_evolution.pkl` | File model bị nhiễm leakage — phải xóa |
 
-### Vùng VÀNG - Cần cập nhật tên/reference:
+### Vùng VÀNG - Cần cập nhật tên/reference (10 file):
 | File | Thay đổi cần làm |
 | :--- | :--- |
-| `src/scripts/ml_inference_runner.py` (L23, L54-55) | Đổi import `run_m4_meta_evolution` → `run_allocator` |
-| `src/scripts/train_all_streams.py` (L44-54) | Đổi task `M4-META-EVOLUTION` → `A-ALLOCATOR` |
+| `src/dinhso_engine.py` (L73) | Key dispatcher: `m4_meta_evolution` → `a_allocator` |
+| `src/dinhso_engine.py` (L454, L485) | Import + gọi hàm `run_m4_meta_evolution` → `run_allocator` |
+| `src/dinhso_engine.py` (L1361, L1367) | DB query: tương thích ngược `in_(["m4_meta_evolution", "a_allocator"])` |
+| `src/scripts/ml_inference_runner.py` (L23, L55) | Đổi import `run_m4_meta_evolution` → `run_allocator` |
+| `src/scripts/train_all_streams.py` (L50-51) | Đổi task `M4-META-EVOLUTION` → `A-ALLOCATOR`, sửa cmd |
 | `src/scripts/run_live_trading.py` (L82-87) | Đổi label M4 → A |
-| `src/pipeline/model_inference.py` (L204-222) | Refactor hàm `run_m4_meta_evolution()` → `run_allocator()` |
-| `src/pipeline/notifications.py` (L30-62) | Đổi key `m4_meta_evolution` → `a_allocator`, giữ nguyên logic Top-4 |
-| `src/strategy/grading_engine.py` (L145) | Đổi string `m4_meta` trong regex → `a_allocator` |
+| `src/pipeline/model_inference.py` (L204-227) | Refactor hàm `run_m4_meta_evolution()` → `run_allocator()` |
+| `src/pipeline/notifications.py` (L31-37) | Đổi key `m4_meta_evolution` → `a_allocator`, giữ nguyên logic Top-4 |
+| `src/strategy/grading_engine.py` (L145) | Regex tương thích ngược: `(?:m4_meta(?:_evolution)?\|a_allocator)` |
 | `src/strategy/vltk/meta_learner.py` | Cập nhật comment, đổi tên biến M4 → A |
 
 ### Vùng XANH - Frontend cần rename:
@@ -81,81 +86,77 @@ tags: [phase, epic, architecture, taxonomy, allocator, guards]
 
 ---
 
-## 5. Lộ Trình Sprint Con
+## 5. Lộ Trình Sprint Con (Đã cập nhật theo V2 & Sửa Xung Đột Lịch Sử)
 
-### Sprint 36: Demolish M4 & Build A (The Allocator)
-> **Tài liệu cũ liên quan:** `docs/stories/sprint-36-m4-refactor-plan.md` — chứa phân tích ban đầu về lỗi KFold.
-> **Tài liệu PRD gốc:** `docs/planning/Claude review/sprint-20-expert-review.md` (Mục 8) — thiết kế OOF Stacking chuẩn.
+> **Lưu ý Lịch sử:** Do Sprint 36 và 37 đã hoàn thành (Release v1.37.0), lộ trình này được đánh lại số bắt đầu từ **Sprint 38** để tránh xung đột với `.brain`.
 
-**Context:**
-- M4 hiện tại dùng `KFold(shuffle=True)` → rò rỉ tương lai vào quá khứ (Data Leakage).
-- Thuật toán `LogisticRegression` cào bằng, sinh trọng số âm cho M1 → đánh ngược xu hướng.
-- Thiếu tích hợp `regime_multiplier` trước bước inference.
+### Sprint 38: Emergency Patch — A v1 (Interim)
+> Bản vá khẩn cấp: Dừng chảy máu PnL do KFold leakage. Chưa có regime/calibration.
 
 **Các bước:**
-1. Backup toàn bộ dự án ra `E:\GrowMindset\Backup\Dinh So`.
-2. Xóa `cache/models/m4_meta_evolution.pkl`.
+1. Backup toàn bộ dự án có timestamp ra `E:\GrowMindset\Backup\Dinh So`.
+2. **Archive** (KHÔNG xóa) `cache/models/m4_meta_evolution.pkl` thành `*.deprecated`.
 3. Tạo `src/strategy/a_allocator.py` với `XGBClassifier(max_depth=3)` + `TimeSeriesSplit(n_splits=5)`.
-4. Viết lại `src/scripts/train_m4_meta.py` → `src/scripts/train_a_allocator.py`.
-5. Refactor `src/pipeline/model_inference.py`: `run_m4_meta_evolution()` → `run_allocator()`.
-6. Cập nhật `notifications.py`: đổi key lookup từ `m4_meta_evolution` → `a_allocator`.
-7. Update Frontend: rename `M4MetaLearner.jsx` → `AllocatorWidget.jsx`, sửa API call.
+   - **BẮT BUỘC:** Tạo hàm `build_oof_meta_features()` để lấy Out-of-Fold predictions của M1/M2/M3.
+4. Đánh dấu version: `# A_VERSION = "v1_interim"` và log cảnh báo khi chạy.
+5. Viết lại `src/scripts/train_a_allocator.py`.
+6. Chỉ refactor các file gọi (`ml_inference_runner.py`, `notifications.py`, UI) **SAU KHI** A v1 pass quality gate (AUC OOS >= 0.52).
+7. Đảm bảo regex trong `grading_engine.py` tương thích ngược (match cả `m4_meta*` và `a_allocator`).
 
 ---
 
-### Sprint 37: Upgrade B1 (Regime Radar — Entropy → HMM)
-> **Tài liệu cũ:** `docs/stories/sprint-20-phased-deployment-plan.md` (Mục 3 — M5 HMM/GMM).
-> **Code hiện có:** `src/strategy/market_defenders.py` → class `M5_RegimeDetector` (Entropy heuristic, đã có logic cơ bản).
-> **Nightly job:** `src/scripts/nightly_maintenance.py` (L106-110) đang gọi M5 nhưng kết quả chưa truyền vào A.
-
-**Context:**
-- B1 hiện là Heuristic (ngưỡng cứng 6.4/6.58) → dễ bị lỗi thời khi đặc tính dữ liệu thay đổi.
-- B1 đã được gọi trong `nightly_maintenance.py` nhưng kết quả `regime` chưa được lưu vào DB hay truyền cho A.
+### Sprint 39: Upgrade B1 (Regime Radar — Entropy → HMM)
+> Nâng cấp B1 để nhận diện chu kỳ và lưu vào State dùng chung.
 
 **Các bước:**
 1. Tách class `B1_RegimeRadar` từ `market_defenders.py` → file riêng `src/strategy/b1_regime_radar.py`.
 2. Nâng thuật toán từ Entropy heuristic → HMM (`hmmlearn`) với BIC selection để tự tìm số trạng thái tối ưu.
-3. Lưu output `regime` vào Redis cache hoặc file JSON để A đọc lúc inference.
-4. Đấu nối: `nightly_maintenance.py` gọi B1 → lưu kết quả → A đọc khi chạy.
+3. Lưu output `regime` vào `cache/system_state.json` (dùng chung file state với B3, KHÔNG dùng Redis).
+4. Đấu nối: `nightly_maintenance.py` gọi B1 → lưu kết quả.
 
 ---
 
-### Sprint 38: Build B2 (Calibrator)
-> **Tài liệu cũ:** `docs/planning/Claude review/sprint-20-expert-review.md` (Mục Calibration).
-> **Code hiện có:** `src/scripts/prewarm_m6_calibrator.py` — chỉ là stub với TODO, chưa implement thực sự.
-> **Lưu ý:** `src/strategy/inference_m3_top.py` (L287-291) đã có calibration thủ công cho M3 bằng Platt Scaling đơn giản — có thể tái sử dụng logic này.
-
-**Context:**
-- M1, M2 đang xuất xác suất chưa được hiệu chỉnh (Uncalibrated Probability).
-- Khi A dùng raw probabilities để tính Kelly sizing → Over-allocation.
+### Sprint 40: Build B2 (Calibrator)
+> Gọt điểm xác suất (Calibration) để tránh Over-allocation cho A.
 
 **Các bước:**
 1. Tạo `src/strategy/b2_calibrator.py`.
-2. Implement Walk-Forward Calibration: chia lịch sử thành các cửa sổ 30 ngày, fit Isotonic Regression hoặc Platt Scaling trên từng cửa sổ.
-3. Hook vào pipeline: sau khi M1/M2/M3 chạy xong → B2 gọt điểm → A nhận Calibrated Probabilities.
+2. Implement Walk-Forward Calibration: chia lịch sử thành các cửa sổ 30 ngày, fit Isotonic Regression hoặc Platt Scaling. Tái sử dụng tham chiếu từ `inference_m3_top.py`.
+3. Hook vào pipeline: sau khi M1/M2/M3 chạy xong → B2 gọt điểm.
 
 ---
 
-### Sprint 39: Productionize B3 (Circuit Breaker)
-> **Tài liệu cũ:** `docs/planning/Claude review/sprint-20-master-deploy plan-review.md` (Mục M7 Isolation Forest).
-> **Code hiện có:** `src/strategy/market_defenders.py` → class `M7_CircuitBreaker` (KL Divergence, đã implement). `nightly_maintenance.py` (L53-62) đang gọi M7 — có `is_tripped` nhưng chỉ dừng ở `log.warning`, chưa thực sự chặn pipeline.
-
-**Context:**
-- B3 đã có code logic nhưng chưa được "vũ khí hóa" — khi `is_tripped=True` chỉ log warning, không chặn inference.
+### Sprint 40.5: A v2 Final Retrain
+> Tích hợp B1 và B2 vào A, hoàn thành kiến trúc Vanguard.
 
 **Các bước:**
-1. Đổi tên class `M7_CircuitBreaker` → `B3_CircuitBreaker` trong file mới `src/strategy/b3_circuit_breaker.py`.
-2. Thêm hard-stop: khi `is_tripped=True` → ghi flag vào `cache/system_state.json` → `ml_inference_runner.py` đọc flag, nếu True thì abort toàn bộ pipeline và gửi Telegram cảnh báo.
-3. Thêm nâng cấp Isolation Forest (ngoài KL Divergence) để phát hiện Outlier đa chiều.
+1. Retrain A với input đã có `regime` (B1) và calibrated proba (B2).
+2. So sánh A v1 vs A v2: AUC, PnL, Max Drawdown trên cùng OOS holdout.
+3. Khi A v2 vượt A v1 trên 2/3 metrics, đổi `A_VERSION = "v2_final"`.
+4. Archive A v1 giống cách đã làm với M4 cũ.
 
 ---
 
-## 6. Kế Hoạch Cập Nhật Tài Liệu (Doc Ops)
+### Sprint 41: Productionize B3 (Circuit Breaker)
+> Triển khai cầu dao tổng có khả năng tự phục hồi.
 
-Thực hiện trước khi bắt đầu Sprint 36:
+**Các bước:**
+1. Đổi tên class `M7_CircuitBreaker` → `B3_CircuitBreaker` trong `src/strategy/b3_circuit_breaker.py`.
+2. Implement logic `check_and_update_breaker_state()`: auto-reset sau 3 ngày bình thường liên tiếp.
+3. Chạy **Shadow Mode 7 ngày** (chỉ log, không chặn) trước khi kích hoạt hard-stop thật.
+4. Thêm cảnh báo Telegram riêng khi trip kéo dài > 14 ngày cần người can thiệp.
+5. Tạo hàm `manual_reset()` có audit log ghi rõ người duyệt và lý do.
+6. Thêm nâng cấp Isolation Forest chạy song song với KL Divergence.
 
-- [ ] `docs/planning/checklist.md`: Append EPIC 12 tasks xuống cuối.
-- [ ] `docs/architecture/system-design.md`: Vẽ lại Mermaid diagram với A và B1-B3.
-- [ ] `docs/stories/multi-stream-architecture.md`: Search/replace M4→A, M5/6/7→B1/2/3.
-- [ ] `docs/planning/prd.md`: Cập nhật bảng Glossary/Taxonomy.
-- [ ] Xóa `docs/stories/sprint-36-m4-refactor-plan.md` (đã bị supersede bởi file này).
+---
+
+## 6. Kế Hoạch Cập Nhật Tài Liệu (Doc Ops) & Guardrails
+
+Thực hiện trước khi bắt đầu Sprint 38:
+
+- [ ] **Quy tắc Rename M4->A:** Tuyệt đối KHÔNG bulk search/replace. Chỉ sửa tay theo các identifier (`m4_meta_evolution` -> `a_allocator`, `M4MetaLearner` -> `AllocatorWidget`, v.v.). Chạy `grep -rn "\bM4\b"` sau khi sửa để kiểm tra.
+- [ ] `docs/planning/checklist.md`: Append EPIC 12 tasks xuống cuối (bao gồm cả Sprint 40.5).
+- [ ] `docs/architecture/system-design.md`: Vẽ lại Mermaid diagram, thể hiện rõ luồng B1/B2 → A.
+- [ ] `docs/planning/prd.md`: Cập nhật bảng Glossary/Taxonomy, chú thích A có 2 version (v1_interim và v2_final).
+- [ ] MỚI: `docs/planning/rollback-procedures.md` — ghi rõ cách rollback về M4 cũ nếu A v1/v2 gặp sự cố nghiêm trọng trong 30 ngày đầu.
+- [ ] Xóa `docs/stories/sprint-36-m4-refactor-plan.md` (đã bị supersede).

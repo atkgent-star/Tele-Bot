@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
-import { LayoutDashboard, Settings, Activity, Trophy, Target, Sparkles, ShieldAlert, Ghost, Bot } from 'lucide-react';
+import { useState } from 'react';
+import { LayoutDashboard, Settings, Activity, Trophy, Target, Sparkles, ShieldAlert, Ghost, Bot, PieChart } from 'lucide-react';
 import Overview from './components/Overview';
 import StreamManager from './components/StreamManager';
 import Leaderboard from './components/Leaderboard';
 import ConfigManager from './components/ConfigManager';
 import Grading from './components/Grading';
-import M4MetaLearner from './components/M4MetaLearner';
+import AllocatorWidget from './components/AllocatorWidget';
 import VltkDashboard from './components/VltkDashboard';
 import DefensiveGuards from './components/DefensiveGuards';
 import SwarmGraveyard from './components/SwarmGraveyard';
@@ -17,6 +17,7 @@ function App() {
   const navItems = [
     { id: 'overview',   icon: <LayoutDashboard size={20} />, label: 'Overview' },
     { id: 'streams',    icon: <Activity size={20} />,        label: 'Streams & Pipelines' },
+    { id: 'allocator',  icon: <PieChart size={20} />,        label: 'Vanguard Allocator' },
     { id: 'leaderboard',icon: <Trophy size={20} />,          label: 'Leaderboard' },
     { id: 'autotrain',  icon: <Bot size={20} />,             label: 'AutoTrain Manager' },
     { id: 'graveyard',  icon: <Ghost size={20} />,           label: 'Swarm Graveyard' },
@@ -30,6 +31,7 @@ function App() {
     switch (activeTab) {
       case 'overview':    return <Overview />;
       case 'streams':     return <StreamManager />;
+      case 'allocator':   return <AllocatorWidget />;
       case 'leaderboard': return <Leaderboard />;
       case 'autotrain':   return <AutoTrainManager />;
       case 'graveyard':   return <SwarmGraveyard />;

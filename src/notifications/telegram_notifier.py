@@ -28,11 +28,7 @@ def get_telegram_config():
 
 _telegram_real_ip = None
 
-def resolve_telegram_ip():
-    global _telegram_real_ip
-    if _telegram_real_ip:
-        return _telegram_real_ip
-
+def resolve_telegram_ips():
     ssl_ctx = ssl.create_default_context()
     ssl_ctx.check_hostname = False
     ssl_ctx.verify_mode = ssl.CERT_NONE
@@ -42,75 +38,91 @@ def resolve_telegram_ip():
         ("https://cloudflare-dns.com/dns-query?name=api.telegram.org&type=A", "Answer"),
     ]
 
+    ips = []
     for doh_url, answer_key in doh_providers:
         try:
             req = urllib.request.Request(doh_url, headers={
                 "Accept": "application/dns-json", 
                 "User-Agent": "DestinyQuant-Bot/1.0"
             })
-            with urllib.request.urlopen(req, timeout=5, context=ssl_ctx) as resp:
+            with urllib.request.urlopen(req, timeout=3, context=ssl_ctx) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
                 answers = data.get(answer_key, [])
                 for ans in answers:
-                    if ans.get("type") == 1:
-                        ip = ans.get("data")
-                        if ip:
-                            _telegram_real_ip = ip
-                            return ip
+                    if ans.get("type") == 1 and ans.get("data"):
+                        ips.append(ans.get("data"))
         except Exception:
             continue
 
-    fallback_ips = ["149.154.167.220", "149.154.167.197", "149.154.166.110"]
-    _telegram_real_ip = fallback_ips[0]
-    return fallback_ips[0]
+    fallback_ips = ["149.154.167.220", "149.154.167.197", "149.154.166.110", "149.154.167.92", "149.154.167.50"]
+    if not ips:
+        ips = fallback_ips
+    else:
+        ips.extend(fallback_ips)
+    
+    # Loại bỏ trùng lặp và đưa IP đã lưu (nếu có) lên đầu
+    ips = list(set(ips))
+    global _telegram_real_ip
+    if _telegram_real_ip in ips:
+        ips.remove(_telegram_real_ip)
+        ips.insert(0, _telegram_real_ip)
+        
+    return ips
 
 def send_telegram_alert(msg: str):
-    print("[NOTIFIER DEBUG] Bắt đầu gọi send_telegram_alert bằng chuẩn urllib (giống AI Trading)")
+    print("[NOTIFIER DEBUG] Bắt đầu gọi send_telegram_alert bằng chuẩn urllib đa IP")
     try:
         token, chat_id = get_telegram_config()
         if not token or not chat_id:
             logger.warning(f"Telegram Config missing. Cảnh báo nội bộ: {msg}")
             return False
             
-        real_ip = resolve_telegram_ip()
+        ips = resolve_telegram_ips()
         
-        if real_ip:
-            url = f"https://{real_ip}/bot{token}/sendMessage"
-            host_header = "api.telegram.org"
-        else:
-            url = f"https://api.telegram.org/bot{token}/sendMessage"
-            host_header = None
-            
         payload = {
             "chat_id": chat_id,
             "text": f"🚨 [DESTINY-QUANT ALERT]\n{msg}",
             "parse_mode": "HTML"
         }
-        
         data = json.dumps(payload).encode("utf-8")
-        headers = {"Content-Type": "application/json"}
-        if host_header:
-            headers["Host"] = host_header
-            
-        req = urllib.request.Request(url, data=data, headers=headers)
+        headers = {"Content-Type": "application/json", "Host": "api.telegram.org"}
         
         ssl_ctx = ssl.create_default_context()
         ssl_ctx.check_hostname = False
         ssl_ctx.verify_mode = ssl.CERT_NONE
         
-        with urllib.request.urlopen(req, timeout=15, context=ssl_ctx) as response:
-            result = json.loads(response.read().decode("utf-8"))
-            if result.get("ok"):
-                print("✅ ĐÃ GỬI THÀNH CÔNG VÀO TELEGRAM!")
-                return True
-            else:
-                print(f"=> LỖI API TELEGRAM: {result}")
-                return False
+        last_error = ""
+        global _telegram_real_ip
+        
+        # Thử IP thật trước, nếu lỗi thì fallback sang mảng IP cứng
+        for ip in ips:
+            url = f"https://{ip}/bot{token}/sendMessage"
+            req = urllib.request.Request(url, data=data, headers=headers)
+            
+            try:
+                with urllib.request.urlopen(req, timeout=5, context=ssl_ctx) as response:
+                    result = json.loads(response.read().decode("utf-8"))
+                    if result.get("ok"):
+                        print(f"✅ ĐÃ GỬI THÀNH CÔNG VÀO TELEGRAM qua IP: {ip}")
+                        _telegram_real_ip = ip
+                        return True
+                    else:
+                        print(f"=> LỖI API TỪ IP {ip}: {result}")
+            except urllib.error.HTTPError as e:
+                resp_body = e.read().decode('utf-8') if e.fp else str(e)
+                last_error = f"HTTP {e.code}: {e.reason} - {resp_body}"
+                print(f"⚠️ Lỗi kết nối tới IP {ip}: {last_error}")
+            except Exception as e:
+                last_error = str(e)
+                print(f"⚠️ Lỗi kết nối tới IP {ip}: {e}")
+                continue
+                
+        print(f"❌ Failed to send Telegram alert to all IPs. Last error: {last_error}")
+        _telegram_real_ip = None
+        return False
                 
     except Exception as e:
         import traceback
         traceback.print_exc()
-        print(f"❌ Failed to send Telegram alert: {e}")
-        global _telegram_real_ip
-        _telegram_real_ip = None
+        print(f"❌ Critical Error in send_telegram_alert: {e}")
         return False

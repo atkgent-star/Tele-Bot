@@ -79,11 +79,11 @@ def run_live_trading():
     else:
         print("   ✅ Cầu dao an toàn. Hệ thống vận hành bình thường.")
         
-    # 3. M4: THE ALLOCATOR (CHỐT SỐ & PHÂN BỔ)
-    print("\n🧠 [M4] Kích hoạt Meta-Learner (Hội đồng chốt số)...")
+    # 3. A: THE ALLOCATOR (CHỐT SỐ & PHÂN BỔ)
+    print("\n🧠 [A] Kích hoạt Allocator (Hội đồng chốt số)...")
     m4 = MetaLearner()
     
-    # Ở phiên bản hiện tại, M4 lấy tín hiệu từ các Engine Huyền Học (M2). M1 và M3 sẽ được plug-in thêm từ XGBoost.
+    # Ở phiên bản hiện tại, Allocator lấy tín hiệu từ các Engine Huyền Học (M2). M1 và M3 sẽ được plug-in thêm từ XGBoost.
     predictions = m4.predict_today(prev_special, today_date, regime=regime)
     
     if not predictions:

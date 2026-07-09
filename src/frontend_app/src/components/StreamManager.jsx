@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Play, Square, Settings2, Database, Brain, Send, CheckSquare, XSquare } from 'lucide-react';
 import { triggerScrape, triggerTrain, triggerInference, getPipelineStatus, stopPipeline, getAutoTrainConfig, saveAutoTrainConfig } from '../services/api';
 
@@ -21,9 +21,9 @@ export default function StreamManager() {
   const [scrapeDays, setScrapeDays] = useState(3650);
   const [scrapeRegion, setScrapeRegion] = useState('ALL');
   
-  const [selectedStreams, setSelectedStreams] = useState(['m1_match2']);
-  const [mlTrials, setMlTrials] = useState(300);
-  const [holdoutRatio, setHoldoutRatio] = useState(15);
+
+  const [mlTrials] = useState(300);
+  const [holdoutRatio] = useState(15);
   
   const [startHour, setStartHour] = useState(0);
   const [endHour, setEndHour] = useState(4);
@@ -76,28 +76,6 @@ export default function StreamManager() {
     }
   };
 
-  const handleToggleStream = (streamId) => {
-    if (selectedStreams.includes(streamId)) {
-      setSelectedStreams(selectedStreams.filter(id => id !== streamId));
-    } else {
-      setSelectedStreams([...selectedStreams, streamId]);
-    }
-  };
-
-  const handleTriggerTraining = async (e) => {
-    e.preventDefault();
-    if (selectedStreams.length === 0) {
-      alert("Vui lòng tick chọn ít nhất 1 module để huấn luyện!");
-      return;
-    }
-    try {
-      const streamStr = selectedStreams.join(',');
-      const res = await triggerTrain({ stream: streamStr, optuna_loops: mlTrials, holdout_ratio: holdoutRatio / 100 });
-      alert(res.data.message || `Đã kích hoạt huấn luyện lại cho các luồng [${streamStr}]`);
-    } catch (err) {
-      alert("Lỗi khi gọi huấn luyện: " + (err.response?.data?.message || err.message));
-    }
-  };
 
   const handleSaveAutoTrainConfig = async () => {
     try {
@@ -142,13 +120,6 @@ export default function StreamManager() {
     }
   };
 
-  const handleSelectAll = () => {
-    setSelectedStreams(streams.map(s => s.id));
-  };
-
-  const handleDeselectAll = () => {
-    setSelectedStreams([]);
-  };
 
   const handleTrainSingle = async (streamId) => {
     try {

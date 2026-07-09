@@ -73,9 +73,11 @@ def scan_directory(root_dir: str, project_root: str) -> int:
                         if match:
                             word = match.group(0)
                             
-                            print(f"🚨 [TAXONOMY VIOLATION] {filepath}:{line_num}")
-                            print(f"   Lỗi chứa từ cấm: '{word}'")
-                            print(f"   Code: {line_content.strip()}")
+                            safe_word = word.encode('ascii', 'backslashreplace').decode('ascii')
+                            safe_line = line_content.strip().encode('ascii', 'backslashreplace').decode('ascii')
+                            print(f"[TAXONOMY VIOLATION] {filepath}:{line_num}")
+                            print(f"   Forbidden word: '{safe_word}'")
+                            print(f"   Code: {safe_line}")
                             print("-" * 50)
                             violations += 1
                             break # Chuyển sang dòng tiếp theo nếu đã dính lỗi
@@ -87,7 +89,7 @@ def scan_directory(root_dir: str, project_root: str) -> int:
 
 if __name__ == "__main__":
     project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-    print("🛡️ Khởi động Taxonomy Guard (Legal Scrub)...")
+    print("[START] Initializing Taxonomy Guard (Legal Scrub)...")
     
     # Quét src và docs
     src_violations = scan_directory(os.path.join(project_root, 'src'), project_root)
@@ -96,22 +98,23 @@ if __name__ == "__main__":
     total_violations = src_violations + docs_violations
     
     if src_violations > 0:
-        print(f"❌ NGHIÊM TRỌNG: Phát hiện {src_violations} vi phạm ngôn từ pháp lý (Taxonomy) trong SRC!")
-        print("Vui lòng thay thế bằng: Match, Top, Combo, Center_Digit, Allocate, Hit.")
+        print(f"[CRITICAL]: Found {src_violations} taxonomy violations in SRC!")
+        print("Please replace with: Match, Top, Combo, Center_Digit, Allocate, Hit.")
         sys.exit(1)
     elif docs_violations > 0:
-        print(f"⚠️ CẢNH BÁO: Phát hiện {docs_violations} vi phạm ngôn từ pháp lý trong thư mục DOCS!")
-        print("Vui lòng thay thế bằng: Match, Top, Combo, Center_Digit, Allocate, Hit.")
-        print("=> Hệ thống vẫn tiếp tục chạy. Đang gửi Telegram cảnh báo...")
+        print(f"[WARNING]: Found {docs_violations} taxonomy violations in DOCS!")
+        print("Please replace with: Match, Top, Combo, Center_Digit, Allocate, Hit.")
+        print("=> System continues to run. Sending Telegram alert...")
         
         try:
             sys.path.append(project_root)
             from src.notifications.telegram_notifier import send_telegram_alert
-            send_telegram_alert(f"⚠️ <b>[TAXONOMY WARNING]</b>\nPhát hiện {docs_violations} vi phạm từ ngữ cấm trong tài liệu (`docs/`). Vui lòng kiểm tra và sửa lại, hệ thống vẫn tiếp tục hoạt động.")
+            send_telegram_alert(f"⚠️ <b>[TAXONOMY WARNING]</b>\nFound {docs_violations} forbidden words in docs/. Please check and fix, system is still running.")
         except Exception as e:
-            print(f"Không thể gửi thông báo Telegram: {e}")
+            safe_error = str(e).encode('ascii', 'backslashreplace').decode('ascii')
+            print(f"Failed to send Telegram alert: {safe_error}")
             
         sys.exit(0) # Bỏ qua lỗi Docs để hệ thống không bị sập
     else:
-        print("✅ [PASS] Mã nguồn an toàn. Không phát hiện ngôn từ nhạy cảm.")
+        print("[PASS] Source code is clean. No sensitive words found.")
         sys.exit(0)

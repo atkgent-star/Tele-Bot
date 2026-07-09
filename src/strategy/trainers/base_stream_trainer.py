@@ -173,12 +173,12 @@ class BaseStreamTrainer(ABC):
         
         existing_model = getattr(self, "model", None)
         
+        base_params['early_stopping_rounds'] = 20
         self.model = xgb.XGBClassifier(**base_params)
         
         fit_params = {
             'eval_set': [(X_val, y_val)],
-            'verbose': False,
-            'early_stopping_rounds': 20
+            'verbose': False
         }
         
         if existing_model is not None and hasattr(existing_model, "get_booster"):
@@ -241,8 +241,8 @@ class BaseStreamTrainer(ABC):
         import xgboost
         import sklearn
         
-        pkl_path = f"cache/models/{self.module_name}_{self.stream_name}_latest.pkl"
-        meta_path = pkl_path.replace(".pkl", "_pkl_meta.json")
+        ubj_path = f"cache/models/{self.module_name}_{self.stream_name}_latest.ubj"
+        meta_path = ubj_path.replace(".ubj", "_ubj_meta.json")
         
         if os.path.exists(meta_path):
             try:
@@ -437,28 +437,46 @@ class BaseStreamTrainer(ABC):
                 }
             }, f, indent=2)
 
+        # DS-1: Thêm Bankroll Tracking trước khi ghi log
+        INITIAL_BANKROLL = 10_000_000
+        running_bankroll = INITIAL_BANKROLL
+        peak_bankroll = INITIAL_BANKROLL
+        
+        oos_log_sorted = sorted(oos_log, key=lambda x: x.get("date", ""))
+        
+        for trade in oos_log_sorted:
+            trade["bankroll_before"] = running_bankroll
+            running_bankroll += trade.get("pnl", 0)
+            if running_bankroll > peak_bankroll:
+                peak_bankroll = running_bankroll
+            trade["bankroll_after"] = running_bankroll
+            trade["drawdown_pct"] = round((peak_bankroll - running_bankroll) / peak_bankroll, 4) if peak_bankroll > 0 else 0
+
         # 3. DL-2: OOS Audit log kèm Header
-        allocated_trades = [t for t in oos_log if t.get("allocated")]
+        allocated_trades = [t for t in oos_log_sorted if t.get("allocated")]
         with open(f"{base}_oos_audit.jsonl", "w", encoding="utf-8") as f:
             header = {
                 "_type":              "AUDIT_HEADER",
                 "schema_version":     "v2.5_wfo",
-                "n_rows_expected":    len(oos_log),
+                "n_rows_expected":    len(oos_log_sorted),
                 "n_bets_expected":    len(allocated_trades),
                 "total_pnl_expected": int(oos_pnl),
                 "stream":             self.stream_name,
                 "created_at":         str(pd.Timestamp.now()),
             }
             f.write(json.dumps(header, ensure_ascii=False) + "\n")
-            for trade in oos_log:
+            for trade in oos_log_sorted:
                 f.write(json.dumps(trade, ensure_ascii=False) + "\n")
 
-        # 4 & 5. DL-5: Warm Start checkpoint (.pkl) kèm Meta
-        pkl_path = f"cache/models/{self.module_name}_{self.stream_name}_latest.pkl"
-        with open(pkl_path, "wb") as pf:
-            pickle.dump(self.model, pf)
+        # 4 & 5. DL-5: Warm Start checkpoint (.ubj) kèm Meta (HF-1 fix)
+        ubj_path = f"cache/models/{self.module_name}_{self.stream_name}_latest.ubj"
         
-        meta_path = pkl_path.replace(".pkl", "_pkl_meta.json")
+        if isinstance(self.model, xgb.Booster):
+            self.model.save_model(ubj_path)
+        else:
+            self.model.get_booster().save_model(ubj_path)
+            
+        meta_path = ubj_path.replace(".ubj", "_ubj_meta.json")
         with open(meta_path, "w") as mf:
             json.dump({
                 "xgb_version":    xgb.__version__,

@@ -47,8 +47,8 @@ def main():
         "cmd": [sys.executable, "-m", "src.strategy.trainers.trainer_m8_consensus"]
     })
     tasks.append({
-        "name": "M4-META-EVOLUTION",
-        "cmd": [sys.executable, "-m", "src.strategy.module4_meta_evolution"]
+        "name": "A-ALLOCATOR",
+        "cmd": [sys.executable, "-m", "src.scripts.train_a_allocator"]
     })
             
     print(f"[INFO] Da len lich {len(tasks)} tien trinh huan luyen (Gom M1-M3, M8 va M4).")
@@ -101,6 +101,7 @@ def main():
                     # Chạy process dưới mức ưu tiên thấp để không gây lag máy
                     creationflags = 0x00004000 if os.name == 'nt' else 0 # BELOW_NORMAL_PRIORITY_CLASS
                     env = os.environ.copy()
+                    env["PYTHONIOENCODING"] = "utf-8"
                     env["OMP_NUM_THREADS"] = "2"      # Giới hạn OpenMP (XGBoost, NumPy, Scikit-learn)
                     env["MKL_NUM_THREADS"] = "2"      # Giới hạn Intel MKL (thường đi kèm numpy)
                     env["DINHSO_MAX_THREADS"] = "2"   # Biến nội bộ cho base_stream_trainer

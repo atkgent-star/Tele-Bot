@@ -33,7 +33,7 @@ export const getLatestPredictions = () => api.get('/predictions/latest');
 export const getLeaderboard = () => api.get('/leaderboard');
 export const getSystemDefenses = () => api.get('/system/defenses');
 export const getSystemStats = () => api.get('/system/stats');
-export const getM4Status = () => api.get('/m4/status');
+export const getAllocatorStatus = () => api.get('/allocator/status');
 export const getAgentsLifecycle = () => api.get('/agents/lifecycle');
 
 export default api;

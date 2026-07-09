@@ -539,3 +539,13 @@ Mới: Layer 2 Meta-Learner train trên tổ hợp thật → Virtual Trading đ
 - [x] **Epic 7:** Feature Intelligence & Sentinel. ✅ DONE (Core) - [Kế hoạch](../stories/epic7-feature-sentinel-plan.md)
 - [x] **Epic 10:** CIO Strategic Brain. ✅ DONE - [Kế hoạch](../stories/epic10-cio-strategic-brain-plan.md)
 - [x] **Epic 8:** ClickHouse Data Infra. ✅ DONE (Pending Run) - [Kế hoạch](../stories/epic8-clickhouse-infra-plan.md)
+
+### Epic 12: Vanguard Architecture (Sprint 38-41)
+> **Tài liệu:**
+> - Kế hoạch gốc: [epic-12-vanguard-architecture-plan.md](../stories/epic-12-vanguard-architecture-plan.md)
+> - PRD B3 Circuit Breaker: [prd-epic12-sprint41.md](prd-epic12-sprint41.md)
+
+- [x] **Sprint 38 (A v1 Interim):** Xóa m4_meta cũ, code `a_allocator` với TimeSeriesSplit (chống rò rỉ KFold), refactor Blast Radius. ✅
+- [x] **Sprint 39 (B1 Regime Radar):** Code `b1_regime_radar` (HMM), tích hợp vào `orchestrator.py`. ✅
+- [x] **Sprint 40 (B2 Calibrator):** Code `b2_calibrator` nắn chỉnh xác suất (Isotonic/Platt), wire vào `a_allocator`. ✅
+- [x] **Sprint 41 (B3 Circuit Breaker):** Code cầu dao tổng (KL Divergence + Isolation Forest), auto-reset, shadow mode 7 ngày, chặn đứng Inference nếu thị trường sập. ✅

@@ -70,7 +70,7 @@ TRAINER_SCRIPT_MAP = {
     "m3_top3":   "src/strategy/trainers/trainer_top3.py",
     
     # === MODULE 4 & 8 — META & CONSENSUS ===
-    "m4_meta_evolution": "src/scripts/train_m4_meta.py",
+    "a_allocator": "src/scripts/train_a_allocator.py",
     "m8_consensus": "src/strategy/trainers/trainer_m8_consensus.py",
 }
 
@@ -338,6 +338,7 @@ def master_dispatcher_job():
     logger.info(f"[CPU GOVERNOR] [{_mode}] CPU<={_cpu_limit}% | {_priority_cls} | {TIME_PER_MODEL_MINUTES}p/model")
 
     custom_env = os.environ.copy()
+    custom_env["PYTHONIOENCODING"] = "utf-8"
     if _mode == "BACKGROUND":
         # Force strict single-thread limits to prevent OpenBLAS/XGBoost CPU spikes
         custom_env["OMP_NUM_THREADS"] = "1"
@@ -450,7 +451,7 @@ def post_train_inference_job(send_telegram: bool = True):
             load_m1_m2_models,
             run_m3_on_the_fly,
             run_m1_m2_inference,
-            run_m4_meta_evolution,
+            run_allocator,
             run_m8_phase,
             run_combo_meta_inference
         )
@@ -481,7 +482,7 @@ def post_train_inference_job(send_telegram: bool = True):
 
         # Bước 3: Chạy inference tất cả modules
         proba_dict = run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_3d, day_data_numbers_3d)
-        proba_dict = run_m4_meta_evolution(proba_dict)
+        proba_dict = run_allocator(proba_dict)
 
         # Bước 3.5: Kelly Allocation — phải sau khi có proba_dict thật
         kelly_allocations = None
@@ -1036,10 +1037,12 @@ def trigger_train(req: TrainRequest, background_tasks: BackgroundTasks):
             PIPELINE_STATUS["current_stage"] = "training"
             model_id = req.stream
             if model_id == "ALL":
-                # Fallback to nightly maintenance if ALL is selected
-                from src.mlops.nightly_maintenance import NightlyMaintenance
-                nm = NightlyMaintenance()
-                nm.execute_pipeline()
+                logger.info("Bắt đầu huấn luyện thủ công cho ALL streams...")
+                ACTIVE_TRAINERS["ALL"] = "running"
+                cmd = f'"{sys.executable}" -m src.scripts.train_all_streams'
+                proc = subprocess.Popen(cmd, shell=True)
+                RUNNING_PROCESSES.append(proc)
+                proc.wait() # Chờ tiến trình kết thúc
             else:
                 script_path = TRAINER_SCRIPT_MAP.get(model_id)
                 if script_path:
@@ -1307,67 +1310,102 @@ def get_leaderboard():
 
 @app.get("/api/system/defenses")
 def get_system_defenses():
-    """Trả về trạng thái hệ thống phòng vệ M5-M6-M7"""
+    """Trả về trạng thái hệ thống phòng vệ B1-B2-B3"""
     db = SessionLocal()
     try:
         from sqlalchemy import func
-        # M7: Đếm số ngày thua liên tiếp gần nhất
-        recent = db.query(ModelSignal).filter(
-            ModelSignal.status != "PENDING"
-        ).order_by(ModelSignal.date.desc()).limit(30).all()
+        # Đọc toàn bộ system_state.json một lần duy nhất (tránh double-read / race condition)
+        import os as _os, json as _json
+        cache_path = "cache/system_state.json"
+        full_state = {}
+        if _os.path.exists(cache_path):
+            try:
+                with open(cache_path, "r", encoding="utf-8") as f:
+                    full_state = _json.load(f)
+            except Exception:
+                pass
 
-        lose_streak = 0
-        for s in recent:
-            if s.status == "LOSE":
-                lose_streak += 1
-            else:
-                break
+        # B3: Đọc trạng thái từ key ["b3"] trong file đã đọc
+        b3_raw = full_state.get("b3", {})
+        b3_safe = b3_raw.get("status", "ACTIVE") == "ACTIVE"
+        lose_streak = b3_raw.get("tripped_days", 0)
+        # Map state sang score để frontend visualization
+        anomaly_score = 0.50 if not b3_safe else 0.05
 
-        anomaly_score = round(min(lose_streak * 0.03, 0.50), 2)
-        m7_safe = anomaly_score < 0.15
+        # B1: Regime Radar
+        b1_data = {
+            "state": "Unknown",
+            "cluster": 0,
+            "description": "Waiting for HMM Radar"
+        }
+        regime_raw = full_state.get("regime", {})
+        if "current" in regime_raw:
+            b1_data = regime_raw["current"]
+
+        # B2: Calibrator
+        b2_data = {
+            "status": "waiting",
+            "lookback_days": 0,
+            "method": "none",
+            "description": "Waiting for Calibrator"
+        }
+        calibrator_raw = full_state.get("calibrator", {})
+        if "current" in calibrator_raw:
+            b2_data = calibrator_raw["current"]
 
         return {
-            "m5": {
-                "state": "Trending",
-                "cluster": 2,
-                "description": "High Momentum"
-            },
-            "m6": {
-                "lookback_days": 90,
-                "progress_pct": 75,
-                "optimizer": "NSGA-II Pareto Front"
-            },
-            "m7": {
+            "b1": b1_data,
+            "b2": b2_data,
+            "b3": {
                 "anomaly_score": anomaly_score,
                 "threshold": 0.15,
-                "is_safe": m7_safe,
-                "lose_streak": lose_streak
+                "is_safe": b3_safe,
+                "lose_streak": lose_streak,
+                "status": b3_raw.get("status", "ACTIVE"),
+                "is_shadow_mode": b3_raw.get("is_shadow_mode", False)
             }
         }
     except Exception as e:
-        return {"m5": {"state": "Unknown"}, "m6": {"lookback_days": 90, "progress_pct": 50}, "m7": {"anomaly_score": 0, "threshold": 0.15, "is_safe": True}}
+        logger.error(f"[get_system_defenses] Error: {e}")
+        return {"b1": {"state": "Unknown"}, "b2": {"lookback_days": 90, "progress_pct": 50}, "b3": {"anomaly_score": 0, "threshold": 0.15, "is_safe": True}}
     finally:
         db.close()
 
-@app.get("/api/m4/status")
-def get_m4_status():
+class B3ResetRequest(BaseModel):
+    reason: str
+    auditor: str
+
+@app.post("/api/defenses/b3/reset")
+def post_b3_reset(body: B3ResetRequest):
+    """REQ API: Reset thủ công B3 Circuit Breaker với audit log (PRD Section 3 API Contracts)."""
+    try:
+        from src.strategy.b3_circuit_breaker import B3_CircuitBreaker
+        breaker = B3_CircuitBreaker()
+        result = breaker.manual_reset(reason=body.reason, auditor=body.auditor)
+        return result
+    except Exception as e:
+        logger.error(f"[POST /api/defenses/b3/reset] Error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/api/allocator/status")
+def get_allocator_status():
     db = SessionLocal()
     try:
         today = datetime.now().strftime("%Y-%m-%d")
-        # Tìm M4 signal thật
+        # Tìm A_Allocator signal (hoặc M4 legacy)
         m4_signal = db.query(ModelSignal).filter(
             ModelSignal.date == today,
-            ModelSignal.model_name == "m4_meta_evolution"
+            ModelSignal.model_name.in_(["a_allocator", "m4_meta_evolution"])
         ).first()
         
-        # Fallback: lấy ngày gần nhất có M4
+        # Fallback: lấy ngày gần nhất có Allocator/M4
         if not m4_signal:
             m4_signal = db.query(ModelSignal).filter(
-                ModelSignal.model_name == "m4_meta_evolution"
+                ModelSignal.model_name.in_(["a_allocator", "m4_meta_evolution"])
             ).order_by(ModelSignal.date.desc()).first()
         
         if not m4_signal:
-            return {"success": False, "message": "Chưa có dữ liệu M4. Hãy chạy ml_inference_runner."}
+            return {"success": False, "message": "Chưa có dữ liệu Allocator. Hãy chạy ml_inference_runner."}
         
         nums = json.loads(m4_signal.predicted_numbers) if m4_signal.predicted_numbers else []
         

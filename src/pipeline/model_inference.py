@@ -201,29 +201,29 @@ def run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_
             print(f"⚠️ Lỗi suy luận {model_key}: {e}")
     return proba_dict
 
-def run_m4_meta_evolution(proba_dict):
-    """Chạy suy luận M4 Meta-Evolution"""
-    print("\n🔮 Đang chạy M4 Meta-Evolution Inference...")
-    m4_proba = None
-    m4_pkl = "cache/models/m4_meta_evolution.pkl"
-    if os.path.exists(m4_pkl):
+def run_allocator(proba_dict):
+    """Chạy suy luận A_Allocator (Vanguard)"""
+    print("\n🔮 Đang chạy A_Allocator Inference...")
+    a_proba = None
+    a_pkl = "cache/models/a_allocator.pkl"
+    if os.path.exists(a_pkl):
         try:
-            from src.strategy.module4_meta_evolution import MetaEvolutionLearner
+            from src.strategy.a_allocator import A_Allocator
             import joblib
-            m4_learner = joblib.load(m4_pkl)
+            allocator = joblib.load(a_pkl)
             p_m1 = proba_dict.get("m1_match2", {})
             p_m2 = proba_dict.get("m2_match2", {})
             p_m3 = proba_dict.get("m3_match2", {})
-            m4_proba = m4_learner.predict_final_proba("match2", p_m1, p_m2, p_m3)
-            print(f"✅ M4 loaded: Top pick = {list(m4_proba.keys())[:3] if m4_proba else 'N/A'}")
+            a_proba = allocator.allocate_capital("match2", p_m1, p_m2, p_m3)
+            print(f"✅ Allocator loaded: Top pick = {list(a_proba.keys())[:3] if a_proba else 'N/A'}")
         except Exception as e:
-            print(f"M4 load thất bại: {e}")
+            print(f"Allocator load thất bại: {e}")
     else:
-        print("⚠️ M4 chưa được train (cache/models/m4_meta_evolution.pkl không tồn tại) — fallback m1_match2")
-        m4_proba = proba_dict.get("m1_match2", {})
+        print("⚠️ Allocator chưa được train (cache/models/a_allocator.pkl không tồn tại) — fallback m1_match2")
+        a_proba = proba_dict.get("m1_match2", {})
 
-    if m4_proba:
-        proba_dict["m4_meta_evolution"] = m4_proba
+    if a_proba:
+        proba_dict["a_allocator"] = a_proba
     return proba_dict
 
 def run_m8_phase(df_infer, day_data_numbers, infer_date):

@@ -16,11 +16,13 @@ try:
 except Exception:
     pass
 
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '../..')))
+
 from src.pipeline.model_inference import (
     load_m1_m2_models,
     run_m3_on_the_fly,
     run_m1_m2_inference,
-    run_m4_meta_evolution,
+    run_allocator,
     run_m8_phase,
     run_combo_meta_inference
 )
@@ -51,8 +53,14 @@ def main():
     # PHASE 4: Đẩy vào Module1Allocator để tính Kelly
     kelly_allocations, drawdown_warnings = run_kelly_allocation(proba_dict)
         
-    # PHASE 4.5: M4 Meta-Evolution
-    proba_dict = run_m4_meta_evolution(proba_dict)
+    # PHASE 4.4: B2 Calibrator (Nắn chỉnh xác suất)
+    from src.strategy.b2_calibrator import B2_Calibrator
+    b2 = B2_Calibrator()
+    b2.fit()
+    proba_dict = b2.calibrate(proba_dict)
+        
+    # PHASE 4.5: A Allocator (Thay thế M4)
+    proba_dict = run_allocator(proba_dict)
     
     # PHASE 5: Lưu vào DB (Lưu M1/M2/M3 trước)
     save_all_signals_to_db(proba_dict, m3_allocation, infer_date)

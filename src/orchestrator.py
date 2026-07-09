@@ -57,6 +57,9 @@ def run_subprocess(cmd: str, stage_name: str, process_tracker=None):
         logger.info(f"✅ Hoàn tất {stage_name}.")
         return stdout
     except subprocess.CalledProcessError as e:
+        # Exit code 3 là tín hiệu B3 HARD STOP (không phải lỗi thật) — không gửi Telegram lỗi
+        if e.returncode == 3:
+            raise
         error_msg = f"❌ LỖI tại {stage_name}!\nCommand: {cmd}\nExit Code: {e.returncode}\nLý do: {e.stderr[-500:]}"
         logger.error(error_msg)
         send_telegram_alert(error_msg)
@@ -104,8 +107,8 @@ def run_full_pipeline(mode: str = "daily", process_tracker=None):
             PIPELINE_STATUS["progress_pct"] = 80
 
         if PIPELINE_STATUS.get("current_stage") != "idle":
-            # BƯỚC 4.5: Train M4 Meta-Evolution (học từ kết quả M1+M2 trong DB)
-            run_subprocess(f'"{sys.executable}" -m src.scripts.train_m4_meta', "m4_meta_train", process_tracker)
+            # BƯỚC 4.5: Train A_Allocator (Vanguard Meta-Learner)
+            run_subprocess(f'"{sys.executable}" -m src.scripts.train_a_allocator', "a_allocator_train", process_tracker)
             PIPELINE_STATUS["progress_pct"] = 85
 
         if PIPELINE_STATUS.get("current_stage") != "idle":
@@ -115,6 +118,20 @@ def run_full_pipeline(mode: str = "daily", process_tracker=None):
             PIPELINE_STATUS["progress_pct"] = 90
             
         if PIPELINE_STATUS.get("current_stage") != "idle":
+            # BƯỚC 4.8: B1 Regime Radar (Phân tích bối cảnh vĩ mô HMM)
+            run_subprocess(f'"{sys.executable}" -m src.scripts.run_b1_radar', "b1_regime_radar", process_tracker)
+            
+            # BƯỚC 4.9: B3 Circuit Breaker (Cầu dao tổng)
+            try:
+                run_subprocess(f'"{sys.executable}" -m src.scripts.run_b3_circuit_breaker', "b3_circuit_breaker", process_tracker)
+            except subprocess.CalledProcessError as e:
+                if e.returncode == 3:
+                    logger.warning("🛑 Pipeline đã bị ngắt tự động bởi B3 Circuit Breaker. Hủy bỏ Inference.")
+                    PIPELINE_STATUS["current_stage"] = "idle"
+                    return
+                else:
+                    raise
+            
             # BƯỚC 5: INFERENCE VÀ CHỐT PNL
             output = run_subprocess(f'"{sys.executable}" -m src.scripts.ml_inference_runner', "inference", process_tracker)
             PIPELINE_STATUS["progress_pct"] = 95

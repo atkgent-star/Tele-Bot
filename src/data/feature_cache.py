@@ -7,7 +7,7 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-CACHE_DIR = Path("e:/GrowMindset/Dinh so/.abi_cache/features")
+CACHE_DIR = Path("cache/features")
 SCHEMA_VERSION = "v2.5_wfo"  # Cập nhật khi thêm features mới hoặc thay đổi kiến trúc WFO
 
 class FeatureCacheManager:
