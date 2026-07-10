@@ -40,7 +40,7 @@ Hệ thống đang được tổ chức theo **Kiến trúc Phân tầng Đa Tá
 
 ### 2.1. Triệu chứng quan sát được
 1. **Chuỗi thua 115 ngày:** Agent tiếp tục trade sau khi bankroll về 0. Không có cơ chế dừng.
-2. **PnL âm khổng lồ không thực tế:** Vì tiền cược không giảm khi tài khoản cạn.
+2. **PnL âm khổng lồ không thực tế:** Vì tiền position không giảm khi tài khoản cạn.
 3. **M8 luôn PASS quality_gate:** `max_drawdown` luôn = `0.0` (hardcode fake).
 4. **A_Allocator có thể bị Leakage:** Streak/Drawdown chưa có `.shift(1)`.
 
@@ -159,7 +159,7 @@ daily_penalty   = trial.suggest_float("daily_penalty",   1_000, 50_000, log=True
 dd_penalty_mult = trial.suggest_float("dd_penalty_mult", 0.5,  5.0)
 ```
 
-- `kelly_fraction`: Mỗi Champion có chiến lược cược khác nhau (M3 có thể học cược mạnh hơn M1).
+- `kelly_fraction`: Mỗi Champion có chiến lược position khác nhau (M3 có thể học position mạnh hơn M1).
 - `max_dd_limit`: Mỗi Champion có sức chịu đựng Drawdown khác nhau — **không fix 40%**.
 - `daily_penalty`: Cường độ phạt mỗi ngày sau khi bị Sudden Death — điều chỉnh độ khắt khe.
 - `dd_penalty_mult`: Hệ số phạt Drawdown trong Fitness Function.
@@ -446,3 +446,70 @@ self.model.fit(X_train, y_train, sample_weight=sample_weights)
 | DS-2 | Unified trade log Parquet | P1 | File Parquet đọc được bằng Pandas |
 | RI-1 | Arrow feature pipeline | P2 | Load 360k rows < 0.5s |
 | RI-2 | Sample weighting | P2 | Tích hợp `sample_weight` vào BaseStreamTrainer |
+
+---
+
+## 9. Kết Quả Triển Khai — Sprint 42 Implementation Log (2026-07-10)
+
+> *Cập nhật sau phiên triển khai thực tế bởi ABI Engine `/abi review` + `/refactor`.*
+
+### 9.1. Trạng Thái Thực Thi Tất Cả Tasks
+
+| # | Task | Priority | Trạng thái | Ghi chú triển khai |
+|---|------|---------|------------|-------------------|
+| **0** | Baseline Audit | P0 | ✅ **DONE** | `cache/baseline_audit_sprint42.json` tồn tại. 12 streams, 364,176 trades. |
+| **1** | Inner CV Bankroll + Penalty lũy tiến | P0 | ✅ **DONE** | `_inner_cv()` có Kelly Dynamic + penalty lũy tiến. Không còn `-99999999`. |
+| **2** | Kelly + DD Limit là Learned Params | P0 | ✅ **DONE** | `optuna_objective` có đủ 4 params: `kelly_fraction`, `max_dd_limit`, `daily_penalty`, `dd_penalty_mult`. |
+| **3** | Evolution Cemetery | P1 | ✅ **DONE** | `CemeteryAwareSampler` + deduplication hash. File `cache/evolution_cemetery.jsonl` được tạo khi train. |
+| **4** | A_Allocator + shift(1) | P1 | ✅ **DONE** | `_add_rolling_features()` có `.shift(1)` trước merge. `prepare_data()` multi-output. |
+| **5a** | M8 Fix Fake Pass-through | P0 | ✅ **DONE** | `evaluate()` chạy PnL simulation thực. **FIX BUG-2:** Threshold từ cứng `0.55` → `np.percentile(pred_m2, 85)` (dynamic). |
+| **5b** | Outer Gate Check | P0 | ✅ **DONE** | `run_infinite_loop()` có Outer Gate loop. **FIX BUG-3:** Bankroll khởi tạo từ `100_000.0` → `10_000.0` (k VND, ~10M VND). |
+| **6** | HTML Report Dashboard | P2 | ❌ **PENDING** | Chưa implement. Backlog Sprint 43. |
+| **HF-1** | PKL → XGBoost UBJ | P0 Hotfix | ✅ **DONE** | `_save_champion_with_audit()` lưu `.ubj`. 12 file `*_pkl_meta.json` cũ đã xóa khỏi `cache/models/`. |
+| **HF-2** | Tách Zombie DB Optuna | P2 | ✅ **DONE** | 5 legacy trainers (`vip_ensemble`, `vip_ensemble_v2`, `news`, `l2_khung3`, `combo_legacy`) đã chuyển sang DB riêng. |
+| **DS-1** | Bankroll Tracking OOS | P0 | ✅ **DONE** | `_oos_audit.jsonl` mới có 3 trường: `bankroll_before`, `bankroll_after`, `drawdown_pct`. |
+| **DS-2** | Unified Trade Log Parquet | P1 | ✅ **DONE** | `cache/trade_log/unified_trades_MB_latest.parquet` (1.82 MB, 364,176 rows). |
+| **RI-1** | Arrow Feature Pipeline | P2 | ❌ **PENDING** | Backlog Sprint 43. |
+| **RI-2** | Sample Weighting theo `gan_score` | P2 | ❌ **PENDING** | Backlog Sprint 43. |
+
+### 9.2. Bug Phát Hiện & Đã Fix
+
+| Bug | File | Dòng | Mô tả | Trạng thái |
+|-----|------|------|-------|------------|
+| **BUG-2** | `trainer_m8_consensus.py` | 184 | Threshold cứng `0.55` → với base rate proba 0.1-0.35, bets = 0, simulation vô nghĩa | ✅ Fixed: `np.percentile(pred_m2, 85)` |
+| **BUG-3** | `base_stream_trainer.py` | 998 | Bankroll `100_000.0` (100 tỷ VND) → Outer Gate không bao giờ fail | ✅ Fixed: `10_000.0` (10M VND) |
+| **BUG-3b** | `trainer_a_allocator.py` | 553 | Cùng vấn đề bankroll như BUG-3 | ✅ Fixed: `10_000.0` |
+| **BUG-5** | 5 legacy trainers | — | Dùng chung `optuna_memory.db` → tạo zombie DB | ✅ Fixed: mỗi trainer có DB riêng |
+
+### 9.3. Files Mới Tạo
+
+| File | Mục đích |
+|------|---------|
+| `src/scripts/baseline_audit_sprint42.py` | Script tính baseline metrics (Task 0). |
+| `src/scripts/export_unified_trade_log.py` | Script export Parquet chuẩn (Task DS-2). |
+| `cache/baseline_audit_sprint42.json` | Kết quả baseline audit (12 streams, 364,176 trades). |
+| `cache/trade_log/unified_trades_MB_latest.parquet` | Unified trade log 1.82 MB. |
+
+### 9.4. Baseline Audit Kết Quả Chính (Đường Cơ Sở Trước Sprint 42)
+
+> Đây là số liệu thực tế **TRƯỚC** khi các cơ chế sinh tồn mới có hiệu lực. Dùng làm mốc so sánh cho Sprint 43.
+
+| Stream | Max Lose Streak | Max Drawdown % | Survival Rate | Tổng PnL (k VND) |
+|--------|----------------|----------------|--------------|------------------|
+| m1_match2 | 11 | 118.1% | 34.6% | -11,814 |
+| m2_match2 | 15 | 144.3% | 23.5% | -14,374 |
+| m3_match2 | 20 | 158.2% | 20.6% | -15,734 |
+| m1_top2 | 144 | 714.9% | 1.6% | -71,494 |
+| m2_top2 | 162 | 718.1% | 1.4% | -71,814 |
+| m3_top2 | 186 | 710.9% | 1.1% | -71,094 |
+| m1_top3 | 876 | 7,397.3% | 0.0% | -739,731 |
+
+> ⚠️ **Nhận xét:** Các stream `top3` và `match3` đang thua liên tiếp ~876 ngày với drawdown >7,000% — đây chính là biểu hiện của "Unlimited Money Fallacy" mà Sprint 42 nhắm tới giải quyết. Outer Gate và Inner CV Bankroll mới sẽ chặn các Champion tệ như vậy.
+
+### 9.5. Còn Lại Cho Sprint 43
+
+- [ ] **Bước 6:** HTML Survival Dashboard (Drawdown chart + Streak heatmap)
+- [ ] **RI-1:** Arrow-based Feature Pipeline (`src/data/arrow_feeder.py`)
+- [ ] **RI-2:** Sample Weighting theo `gan_score` trong `base_stream_trainer.py`
+- [ ] Chạy lại WFO training lần đầu với code mới để kiểm tra Outer Gate hoạt động đúng
+

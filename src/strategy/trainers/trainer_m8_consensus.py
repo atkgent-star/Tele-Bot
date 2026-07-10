@@ -4,7 +4,6 @@ from __future__ import annotations
 M8 Trainer — Multi-Output XGBoost với Block Random Split 50/50.
 Kế thừa BaseStreamTrainer để đảm bảo chuẩn MLOps V2.
 """
-import pickle
 import json
 import numpy as np
 import pandas as pd
@@ -15,6 +14,8 @@ from sklearn.multioutput import MultiOutputClassifier
 from sklearn.model_selection import GroupShuffleSplit
 from sklearn.metrics import roc_auc_score
 from xgboost import XGBClassifier
+
+from src.config.gene_schema import INITIAL_BANKROLL
 
 from src.strategy.trainers.base_stream_trainer import BaseStreamTrainer
 from src.strategy.m8_consensus_engineer import (
@@ -90,13 +91,14 @@ class TrainerM8Consensus(BaseStreamTrainer):
         X_val   = X.iloc[val_idx]
         y_train = y.iloc[train_idx]
         y_val   = y.iloc[val_idx]
+        dates_val = df_historical.iloc[val_idx]["date"]
 
         print(f"[M8 TRAINER] WFO Split: train={len(X_train)} rows, val={len(X_val)} rows (OOS)")
         print(f"[M8 TRAINER] Train pos rates: "
               f"match_2={y_train['match_2_hits'].mean():.3f}, "
               f"top_2={y_train['is_top_2'].mean():.3f}")
 
-        return X_train, X_val, y_train, y_val
+        return X_train, X_val, y_train, y_val, dates_val
 
     # ─────────────────────────────────────────
     # STEP 3: Train Multi-Output XGBoost
@@ -161,9 +163,11 @@ class TrainerM8Consensus(BaseStreamTrainer):
         model: MultiOutputClassifier,
         X_val: pd.DataFrame,
         y_val: pd.DataFrame,
+        dates_val: pd.Series = None,
     ) -> dict:
         """
-        Tính AUC cho từng target trên tập validation.
+        Tính AUC cho từng target trên tập validation và mô phỏng PnL.
+        Đồng thời ghi lịch sử giao dịch ra file oos_audit.jsonl để A_Allocator sử dụng.
         """
         all_probas = model.predict_proba(X_val)
         # MultiOutputClassifier.predict_proba trả về list of arrays
@@ -179,6 +183,94 @@ class TrainerM8Consensus(BaseStreamTrainer):
             print(f"[M8 EVAL] AUC {target}: {auc:.4f}")
 
         metrics["avg_auc"] = round(np.mean(list(metrics.values())), 4)
+        
+        # --- SPRINT42 STEP 5a: Actual PnL Simulation (Fix Fake Pass-through) ---
+        pred_m2 = all_probas[0][:, 1]
+        threshold = float(np.percentile(pred_m2, 85)) if len(pred_m2) > 0 else 0.55
+        
+        # Đơn vị: Lấy từ gene_schema
+        bankroll = INITIAL_BANKROLL
+        peak = bankroll
+        bets = 0
+        cost = 23.0
+        win_payout = 80.0
+        
+        max_dd = 0.0
+        current_l_streak = 0
+        max_l_streak = 0
+        
+        audit_trades = []
+        
+        # Đảm bảo index trùng khớp
+        dates_list = dates_val.tolist() if dates_val is not None else ["1970-01-01"] * len(pred_m2)
+        hits_list = y_val["match_2_hits"].tolist()
+        
+        for i in range(len(pred_m2)):
+            proba = float(pred_m2[i])
+            allocated = proba > threshold
+            hit = hits_list[i] > 0
+            trade_pnl = 0
+            
+            if allocated:
+                bets += 1
+                if hit:
+                    trade_pnl = (win_payout - cost)
+                    bankroll += trade_pnl
+                    current_l_streak = 0
+                else:
+                    trade_pnl = -cost
+                    bankroll += trade_pnl
+                    current_l_streak += 1
+                    if current_l_streak > max_l_streak:
+                        max_l_streak = current_l_streak
+                    
+                if bankroll > peak:
+                    peak = bankroll
+                else:
+                    dd = (peak - bankroll) / peak if peak > 0 else 0
+                    if dd > max_dd:
+                        max_dd = dd
+                        
+            audit_trades.append({
+                "date": str(dates_list[i]),
+                "number": "combo_meta",
+                "proba": round(proba, 4),
+                "threshold": round(threshold, 4),
+                "allocated": allocated,
+                "hit": hit,
+                "pnl": trade_pnl,
+                "bankroll_before": bankroll - trade_pnl,
+                "bankroll_after": bankroll,
+                "drawdown_pct": round(max_dd, 4)
+            })
+                        
+        metrics["total_bets"] = bets
+        metrics["max_drawdown"] = round(max_dd, 4)
+        metrics["max_lose_streak"] = max_l_streak
+        metrics["survival_rate"] = 1.0 if max_dd < 1.0 else 0.0
+        metrics["holdout_pnl"] = bankroll - INITIAL_BANKROLL
+        
+        print(f"[M8 SIMULATION] Bets: {bets}, Max DD: {max_dd:.2%}, Max L-Streak: {max_l_streak}, Final Bankroll: {bankroll:,.0f}k")
+        
+        # SPRINT 43: Ghi OOS Audit JSONL cho A_Allocator
+        os.makedirs("models_champion", exist_ok=True)
+        audit_path = "models_champion/m8_consensus_oos_audit.jsonl"
+        with open(audit_path, "w", encoding="utf-8") as f:
+            header = {
+                "_type":              "AUDIT_HEADER",
+                "schema_version":     "v2.5_wfo",
+                "n_rows_expected":    len(audit_trades),
+                "n_bets_expected":    bets,
+                "total_pnl_expected": metrics["holdout_pnl"],
+                "stream":             self.stream_name,
+                "created_at":         str(pd.Timestamp.now()),
+            }
+            f.write(json.dumps(header, ensure_ascii=False) + "\n")
+            for trade in audit_trades:
+                f.write(json.dumps(trade, ensure_ascii=False) + "\n")
+                
+        print(f"[M8 TRAINER] Wrote {len(audit_trades)} lines to {audit_path}")
+        
         return metrics
 
     def quality_gate(self, metrics: dict) -> bool:
@@ -232,9 +324,8 @@ class TrainerM8Consensus(BaseStreamTrainer):
             except Exception as e:
                 print(f"[M8 TRAINER] Cannot backup old model: {e}")
 
-        # Lưu model mới
-        with open(model_path, "wb") as f:
-            pickle.dump({"model": model, "metrics": metrics}, f)
+        # Lưu model mới bằng joblib (Chuẩn cho MultiOutputClassifier)
+        joblib.dump({"model": model, "metrics": metrics}, model_path)
 
         # Lưu metadata
         meta_path = model_path.with_suffix(".meta.json")
@@ -307,11 +398,11 @@ class TrainerM8Consensus(BaseStreamTrainer):
         for i in range(loops):
             print(f"\n===== M8 VONG LAP #{i+1}/{loops} ====")
             X, y = self.prepare_m8_features(df_full, model_loader_fn)
-            X_train, X_val, y_train, y_val = self.split_data(X, y, df_full)
+            X_train, X_val, y_train, y_val, dates_val = self.split_data(X, y, df_full)
             
             # Gán model train được vào self.model
             model = self.train(X_train, y_train, X_val, y_val)
-            metrics = self.evaluate(model, X_val, y_val)
+            metrics = self.evaluate(model, X_val, y_val, dates_val)
             
             promoted = self.promote_if_qualified(model, metrics)
             if promoted:

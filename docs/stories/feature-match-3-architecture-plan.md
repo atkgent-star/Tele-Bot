@@ -55,8 +55,8 @@ Remove-Item "models\MB_cang_rules_win_*.json" -Force
 Remove-Item "src\strategy\trainers\trainer_match3.py" -Force
 Remove-Item "src\strategy\trainers\trainer_top3.py" -Force
 Remove-Item "src\strategy\trainers\trainer_top3_legacy.py" -Force
-Remove-Item "src\strategy\trainers\trainer_3_cang.py" -Force
-Remove-Item "src\strategy\trainers\trainer_l3_cang.py" -Force
+Remove-Item "src\strategy\trainers\trainer_top3_legacy.py" -Force
+Remove-Item "src\strategy\trainers\trainer_center_digit.py" -Force
 Remove-Item "src\strategy\trainers\trainer_center_digit.py" -Force
 
 # === BƯỚC 4: Invalidate Feature Cache để force rebuild với schema mới ===
@@ -342,7 +342,7 @@ def generate_3_digit_signals(match2_preds: List[Dict], center_preds: List[Dict],
 
 ### 1. Phân Tích Code Quality & Architecture
 - **Tình trạng:** Khá tốt. Kế thừa `BaseStreamTrainer` tuân thủ nguyên lý DRY và SOLID. Hàm `generate_3_digit_signals` sử dụng vòng lặp O(N*M) với N=10, M=100 nên chi phí O(1000) rất nhẹ, không bị thắt cổ chai hiệu suất.
-- **Nguy cơ God Zombie Objects (Critical 🔴):** Trong thư mục `src/strategy/trainers/` hiện có tới **6 file legacy** (`trainer_match3.py`, `trainer_top3.py`, `trainer_top3_legacy.py`, `trainer_3_cang.py`, `trainer_l3_cang.py`, `trainer_center_digit.py`). Đây là các tàn dư của quá trình thử nghiệm cũ.
+- **Nguy cơ God Zombie Objects (Critical 🔴):** Trong thư mục `src/strategy/trainers/` hiện có tới **6 file legacy** (`trainer_match3.py`, `trainer_top3.py`, `trainer_top3_legacy.py`, `trainer_top3_legacy.py`, `trainer_center_digit.py`, `trainer_center_digit.py`). Đây là các tàn dư của quá trình thử nghiệm cũ.
   - *Hậu quả nếu bỏ qua:* Khi AutoTrain kích hoạt dispatcher, các file này có thể bị hook nhầm, sinh ra Zombie trainers làm sập RAM và phá vỡ namespace của hệ thống.
   - *Hành động khắc phục:* Đã bổ sung Step 3 vào Script Dọn Dẹp (Phase 0) để **delete vĩnh viễn** toàn bộ 6 file này trước khi tạo 2 file mới (`trainer_center_top3.py` và `trainer_center_match3.py`).
 

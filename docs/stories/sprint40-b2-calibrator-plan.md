@@ -40,7 +40,7 @@ Xây dựng lớp **B2 Calibrator (Bộ Nắn Chỉnh Xác Suất)** thuộc Def
    - Thêm metric **Brier Score** (Mean Squared Error của xác suất).
    - Đảm bảo `BrierScore(Calibrated) <= BrierScore(Raw)`.
 
-## 4. Rủi Ro & Đề Phòng (Guardrails)
+## 4. Rủi Ro & Top 2 Phòng (Guardrails)
 - **Chống rớt dữ liệu (Fallback):** Nếu B2 không đủ dữ liệu (chưa đủ 30 ngày) để train Isotonic Regression, phải Fallback về Platt Scaling công thức thuần (hoặc trả về raw_proba) chứ không được crash hệ thống.
 - **Global Rule 2:** Cập nhật các thay đổi vào `.brain` và không ghi đè mất Master Docs.
 

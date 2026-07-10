@@ -9,6 +9,94 @@ from sklearn.metrics import average_precision_score, log_loss
 from src.strategy.random_split_validator import PurgedTimeSeriesSplit
 from src.mlops.model_registry import ModelRegistry
 
+import json
+import math
+import optuna
+from optuna.samplers import TPESampler
+
+class CemeteryAwareSampler(TPESampler):
+    """
+    SPRINT 42 STEP 3: Cemetery-Aware Sampler (Bản Hoàn Chỉnh)
+    - Tự động nạp cache 1 lần duy nhất lúc khởi tạo.
+    - Lọc chính xác theo stream_name.
+    - Dùng Min-Max Normalized Euclidean Distance.
+    - Thử resample liên tục (max 50 lần) để ép TPE đổi hướng.
+    """
+    GENE_SEARCH_SPACE = {
+        "max_depth":        (2, 8),
+        "lr":               (0.01, 0.15),
+        "sub":              (0.6, 1.0),
+        "col":              (0.6, 1.0),
+        "lambda":           (0.5, 5.0),
+        "kelly_fraction":   (0.01, 0.30),
+        "max_dd_limit":     (0.15, 0.60),
+        "daily_penalty":    (1_000, 50_000),
+        "dd_penalty_mult":  (0.5, 5.0),
+    }
+
+    def __init__(self, stream_name, cemetery_file="cache/evolution_cemetery.jsonl", distance_threshold=0.10, **kwargs):
+        super().__init__(**kwargs)
+        self.stream_name = stream_name
+        self.cemetery_file = cemetery_file
+        self.distance_threshold = distance_threshold
+        self.dead_genes = self._load_cemetery()
+
+    def _load_cemetery(self) -> list:
+        genes = []
+        if os.path.exists(self.cemetery_file):
+            with open(self.cemetery_file, "r", encoding="utf-8") as f:
+                for line in f:
+                    try:
+                        data = json.loads(line.strip())
+                        if data.get("stream") == self.stream_name and "params" in data:
+                            genes.append(data["params"])
+                    except Exception:
+                        pass
+        return genes
+
+    def _is_safe(self, params: dict, search_space: dict) -> bool:
+        if not self.dead_genes:
+            return True
+            
+        for dead in self.dead_genes:
+            dist = 0.0
+            valid_keys = 0
+            for k, v in params.items():
+                if k in dead and k in search_space:
+                    dist_obj = search_space[k]
+                    # _space được truyền vào là dict
+                    if isinstance(dist_obj, dict) and 'low' in dist_obj and 'high' in dist_obj:
+                        low, high = dist_obj['low'], dist_obj['high']
+                        if dist_obj.get('log', False):
+                            # Tránh lỗi log(0) bằng cách clip về một số nhỏ
+                            low = max(low, 1e-9)
+                            v = max(v, 1e-9)
+                            dead_v = max(dead[k], 1e-9)
+                            norm_v = (math.log(v) - math.log(low)) / (math.log(high) - math.log(low) + 1e-9)
+                            norm_d = (math.log(dead_v) - math.log(low)) / (math.log(high) - math.log(low) + 1e-9)
+                        else:
+                            norm_v = (v - low) / (high - low + 1e-9)
+                            norm_d = (dead[k] - low) / (high - low + 1e-9)
+                            
+                        diff = norm_v - norm_d
+                        dist += diff ** 2
+                        valid_keys += 1
+            if valid_keys > 0:
+                dist = math.sqrt(dist / valid_keys)
+                if dist < self.distance_threshold:
+                    return False # Không an toàn!
+        return True
+
+    def sample_relative(self, study, trial, search_space):
+        # Cố ép TPE lấy mẫu tránh xa nghĩa trang
+        for _ in range(50):
+            params = super().sample_relative(study, trial, search_space)
+            if not params:
+                return params
+            if self._is_safe(params, search_space):
+                return params
+        return {}
+
 # Thêm basicConfig để đảm bảo log INFO được hiển thị ra màn hình khi chạy bằng lệnh python
 logging.basicConfig(level=logging.INFO, format='%(asctime)s [%(levelname)s] %(message)s')
 logger = logging.getLogger(__name__)
@@ -133,7 +221,7 @@ class BaseStreamTrainer(ABC):
             return 1.0 # Tránh lỗi chia cho 0
         return float(neg / pos)
 
-    def train(self, X_train: pd.DataFrame, y_train: pd.Series, X_val: pd.DataFrame, y_val: pd.Series, loop_id: int = 0) -> Dict[str, Any]:
+    def train(self, X_train: pd.DataFrame, y_train: pd.Series, X_val: pd.DataFrame, y_val: pd.Series, loop_id: int = 0, sample_weight_train=None) -> Dict[str, Any]:
         """
         Khởi tạo và huấn luyện mô hình XGBoost.
         loop_id được dùng để seed khác nhau mỗi vòng (Diversity).
@@ -180,6 +268,10 @@ class BaseStreamTrainer(ABC):
             'eval_set': [(X_val, y_val)],
             'verbose': False
         }
+        
+        if sample_weight_train is not None:
+            fit_params['sample_weight'] = sample_weight_train
+            logger.info("⚖️ Đã kích hoạt GAN Sample Weighting cho tập huấn luyện.")
         
         if existing_model is not None and hasattr(existing_model, "get_booster"):
             try:
@@ -371,18 +463,109 @@ class BaseStreamTrainer(ABC):
             else:
                 tmp = xgb.XGBRegressor(**tmp_params)
 
+            # Tính GAN sample weights
+            weights_tr = None
+            if "gan_score" in df_train.columns:
+                weights_tr = 0.5 + df_train.loc[X_tr.index, "gan_score"].values
+
             # Thêm early_stopping_rounds (Gap 3 fix)
-            tmp.fit(X_tr, y_tr, eval_set=[(X_v, y_v)], verbose=False)
+            tmp.fit(X_tr, y_tr, sample_weight=weights_tr, eval_set=[(X_v, y_v)], verbose=False)
 
             preds     = tmp.predict_proba(X_v)[:, 1] if hasattr(tmp, 'predict_proba') else tmp.predict(X_v)
             thr_pct   = params.get("thr_pct", params.get("threshold_pct", 85))
             threshold = float(np.percentile(preds, thr_pct))
 
-            fold_pnl = 0
+            dates_v = df_train.iloc[val_idx]['date'].values
+            
+            from src.config.gene_schema import INITIAL_BANKROLL
+            kelly_fraction = params.get("kelly_fraction", 0.0)
+            max_dd_limit = params.get("max_dd_limit", 1.0)
+            max_l_streak_limit = params.get("max_l_streak_limit", 1000)
+            daily_penalty = params.get("daily_penalty", 10000.0)
+            dd_penalty_mult = params.get("dd_penalty_mult", 0.0)
+            
+            bankroll = INITIAL_BANKROLL
+            peak_bankroll = bankroll
+            
+            daily_results = {}
             for i, pred in enumerate(preds):
+                d = dates_v[i]
+                if d not in daily_results:
+                    daily_results[d] = {"bets": 0, "hits": 0}
                 if pred > threshold:
-                    hit = int(y_v.iloc[i]) > 0
-                    fold_pnl += (win_payout - cost) if hit else -cost
+                    daily_results[d]["bets"] += 1
+                    if int(y_v.iloc[i]) > 0:
+                        daily_results[d]["hits"] += 1
+            
+            survival_days = 0
+            total_days = len(daily_results)
+            current_dd = 0
+            current_streak = 0
+            fold_pnl = 0
+            
+            if kelly_fraction > 0:
+                for d in sorted(daily_results.keys()):
+                    day_bets = daily_results[d]["bets"]
+                    day_hits = daily_results[d]["hits"]
+                    
+                    if day_bets > 0:
+                        bet_amount_per_num = (bankroll * kelly_fraction) / day_bets
+                        day_cost = bet_amount_per_num * day_bets
+                        day_revenue = bet_amount_per_num * day_hits * (win_payout / cost)
+                        bankroll += (day_revenue - day_cost)
+                        
+                        if day_hits == 0:
+                            current_streak += day_bets
+                        else:
+                            current_streak = 0
+                            
+                    peak_bankroll = max(peak_bankroll, bankroll)
+                    current_dd = (peak_bankroll - bankroll) / peak_bankroll if peak_bankroll > 0 else 0
+                    
+                    if current_dd > max_dd_limit or current_streak > max_l_streak_limit:
+                        penalty = -1_000_000 - (total_days - survival_days) * daily_penalty
+                        fold_pnl = penalty
+                        
+                        # SPRINT42 STEP 3: Ghi danh vào Nghĩa trang Tiến hóa (Cemetery) với Deduplication (P1)
+                        try:
+                            import os, json, hashlib
+                            from datetime import datetime
+                            os.makedirs("cache", exist_ok=True)
+                            cem_path = "cache/evolution_cemetery.jsonl"
+                            
+                            # Hash params to avoid duplicate deaths
+                            param_str = json.dumps(params, sort_keys=True)
+                            p_hash = hashlib.md5(param_str.encode()).hexdigest()
+                            
+                            # Caching known hashes in memory to prevent slow disk reads
+                            if not hasattr(self, '_known_dead_hashes'):
+                                self._known_dead_hashes = set()
+                                
+                            if p_hash not in self._known_dead_hashes:
+                                self._known_dead_hashes.add(p_hash)
+                                cause = "bankrupt_dd" if current_dd > max_dd_limit else "bankrupt_streak"
+                                with open(cem_path, "a", encoding="utf-8") as _cf:
+                                    _cf.write(json.dumps({
+                                        "stream": self.module_name + "_" + self.stream_name,
+                                        "date": datetime.now().isoformat(),
+                                        "death_day": survival_days,
+                                        "max_dd_hit": round(current_dd, 4),
+                                        "max_streak_hit": current_streak,
+                                        "params": params,
+                                        "hash": p_hash,
+                                        "cause": cause
+                                    }) + "\n")
+                        except Exception:
+                            pass
+                            
+                        break
+                        
+                    survival_days += 1
+                else:
+                    fold_pnl = (bankroll - INITIAL_BANKROLL) - (current_dd * dd_penalty_mult * INITIAL_BANKROLL)
+            else:
+                for d in daily_results.values():
+                    fold_pnl += d["hits"] * (win_payout - cost) - (d["bets"] - d["hits"]) * cost
             pnls.append(fold_pnl)
 
         return pnls
@@ -399,11 +582,21 @@ class BaseStreamTrainer(ABC):
         prefix = f"MB_{self.module_name}_{self.stream_name}"
         base   = f"models_champion/{prefix}_win_{int(oos_pnl)}"
 
-        # Xóa các champion cũ .json (Bảo vệ: _threshold, _oos_audit, _encode_maps)
+        # Xóa các champion cũ .json
         for f in glob.glob(f"models_champion/{prefix}_win_*.json"):
-            if not f.endswith("_threshold.json") and "_oos_audit" not in f and "_encode_maps" not in f:
+            if not f.endswith("_threshold.json") and "_encode_maps" not in f:
                 os.remove(f)
-                logger.info(f"🗑️ Removed old champion: {f}")
+                logger.info(f"🗑️ Removed old champion JSON: {f}")
+                
+        # P0 FIX: OOS Audit Retention Policy (Chỉ giữ 1 bản gần nhất)
+        audit_files = sorted(glob.glob(f"models_champion/{prefix}_win_*_oos_audit.jsonl"), key=os.path.getmtime)
+        while len(audit_files) > 0: # Sẽ ghi bản mới sau, nên xóa hết bản cũ
+            old_audit = audit_files.pop(0)
+            try:
+                os.remove(old_audit)
+                logger.info(f"🗑️ Removed old audit: {old_audit}")
+            except Exception:
+                pass
 
         # 1. Model weights
         self.model.get_booster().save_model(f"{base}.json")
@@ -437,35 +630,76 @@ class BaseStreamTrainer(ABC):
                 }
             }, f, indent=2)
 
-        # DS-1: Thêm Bankroll Tracking trước khi ghi log
-        INITIAL_BANKROLL = 10_000_000
+        # DS-1 & SPRINT42-1 Patch: Kelly Sizing & End-of-Day Bankroll Update
+        from src.config.gene_schema import INITIAL_BANKROLL
         running_bankroll = INITIAL_BANKROLL
         peak_bankroll = INITIAL_BANKROLL
         
+        kelly_fraction = gene.get("kelly_fraction", 0.0)
+        
+        # Tự động suy luận cost_per_bet từ log (thường là 23k)
+        cost_per_bet = 23.0
+        for t in oos_log:
+            if t.get("allocated") and not t.get("hit"):
+                cost_per_bet = float(abs(t.get("pnl", 23.0)))
+                break
+                
         oos_log_sorted = sorted(oos_log, key=lambda x: x.get("date", ""))
         
+        from collections import defaultdict
+        daily_trades = defaultdict(list)
         for trade in oos_log_sorted:
-            trade["bankroll_before"] = running_bankroll
-            running_bankroll += trade.get("pnl", 0)
+            daily_trades[trade["date"]].append(trade)
+            
+        for d in sorted(daily_trades.keys()):
+            trades_today = daily_trades[d]
+            allocated_today = [t for t in trades_today if t.get("allocated")]
+            
+            bankroll_start_of_day = running_bankroll
+            
+            if len(allocated_today) > 0 and kelly_fraction > 0:
+                daily_budget = bankroll_start_of_day * kelly_fraction
+                bet_per_num = daily_budget / len(allocated_today)
+                multiplier = bet_per_num / cost_per_bet
+            else:
+                multiplier = 1.0 # Fixed bet
+                
+            daily_pnl = 0
+            for trade in trades_today:
+                if trade.get("allocated"):
+                    trade["pnl"] = int(trade.get("pnl", 0) * multiplier)
+                    daily_pnl += trade["pnl"]
+                else:
+                    trade["pnl"] = 0
+                trade["bankroll_before"] = bankroll_start_of_day
+                
+            # Chốt sổ cuối ngày
+            running_bankroll += daily_pnl
             if running_bankroll > peak_bankroll:
                 peak_bankroll = running_bankroll
-            trade["bankroll_after"] = running_bankroll
-            trade["drawdown_pct"] = round((peak_bankroll - running_bankroll) / peak_bankroll, 4) if peak_bankroll > 0 else 0
+                
+            daily_dd = round((peak_bankroll - running_bankroll) / peak_bankroll, 4) if peak_bankroll > 0 else 0
+            for trade in trades_today:
+                trade["bankroll_after"] = running_bankroll
+                trade["drawdown_pct"] = daily_dd
 
+        # Cập nhật tổng PnL sau khi đã áp dụng Kelly
+        scaled_total_pnl = sum(t.get("pnl", 0) for t in oos_log_sorted)
+        
         # 3. DL-2: OOS Audit log kèm Header
         allocated_trades = [t for t in oos_log_sorted if t.get("allocated")]
         with open(f"{base}_oos_audit.jsonl", "w", encoding="utf-8") as f:
             header = {
                 "_type":              "AUDIT_HEADER",
                 "schema_version":     "v2.5_wfo",
-                "n_rows_expected":    len(oos_log_sorted),
+                "n_rows_expected":    len(allocated_trades),
                 "n_bets_expected":    len(allocated_trades),
-                "total_pnl_expected": int(oos_pnl),
+                "total_pnl_expected": int(scaled_total_pnl),
                 "stream":             self.stream_name,
                 "created_at":         str(pd.Timestamp.now()),
             }
             f.write(json.dumps(header, ensure_ascii=False) + "\n")
-            for trade in oos_log_sorted:
+            for trade in allocated_trades:
                 f.write(json.dumps(trade, ensure_ascii=False) + "\n")
 
         # 4 & 5. DL-5: Warm Start checkpoint (.ubj) kèm Meta (HF-1 fix)
@@ -521,13 +755,22 @@ class BaseStreamTrainer(ABC):
         """
         Walk-Forward Optimization: Expanding Window + Nested Optuna.
         Kết quả: Champion model được chứng nhận bằng OOS audit log.
-
-        Args:
-            time_budget_seconds: Thời gian tối đa được phép chạy (giây).
-                Nếu = 0 → không giới hạn (chạy toàn bộ n_folds=5, n_trials=50).
-                Nếu > 0 → Tự động tính n_folds (3-5) và timeout Optuna per fold
-                để đảm bảo hoàn thành trong slot thời gian.
+        
+        SPRINT 42.5: Đưa max_l_streak_limit thành Learned Parameter
         """
+        import time, os, gc, glob
+        
+        streak_upper = 50
+        try:
+            with open("cache/baseline_audit_sprint42.json", "r", encoding="utf-8") as f:
+                baseline_data = json.load(f)
+                stream_key = f"{self.module_name}_{self.stream_name}"
+                metrics = baseline_data.get("streams", {}).get(stream_key, {})
+                baseline_max = metrics.get("max_lose_streak", 30)
+                streak_upper = max(20, int(baseline_max * 1.5))
+        except Exception:
+            pass
+            
         import time as _time
         _wall_start = _time.time()
 
@@ -652,7 +895,33 @@ class BaseStreamTrainer(ABC):
                     "colsample_bytree": trial.suggest_float("col", 0.6, 1.0),
                     "reg_lambda":       trial.suggest_float("lambda", 0.5, 5.0),
                     "threshold_pct":    trial.suggest_int("thr_pct", 80, 93),  # FIX: 75-97 → 80-93
+                    # SPRINT 42: Tham số tiến hóa rủi ro (Kelly & Drawdown Limit)
+                    "kelly_fraction":   trial.suggest_float("kelly_fraction",  0.01, 0.30, log=True),
+                    "max_dd_limit":     trial.suggest_float("max_dd_limit",    0.15, 0.60),
+                    "max_l_streak_limit": trial.suggest_int("max_l_streak_limit", 5, streak_upper),
+                    "daily_penalty":    trial.suggest_float("daily_penalty",   1_000, 50_000, log=True),
+                    "dd_penalty_mult":  trial.suggest_float("dd_penalty_mult", 0.5,  5.0),
                 }
+                
+                # SPRINT42 STEP 3: Lớp cổng gác (Gatekeeper) Pruning chặn đứng sample_independent
+                if isinstance(study.sampler, CemeteryAwareSampler) and study.sampler.dead_genes:
+                    # Dùng dict thay vì Optuna distributions để tương thích mọi version
+                    _space = {
+                        "max_depth": {"low": 2, "high": 6, "log": False},
+                        "lr": {"low": 0.01, "high": 0.15, "log": True},
+                        "sub": {"low": 0.6, "high": 1.0, "log": False},
+                        "col": {"low": 0.6, "high": 1.0, "log": False},
+                        "lambda": {"low": 0.5, "high": 5.0, "log": False},
+                        "thr_pct": {"low": 80, "high": 93, "log": False},
+                        "kelly_fraction": {"low": 0.01, "high": 0.30, "log": True},
+                        "max_dd_limit": {"low": 0.15, "high": 0.60, "log": False},
+                        "max_l_streak_limit": {"low": 5, "high": streak_upper, "log": False},
+                        "daily_penalty": {"low": 1000, "high": 50000, "log": True},
+                        "dd_penalty_mult": {"low": 0.5, "high": 5.0, "log": False},
+                    }
+                    if not study.sampler._is_safe(params, _space):
+                        raise optuna.TrialPruned("Gene bị loại vì quá gần Nghĩa trang (Sudden Death Zone)!")
+
                 inner_pnls = self._inner_cv(
                     df_inner_train, target_col, params,
                     cost=cost, win_payout=win_payout, n_inner=3
@@ -664,6 +933,7 @@ class BaseStreamTrainer(ABC):
                 study_name=f"wfo_{self.stream_name}_fold{fold.fold_id}",
                 storage=db_path,
                 load_if_exists=True,
+                sampler=CemeteryAwareSampler(stream_name=self.module_name + "_" + self.stream_name, seed=42)
             )
             existing_trials = len(study.trials)
             trials_to_run = _MAX_OPTUNA_TRIALS - existing_trials
@@ -710,7 +980,12 @@ class BaseStreamTrainer(ABC):
             try:
                 X_tr, y_tr = self.prepare_data(df_train, target_col)
                 X_inner_val, y_inner_val = self.prepare_data(df_inner_val, target_col)
-                self.train(X_tr, y_tr, X_inner_val, y_inner_val, loop_id=fold.fold_id)
+                
+                weights_tr = None
+                if "gan_score" in df_train.columns:
+                    weights_tr = 0.5 + df_train.loc[X_tr.index, "gan_score"].values
+                    
+                self.train(X_tr, y_tr, X_inner_val, y_inner_val, loop_id=fold.fold_id, sample_weight_train=weights_tr)
             finally:
                 self.get_hyperparams = original_get_hyperparams
 
@@ -746,6 +1021,7 @@ class BaseStreamTrainer(ABC):
                     "hit":          hit,
                     "pnl":          int(pnl),
                     "train_period": f"{fold.train_start}→{fold.train_end}",
+                    "gene_used":    best_gene,
                 })
 
             # === WFO FOLD CLEANUP: Giải phóng RAM trước khi bước sang fold tiếp theo ===
@@ -767,10 +1043,95 @@ class BaseStreamTrainer(ABC):
 
         total_oos_pnl = sum(t["pnl"] for t in oos_log)
         min_pnl = self.get_min_pnl_to_promote()
+        
+        # SPRINT42 STEP 5b: Outer Gate Check — Lá Chắn Cuối Cùng
+        # Mô phỏng Bankroll trên toàn bộ OOS (các folds gộp lại)
+        from src.config.gene_schema import INITIAL_BANKROLL
+        bankroll = INITIAL_BANKROLL
+        peak = bankroll
+        max_dd = 0.0
+        current_l_streak = 0
+        max_l_streak = 0
+        
+        for t in sorted(oos_log, key=lambda x: x.get("date", "")):
+            if not t.get("allocated"):
+                continue
+            
+            gene = t.get("gene_used", best_gene)
+            kelly_f = gene.get("kelly_fraction", 0.05)
+            # Giả định max bet là 100k
+            bet_size = (bankroll * kelly_f)
+            if bet_size > 100.0: bet_size = 100.0
+            
+            # Tính lại PnL theo bet_size thay vì fix cứng 23k
+            # Payout = 80/23 ~ 3.47 (gross), net = 57/23 ~ 2.478
+            ratio_net = 57.0 / 23.0
+            
+            if t["hit"]:
+                pnl = bet_size * ratio_net
+                current_l_streak = 0
+            else:
+                pnl = -bet_size
+                current_l_streak += 1
+                if current_l_streak > max_l_streak:
+                    max_l_streak = current_l_streak
+                    
+            bankroll += pnl
+            if bankroll > peak:
+                peak = bankroll
+            else:
+                dd = (peak - bankroll) / peak if peak > 0 else 1.0
+                if dd > max_dd:
+                    max_dd = dd
+            
+            if bankroll <= 0:
+                break
+                    
+        limit_dd = best_gene.get("max_dd_limit", 0.50)
+        limit_l_streak = best_gene.get("max_l_streak_limit", 30)
+        
         logger.info(f"\n🚀 === WFO COMPLETION ===")
         logger.info(f"Tổng OOS PnL (True Blind Test): {total_oos_pnl:,}d")
+        logger.info(f"Max OOS Drawdown: {max_dd:.1%} (Gene Limit: {limit_dd:.1%})")
+        logger.info(f"Max Lose Streak: {max_l_streak} (Gene Limit: {limit_l_streak})")
         
-        if total_oos_pnl >= min_pnl:
+        if max_dd > limit_dd or max_l_streak > limit_l_streak:
+            fail_reason = "outer_gate_drawdown" if max_dd > limit_dd else "outer_gate_lose_streak"
+            logger.error(
+                f"❌ [OUTER GATE FAILED] {fail_reason}! DD: {max_dd:.1%}/{limit_dd:.1%}, "
+                f"Streak: {max_l_streak}/{limit_l_streak}. Tử hình Champion!"
+            )
+            # GAP FIX G1: Ghi gene chết vào Cemetery để Optuna tránh vùng gene này ở thế hệ sau
+            import hashlib
+            cemetery_path = "cache/evolution_cemetery.jsonl"
+            os.makedirs("cache", exist_ok=True)
+            
+            param_str = json.dumps(best_gene, sort_keys=True)
+            p_hash = hashlib.md5(param_str.encode()).hexdigest()
+            
+            if not hasattr(self, '_known_dead_hashes'):
+                self._known_dead_hashes = set()
+                
+            if p_hash not in self._known_dead_hashes:
+                self._known_dead_hashes.add(p_hash)
+                dead_record = {
+                    "stream":        f"{self.module_name}_{self.stream_name}",
+                    "reason":        fail_reason,
+                    "max_dd":        round(max_dd, 4),
+                    "dd_limit":      round(limit_dd, 4),
+                    "max_l_streak":  max_l_streak,
+                    "streak_limit":  limit_l_streak,
+                    "total_oos_pnl": total_oos_pnl,
+                    "params":        best_gene,
+                    "hash":          p_hash,
+                    "timestamp":     str(pd.Timestamp.now()),
+                }
+                with open(cemetery_path, "a", encoding="utf-8") as _cf:
+                    _cf.write(json.dumps(dead_record) + "\n")
+                logger.info(f"⚰️  Gene đã được lưu vào Nghĩa trang: {cemetery_path}")
+            # Không gọi promote
+
+        elif total_oos_pnl >= min_pnl:
             logger.info("🏆 Đạt chuẩn, tiến hành Retrain 100% data với Best Gene và lưu Champion...")
             X_full, y_full = self.prepare_data(df_full, target_col)
             n_ev = max(30, len(X_full) // 10)

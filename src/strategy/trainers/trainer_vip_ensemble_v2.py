@@ -274,7 +274,7 @@ class VIPEnsembleTrainerV2:
             os.makedirs("models", exist_ok=True)
             study = optuna.create_study(
                 study_name=f'optuna_{self.region}_vip_ensemble_v2', 
-                storage='sqlite:///models/optuna_memory.db', 
+                storage='sqlite:///models/optuna_wfo_vip_ensemble_v2.db', 
                 load_if_exists=True,
                 direction='maximize'
             )

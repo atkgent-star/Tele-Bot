@@ -11,7 +11,7 @@ author: "ABI Framework"
 
 > **Vai trò cốt lõi:** A_Allocator là **THẰNG QUAN TRỌNG NHẤT** toàn hệ thống.
 > M1, M2, M3 chỉ là "Chuyên gia phân tích" báo cáo lên. A_Allocator mới là "Tổng Tư Lệnh" —
-> **toàn quyền** quyết định đánh số nào, đánh luồng nào (Match2 hay Top2 hay cả hai), và đặt bao nhiêu tiền.
+> **toàn quyền** quyết định Allocate số nào, Allocate luồng nào (Match2 hay Top2 hay cả hai), và đặt bao nhiêu tiền.
 > Nó **tự học** số lượng bet tối ưu (1-30 số/ngày) thông qua Nested WFO + Optuna.
 
 ---

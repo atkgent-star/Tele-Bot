@@ -36,7 +36,7 @@ refs:
 |---|---|---|
 | `vip_ensemble` (V1) | ✅ Hàng nghìn file trong `models/` | Đang chạy ngầm, tốn ổ cứng khủng khiếp |
 | `ensemble` (V2) | ✅ Có (dùng payout config đúng) | **Overlap với M8** — M8 làm tốt hơn; đưa ra quyết định suspend |
-| `de` (Đề) | ✅ Có thể đang chạy | **TRÙNG target `is_top_2` với Top2 trainer** (cùng dự báo 2 số cuối Giải Đặc Biệt). Hardcode config. → **DẸP** |
+| `de` (Top 2) | ✅ Có thể đang chạy | **TRÙNG target `is_top_2` với Top2 trainer** (cùng dự báo 2 số cuối Giải Đặc Biệt). Hardcode config. → **DẸP** |
 | `news` | ❌ Không thấy champion | **Chưa có gì.** Chỉ có stub code, hardcode cost 23,000. Để phát triển sau |
 | `l2_khung3` | ✅ Có (`xgb_khung3_win_*.json`) | Đang sinh champion trong `models/` nhưng **không có _oos_audit.jsonl** → Không có trade data |
 | `l2_intraday` | ✅ Có (`xgb_top_2_intraday_win_*.json`) | Có champion nhưng **không có audit trail** → Không có trade data |
@@ -47,12 +47,12 @@ refs:
 ## Phần 1: Trả Lời Câu Hỏi Cụ Thể
 
 ### `ensemble` V2 — Có overlap với M8 không, đang làm gì?
-- **Vai trò**: Tập hợp điểm số từ nhiều model Match2 rồi vote theo đa số để chốt số Lô 2.
-- **Overlap với M8**: **CÓ OVERLAP** — M8 cũng làm điều tương tự nhưng tốt hơn (dùng Multi-Output XGBoost thay vì vote đơn giản, thêm bước EV cho Xiên).
+- **Vai trò**: Tập hợp điểm số từ nhiều model Match2 rồi vote theo đa số để chốt số Match 2.
+- **Overlap với M8**: **CÓ OVERLAP** — M8 cũng làm điều tương tự nhưng tốt hơn (dùng Multi-Output XGBoost thay vì vote đơn giản, thêm bước EV cho Combo).
 - **Quyết định**: Suspend (tạm dừng đưa vào TRAINER_SCRIPT_MAP) đến khi M8 được xác nhận ổn định. Không xóa code.
 
 ### `de` — Có trùng Top2 không?
-- **TRÙNG HOÀN TOÀN**: Cả `de` và `top2` đều dùng target `is_top_2` = 2 số cuối Giải Đặc Biệt. Đây là 2 trainer cùng dự báo **Đề**. `de` chỉ là phiên bản kém tinh vi hơn (feature set đơn giản, hardcode config).
+- **TRÙNG HOÀN TOÀN**: Cả `de` và `top2` đều dùng target `is_top_2` = 2 số cuối Giải Đặc Biệt. Đây là 2 trainer cùng dự báo **Top 2**. `de` chỉ là phiên bản kém tinh vi hơn (feature set đơn giản, hardcode config).
 - **Quyết định**: **DẸP khỏi TRAINER_SCRIPT_MAP.** Top2 đã làm tốt hơn hoàn toàn.
 
 ### `news` — Chưa có gì đúng không?
@@ -145,7 +145,7 @@ Test-Path cache/models/m8_consensus_model.pkl
 ### TASK 4 — Khảo sát `l2_khung3` & `l2_intraday` (P2)
 
 Quyết định cuối cùng (Giữ hay Dẹp) cần trả lời:
-1. Loại cược mà 2 trainer này dự báo có nằm trong danh mục anh muốn theo dõi không?
+1. Loại position mà 2 trainer này dự báo có nằm trong danh mục anh muốn theo dõi không?
 2. Có thể thêm `_oos_audit.jsonl` vào trainer không?
 
 Nếu anh muốn giữ → cần patch thêm audit trail. Nếu không → DẸP luôn.

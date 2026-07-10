@@ -154,30 +154,54 @@ def build_consensus_matrix(
 
 def _get_model_features(df: pd.DataFrame, model_id: str, model=None) -> pd.DataFrame:
     """
-    Helper: Lấy đúng feature columns cho một model cụ thể.
+    Helper: Lấy đúng feature columns cho một model cụ thể và apply encode_maps của model đó.
     """
+    import os
+    import json
+    
+    # 1. Trích xuất danh sách cột features mong muốn từ model
+    feature_cols = None
     if model is not None:
         try:
             if hasattr(model, '_b'):
                 feature_cols = model._b.feature_names
             elif hasattr(model, 'get_booster'):
                 feature_cols = model.get_booster().feature_names
-            else:
-                feature_cols = None
-                
-            if feature_cols:
-                # Add missing columns with 0
-                for c in feature_cols:
-                    if c not in df.columns:
-                        df[c] = 0
-                return df[feature_cols].fillna(0)
         except Exception as e:
             print(f"[M8 ENGINEER] Could not extract features from model {model_id}: {e}")
 
-    # Fallback
-    exclude_cols = ["date", "result", "match_2_hits", "is_top_2", "is_combo_2", "is_combo_3", "is_combo_4", "day_of_week"]
-    available = [c for c in df.columns if c not in exclude_cols]
-    return df[available].select_dtypes(include=[np.number]).fillna(0)
+    # Fallback nếu không trích xuất được features
+    if not feature_cols:
+        exclude_cols = ["date", "result", "match_2_hits", "is_top_2", "is_combo_2", "is_combo_3", "is_combo_4", "day_of_week"]
+        feature_cols = [c for c in df.columns if c not in exclude_cols]
+        sub_df = df[feature_cols].select_dtypes(include=[np.number]).copy()
+        return sub_df.fillna(0)
+
+    # 2. Tạo bản sao df chỉ chứa feature_cols và điền 0 cho cột thiếu
+    X = df.copy()
+    for c in feature_cols:
+        if c not in X.columns:
+            X[c] = 0
+    X = X[feature_cols].copy()
+
+    # 3. Load và apply encode_maps tương ứng của model
+    maps_file = os.path.join("models_champion", model_id.replace(".json", "_encode_maps.json"))
+    if os.path.exists(maps_file):
+        try:
+            with open(maps_file, "r", encoding="utf-8") as f:
+                encode_maps = json.load(f)
+            for col, mapping in encode_maps.items():
+                if col in X.columns:
+                    X[col] = X[col].astype(str).map(mapping).fillna(-1).astype(float)
+        except Exception as e:
+            print(f"[M8 ENGINEER] Error applying encode_maps for {model_id}: {e}")
+
+    # 4. Đảm bảo mọi cột đều là numeric để XGBoost DMatrix không lỗi
+    for col in X.columns:
+        if not pd.api.types.is_numeric_dtype(X[col]):
+            X[col] = pd.to_numeric(X[col], errors='coerce').fillna(0)
+
+    return X.fillna(0).astype(float)
 
 
 # ─────────────────────────────────────────────

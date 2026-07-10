@@ -143,7 +143,7 @@ sẽ LÀM GIẢM chất lượng quyết định cuối cùng, không phải tă
 
 | Mô Hình Tham Chiếu | Vấn Đề Với Analogy |
 |---|---|
-| **Two-Sigma / DE Shaw** | Trade trên markets có thông tin kinh tế thực (earnings, macro data, orderflow). Xổ số nếu là random thật thì không có "alpha source" tương đương — CMA-ES sẽ tối ưu trên noise. |
+| **Two-Sigma / DE Shaw** | Trade trên markets có thông tin kinh tế thực (earnings, macro data, orderflow). lottery draw nếu là random thật thì không có "alpha source" tương đương — CMA-ES sẽ tối ưu trên noise. |
 | **Renaissance Medallion** | Vận hành trên hàng petabyte dữ liệu đa nguồn (equity, options, alternative data). Ở đây chỉ có 1 con số/ngày × 10 năm ≈ 3650 điểm dữ liệu — chênh lệch quy mô hàng triệu lần. |
 | **Bridgewater CIO Brain** | Framework vĩ mô vận hành trên hàng nghìn tín hiệu kinh tế thực. Đây là hệ thống ~18 streams cùng xuất phát từ 1 draw/ngày (correlated cao, không phải tín hiệu độc lập). |
 
@@ -187,7 +187,7 @@ Samples-to-dimension ratio: 365/7 ≈ 52:1
 **Trích Epic 9:**
 > *"Signal Amplifier: Tự động khuếch đại Kelly (×1.5) nếu cùng 1 con số được >= 3 luồng (VD: Match2, Top2, M3) đồng thuận."*
 
-**Vấn đề:** Match2, Top2, M3 đều được tính từ **cùng một bộ giải xổ số** (KQXS 1 ngày). Nếu 3 luồng "đồng thuận" về cùng 1 số, đây **không nhất thiết là 3 nguồn thông tin độc lập** — chúng có thể chỉ đang phản ánh cùng 1 pattern cơ bản (VD: cùng dựa trên tần suất/Gan của 2 số cuối).
+**Vấn đề:** Match2, Top2, M3 đều được tính từ **cùng một bộ giải lottery draw** (draw_result 1 ngày). Nếu 3 luồng "đồng thuận" về cùng 1 số, đây **không nhất thiết là 3 nguồn thông tin độc lập** — chúng có thể chỉ đang phản ánh cùng 1 pattern cơ bản (VD: cùng dựa trên tần suất/Gan của 2 số cuối).
 
 ```
 Markowitz Portfolio Theory (được brief trích dẫn ở mục 7) chính xác dạy điều ngược lại:

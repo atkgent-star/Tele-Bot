@@ -170,7 +170,7 @@ Bốn nguyên tắc bắt buộc, áp dụng cho toàn bộ 12 Epic bên dưới
 
 - [ ] **Interaction Features:** `gan × freq_7`, `bazi_energy × tail_group` — chỉ giữ tổ hợp có Mutual Information > 0.05
 - [ ] **Adaptive Lookback Window:** đưa `30 ngày`/`7 ngày` vào CMA-ES Gym (Epic 4)
-- [ ] **Anomaly Detection Sentinel:** phát hiện tự động khi nhà cái đổi luật/format xổ số gây rã Feature Matrix — bảo vệ toàn hệ thống khỏi Regime Break (Case C)
+- [ ] **Anomaly Detection Sentinel:** phát hiện tự động khi nhà cái đổi luật/format lottery draw gây rã Feature Matrix — bảo vệ toàn hệ thống khỏi Regime Break (Case C)
 
 ---
 

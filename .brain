@@ -1,1194 +1,1229 @@
 {
-  "project_name": "Dinh So",
-  "project_type": "python-backend",
-  "created_at": "2026-05-29T15:53:50+07:00",
-  "phase": "sprint42-evolutionary-renaissance",
-  "metadata": {
-    "last_updated": "2026-07-09T20:25:48.456974",
-    "last_auto_save": "2026-07-09T20:25:48.456991",
-    "auto_save_count": 56
-  },
-  "tech_stack": [
-    "python",
-    "sqlite",
-    "sqlalchemy",
-    "beautifulsoup4",
-    "httpx",
-    "asyncio",
-    "optuna",
-    "fastapi",
-    "xgboost",
-    "pandas",
-    "scikit-learn",
-    "apscheduler",
-    "tenacity",
-    "tailwind-css",
-    "html",
-    "react",
-    "vite",
-    "axios",
-    "pyarrow",
-    "fastparquet",
-    "schedule",
-    "joblib",
-    "recharts",
-    "psutil",
-    "unittest",
-    "subprocess",
-    "requests",
-    "playwright"
-  ],
-  "architecture_pattern": "Evolutionary RL Gym (Multi-Stream Betting, Metaphysical Momentum Overlay, Centralized SignalDB) with Modular Telegram Bot & Automated MLOps v2.0 + PolyWeather Integration (DEB Learner, Risk Gate, Daemon Orchestrator) + WFO Zero-Leakage Architecture",
-  "key_documents": {
-    "prd": "docs/planning/prd.md",
-    "checklist": "docs/planning/checklist.md",
-    "legal_scrub_plan": "docs/stories/epic-legal-scrub-plan.md",
-    "directory_structure_sop": "docs/architecture/project-structure-sop.md",
-    "multi_stream_architecture": "docs/stories/multi-stream-architecture.md",
-    "feature_engineering_brief": "docs/brainstorm/feature-engineering-shadows.md",
-    "evolution_engine_sop": "docs/architecture/evolution-engine-sop.md",
-    "telegram_bot_ui_plan": "docs/stories/feature-telegram-bot-ui-plan.md",
-    "dashboard_prd": "docs/planning/dashboard-prd.md",
-    "dashboard_design": "docs/architecture/dashboard-design.md",
-    "dashboard_risks": "docs/architecture/dashboard-technical-risks.md",
-    "performance_analysis": "docs/analysis/features/dinh-so-performance-analysis.md",
-    "real_world_grading": "docs/analysis/features/real-world-grading-feedback.md",
-    "sync_grading_report": "docs/analysis/features/sync-grading-report.md",
-    "vltk_plan": "docs/planning/vltk-meta-learner-plan.md",
-    "vltk_architecture": "docs/architecture/vltk-meta-learner-architecture.md",
-    "sprint_18_plan": "docs/stories/sprint-18-vltk-gap-closure-plan.md",
-    "sprint_19_review": "docs/planning/Claude review/sprint-19-expert-review.md",
-    "sprint_19_walkthrough": "docs/stories/sprint-19-walkthrough.md",
-    "sprint_20_plan": "docs/stories/sprint-20-trending-matrix-plan.md",
-    "sprint_20_workflow": "docs/stories/sprint-20-workflow.md",
-    "sprint_20_ml_training_plan": "docs/stories/sprint-20-background-services-plan.md",
-    "sprint_24_plan": "docs/stories/sprint-24-feature-expansion-plan.md",
-    "feature_expansion_brainstorm": "docs/brainstorm/feature-expansion-avatar-engines.md",
-    "sprint_24_phase2_plan": "docs/stories/sprint-24-phase2-feature-engineering-plan.md",
-    "matrix_pattern_methodology": "docs/brainstorm/matrix-pattern-mining-methodology-20260611.md",
-    "sprint_26_plan": "docs/stories/sprint-26-resource-optimization.md",
-    "sprint_27_plan": "docs/stories/sprint-27-polyweather-integration-plan.md",
-    "sprint_27_qa_plan": "docs/qa/sprint-27-qa-plan.md",
-    "sprint_27_qa_report": "docs/qa/sprint-27-qa-report.md",
-    "sprint_28_plan": "docs/stories/sprint-28-m3-top-ml-evolution-plan.md",
-    "sprint_28_vip_v2_plan": "docs/stories/sprint-28-vip-ensemble-v2-plan.md",
-    "sprint_29_plan": "docs/stories/sprint-29-mlops-v2-upgrade-plan.md",
-    "sprint_32_plan": "docs/stories/sprint-32-core-inference-pipeline-plan.md",
-    "sprint_32_gap_analysis": "docs/analysis/features/mlops-v2-gap-analysis.md",
-    "telegram_bypass_walkthrough": "docs/stories/telegram-bypass-walkthrough.md",
-    "qa_pro_plan": ".forgewright/qa-engineer/test-plan.md",
-    "qa_pro_report": ".forgewright/qa-engineer/qa-report.md",
-    "sprint_34_plan": "docs/stories/sprint-34-lean-ops-plan.md",
-    "lean_sop_v3": "docs/architecture/system-operations-sop.md",
-    "lean_sop_gap": "docs/analysis/features/lean-sop-gap-analysis.md",
-    "wfo_sprint_v2": "docs/planning/Claude review/WFO_SPRINT_PLAN_v2.md",
-    "v5_agentic_upgrade_brief": "docs/analysis/features/v5-agentic-upgrade-brief.md",
-    "v5_agentic_upgrade_brief_v5_1": "docs/analysis/features/v5-agentic-upgrade-brief-v5.1.md",
-    "v5_brief_council_review": "docs/analysis/features/V5_BRIEF_COUNCIL_REVIEW.md",
-    "v5_agentic_prd": "docs/planning/v5-agentic-prd.md",
-    "v5_agentic_epics": "docs/planning/v5-agentic-epics.md",
-    "v5_agentic_user_stories": "docs/planning/v5-agentic-user-stories.md",
-    "zombie_process_rca": "docs/analysis/features/zombie-process-root-cause.md",
-    "sprint_36_cleanup_plan": "docs/stories/sprint-36-pipeline-cleanup-plan.md",
-    "sprint_41_prd": "docs/planning/prd-epic12-sprint41.md",
-    "sprint_42_plan": "docs/stories/sprint42-evolutionary-renaissance.md"
-  },
-  "key_files": {
-    "feature_engineer": "src/strategy/feature_engineer.py",
-    "trainers_dir": "src/strategy/trainers/",
-    "holdout_validator": "src/strategy/holdout_validator.py",
-    "train_all_streams": "DEPRECATED - replaced by master_dispatcher_job",
-    "ml_inference_runner": "src/scripts/ml_inference_runner.py",
-    "master_engine": "src/dinhso_engine.py",
-    "orchestrator": "src/orchestrator.py",
-    "telegram_notifier": "src/notifications/telegram_notifier.py",
-    "payout_config": "src/strategy/evolutionary_gym.py",
-    "database": "src/data/database.py",
-    "vanly_client": "src/astro/vanly_client.py",
-    "models_dir": "models/",
-    "champion_models_dir": "models_champion/",
-    "bot_frontend_dir": "src/frontend/",
-    "react_frontend_dir": "src/frontend_app/",
-    "grading_engine": "src/strategy/grading_engine.py",
-    "report_top10_experts": "src/scripts/report_top10_experts.py",
-    "feature_cache": "src/data/feature_cache.py",
-    "partition_loader": "src/data/data_loader.py",
-    "base_trainer": "src/strategy/trainers/base_stream_trainer.py",
-    "meta_evolution": "src/strategy/module4_meta_evolution.py",
-    "allocator": "src/strategy/module1_allocator.py",
-    "nightly_maintenance": "DEPRECATED - replaced by daily_top_k_updater.py",
-    "backtest_runner": "NEEDS FIX - missing load_latest (Warm Start bug)",
-    "model_registry": "src/mlops/model_registry.py",
-    "run_live_trading": "src/scripts/run_live_trading.py",
-    "market_defenders": "src/strategy/market_defenders.py",
-    "prewarm_m6_calibrator": "src/scripts/prewarm_m6_calibrator.py",
-    "b1_regime_radar": "src/strategy/b1_regime_radar.py",
-    "b2_calibrator": "src/strategy/b2_calibrator.py",
-    "a_allocator_vanguard": "src/strategy/a_allocator.py",
-    "phase_b_readiness": "src/strategy/phase_b_readiness.py",
-    "backfill_vltk_signals": "src/scripts/backfill_vltk_signals.py",
-    "meta_learner_deb": "src/models/meta_learner_brier_deb.py",
-    "dinhso_risk_gate": "src/models/dinhso_risk_gate.py",
-    "runtime_coordinator": "src/scripts/runtime_coordinator.py",
-    "matrix_cross_reference": "src/mining/matrix_cross_reference.py",
-    "partition_guard": "src/mining/partition_guard.py",
-    "feature_builders_dir": "src/strategy/feature_builders/",
-    "pipeline_dir": "src/pipeline/",
-    "autotrain_config": "autotrain_config.json",
-    "autotrain_frontend": "src/frontend_app/src/components/AutoTrainManager.jsx",
-    "wfo_splitter": "src/strategy/wfo_splitter.py",
-    "dumb_reporter": "src/scripts/report_mlops_v2_top10.py",
-    "quant_export": "src/scripts/export_quant_pack.py",
-    "b3_circuit_breaker": "src/strategy/b3_circuit_breaker.py",
-    "run_b3_circuit_breaker": "src/scripts/run_b3_circuit_breaker.py",
-    "rollback_procedures": "docs/planning/rollback-procedures.md"
-  },
-  "trainers_inventory": {
-    "trainer_vip_ensemble": {
-      "status": "deprecated",
-      "models_count": 0,
-      "note": "Replaced by V2 and m8_consensus"
+    "project_name": "Dinh So",
+    "project_type": "python-backend",
+    "created_at": "2026-05-29T15:53:50+07:00",
+    "phase": "sprint42-evolutionary-renaissance",
+    "metadata": {
+        "last_updated": "2026-07-11T03:32:06.698199",
+        "last_auto_save": "2026-07-10T16:05:00.000000",
+        "auto_save_count": 59
     },
-    "trainer_vip_ensemble_v2": {
-      "status": "active",
-      "models_count": 1,
-      "top_pnl_mb": 16,
-      "note": "Su dung Purged Time-Series Split, Factorize Encoding, Auto Tree Method"
-    },
-    "trainer_l2_intraday": {
-      "status": "active",
-      "models_count": 40,
-      "top_pnl": 1192000
-    },
-    "trainer_l2_khung3": {
-      "status": "active",
-      "models_count": 8,
-      "top_pnl": 405000
-    },
-    "trainer_ensemble": {
-      "status": "suspended",
-      "models_count": 0,
-      "note": "Suspended cho đến khi M8 ổn định. Kết quả cũ vô tình bị xóa do cleanup"
-    },
-    "trainer_m1_match2": {
-      "status": "active",
-      "models_count": 0,
-      "top_pnl": 0,
-      "note": "Module 1: Ensemble Thống kê"
-    },
-    "trainer_m1_top2": {
-      "status": "active",
-      "models_count": 0,
-      "top_pnl": 0
-    },
-    "trainer_m2_match2": {
-      "status": "active",
-      "models_count": 0,
-      "top_pnl": 0,
-      "note": "Module 2: Cá nhân hóa VLTK"
-    },
-    "trainer_m2_top2": {
-      "status": "active",
-      "models_count": 0,
-      "top_pnl": 0
-    },
-    "trainer_m3_match2": {
-      "status": "active",
-      "models_count": 0,
-      "top_pnl": 0,
-      "note": "Module 3: Autoregressive VLTK"
-    },
-    "trainer_m3_top2": {
-      "status": "active",
-      "models_count": 0,
-      "top_pnl": 0
-    },
-    "trainer_top2": {
-      "status": "active",
-      "models_count": 10,
-      "top_pnl": 0
-    },
-    "trainer_center3": {
-      "status": "active",
-      "models_count": 5,
-      "top_pnl": 0
-    },
-    "trainer_combo": {
-      "status": "deprecated",
-      "models_count": 0,
-      "note": "Deprecated in Sprint 36 due to PnL leakage"
-    },
-    "trainer_de": {
-      "status": "deleted",
-      "models_count": 0,
-      "note": "Deleted due to Data Leakage (is_top_3) and overlap with top2"
-    }
-  },
-  "implementation": {
-    "completed_stories": [
-      "Sprint 1: Project Scaffolding & Migration (Task 1.1-1.8)",
-      "Sprint 2: Post-Audit Fix (Task 2.1-2.8)",
-      "Sprint 3: Intelligence & ML Tuning (Task 3.1-3.3)",
-      "Sprint 4: Advanced Predictive Architecture (Task 4.1-4.4)",
-      "Sprint 5-8: Evolutionary Gym, Gan Ratio, Alpha Overlay, Super-Ensemble",
-      "Sprint 11: Multi-Stream Trainers, Meta-Optimizer, Avatar Gym, DinhSo Engine",
-      "Sprint 12: DevOps & Hardening (OOM Fix, Thread Blocking, Statistical Illusion, Config Externalize)",
-      "Sprint 13: Cập nhật Feature Engineering và Phân bổ vốn động VIP Ensemble",
-      "Sprint 13.5: Kiểm định rủi ro và tìm kiếm Champion Model qua Holdout Validation",
-      "Sprint 14 - Phase A: Model Report Card, Leaderboard & Archive System",
-      "Sprint 14 - Phase B: Data Scale-up, Walk-Forward Validation, PAYOUT_CONFIG Centralization (Online/Offline)",
-      "Feature: Thêm tính năng Web UI cấu hình Telegram Bot (Zero-Trust)",
-      "Sprint 14 - Phase E (Planning): Thiết kế Kiến trúc và PRD cho Dashboard Control Center (React/Vite)",
-      "Sprint 14 - Phase C: Vá lỗi tiền tố nạp mô hình Inference (ML Inference Runner Mismatch)",
-      "Sprint 14 - Phase C: Auto-Evolution Orchestrator + FastAPI Control Center API",
-      "Sprint 14 - Phase E: Web Dashboard Integration (React/Vite) & Real-World Grading Logic",
-      "Triển khai Workflow /top10-experts và script báo cáo Top 10 Chuyên gia trực tiếp.",
-      "Sprint 14 - Phase F: Tích hợp tự động chấm điểm thực tế (Auto-Trigger Grading) vào ML Inference Runner.",
-      "Sprint 15: VLTK Meta-Learner Integration (Autoregressive Feedback từ Tín hiệu Top D-1)",
-      "Sprint 16: Huấn luyện VLTK Meta-Learner (XGBoost Referee Model)",
-      "Sprint 17: VLTK API & Dashboard Integration (React Control Center)",
-      "Sprint 19: VLTK MLOps Pipeline v2.0 (Anti-leakage, Feature Cache, OOF Stacking, Auto-Retrain)",
-      "Sprint 19.5: Khôi phục Kiến trúc 3 Module (M1 Thống Kê, M2 Cá nhân hóa, M3 Autoregressive)",
-      "Sprint 20 Planning: Xây dựng Kiến trúc 7 Module (M1-M4 Core, M5-M7 Guards) & Hệ thống báo cáo XAI",
-      "Sprint 20: Execution Task 20.1 (Temporal Leakage Fix) & Task 20.3 (Trending Matrix)",
-      "Sprint 20: Hoàn thành Kiến trúc 7 Modules (M4 MetaLearner, M5 Regime Detector, M6 Cold Start, M7 Circuit Breaker) & kịch bản run_live_trading.py.",
-      "Sprint 20: Operationalize Phased Deployment (PartitionGuardedLoader, Dynamic Auto-Trainer, 11-Step Nightly Maintenance, M6 Walk-Forward Optuna, Phase B Readiness Criteria)",
-      "Sprint 20: Tích hợp Frontend Dashboard Swarm Architecture",
-      "Lập kế hoạch Sprint 24: Feature Expansion & Traceability cho M1, M2, M3",
-      "Sprint 24 Phase 1: Tạo bz_personal_engine và qm_personal_engine chuẩn Dict-Metadata",
-      "Sprint 24 Phase 2: Refactor Feature Engineer & Parquet Pipeline (Matrix Pattern Mining)",
-      "Sprint 26: Resource Optimization (Chunked Streaming, Stream-to-Final Merge) & Matrix Guard",
-      "Sprint 27: PolyWeather Integration (DEB Meta-Learner, DinhSo Risk Gate, Daemon Orchestrator)",
-      "Sprint 27: Hoàn tất 5-Layer QA Pro Quality Gate (Unit Tests) cho PolyWeather",
-      "Sprint 27: Khắc phục triệt để lệch ngày Inference và tích hợp cơ chế Double/Repeat Protection chống cược lại số vừa nổ",
-      "Sprint 27: Deployment Phase - Cập nhật run_live_trading.py và tích hợp Risk Gate vào hệ thống thực",
-      "Sprint 28: M3_Top ML Evolution & VIP Ensemble V2 Operationalization (Purged Time-Series Split, TPE Gradient Fix, OOM Fix)",
-      "Sprint 29: MLOps V2 Upgrade - Phẫu Thuật Mã Nguồn 9 file Trainer để chống OOM, vá TPE Gradient và Lỗi Mất Dữ Tại Categorical",
-      "Sprint 32: Inference Pipeline Stabilization & Taxonomy Audit - Khắc phục silent crash do sys.stdout, Parse Allocation Profile Dictionary, thay thế taxonomy.",
-      "Sprint 33: Operationalize Telegram Native Bypass (DoH & Direct IP Routing) và vá lỗi Crash C-level XGBoost/OpenSSL bằng Subprocess",
-      "Phân tích GAP Sprint 32 MLOps V2: Đánh giá hoàn chỉnh và tạo Ready-to-Code spec v4.0 với 18 Tasks.",
-      "Sprint 32: Operationalization Phase 1 - Tái cấu trúc M8 Inference, di dời Builders, khắc phục Schema lỗi, vá OperationalError.",
-      "Sprint 32: Hoàn thiện hệ thống Auto-Train V2 đa luồng (20 streams) bao gồm M8 Consensus và M4 Meta-Evolution.",
-      "Sprint 32: Nâng cấp Walk-Forward Validation (PurgedTimeSeriesSplit) để kiểm định mô hình Leakage-Free.",
-      "Sprint 32: Khắc phục lỗi XGBClassifier Threshold Tĩnh (Dynamic ML-Threshold) và tích hợp Taxonomy Payout từ file JSON.",
-      "Sprint 32: Tối ưu CPU 100% bằng cách giảm luồng đồng thời và thiết lập quyền ưu tiên (Below Normal Priority) cho tác vụ Training.",
-      "Sprint 34 S1: Fix 4 Target Columns (match_3_hits, is_top_3, combo_2_hits, combo_3_hits) — feature_engineer.py",
-      "Sprint 34 S2: Fix target_map workaround — base_stream_trainer.py",
-      "Sprint 34 S3: autotrain_config.json v3.0 schema + Pydantic Model update",
-      "Sprint 34 S4: CPU Governor (_enforce_cpu_limit via psutil + threading daemon)",
-      "Sprint 34 S5: Xóa 3 scheduler jobs dư thừa (daily_inference_temp_1330, daily_full_pipeline cũ, m3_evolutionary_gym_weekly)",
-      "Sprint 34 S6: Frontend AutoTrainManager.jsx — CPU slider, model tick, adaptive preview",
-      "Sprint 34 Bug Audit: Fix 7 bugs (B1 NameError, B2 memory leak, B3 combo logic, B4 schema fallback, B5 target_col validate, B6 O(n²), B7 CSS group)",
-      "Rebuild Parquet cache (use_cache=False) sau khi fix combo_2/3 target definition",
-      "Sprint WFO v2: Triển khai WFOSplitter thay thế ngẫu nhiên Cross-Validation (Zero-Leakage Guarantee)",
-      "Sprint WFO v2: Tái cấu trúc 5 file Trainer (Base, Combo, M8, VIP V2) sang chuẩn Walk-Forward",
-      "Sprint WFO v2: Dumb Reporter - Tách riêng biệt quy trình Audit và Inference chống ảo giác PnL",
-      "Sprint WFO v2: M4 Meta-Evolution và export_quant_pack đọc OOS Logs",
-      "Sprint WFO v2: Frontend UI - Tích hợp WFO Certified Badge & Sharpe Ratio lên Leaderboard",
-      "Sprint WFO v2: Unit Testing & E2E Testing (100% Passed) cho luồng WFO",
-      "V5 Operationalization: Đã sửa lỗi SystemExit 1 của Taxonomy Guard (cấm 'xổ số', 'càng') trong mã nguồn.",
-      "Vá lỗi Zombie Process ngốn RAM: Sửa _enforce_cpu_limit, bổ sung RAM Guard vào dispatcher, tắt background_train mặc định, cập nhật AutoTrainManager UI.",
-      "Sprint 36 Task 1: Pipeline Cleanup - Dọn dẹp 5800+ JSON rác trong models/, xoá DeTrainer vì Data Leakage, xóa cache PKL cũ, cập nhật DoD.",
-      "Sprint 37: Triển khai Early Stopping (ML-1) tiết kiệm 40-60% thời gian train, thay One-Hot bằng Label Encoding, và thiết lập Memory Cleanup (del study, gc.collect) dập tắt RAM Bloat.",
-      "Sprint 37: Khống chế Zombie Process bằng taskkill, cấu hình CPU Governor giới hạn số luồng MKL/OMP chống CPU Thrashing.",
-      "Sprint 37: Release bản v1.37.0 thành công, hệ thống ổn định và vượt qua mọi bài Test OOM.",
-      "Sprint 40: B2 Calibrator (Bộ Nắn Chỉnh Xác Suất) - Khử lạm phát xác suất (Overconfidence) dùng Platt Scaling & Isotonic Regression.",
-      "Sprint 40.5: A_Allocator Final Retrain - Huấn luyện lại Meta-Model chống Distribution Shift bằng dữ liệu đã Calibrated.",
-      "Epic 12 (Sprint 41): B3 Circuit Breaker (KL Divergence + Isolation Forest) đã đóng, đảm bảo an toàn vốn trong sự cố thiên nga đen.",
-      "Sprint 42 Planning: Hoàn thiện bản đồ phục hưng Kỷ Nguyên Tiến Hóa, vá 4 lỗ hổng chí mạng của V5 (Data Leakage, TPE Gradient Flattening, M8 Fake Pass, Outer Gate)."
+    "tech_stack": [
+        "python",
+        "sqlite",
+        "sqlalchemy",
+        "beautifulsoup4",
+        "httpx",
+        "asyncio",
+        "optuna",
+        "fastapi",
+        "xgboost",
+        "pandas",
+        "scikit-learn",
+        "apscheduler",
+        "tenacity",
+        "tailwind-css",
+        "html",
+        "react",
+        "vite",
+        "axios",
+        "pyarrow",
+        "fastparquet",
+        "schedule",
+        "joblib",
+        "recharts",
+        "psutil",
+        "unittest",
+        "subprocess",
+        "requests",
+        "playwright"
     ],
-    "in_progress": [
-      "Sprint 33: Cross-Region Breeding"
+    "architecture_pattern": "Evolutionary RL Gym (Multi-Stream Betting, Metaphysical Momentum Overlay, Centralized SignalDB) with Modular Telegram Bot & Automated MLOps v2.0 + PolyWeather Integration (DEB Learner, Risk Gate, Daemon Orchestrator) + WFO Zero-Leakage Architecture",
+    "key_documents": {
+        "prd": "docs/planning/prd.md",
+        "checklist": "docs/planning/checklist.md",
+        "legal_scrub_plan": "docs/stories/epic-legal-scrub-plan.md",
+        "directory_structure_sop": "docs/architecture/project-structure-sop.md",
+        "multi_stream_architecture": "docs/stories/multi-stream-architecture.md",
+        "feature_engineering_brief": "docs/brainstorm/feature-engineering-shadows.md",
+        "evolution_engine_sop": "docs/architecture/evolution-engine-sop.md",
+        "telegram_bot_ui_plan": "docs/stories/feature-telegram-bot-ui-plan.md",
+        "dashboard_prd": "docs/planning/dashboard-prd.md",
+        "dashboard_design": "docs/architecture/dashboard-design.md",
+        "dashboard_risks": "docs/architecture/dashboard-technical-risks.md",
+        "performance_analysis": "docs/analysis/features/dinh-so-performance-analysis.md",
+        "real_world_grading": "docs/analysis/features/real-world-grading-feedback.md",
+        "sync_grading_report": "docs/analysis/features/sync-grading-report.md",
+        "vltk_plan": "docs/planning/vltk-meta-learner-plan.md",
+        "vltk_architecture": "docs/architecture/vltk-meta-learner-architecture.md",
+        "sprint_18_plan": "docs/stories/sprint-18-vltk-gap-closure-plan.md",
+        "sprint_19_review": "docs/planning/Claude review/sprint-19-expert-review.md",
+        "sprint_19_walkthrough": "docs/stories/sprint-19-walkthrough.md",
+        "sprint_20_plan": "docs/stories/sprint-20-trending-matrix-plan.md",
+        "sprint_20_workflow": "docs/stories/sprint-20-workflow.md",
+        "sprint_20_ml_training_plan": "docs/stories/sprint-20-background-services-plan.md",
+        "sprint_24_plan": "docs/stories/sprint-24-feature-expansion-plan.md",
+        "feature_expansion_brainstorm": "docs/brainstorm/feature-expansion-avatar-engines.md",
+        "sprint_24_phase2_plan": "docs/stories/sprint-24-phase2-feature-engineering-plan.md",
+        "matrix_pattern_methodology": "docs/brainstorm/matrix-pattern-mining-methodology-20260611.md",
+        "sprint_26_plan": "docs/stories/sprint-26-resource-optimization.md",
+        "sprint_27_plan": "docs/stories/sprint-27-polyweather-integration-plan.md",
+        "sprint_27_qa_plan": "docs/qa/sprint-27-qa-plan.md",
+        "sprint_27_qa_report": "docs/qa/sprint-27-qa-report.md",
+        "sprint_28_plan": "docs/stories/sprint-28-m3-top-ml-evolution-plan.md",
+        "sprint_28_vip_v2_plan": "docs/stories/sprint-28-vip-ensemble-v2-plan.md",
+        "sprint_29_plan": "docs/stories/sprint-29-mlops-v2-upgrade-plan.md",
+        "sprint_32_plan": "docs/stories/sprint-32-core-inference-pipeline-plan.md",
+        "sprint_32_gap_analysis": "docs/analysis/features/mlops-v2-gap-analysis.md",
+        "telegram_bypass_walkthrough": "docs/stories/telegram-bypass-walkthrough.md",
+        "qa_pro_plan": ".forgewright/qa-engineer/test-plan.md",
+        "qa_pro_report": ".forgewright/qa-engineer/qa-report.md",
+        "sprint_34_plan": "docs/stories/sprint-34-lean-ops-plan.md",
+        "lean_sop_v3": "docs/architecture/system-operations-sop.md",
+        "lean_sop_gap": "docs/analysis/features/lean-sop-gap-analysis.md",
+        "wfo_sprint_v2": "docs/planning/Claude review/WFO_SPRINT_PLAN_v2.md",
+        "v5_agentic_upgrade_brief": "docs/analysis/features/v5-agentic-upgrade-brief.md",
+        "v5_agentic_upgrade_brief_v5_1": "docs/analysis/features/v5-agentic-upgrade-brief-v5.1.md",
+        "v5_brief_council_review": "docs/analysis/features/V5_BRIEF_COUNCIL_REVIEW.md",
+        "v5_agentic_prd": "docs/planning/v5-agentic-prd.md",
+        "v5_agentic_epics": "docs/planning/v5-agentic-epics.md",
+        "v5_agentic_user_stories": "docs/planning/v5-agentic-user-stories.md",
+        "zombie_process_rca": "docs/analysis/features/zombie-process-root-cause.md",
+        "sprint_36_cleanup_plan": "docs/stories/sprint-36-pipeline-cleanup-plan.md",
+        "sprint_41_prd": "docs/planning/prd-epic12-sprint41.md",
+        "sprint_42_plan": "docs/stories/sprint42-evolutionary-renaissance.md"
+    },
+    "key_files": {
+        "feature_engineer": "src/strategy/feature_engineer.py",
+        "trainers_dir": "src/strategy/trainers/",
+        "holdout_validator": "src/strategy/holdout_validator.py",
+        "train_all_streams": "DEPRECATED - replaced by master_dispatcher_job",
+        "ml_inference_runner": "src/scripts/ml_inference_runner.py",
+        "master_engine": "src/dinhso_engine.py",
+        "orchestrator": "src/orchestrator.py",
+        "telegram_notifier": "src/notifications/telegram_notifier.py",
+        "payout_config": "src/strategy/evolutionary_gym.py",
+        "database": "src/data/database.py",
+        "vanly_client": "src/astro/vanly_client.py",
+        "models_dir": "models/",
+        "champion_models_dir": "models_champion/",
+        "bot_frontend_dir": "src/frontend/",
+        "react_frontend_dir": "src/frontend_app/",
+        "grading_engine": "src/strategy/grading_engine.py",
+        "report_top10_experts": "src/scripts/report_top10_experts.py",
+        "feature_cache": "src/data/feature_cache.py",
+        "partition_loader": "src/data/data_loader.py",
+        "base_trainer": "src/strategy/trainers/base_stream_trainer.py",
+        "meta_evolution": "src/strategy/module4_meta_evolution.py",
+        "allocator": "src/strategy/module1_allocator.py",
+        "nightly_maintenance": "DEPRECATED - replaced by daily_top_k_updater.py",
+        "backtest_runner": "NEEDS FIX - missing load_latest (Warm Start bug)",
+        "model_registry": "src/mlops/model_registry.py",
+        "run_live_trading": "src/scripts/run_live_trading.py",
+        "market_defenders": "src/strategy/market_defenders.py",
+        "prewarm_m6_calibrator": "src/scripts/prewarm_m6_calibrator.py",
+        "b1_regime_radar": "src/strategy/b1_regime_radar.py",
+        "b2_calibrator": "src/strategy/b2_calibrator.py",
+        "a_allocator_vanguard": "src/strategy/a_allocator.py",
+        "phase_b_readiness": "src/strategy/phase_b_readiness.py",
+        "backfill_vltk_signals": "src/scripts/backfill_vltk_signals.py",
+        "meta_learner_deb": "src/models/meta_learner_brier_deb.py",
+        "dinhso_risk_gate": "src/models/dinhso_risk_gate.py",
+        "runtime_coordinator": "src/scripts/runtime_coordinator.py",
+        "matrix_cross_reference": "src/mining/matrix_cross_reference.py",
+        "partition_guard": "src/mining/partition_guard.py",
+        "feature_builders_dir": "src/strategy/feature_builders/",
+        "pipeline_dir": "src/pipeline/",
+        "autotrain_config": "autotrain_config.json",
+        "autotrain_frontend": "src/frontend_app/src/components/AutoTrainManager.jsx",
+        "wfo_splitter": "src/strategy/wfo_splitter.py",
+        "dumb_reporter": "src/scripts/report_mlops_v2_top10.py",
+        "quant_export": "src/scripts/export_quant_pack.py",
+        "b3_circuit_breaker": "src/strategy/b3_circuit_breaker.py",
+        "run_b3_circuit_breaker": "src/scripts/run_b3_circuit_breaker.py",
+        "rollback_procedures": "docs/planning/rollback-procedures.md"
+    },
+    "trainers_inventory": {
+        "trainer_vip_ensemble": {
+            "status": "deprecated",
+            "models_count": 0,
+            "note": "Replaced by V2 and m8_consensus"
+        },
+        "trainer_vip_ensemble_v2": {
+            "status": "active",
+            "models_count": 1,
+            "top_pnl_mb": 16,
+            "note": "Su dung Purged Time-Series Split, Factorize Encoding, Auto Tree Method"
+        },
+        "trainer_l2_intraday": {
+            "status": "active",
+            "models_count": 40,
+            "top_pnl": 1192000
+        },
+        "trainer_l2_khung3": {
+            "status": "active",
+            "models_count": 8,
+            "top_pnl": 405000
+        },
+        "trainer_ensemble": {
+            "status": "suspended",
+            "models_count": 0,
+            "note": "Suspended cho đến khi M8 ổn định. Kết quả cũ vô tình bị xóa do cleanup"
+        },
+        "trainer_m1_match2": {
+            "status": "active",
+            "models_count": 0,
+            "top_pnl": 0,
+            "note": "Module 1: Ensemble Thống kê"
+        },
+        "trainer_m1_top2": {
+            "status": "active",
+            "models_count": 0,
+            "top_pnl": 0
+        },
+        "trainer_m2_match2": {
+            "status": "active",
+            "models_count": 0,
+            "top_pnl": 0,
+            "note": "Module 2: Cá nhân hóa VLTK"
+        },
+        "trainer_m2_top2": {
+            "status": "active",
+            "models_count": 0,
+            "top_pnl": 0
+        },
+        "trainer_m3_match2": {
+            "status": "active",
+            "models_count": 0,
+            "top_pnl": 0,
+            "note": "Module 3: Autoregressive VLTK"
+        },
+        "trainer_m3_top2": {
+            "status": "active",
+            "models_count": 0,
+            "top_pnl": 0
+        },
+        "trainer_top2": {
+            "status": "active",
+            "models_count": 10,
+            "top_pnl": 0
+        },
+        "trainer_center3": {
+            "status": "active",
+            "models_count": 5,
+            "top_pnl": 0
+        },
+        "trainer_combo": {
+            "status": "deprecated",
+            "models_count": 0,
+            "note": "Deprecated in Sprint 36 due to PnL leakage"
+        },
+        "trainer_de": {
+            "status": "deleted",
+            "models_count": 0,
+            "note": "Deleted due to Data Leakage (is_top_3) and overlap with top2"
+        }
+    },
+    "implementation": {
+        "completed_stories": [
+            "Sprint 1: Project Scaffolding & Migration (Task 1.1-1.8)",
+            "Sprint 2: Post-Audit Fix (Task 2.1-2.8)",
+            "Sprint 3: Intelligence & ML Tuning (Task 3.1-3.3)",
+            "Sprint 4: Advanced Predictive Architecture (Task 4.1-4.4)",
+            "Sprint 5-8: Evolutionary Gym, Gan Ratio, Alpha Overlay, Super-Ensemble",
+            "Sprint 11: Multi-Stream Trainers, Meta-Optimizer, Avatar Gym, DinhSo Engine",
+            "Sprint 12: DevOps & Hardening (OOM Fix, Thread Blocking, Statistical Illusion, Config Externalize)",
+            "Sprint 13: Cập nhật Feature Engineering và Phân bổ vốn động VIP Ensemble",
+            "Sprint 13.5: Kiểm định rủi ro và tìm kiếm Champion Model qua Holdout Validation",
+            "Sprint 14 - Phase A: Model Report Card, Leaderboard & Archive System",
+            "Sprint 14 - Phase B: Data Scale-up, Walk-Forward Validation, PAYOUT_CONFIG Centralization (Online/Offline)",
+            "Feature: Thêm tính năng Web UI cấu hình Telegram Bot (Zero-Trust)",
+            "Sprint 14 - Phase E (Planning): Thiết kế Kiến trúc và PRD cho Dashboard Control Center (React/Vite)",
+            "Sprint 14 - Phase C: Vá lỗi tiền tố nạp mô hình Inference (ML Inference Runner Mismatch)",
+            "Sprint 14 - Phase C: Auto-Evolution Orchestrator + FastAPI Control Center API",
+            "Sprint 14 - Phase E: Web Dashboard Integration (React/Vite) & Real-World Grading Logic",
+            "Triển khai Workflow /top10-experts và script báo cáo Top 10 Chuyên gia trực tiếp.",
+            "Sprint 14 - Phase F: Tích hợp tự động chấm điểm thực tế (Auto-Trigger Grading) vào ML Inference Runner.",
+            "Sprint 15: VLTK Meta-Learner Integration (Autoregressive Feedback từ Tín hiệu Top D-1)",
+            "Sprint 16: Huấn luyện VLTK Meta-Learner (XGBoost Referee Model)",
+            "Sprint 17: VLTK API & Dashboard Integration (React Control Center)",
+            "Sprint 19: VLTK MLOps Pipeline v2.0 (Anti-leakage, Feature Cache, OOF Stacking, Auto-Retrain)",
+            "Sprint 19.5: Khôi phục Kiến trúc 3 Module (M1 Thống Kê, M2 Cá nhân hóa, M3 Autoregressive)",
+            "Sprint 20 Planning: Xây dựng Kiến trúc 7 Module (M1-M4 Core, M5-M7 Guards) & Hệ thống báo cáo XAI",
+            "Sprint 20: Execution Task 20.1 (Temporal Leakage Fix) & Task 20.3 (Trending Matrix)",
+            "Sprint 20: Hoàn thành Kiến trúc 7 Modules (M4 MetaLearner, M5 Regime Detector, M6 Cold Start, M7 Circuit Breaker) & kịch bản run_live_trading.py.",
+            "Sprint 20: Operationalize Phased Deployment (PartitionGuardedLoader, Dynamic Auto-Trainer, 11-Step Nightly Maintenance, M6 Walk-Forward Optuna, Phase B Readiness Criteria)",
+            "Sprint 20: Tích hợp Frontend Dashboard Swarm Architecture",
+            "Lập kế hoạch Sprint 24: Feature Expansion & Traceability cho M1, M2, M3",
+            "Sprint 24 Phase 1: Tạo bz_personal_engine và qm_personal_engine chuẩn Dict-Metadata",
+            "Sprint 24 Phase 2: Refactor Feature Engineer & Parquet Pipeline (Matrix Pattern Mining)",
+            "Sprint 26: Resource Optimization (Chunked Streaming, Stream-to-Final Merge) & Matrix Guard",
+            "Sprint 27: PolyWeather Integration (DEB Meta-Learner, DinhSo Risk Gate, Daemon Orchestrator)",
+            "Sprint 27: Hoàn tất 5-Layer QA Pro Quality Gate (Unit Tests) cho PolyWeather",
+            "Sprint 27: Khắc phục triệt để lệch ngày Inference và tích hợp cơ chế Double/Repeat Protection chống cược lại số vừa nổ",
+            "Sprint 27: Deployment Phase - Cập nhật run_live_trading.py và tích hợp Risk Gate vào hệ thống thực",
+            "Sprint 28: M3_Top ML Evolution & VIP Ensemble V2 Operationalization (Purged Time-Series Split, TPE Gradient Fix, OOM Fix)",
+            "Sprint 29: MLOps V2 Upgrade - Phẫu Thuật Mã Nguồn 9 file Trainer để chống OOM, vá TPE Gradient và Lỗi Mất Dữ Tại Categorical",
+            "Sprint 32: Inference Pipeline Stabilization & Taxonomy Audit - Khắc phục silent crash do sys.stdout, Parse Allocation Profile Dictionary, thay thế taxonomy.",
+            "Sprint 33: Operationalize Telegram Native Bypass (DoH & Direct IP Routing) và vá lỗi Crash C-level XGBoost/OpenSSL bằng Subprocess",
+            "Phân tích GAP Sprint 32 MLOps V2: Đánh giá hoàn chỉnh và tạo Ready-to-Code spec v4.0 với 18 Tasks.",
+            "Sprint 32: Operationalization Phase 1 - Tái cấu trúc M8 Inference, di dời Builders, khắc phục Schema lỗi, vá OperationalError.",
+            "Sprint 32: Hoàn thiện hệ thống Auto-Train V2 đa luồng (20 streams) bao gồm M8 Consensus và M4 Meta-Evolution.",
+            "Sprint 32: Nâng cấp Walk-Forward Validation (PurgedTimeSeriesSplit) để kiểm định mô hình Leakage-Free.",
+            "Sprint 32: Khắc phục lỗi XGBClassifier Threshold Tĩnh (Dynamic ML-Threshold) và tích hợp Taxonomy Payout từ file JSON.",
+            "Sprint 32: Tối ưu CPU 100% bằng cách giảm luồng đồng thời và thiết lập quyền ưu tiên (Below Normal Priority) cho tác vụ Training.",
+            "Sprint 34 S1: Fix 4 Target Columns (match_3_hits, is_top_3, combo_2_hits, combo_3_hits) — feature_engineer.py",
+            "Sprint 34 S2: Fix target_map workaround — base_stream_trainer.py",
+            "Sprint 34 S3: autotrain_config.json v3.0 schema + Pydantic Model update",
+            "Sprint 34 S4: CPU Governor (_enforce_cpu_limit via psutil + threading daemon)",
+            "Sprint 34 S5: Xóa 3 scheduler jobs dư thừa (daily_inference_temp_1330, daily_full_pipeline cũ, m3_evolutionary_gym_weekly)",
+            "Sprint 34 S6: Frontend AutoTrainManager.jsx — CPU slider, model tick, adaptive preview",
+            "Sprint 34 Bug Audit: Fix 7 bugs (B1 NameError, B2 memory leak, B3 combo logic, B4 schema fallback, B5 target_col validate, B6 O(n²), B7 CSS group)",
+            "Rebuild Parquet cache (use_cache=False) sau khi fix combo_2/3 target definition",
+            "Sprint WFO v2: Triển khai WFOSplitter thay thế ngẫu nhiên Cross-Validation (Zero-Leakage Guarantee)",
+            "Sprint WFO v2: Tái cấu trúc 5 file Trainer (Base, Combo, M8, VIP V2) sang chuẩn Walk-Forward",
+            "Sprint WFO v2: Dumb Reporter - Tách riêng biệt quy trình Audit và Inference chống ảo giác PnL",
+            "Sprint WFO v2: M4 Meta-Evolution và export_quant_pack đọc OOS Logs",
+            "Sprint WFO v2: Frontend UI - Tích hợp WFO Certified Badge & Sharpe Ratio lên Leaderboard",
+            "Sprint WFO v2: Unit Testing & E2E Testing (100% Passed) cho luồng WFO",
+            "V5 Operationalization: Đã sửa lỗi SystemExit 1 của Taxonomy Guard (cấm 'xổ số', 'càng') trong mã nguồn.",
+            "Vá lỗi Zombie Process ngốn RAM: Sửa _enforce_cpu_limit, bổ sung RAM Guard vào dispatcher, tắt background_train mặc định, cập nhật AutoTrainManager UI.",
+            "Sprint 36 Task 1: Pipeline Cleanup - Dọn dẹp 5800+ JSON rác trong models/, xoá DeTrainer vì Data Leakage, xóa cache PKL cũ, cập nhật DoD.",
+            "Sprint 37: Triển khai Early Stopping (ML-1) tiết kiệm 40-60% thời gian train, thay One-Hot bằng Label Encoding, và thiết lập Memory Cleanup (del study, gc.collect) dập tắt RAM Bloat.",
+            "Sprint 37: Khống chế Zombie Process bằng taskkill, cấu hình CPU Governor giới hạn số luồng MKL/OMP chống CPU Thrashing.",
+            "Sprint 37: Release bản v1.37.0 thành công, hệ thống ổn định và vượt qua mọi bài Test OOM.",
+            "Sprint 40: B2 Calibrator (Bộ Nắn Chỉnh Xác Suất) - Khử lạm phát xác suất (Overconfidence) dùng Platt Scaling & Isotonic Regression.",
+            "Sprint 40.5: A_Allocator Final Retrain - Huấn luyện lại Meta-Model chống Distribution Shift bằng dữ liệu đã Calibrated.",
+            "Epic 12 (Sprint 41): B3 Circuit Breaker (KL Divergence + Isolation Forest trên frequency distribution vectors 100D) đã đóng, đảm bảo an toàn vốn trong sự cố thiên nga đen.",
+            "Sprint 42: Khắc phục triệt để lỗi XGBoost DMatrix do Categorical String columns trong M8 Consensus Trainer (m8_consensus_engineer.py) bằng cách tự động nạp và áp dụng _encode_maps.json cho từng Champion model.",
+            "Sprint 42: Khắc phục lỗi KeyErrors (module, stream, date) trong Allocator Trainer (trainer_a_allocator.py) do hành vi groupby.apply thay đổi của pandas và lỗi flatten MultiIndex columns làm đổi tên 'date' thành '__date'.",
+            "Sprint 43: Đã giải quyết 4 API Gaps giữa Backend và Dashboard (Leaderboard, DefensiveGuards, AllocatorWidget, SwarmGraveyard)",
+            "Sprint 43: Pass Taxonomy Guard 100% trong src/ (Legal Scrubbed)",
+            "Sprint 43: Đã implement SSE Endpoint (Gap 14) cho Dashboard",
+            "Sprint 43: Visual Polish với Plotly JS cho Dashboard (Gap 9)",
+            "Sprint 43: Hoàn tất QA Pro 6-Layer Quality Gate và chạy Post-Fix Audit."
+        ],
+        "in_progress": [
+            "Sprint 33: Cross-Region Breeding"
+        ],
+        "recent_changes": [
+            "2026-06-06: Hoần tất Sprint 19 MLOps v2.0.",
+            "2026-06-06: Triển khai PartitionGuardedLoader băm 120 blocks ngẫu nhiên chống rò rỉ dữ liệu.",
+            "2026-06-06: Viết BaseStreamTrainer và dùng script tự động sinh 12 Trainers (M1 & M2).",
+            "2026-06-06: Tích hợp Fractional Kelly và Expected Value (EV) vào Portfolio Allocator.",
+            "2026-06-06: Tạo FeatureCacheManager nén Parquet giảm tốc độ query DB từ vài phút xuống < 1s.",
+            "2026-06-06: Viết nightly_maintenance.py tự động Retrain và Promote model vào 02:00 sáng mỗi ngày.",
+            "2026-06-06: Khôi phục kiến trúc 3 Module: M1 (Ensemble), M2 (User VLTK), M3 (AutoRegressive) vào Feature Matrix và Document.",
+            "2026-06-06: Lập kế hoạch Sprint 20 (Bleed-over MN->MT->MB, All-Prize Trending Matrix, Tái thiết lập Swarm Ensemble Phase 1).",
+            "2026-06-07: Mở rộng hệ thống thành 7 Modules (M5 Regime Detector, M6 KB Calibrator, M7 Anomaly Circuit Breaker).",
+            "2026-06-07: Cập nhật cơ chế XAI (Explainable AI) Report cho quy trình Daily Notification.",
+            "2026-06-07: Code hoàn tất M5, M7 và ghép nối M4 trong run_live_trading.py.",
+            "2026-06-07: Lên kế hoạch (sprint-20-background-services-plan.md) để cắm song song luồng Live Trading vào dinhso_engine.py.",
+            "2026-06-07: Khắc phục Temporal Leakage với shift(1) và PartitionGuardedLoader.",
+            "2026-06-07: Nâng cấp Auto-Trainer L2 hỗ trợ Dynamic Lifecycle (Probation, Hibernation, Crossover).",
+            "2026-06-07: Viết lại cấu trúc 11-bước chuẩn cho nightly_maintenance.py.",
+            "2026-06-07: Áp dụng Walk-Forward NSGA-II Optuna cho M6 Calibrator.",
+            "2026-06-08: Cập nhật Auto-Trainer chạy dưới nền tự động dừng lúc 6:00 AM.",
+            "2026-06-08: Tách biệt tính toán Huyền học khỏi Web Server Vanly API, thiết lập giải pháp offline batch chạy Node.js trong RAM và sẵn sàng cho backfill 11 năm.",
+            "2026-06-09: Phê duyệt quy trình 'Feature Expansion & Traceability' - Lưu Metadata lý do chọn số thay vì chỉ lưu mảng số.",
+            "2026-06-09: Quyết định chuyển từ SQLite sang Parquet để lưu trữ Feature Matrix khổng lồ phục vụ ML.",
+            "2026-06-10: Thiết kế Sprint 24 Phase 2: Refactor Lagged Features chống Leakage và lưu Parquet cho MLOps.",
+            "2026-06-11: Xây dựng File luận điểm khoa học Matrix Pattern Mining Methodology (Tích hợp 6 kỹ năng thu hoạch từ Prediction Market).",
+            "2026-06-13: Hoàn tất Sprint 26 Resource Optimization - Chặn OOM bằng Chunked Streaming và pyarrow.iter_batches.",
+            "2026-06-13: Áp dụng Stream-to-Final-File Merge khắc phục lỗi chèn dữ liệu đứt gánh của SQLite.",
+            "2026-06-13: Hoàn tất Sprint 27 - Tích hợp cấu trúc PolyWeather. Ra mắt DEB Meta-Learner phân bổ vốn qua Brier Advantage thay vì Inverse Error.",
+            "2026-06-13: Khởi tạo Cổng DinhSo Risk Gate - Ngăn VETO Lô gan, DOWNGRADE Quá mua để bảo vệ quỹ vốn.",
+            "2026-06-13: Thiết lập Daemon Orchestrator bảo vệ hệ thống - psutil health check tự sát os._exit(1) nếu RAM > 4GB hoặc treo vô thời hạn.",
+            "2026-06-17: Khắc phục lệch ngày dự báo trong inference_m3_top.py. Thiết lập cơ chế Double/Repeat Protection giảm 95% vị thế Đề vừa nổ hôm trước và 50% hôm kia. Áp dụng ngưỡng veto vị thế cực nhỏ dưới 0.5% vốn.",
+            "2026-06-17: Xác nhận với User rằng Technical Debt về việc khôi phục dữ liệu Mai Hoa/Tử Vi cho VLTK Meta-Learner đã hoàn thành từ trước.",
+            "2026-06-17: Hoàn thành VIP Ensemble V2 với cơ chế kiểm định Purged Walk-Forward Split.",
+            "2026-06-17: Khắc phục lỗi Crash C++ của XGBoost trên Windows bằng cách gỡ bỏ tree_method='hist' và dùng Label Encoding thay thế get_dummies.",
+            "2026-06-17: Vá lỗi hàm mục tiêu Optuna TPE - ngưng làm phẳng (flatten) PnL âm để trả về Gradient thật giúp AI học được cách tối ưu hướng về PnL dương.",
+            "2026-06-17: Lập kế hoạch Sprint 29 phẫu thuật mã nguồn 9 Trainer để áp dụng đồng loạt chuẩn MLOps V2.",
+            "2026-06-18: Khắc phục lỗi Crash `Exit code: 1` của M3 Inference do xung đột buffer sys.stdout ở background.",
+            "2026-06-18: Sửa schema Allocation Profile trong grading_engine.py để xử lý đồng thời dict (mới) và list (cũ).",
+            "2026-06-18: Hoàn tất Taxonomy Audit, đồng bộ tên chuẩn định lượng (match2, top2) trên cả Backend và React UI.",
+            "2026-06-18: Chạy Quality Gate (QA Pro L5) và thực hiện Hotfix vá 2 lỗi Chí mạng (Scope/ReferenceError) trong UI React.",
+            "2026-06-19: Xây dựng Telegram Native Bypass bằng DNS-over-HTTPS chống chặn SNI từ MetLife.",
+            "2026-06-19: Vá lỗi Crash ngầm của M3 Inference do xung đột XGBoost OpenMP và requests OpenSSL thông qua Subprocess Delegation.",
+            "2026-06-21: Khởi tạo bảng danh sách 18 GAP Task (v4.0) với Spec Code đầy đủ, giải quyết bài toán Missing Memory, OOM, Pseudo-code, và Data Leakage cho Sprint 32 MLOps V2.",
+            "2026-06-22: Thực thi thành công Refactoring & Decoupling `FeatureEngineer` và `ml_inference_runner.py` (Chuyển sang pipeline Architecture).",
+            "2026-06-23: Fix lỗi Threshold tĩnh 0.55, Taxonomy Payout, Memory Crash và Tối ưu hóa CPU. Khắc phục lỗi treo API do Windows QuickEdit Mode.",
+            "2026-06-26: Implement Lean Ops v3.0 — 4 Phase Architecture, CPU Governor, Adaptive Time Slicing",
+            "2026-06-26: Bug Audit Sprint 34 — phát hiện và fix 7 bugs (B1 Critical NameError đến B7 CSS)",
+            "2026-06-26: Fix combo_2_hits/combo_3_hits logic: Xiên 2 = nháy >=1 lần, Xiên 3 = nháy >=2 lần",
+            "2026-06-26: Fix O(n²) sorted_dates.index() → O(1) date_to_idx dict lookup",
+            "2026-06-26: Rebuild Parquet cache (use_cache=False) sau khi fix combo_2/3 target definition",
+            "2026-06-29: Fix Taxonomy Crash do vi phạm từ ngữ cấm ('Càng') trong grading_engine.py.",
+            "2026-06-29: Khắc phục lỗi M3 Inference không gửi Telegram do sai múi giờ APScheduler và Bypass Telegram.",
+            "2026-06-29: Khắc phục lỗi M8 Consensus Trainer crash do UnicodeEncodeError và sửa logic load model trong m8_consensus_engineer.",
+            "2026-06-30: Refactor hệ thống Splitter sang Walk-Forward (WFO) đảm bảo 100% Leakage-Free.",
+            "2026-06-30: Đưa Leaderboard Reporter về dạng 'Dumb Reporter' tách biệt khỏi Inference XGBoost.",
+            "2026-06-30: Tích hợp Export_Quant_Pack ra định dạng Parquet phục vụ Data Analyst.",
+            "2026-06-30: Phát hành phiên bản V2.5.0 WFO Architecture toàn diện.",
+            "2026-07-01: Hoàn thành Khảo sát và tạo Product Brief cho V5 Agentic Trading Architecture (PydanticAI x Meta-Learner).",
+            "2026-07-02: Khởi động nâng cấp V5.1. Nạp Product Brief V5.1 (đã duyệt bởi Hội đồng đa ngành) và thiết lập Epic 0 làm Validation Gate bắt buộc trước khi code.",
+            "2026-07-03: Khắc phục hiện tượng Zombie Process ngốn RAM. Sửa lỗi CPU Governor, thêm RAM Guard (max_ram_mb) cho Master Dispatcher và tắt Background Train mặc định.",
+            "2026-07-03: Thực thi Sprint 36 - Dọn dẹp 5800+ JSON rác, xóa vĩnh viễn DeTrainer (khắc phục Data Leakage), xóa Combo Legacy.",
+            "2026-07-07: Khắc phục lỗi Telegram False Positive và cập nhật module gửi tin sang kiến trúc urllib.request để vượt tường lửa MetLife triệt để giống AI Trading.",
+            "2026-07-09: Lập kế hoạch Sprint 41 - B3 Circuit Breaker (PRD, Epics, User Stories) và cập nhật Doc Ops để đóng Epic 12.",
+            "2026-07-09: Implement B3_CircuitBreaker (KL Divergence + Isolation Forest trên frequency distribution vectors 100D) — TDD 7/7 tests PASSED.",
+            "2026-07-09: Sửa 4 gap nghiêm trọng: shadow_mode_start_date không xóa sau Auto-Reset/manual_reset, IF dùng scalar 1D thay vì frequency vector, double-read system_state.json trong dinhso_engine.",
+            "2026-07-09: Wire B3 vào orchestrator.py Step 4.9 (exit code 3 = HARD STOP) và thay mock B3 trong dinhso_engine.py bằng single-read JSON.",
+            "2026-07-09: Thêm Telegram alert thực sự (trip lần đầu + escalation >14 ngày), implement POST /api/defenses/b3/reset endpoint, cập nhật PRD checkboxes — EPIC 12 Sprint 41 CLOSED.",
+            "2026-07-09: Khắc phục lỗi False Alarm (cảnh báo lỗi hệ thống) khi B3 nổ exit code 3 ở orchestrator, và cấu hình sys.exit(0) tường minh cho trường hợp Bypass do thiếu data.",
+            "2026-07-10: Sửa lỗi XGBoost DMatrix trong M8 Consensus Trainer bằng cách mapping categorical string features qua encode_maps.",
+            "2026-07-10: Thay thế groupby().apply() bằng vòng lặp và pd.concat trong trainer_a_allocator.py để bảo toàn cột module/stream. Đồng thời sửa lỗi logic flatten MultiIndex làm mất cột date."
+        ]
+    },
+    "decisions": [
+        "2026-07-10: Refactor Sprint 42 P0 bugs: Fix BUG-3 Outer Gate bankroll don v? sai (100_000k VND -> 10_000k VND). Fix BUG-2 M8 threshold (0.55 -> percentile 85). Fix BUG-5 legacy trainers d�ng optuna_memory.db. X�a 12 file *_pkl_meta.json l?i th?i.",
+        {
+            "date": "2026-07-09",
+            "decision": "B3 Circuit Breaker dùng frequency distribution vectors 100D thay vì scalar 1D cho Isolation Forest",
+            "rationale": "IF train trên raw integer scalar không bổ sung thêm gì so với KL Divergence. Chuyển sang sliding-window frequency vector 100D giúp IF phát hiện dị thường phân phối theo hướng khác, bổ trợ thực sự cho KL."
+        },
+        {
+            "date": "2026-07-09",
+            "decision": "B3 dùng exit code 3 để signal HARD STOP về orchestrator thay vì raise Exception",
+            "rationale": "Subprocess model của orchestrator.py dùng CalledProcessError. Exit code 3 là convention riêng của B3, tách biệt với lỗi thực (exit 1) — cho phép orchestrator xử lý graceful shutdown mà không bị nhầm với crash."
+        },
+        {
+            "date": "2026-07-09",
+            "decision": "shadow_mode_start_date phải được xóa (set None) khi Auto-Reset hoặc manual_reset",
+            "rationale": "Nếu không xóa, lần trip thứ 2 sau khi reset sẽ thừa kế shadow_mode_start_date cũ → Shadow Mode không được kích hoạt đúng 7 ngày mới → B3 bắt lỗi thật nhưng vẫn HARD STOP ngay (không có safety window)."
+        },
+        {
+            "date": "2026-05-30",
+            "decision": "Sử dụng ProcessPoolExecutor cho APScheduler trong dinhso_engine.py",
+            "rationale": "Việc train XGBoost/Optuna ngốn quá nhiều CPU, nếu chạy trên Main Thread sẽ block toàn bộ lịch trình khác."
+        },
+        {
+            "date": "2026-05-30",
+            "decision": "Bổ sung Garbage Collector (gc.collect) vào vòng lặp Optuna",
+            "rationale": "Phòng chống rò rỉ bộ nhớ (Memory Leak / OOM) when train hàng nghìn cây XGBoost liên tục."
+        },
+        {
+            "date": "2026-05-30",
+            "decision": "Auto-Discovery cho train_all_streams.py thay vì hard-code danh sách luồng",
+            "rationale": "Dùng glob quét trainers/ để tự động scale lên 9, 10 luồng khi thêm file trainer_*.py mới."
+        },
+        {
+            "date": "2026-05-31",
+            "decision": "Chạy Holdout Validator để lọc model vào models_champion/",
+            "rationale": "Chống lại Selection Bias. Các model lãi ở tập Test (20%) vẫn có thể là ăn may, cần test mù trên tập Holdout (15% cuối cùng) để tìm Champion thật."
+        },
+        {
+            "date": "2026-05-31",
+            "decision": "Kiến trúc Lô 3 (L3) tiến hóa từ L2 thay vì đoán 1000 số",
+            "rationale": "Giảm triệt để Search Space. AI sẽ dùng Model Champion L2 để chốt 2 số cuối, sau đó sử dụng một mô hình nhánh chỉ để đoán Tâm Càng (0-9) ghép vào tạo thành L3. Tăng tối đa xác suất trúng."
+        },
+        {
+            "date": "2026-05-31",
+            "decision": "Tạo Frontend cấu hình Telegram Bot with Zero-Trust",
+            "rationale": "Cung cấp cách thức cấu hình bot token an toàn, không cần hardcode vào .env. Token lưu vào backend và cấu hình trực tiếp qua FastAPI endpoint."
+        },
+        {
+            "date": "2026-06-01",
+            "decision": "Chuyển đổi UI cấu hình Telegram Bot từ HTML tĩnh sang React/Vite SPA (Frontend Control Center) ở cổng 5174",
+            "rationale": "Tránh spaghetti code khi mở rộng thêm các tính năng phức tạp như WebSocket Live Logs và Leaderboard của Phase E. Đổi port sang 5174 để tránh xung đột với dự án khác."
+        },
+        {
+            "date": "2026-06-01",
+            "decision": "Chuyển đổi thư mục mount tĩnh trong dinhso_engine.py sang React dist/",
+            "rationale": "Khi chạy Production, FastAPI sẽ trực tiếp phục vụ các tệp tin HTML/CSS/JS đã biên dịch từ Vite nhằm triệt tiêu hoàn toàn sự phụ thuộc vào Vite Dev Server."
+        },
+        {
+            "date": "2026-06-01",
+            "decision": "Phát triển Grading Engine tự động chấm điểm thực tế (grading_engine.py) kết nối API & React UI (Grading.jsx).",
+            "rationale": "Giúp tự động hóa tính toán PnL thực tế của các tín hiệu từ các đài MB/MT/MN, thay thế quy trình thủ công phức tạp."
+        },
+        {
+            "date": "2026-06-03",
+            "decision": "Tạo Workflow /top10-experts với cấu trúc phân bổ vốn Kelly-Criterion tĩnh (Point = proba * 100).",
+            "rationale": "Giúp User đánh giá nhanh các con số và tránh nhầm lẫn giữa Lãi của Mô hình với Lãi của con số đánh mù dài hạn."
+        },
+        {
+            "date": "2026-06-04",
+            "decision": "Tự động kích hoạt chấm điểm (Auto-Trigger Grading) cuối Inference Runner",
+            "rationale": "Đảm bảo tính đồng bộ tức thời giữa dữ liệu dự báo của ngày hôm trước và kết quả xổ số mới được cập nhật, tránh tình trạng treo trạng thái PENDING."
+        },
+        {
+            "date": "2026-06-04",
+            "decision": "Chuyển đổi từ Early Fusion sang Stacking Ensemble với VLTK Meta-Learner.",
+            "rationale": "Sử dụng 5 phân lớp dữ liệu Top của D-1 (Mai Hoa, Thần Số, Ngũ Hành, Kinh Dịch, Lạc Thư) làm Autoregressive Feedback để khắc phục điểm mù của hệ thống thống kê, tạo feature trực giao và tối ưu phân bổ vốn bằng Fractional Kelly."
+        },
+        {
+            "date": "2026-06-06",
+            "decision": "Băm 10 năm dữ liệu thành 120 blocks và chia ngẫu nhiên (Random Block Subsampling)",
+            "rationale": "Chống Data Leakage triệt để, khắc phục hiện tượng AI nhìn trộm tương lai của chuỗi Time Series."
+        },
+        {
+            "date": "2026-06-06",
+            "decision": "Dùng Parquet cho Feature Cache",
+            "rationale": "Việc Query DB bảng results (3000 rows) rồi join rolling features lên thành 36500 dòng gây nghẽn cổ chai. Cache thẳng ra file .parquet giúp load tức thì."
+        },
+        {
+            "date": "2026-06-06",
+            "decision": "Sử dụng Out-Of-Fold (OOF) Stacking trong Meta-Evolution Learner",
+            "rationale": "Việc dùng Average thuần túy không tối ưu. Logistic Regression trên tập dự đoán Validation (Unseen) giúp phân bổ trọng số (Weights) chuẩn xác giữa M1 và M2 mà không bị Overfitting."
+        },
+        {
+            "date": "2026-06-06",
+            "decision": "Triển khai Nightly Maintenance tự động",
+            "rationale": "Giải phóng kỹ sư khỏi việc huấn luyện tay mỗi ngày. AUC > 0.52 tự động lật đổ model cũ (Hot-Swap) qua ModelRegistry."
+        },
+        {
+            "date": "2026-06-06",
+            "decision": "Sprint 20: Tích hợp Toàn bộ các Giải thay vì chỉ Giải ĐB cho Module 3",
+            "rationale": "Tránh lãng phí tín hiệu từ 26 giải MB và 18 giải MN/MT. Mở rộng khái niệm 'Vận Lý' thành 'Trending Matrix' của toàn hệ thống."
+        },
+        {
+            "date": "2026-06-06",
+            "decision": "Khôi phục Swarm Ensemble & Bankroll Depletion Tournament",
+            "rationale": "Không dùng luật Stop-loss cứng nhắc (xịt 3 ngày). Đào thải tự nhiên dựa trên Lợi nhuận ròng (PnL) và Bankroll, tương tự như Kelly Criterion."
+        },
+        {
+            "date": "2026-06-07",
+            "decision": "Bổ sung báo cáo Explainable AI (XAI) hàng ngày",
+            "rationale": "Giúp User đánh giá rõ số do Agent nào đệ trình và xem được background hiệu suất của Agent đó."
+        },
+        {
+            "date": "2026-06-07",
+            "decision": "Áp dụng Fuzzy Hashing để xử lý Zombie Optuna",
+            "rationale": "Xác suất Hash MD5 chính xác hoàn toàn là cực thấp, dùng Similarity Distance > 0.85 sẽ chặn được nhiều hơn các mô hình rác."
+        },
+        {
+            "date": "2026-06-07",
+            "decision": "Thiết lập Probation Elo Period (Thời gian thử việc)",
+            "rationale": "Agent mới từ Optuna có sức mạnh biểu quyết rất thấp trong 14 ngày đầu để không làm nhiễu hệ thống."
+        },
+        {
+            "date": "2026-06-07",
+            "decision": "Triển khai M7 Circuit Breaker",
+            "rationale": "Ngắt tự động toàn hệ thống khi KL Divergence (14 ngày vs 365 ngày) tăng vọt, bảo vệ vốn trước những biến đổi vật lý/thay đổi lồng cầu của Tổ Chức Xổ Số."
+        },
+        {
+            "date": "2026-06-07",
+            "decision": "Tận dụng AsyncIOScheduler có sẵn trong FastAPI thay vì cài đặt PM2.",
+            "rationale": "Giữ hệ thống tinh gọn, không cần phần mềm thứ 3 quản lý luồng ngầm."
+        },
+        {
+            "date": "2026-06-07",
+            "decision": "Sử dụng JSONL cho Stake Audit Log",
+            "rationale": "Chống crash, ghi đè song song an toàn, tối ưu cho việc append từng dòng lệnh đánh hàng ngày."
+        },
+        {
+            "date": "2026-06-07",
+            "decision": "Hardcode quy trình 11 bước Nightly Maintenance",
+            "rationale": "Mọi thay đổi thứ tự đều có thể gây lỗi logic cho hệ thống (VD: Cập nhật Elo trước khi Grade). Cố định tuần tự 1->11."
+        },
+        {
+            "date": "2026-06-07",
+            "decision": "M6 sử dụng Walk-Forward Optuna thay vì Fix tĩnh",
+            "rationale": "Chặn đứng Zero-Leakage (chỉ dùng data quá khứ để lấy Window Size) và dùng NSGA-II tìm Pareto Front (Win Rate vs Sharpe)."
+        },
+        {
+            "date": "2026-06-08",
+            "decision": "Thiết lập Timeout 6:00 AM cho train_all_streams.py thay vì chạy vô hạn",
+            "rationale": "Giải phóng RAM và CPU vào ban ngày để chạy hệ thống Live Trading và Frontend Dashboard."
+        },
+        {
+            "date": "2026-06-08",
+            "decision": "Tách biệt tính toán Huyền học khỏi Web Server Vanly API, thiết lập giải pháp offline batch chạy Node.js trong RAM và sẵn sàng cho backfill 11 năm.",
+            "rationale": "Web Server và API quá rườm rà. Code local bằng C++/Node.js trên SQLite nhanh gấp 10,000 lần."
+        },
+        {
+            "date": "2026-06-09",
+            "decision": "Phê duyệt quy trình 'Feature Expansion & Traceability' - Lưu Metadata lý do chọn số thay vì chỉ lưu mảng số.",
+            "rationale": "Lưu trữ Metadata (lý do chọn số) theo format Dict để AI Tầng 4 tự tìm ra quy luật (SHAP analysis). Áp dụng 5 loại quan hệ Sinh/Khắc Ngũ Hành làm Feature."
+        },
+        {
+            "date": "2026-06-09",
+            "decision": "Quyết định chuyển từ SQLite sang Parquet để lưu trữ Feature Matrix khổng lồ phục vụ ML.",
+            "rationale": "Lưu tín hiệu ra file .parquet thay vì SQLite để tối ưu 50x tốc độ đọc XGBoost. Sử dụng 100% Hashed ID (Avatar_*) bảo vệ dữ liệu User."
+        },
+        {
+            "date": "2026-06-10",
+            "decision": "Tạo Feature Lagged 1, 2, 3 độc lập thay vì Union gộp chung (Sprint 24 Phase 2)",
+            "rationale": "Khung 3 ngày trong xổ số có sự khác biệt lớn về tâm lý và xác suất giữa Ngày 1, Ngày 2 và Ngày 3. Gộp chung (Union) sẽ làm mất bối cảnh. Tạo Lag 1,2,3 riêng rẽ giúp XGBoost (AI) phân tách được trọng số."
+        },
+        {
+            "date": "2026-06-10",
+            "decision": "Phát triển 1 Data Tổng Hợp (Feature Matrix Parquet) chứa toàn bộ Lags, Thống Kê và Tử Vi.",
+            "rationale": "Phục vụ cho quy trình Khai phá Quy luật (Rule Mining / SHAP Analysis) cho các mục tiêu (Targets) khác nhau như Top 2 (Đề), Combo 2 (Xiên), Top 3 thay vì chỉ chạy Black-box Prediction."
+        },
+        {
+            "date": "2026-06-13",
+            "decision": "Áp dụng Brier Advantage thay vì Inverse Error / Permutation Test",
+            "rationale": "Đo độ khôn thật sự của một Expert. So sánh tỷ lệ thắng của chuyên gia với tỷ lệ Baseline (1/100 Đề, 27/100 Lô) thay vì chỉ đánh giá MAE (Mean Absolute Error). Ngăn chặn thiên vị những chuyên gia hèn nhát chỉ dự báo xác suất 0.0."
+        },
+        {
+            "date": "2026-06-13",
+            "decision": "Sử dụng ReLU Cutoff trong DEB Meta-Learner",
+            "rationale": "Nếu Brier Advantage <= 0 (Đánh ngu hơn đánh bừa), Expert lập tức bị cắt vốn (Weight = 0). Nếu tất cả chuyên gia đều ngu, không phát lệnh."
+        },
+        {
+            "date": "2026-06-13",
+            "decision": "Bọc tiến trình ML Training bằng os._exit(1) (Tự sát)",
+            "rationale": "Python Garbage Collector (gc.collect) là không đủ với XGBoost đa luồng. Khi RAM > 4GB, việc gửi Exception không giải phóng được Memory gốc C++. Gọi _exit(1) là cách nhanh nhất để nhường quyền thu hồi tài nguyên cho HĐH Windows."
+        },
+        {
+            "date": "2026-06-17",
+            "decision": "Tích hợp cơ chế Double/Repeat Protection vào MetaOptimizer",
+            "rationale": "Tránh cược lại các số vừa ra trong 1-2 phiên gần nhất bằng cách phạt 95% vị thế Đề vừa nổ hôm trước và 50% hôm kia, đồng thời tự động veto vị thế nhỏ hơn 0.5% vốn."
+        },
+        {
+            "date": "2026-06-18",
+            "decision": "Dùng cơ chế Alias Strategy cho PAYOUT_CONFIG (giữ cả tên cũ và tên taxonomy mới).",
+            "rationale": "Tránh sập hệ thống huấn luyện của 8 luồng Trainers khác khi chưa cập nhật hết code."
+        },
+        {
+            "date": "2026-06-18",
+            "decision": "Hoisting các biến React Hook bị lỗi ReferenceError (StreamManager, VltkDashboard).",
+            "rationale": "Giúp sửa lỗi Crash màn hình trắng của React UI mà không phải thiết kế lại toàn bộ quy trình LifeCycle."
+        },
+        {
+            "date": "2026-06-19",
+            "decision": "Triển khai Native Bypass (DoH + Direct IP Routing) cho Telegram Notifier thay vì dùng Proxy ngoài.",
+            "rationale": "Vượt hệ thống chặn SNI của mạng công ty mà không phụ thuộc vào Google Apps Script proxy chậm và hay lỗi."
+        },
+        {
+            "date": "2026-06-19",
+            "decision": "Ủy quyền gửi Telegram Alert sang một Subprocess hoàn toàn độc lập trong ml_inference_runner.py.",
+            "rationale": "Chặn đứng lỗi Segmentation Fault ngầm do xung đột tài nguyên C-level giữa XGBoost (OpenMP) và requests (OpenSSL) trên môi trường Windows."
+        },
+        {
+            "date": "2026-06-21",
+            "decision": "Thiết kế MLOps V2 Gap Analysis v4.0 là Single Source of Truth cho Sprint 32.",
+            "rationale": "Code cũ thiếu Memory Checkpoint, dùng pseudo-code và Data Fake cho M4, có nguy cơ gây crash cho AI khi chạy tự động. Bản v4.0 bao gồm đầy đủ pseudo code và schemas có thể chạy được thực tế."
+        },
+        {
+            "date": "2026-06-22",
+            "decision": "Áp dụng Pipeline Pattern cho `ml_inference_runner.py`",
+            "rationale": "Chia nhỏ tiến trình Inference thành 6 module (Data Ingestion, Builder, M1-M8 Inference, Allocation, Persistence, Notification) để dập tắt tình trạng God Object, thuận lợi cho việc Trace Bug sau này."
+        },
+        {
+            "date": "2026-06-26",
+            "decision": "Lean Ops v3.0 — 4 Phase Architecture thay vì monolithic pipeline",
+            "rationale": "Loại bỏ 3 trigger dư thừa, giảm xung đột scheduler, chuẩn hóa luồng chạy hàng ngày."
+        },
+        {
+            "date": "2026-06-26",
+            "decision": "CPU Governor dùng psutil.suspend/resume qua daemon thread",
+            "rationale": "Kiểm soát CPU ≤80% Full Train / ≤30% Background mà không block AsyncIOScheduler."
+        },
+        {
+            "date": "2026-06-26",
+            "decision": "Adaptive Time Slicing: time_per_model = max(window_min / n_models, 5)",
+            "rationale": "Phân bổ công bằng thời gian train cho tất cả model trong khung giờ người dùng cấu hình."
+        },
+        {
+            "date": "2026-06-26",
+            "decision": "combo_2_hits = nháy >=1 lần, combo_3_hits = nháy >=2 lần",
+            "rationale": "Xiên 2/3 là chiến lược ghép số lúc Inference. Target column cần discriminative: Xiên 3 chỉ model số nóng xuất hiện nhiều giải."
+        },
+        {
+            "date": "2026-06-26",
+            "decision": "date_to_idx dict thay vì sorted_dates.index()",
+            "rationale": "O(1) lookup thay vì O(n²) khi build feature matrix 5 năm dữ liệu."
+        },
+        {
+            "date": "2026-06-27",
+            "decision": "Xây dựng Layer 2 Combo Meta-Learner thay vì nâng cấp Layer 1 Combo Trainer",
+            "rationale": "Layer 1 Combo dùng target đơn lẻ → Train-Serve Skew (Lãi Ảo). Layer 2 train trực tiếp trên tổ hợp thật (pair/triplet) với PnL evaluator đúng luật Xiên."
+        },
+        {
+            "date": "2026-06-27",
+            "decision": "Guided Sampling Top-35 thay vì enumerate toàn bộ C(100,2)=4,950 cặp",
+            "rationale": "Cắt giảm search space 8x (595 cặp) mà vẫn giữ signal chất lượng cao từ L1 scores."
+        },
+        {
+            "date": "2026-06-27",
+            "decision": "Lưu Combo Champion dưới dạng XGBoost JSON thuần + _strategy.json riêng",
+            "rationale": "Features Layer 2 là Float/Int thuần, không cần Categorical Encoder. JSON native an toàn."
+        },
+        {
+            "date": "2026-06-27",
+            "decision": "Quét top_k từ 1→5 cặp/ngày để tự tìm cấu hình PnL tốt nhất",
+            "rationale": "Không hardcode top_k. Meta-Learner tự optimize cấu hình đánh phù hợp với từng Expert."
+        },
+        {
+            "date": "2026-06-30",
+            "decision": "Áp dụng WFOSplitter (Time-indexed Numpy) thay thế GroupShuffleSplit và rng.choice",
+            "rationale": "Triệt tiêu Target Leakage. Cắt đứt rủi ro Test set nằm xen kẽ Train set."
+        },
+        {
+            "date": "2026-06-30",
+            "decision": "Bảo vệ M4 Meta-Evolution bằng cách chỉ cho đọc `_oos_audit.jsonl`",
+            "rationale": "M4 không được phép gọi model M1-M3 để infer ngược lại quá khứ, vì sẽ dính in-sample bias. Đọc file OOS là giải pháp duy nhất an toàn."
+        },
+        {
+            "date": "2026-07-03",
+            "decision": "Vector hóa toàn diện ComboFeatureEngineer (Drop Features Trước Merge, Loc Assignment)",
+            "rationale": "Tránh lỗi OOM khi tạo dữ liệu M1 Combo 2 do ma trận cross-join sinh ra quá nhiều cột L1 vô dụng gây tràn RAM 35GB."
+        },
+        {
+            "date": "2026-07-03",
+            "decision": "Vô hiệu hóa Background Train mặc định và bổ sung RAM Guard (max_ram_mb)",
+            "rationale": "Tránh sập hệ thống (OOM) ngầm khi tính năng tự động học liên tục cố gắng spawn các Trainer ngốn 8GB RAM vào ban ngày. Đưa quyền bật tắt Background Train cho người dùng thông qua AutoTrainManager (React)."
+        },
+        {
+            "date": "2026-07-07",
+            "decision": "Sử dụng Label Encoding (pd.factorize) và lưu _encode_maps.json cho Training",
+            "rationale": "Loại bỏ hoàn toàn get_dummies để giảm Memory Footprint và triệt tiêu lỗi thiếu Feature khi Inference."
+        },
+        {
+            "date": "2026-07-07",
+            "decision": "Thay thế p.terminate() bằng taskkill /F /T trên Windows",
+            "rationale": "Tiến trình Python thường spawn subprocess C++ (XGBoost) nên terminate() không kill được toàn bộ Process Tree. Dùng lệnh OS để kill tận gốc."
+        },
+        {
+            "date": "2026-07-07",
+            "decision": "Set OMP_NUM_THREADS và MKL_NUM_THREADS = 2",
+            "rationale": "Ngăn chặn hiện tượng tranh chấp lõi CPU gây treo máy chủ khi spawn many subprocess XGBoost."
+        },
+        {
+            "date": "2026-07-09",
+            "decision": "Thay thế Sudden Death fitness = -99999999 bằng Penalty lũy tiến",
+            "rationale": "Tránh làm phẳng Gradient của TPE trong Optuna, giúp thuật toán tiếp tục học cách tối ưu PnL."
+        },
+        {
+            "date": "2026-07-09",
+            "decision": "Bổ sung shift(1) cho các feature phong độ của A_Allocator",
+            "rationale": "Chặn triệt để Data Leakage, đảm bảo A_Allocator không nhìn trộm tương lai ngày T để quyết định vốn cho ngày T."
+        },
+        {
+            "date": "2026-07-09",
+            "decision": "Tích hợp Outer Gate Check",
+            "rationale": "Chặn các Agent có chuỗi thua OOS quá lớn, dù cho PnL trung bình (được Optuna ưu tiên) vẫn dương."
+        },
+        {
+            "date": "2026-07-09",
+            "decision": "M8 bắt buộc chạy PnL Simulation",
+            "rationale": "Khắc phục lỗ hổng Fake Pass-through khi max_drawdown luôn mặc định bằng 0.0."
+        }
     ],
-    "recent_changes": [
-      "2026-06-06: Hoàn tất Sprint 19 MLOps v2.0.",
-      "2026-06-06: Triển khai PartitionGuardedLoader băm 120 blocks ngẫu nhiên chống rò rỉ dữ liệu.",
-      "2026-06-06: Viết BaseStreamTrainer và dùng script tự động sinh 12 Trainers (M1 & M2).",
-      "2026-06-06: Tích hợp Fractional Kelly và Expected Value (EV) vào Portfolio Allocator.",
-      "2026-06-06: Tạo FeatureCacheManager nén Parquet giảm tốc độ query DB từ vài phút xuống < 1s.",
-      "2026-06-06: Viết nightly_maintenance.py tự động Retrain và Promote model vào 02:00 sáng mỗi ngày.",
-      "2026-06-06: Khôi phục kiến trúc 3 Module: M1 (Ensemble), M2 (User VLTK), M3 (AutoRegressive) vào Feature Matrix và Document.",
-      "2026-06-06: Lập kế hoạch Sprint 20 (Bleed-over MN->MT->MB, All-Prize Trending Matrix, Tái thiết lập Swarm Ensemble Phase 1).",
-      "2026-06-07: Mở rộng hệ thống thành 7 Modules (M5 Regime Detector, M6 KB Calibrator, M7 Anomaly Circuit Breaker).",
-      "2026-06-07: Cập nhật cơ chế XAI (Explainable AI) Report cho quy trình Daily Notification.",
-      "2026-06-07: Code hoàn tất M5, M7 và ghép nối M4 trong run_live_trading.py.",
-      "2026-06-07: Lên kế hoạch (sprint-20-background-services-plan.md) để cắm song song luồng Live Trading vào dinhso_engine.py.",
-      "2026-06-07: Khắc phục Temporal Leakage với shift(1) và PartitionGuardedLoader.",
-      "2026-06-07: Nâng cấp Auto-Trainer L2 hỗ trợ Dynamic Lifecycle (Probation, Hibernation, Crossover).",
-      "2026-06-07: Viết lại cấu trúc 11-bước chuẩn cho nightly_maintenance.py.",
-      "2026-06-07: Áp dụng Walk-Forward NSGA-II Optuna cho M6 Calibrator.",
-      "2026-06-08: Cập nhật Auto-Trainer chạy dưới nền tự động dừng lúc 6:00 AM.",
-      "2026-06-08: Tách biệt tính toán Huyền học khỏi Web Server Vanly API, thiết lập giải pháp offline batch chạy Node.js trong RAM và sẵn sàng cho backfill 11 năm.",
-      "2026-06-09: Phê duyệt quy trình 'Feature Expansion & Traceability' - Lưu Metadata lý do chọn số thay vì chỉ lưu mảng số.",
-      "2026-06-09: Quyết định chuyển từ SQLite sang Parquet để lưu trữ Feature Matrix khổng lồ phục vụ ML.",
-      "2026-06-10: Thiết kế Sprint 24 Phase 2: Refactor Lagged Features chống Leakage và lưu Parquet cho MLOps.",
-      "2026-06-11: Xây dựng File luận điểm khoa học Matrix Pattern Mining Methodology (Tích hợp 6 kỹ năng thu hoạch từ Prediction Market).",
-      "2026-06-13: Hoàn tất Sprint 26 Resource Optimization - Chặn OOM bằng Chunked Streaming và pyarrow.iter_batches.",
-      "2026-06-13: Áp dụng Stream-to-Final-File Merge khắc phục lỗi chèn dữ liệu đứt gánh của SQLite.",
-      "2026-06-13: Hoàn tất Sprint 27 - Tích hợp cấu trúc PolyWeather. Ra mắt DEB Meta-Learner phân bổ vốn qua Brier Advantage thay vì Inverse Error.",
-      "2026-06-13: Khởi tạo Cổng DinhSo Risk Gate - Ngăn VETO Lô gan, DOWNGRADE Quá mua để bảo vệ quỹ vốn.",
-      "2026-06-13: Thiết lập Daemon Orchestrator bảo vệ hệ thống - psutil health check tự sát os._exit(1) nếu RAM > 4GB hoặc treo vô thời hạn.",
-      "2026-06-17: Khắc phục lệch ngày dự báo trong inference_m3_top.py. Thiết lập cơ chế Double/Repeat Protection giảm 95% vị thế Đề vừa về hôm qua và 50% hôm kia. Áp dụng ngưỡng veto vị thế cực nhỏ dưới 0.5% vốn.",
-      "2026-06-17: Xác nhận với User rằng Technical Debt về việc khôi phục dữ liệu Mai Hoa/Tử Vi cho VLTK Meta-Learner đã hoàn thành từ trước.",
-      "2026-06-17: Hoàn thành VIP Ensemble V2 với cơ chế kiểm định Purged Walk-Forward Split.",
-      "2026-06-17: Khắc phục lỗi Crash C++ của XGBoost trên Windows bằng cách gỡ bỏ tree_method='hist' và dùng Label Encoding thay thế get_dummies.",
-      "2026-06-17: Vá lỗi hàm mục tiêu Optuna TPE - ngưng làm phẳng (flatten) PnL âm để trả về Gradient thật giúp AI học được cách tối ưu hướng về PnL dương.",
-      "2026-06-17: Lập kế hoạch Sprint 29 phẫu thuật mã nguồn 9 Trainer để áp dụng đồng loạt chuẩn MLOps V2.",
-      "2026-06-18: Khắc phục lỗi Crash `Exit code: 1` của M3 Inference do xung đột buffer sys.stdout ở background.",
-      "2026-06-18: Sửa schema Allocation Profile trong grading_engine.py để xử lý đồng thời dict (mới) và list (cũ).",
-      "2026-06-18: Hoàn tất Taxonomy Audit, đồng bộ tên chuẩn định lượng (match2, top2) trên cả Backend và React UI.",
-      "2026-06-18: Chạy Quality Gate (QA Pro L5) và thực hiện Hotfix vá 2 lỗi Chí mạng (Scope/ReferenceError) trong UI React.",
-      "2026-06-19: Xây dựng Telegram Native Bypass bằng DNS-over-HTTPS chống chặn SNI từ MetLife.",
-      "2026-06-19: Vá lỗi Crash ngầm của M3 Inference do xung đột XGBoost OpenMP và requests OpenSSL thông qua Subprocess Delegation.",
-      "2026-06-21: Khởi tạo bảng danh sách 18 GAP Task (v4.0) với Spec Code đầy đủ, giải quyết bài toán Missing Memory, OOM, Pseudo-code, và Data Leakage cho Sprint 32 MLOps V2.",
-      "2026-06-22: Thực thi thành công Refactoring & Decoupling `FeatureEngineer` và `ml_inference_runner.py` (Chuyển sang pipeline Architecture).",
-      "2026-06-23: Fix lỗi Threshold tĩnh 0.55, Taxonomy Payout, Memory Crash và Tối ưu hóa CPU. Khắc phục lỗi treo API do Windows QuickEdit Mode.",
-      "2026-06-26: Implement Lean Ops v3.0 — 4 Phase Architecture, CPU Governor, Adaptive Time Slicing",
-      "2026-06-26: Bug Audit Sprint 34 — phát hiện và fix 7 bugs (B1 Critical NameError đến B7 CSS)",
-      "2026-06-26: Fix combo_2_hits/combo_3_hits logic: Xiên 2 = nháy >=1 lần, Xiên 3 = nháy >=2 lần",
-      "2026-06-26: Fix O(n²) sorted_dates.index() → O(1) date_to_idx dict lookup",
-      "2026-06-26: Rebuild Parquet cache (use_cache=False) sau khi fix combo_2/3 target definition",
-      "2026-06-29: Fix Taxonomy Crash do vi phạm từ ngữ cấm ('Càng') trong grading_engine.py.",
-      "2026-06-29: Khắc phục lỗi M3 Inference không gửi Telegram do sai múi giờ APScheduler và Bypass Telegram.",
-      "2026-06-29: Khắc phục lỗi M8 Consensus Trainer crash do UnicodeEncodeError và sửa logic load model trong m8_consensus_engineer.",
-      "2026-06-30: Refactor hệ thống Splitter sang Walk-Forward (WFO) đảm bảo 100% Leakage-Free.",
-      "2026-06-30: Đưa Leaderboard Reporter về dạng 'Dumb Reporter' tách biệt khỏi Inference XGBoost.",
-      "2026-06-30: Tích hợp Export_Quant_Pack ra định dạng Parquet phục vụ Data Analyst.",
-      "2026-06-30: Phát hành phiên bản V2.5.0 WFO Architecture toàn diện.",
-      "2026-07-01: Hoàn thành Khảo sát và tạo Product Brief cho V5 Agentic Trading Architecture (PydanticAI x Meta-Learner).",
-      "2026-07-02: Khởi động nâng cấp V5.1. Nạp Product Brief V5.1 (đã duyệt bởi Hội đồng đa ngành) và thiết lập Epic 0 làm Validation Gate bắt buộc trước khi code.",
-      "2026-07-03: Khắc phục hiện tượng Zombie Process ngốn RAM. Sửa lỗi CPU Governor, thêm RAM Guard (max_ram_mb) cho Master Dispatcher và tắt Background Train mặc định.",
-      "2026-07-03: Thực thi Sprint 36 - Dọn dẹp 5800+ JSON rác, xóa vĩnh viễn DeTrainer (khắc phục Data Leakage), xóa Combo Legacy.",
-      "2026-07-07: Khắc phục lỗi Telegram False Positive và cập nhật module gửi tin sang kiến trúc urllib.request để vượt tường lửa MetLife triệt để giống AI Trading.",
-      "2026-07-09: Lập kế hoạch Sprint 41 - B3 Circuit Breaker (PRD, Epics, User Stories) và cập nhật Doc Ops để đóng Epic 12.",
-      "2026-07-09: Implement B3_CircuitBreaker (KL Divergence + Isolation Forest trên frequency distribution vectors 100D) — TDD 7/7 tests PASSED.",
-      "2026-07-09: Sửa 4 gap nghiêm trọng: shadow_mode_start_date không xóa sau Auto-Reset/manual_reset, IF dùng scalar 1D thay vì frequency vector, double-read system_state.json trong dinhso_engine.",
-      "2026-07-09: Wire B3 vào orchestrator.py Step 4.9 (exit code 3 = HARD STOP) và thay mock B3 trong dinhso_engine.py bằng single-read JSON.",
-      "2026-07-09: Thêm Telegram alert thực sự (trip lần đầu + escalation >14 ngày), implement POST /api/defenses/b3/reset endpoint, cập nhật PRD checkboxes — EPIC 12 Sprint 41 CLOSED.",
-      "2026-07-09: Khắc phục lỗi False Alarm (cảnh báo lỗi hệ thống) khi B3 nổ exit code 3 ở orchestrator, và cấu hình sys.exit(0) tường minh cho trường hợp Bypass do thiếu data."
-    ]
-  },
-  "decisions": [
-    {
-      "date": "2026-07-09",
-      "decision": "B3 Circuit Breaker dùng frequency distribution vectors 100D thay vì scalar 1D cho Isolation Forest",
-      "rationale": "IF train trên raw integer scalar không bổ sung thêm gì so với KL Divergence. Chuyển sang sliding-window frequency vector 100D giúp IF phát hiện dị thường phân phối theo hướng khác, bổ trợ thực sự cho KL."
-    },
-    {
-      "date": "2026-07-09",
-      "decision": "B3 dùng exit code 3 để signal HARD STOP về orchestrator thay vì raise Exception",
-      "rationale": "Subprocess model của orchestrator.py dùng CalledProcessError. Exit code 3 là convention riêng của B3, tách biệt với lỗi thực (exit 1) — cho phép orchestrator xử lý graceful shutdown mà không bị nhầm với crash."
-    },
-    {
-      "date": "2026-07-09",
-      "decision": "shadow_mode_start_date phải được xóa (set None) khi Auto-Reset hoặc manual_reset",
-      "rationale": "Nếu không xóa, lần trip thứ 2 sau khi reset sẽ thừa kế shadow_mode_start_date cũ → Shadow Mode không được kích hoạt đúng 7 ngày mới → B3 bắt lỗi thật nhưng vẫn HARD STOP ngay (không có safety window)."
-    },
-    {
-      "date": "2026-05-30",
-      "decision": "Sử dụng ProcessPoolExecutor cho APScheduler trong dinhso_engine.py",
-      "rationale": "Việc train XGBoost/Optuna ngốn quá nhiều CPU, nếu chạy trên Main Thread sẽ block toàn bộ lịch trình khác."
-    },
-    {
-      "date": "2026-05-30",
-      "decision": "Bổ sung Garbage Collector (gc.collect) vào vòng lặp Optuna",
-      "rationale": "Phòng chống rò rỉ bộ nhớ (Memory Leak / OOM) when train hàng nghìn cây XGBoost liên tục."
-    },
-    {
-      "date": "2026-05-30",
-      "decision": "Auto-Discovery cho train_all_streams.py thay vì hard-code danh sách luồng",
-      "rationale": "Dùng glob quét trainers/ để tự động scale lên 9, 10 luồng khi thêm file trainer_*.py mới."
-    },
-    {
-      "date": "2026-05-31",
-      "decision": "Chạy Holdout Validator để lọc model vào models_champion/",
-      "rationale": "Chống lại Selection Bias. Các model lãi ở tập Test (20%) vẫn có thể là ăn may, cần test mù trên tập Holdout (15% cuối cùng) để tìm Champion thật."
-    },
-    {
-      "date": "2026-05-31",
-      "decision": "Kiến trúc Lô 3 (L3) tiến hóa từ L2 thay vì đoán 1000 số",
-      "rationale": "Giảm triệt để Search Space. AI sẽ dùng Model Champion L2 để chốt 2 số cuối, sau đó sử dụng một mô hình nhánh chỉ để đoán Tâm Càng (0-9) ghép vào tạo thành L3. Tăng tối đa xác suất trúng."
-    },
-    {
-      "date": "2026-05-31",
-      "decision": "Tạo Frontend cấu hình Telegram Bot with Zero-Trust",
-      "rationale": "Cung cấp cách thức cấu hình bot token an toàn, không cần hardcode vào .env. Token lưu vào backend và cấu hình trực tiếp qua FastAPI endpoint."
-    },
-    {
-      "date": "2026-06-01",
-      "decision": "Chuyển đổi UI cấu hình Telegram Bot từ HTML tĩnh sang React/Vite SPA (Frontend Control Center) ở cổng 5174",
-      "rationale": "Tránh spaghetti code khi mở rộng thêm các tính năng phức tạp như WebSocket Live Logs và Leaderboard của Phase E. Đổi port sang 5174 để tránh xung đột với dự án khác."
-    },
-    {
-      "date": "2026-06-01",
-      "decision": "Chuyển đổi thư mục mount tĩnh trong dinhso_engine.py sang React dist/",
-      "rationale": "Khi chạy Production, FastAPI sẽ trực tiếp phục vụ các tệp tin HTML/CSS/JS đã biên dịch từ Vite nhằm triệt tiêu hoàn toàn sự phụ thuộc vào Vite Dev Server."
-    },
-    {
-      "date": "2026-06-01",
-      "decision": "Phát triển Grading Engine tự động chấm điểm thực tế (grading_engine.py) kết nối API & React UI (Grading.jsx).",
-      "rationale": "Giúp tự động hóa tính toán PnL thực tế của các tín hiệu từ các đài MB/MT/MN, thay thế quy trình thủ công phức tạp."
-    },
-    {
-      "date": "2026-06-03",
-      "decision": "Tạo Workflow /top10-experts với cấu trúc phân bổ vốn Kelly-Criterion tĩnh (Point = proba * 100).",
-      "rationale": "Giúp User đánh giá nhanh các con số và tránh nhầm lẫn giữa Lãi của Mô hình với Lãi của con số đánh mù dài hạn."
-    },
-    {
-      "date": "2026-06-04",
-      "decision": "Tự động kích hoạt chấm điểm (Auto-Trigger Grading) cuối Inference Runner",
-      "rationale": "Đảm bảo tính đồng bộ tức thời giữa dữ liệu dự báo của ngày hôm trước và kết quả xổ số mới được cập nhật, tránh tình trạng treo trạng thái PENDING."
-    },
-    {
-      "date": "2026-06-04",
-      "decision": "Chuyển đổi từ Early Fusion sang Stacking Ensemble với VLTK Meta-Learner.",
-      "rationale": "Sử dụng 5 phân lớp dữ liệu Top của D-1 (Mai Hoa, Thần Số, Ngũ Hành, Kinh Dịch, Lạc Thư) làm Autoregressive Feedback để khắc phục điểm mù của hệ thống thống kê, tạo feature trực giao và tối ưu phân bổ vốn bằng Fractional Kelly."
-    },
-    {
-      "date": "2026-06-06",
-      "decision": "Băm 10 năm dữ liệu thành 120 blocks và chia ngẫu nhiên (Random Block Subsampling)",
-      "rationale": "Chống Data Leakage triệt để, khắc phục hiện tượng AI nhìn trộm tương lai của chuỗi Time Series."
-    },
-    {
-      "date": "2026-06-06",
-      "decision": "Dùng Parquet cho Feature Cache",
-      "rationale": "Việc Query DB bảng results (3000 rows) rồi join rolling features lên thành 36500 dòng gây nghẽn cổ chai. Cache thẳng ra file .parquet giúp load tức thì."
-    },
-    {
-      "date": "2026-06-06",
-      "decision": "Sử dụng Out-Of-Fold (OOF) Stacking trong Meta-Evolution Learner",
-      "rationale": "Việc dùng Average thuần túy không tối ưu. Logistic Regression trên tập dự đoán Validation (Unseen) giúp phân bổ trọng số (Weights) chuẩn xác giữa M1 và M2 mà không bị Overfitting."
-    },
-    {
-      "date": "2026-06-06",
-      "decision": "Triển khai Nightly Maintenance tự động",
-      "rationale": "Giải phóng kỹ sư khỏi việc huấn luyện tay mỗi ngày. AUC > 0.52 tự động lật đổ model cũ (Hot-Swap) qua ModelRegistry."
-    },
-    {
-      "date": "2026-06-06",
-      "decision": "Sprint 20: Tích hợp Toàn bộ các Giải thay vì chỉ Giải ĐB cho Module 3",
-      "rationale": "Tránh lãng phí tín hiệu từ 26 giải MB và 18 giải MN/MT. Mở rộng khái niệm 'Vận Lý' thành 'Trending Matrix' của toàn hệ thống."
-    },
-    {
-      "date": "2026-06-06",
-      "decision": "Khôi phục Swarm Ensemble & Bankroll Depletion Tournament",
-      "rationale": "Không dùng luật Stop-loss cứng nhắc (xịt 3 ngày). Đào thải tự nhiên dựa trên Lợi nhuận ròng (PnL) và Bankroll, tương tự như Kelly Criterion."
-    },
-    {
-      "date": "2026-06-07",
-      "decision": "Bổ sung báo cáo Explainable AI (XAI) hàng ngày",
-      "rationale": "Giúp User đánh giá rõ số do Agent nào đệ trình và xem được background hiệu suất của Agent đó."
-    },
-    {
-      "date": "2026-06-07",
-      "decision": "Áp dụng Fuzzy Hashing để xử lý Zombie Optuna",
-      "rationale": "Xác suất Hash MD5 chính xác hoàn toàn là cực thấp, dùng Similarity Distance > 0.85 sẽ chặn được nhiều hơn các mô hình rác."
-    },
-    {
-      "date": "2026-06-07",
-      "decision": "Thiết lập Probation Elo Period (Thời gian thử việc)",
-      "rationale": "Agent mới từ Optuna có sức mạnh biểu quyết rất thấp trong 14 ngày đầu để không làm nhiễu hệ thống."
-    },
-    {
-      "date": "2026-06-07",
-      "decision": "Triển khai M7 Circuit Breaker",
-      "rationale": "Ngắt tự động toàn hệ thống khi KL Divergence (14 ngày vs 365 ngày) tăng vọt, bảo vệ vốn trước những biến đổi vật lý/thay đổi lồng cầu của Tổ Chức Xổ Số."
-    },
-    {
-      "date": "2026-06-07",
-      "decision": "Tận dụng AsyncIOScheduler có sẵn trong FastAPI thay vì cài đặt PM2.",
-      "rationale": "Giữ hệ thống tinh gọn, không cần phần mềm thứ 3 quản lý luồng ngầm."
-    },
-    {
-      "date": "2026-06-07",
-      "decision": "Sử dụng JSONL cho Stake Audit Log",
-      "rationale": "Chống crash, ghi đè song song an toàn, tối ưu cho việc append từng dòng lệnh đánh hàng ngày."
-    },
-    {
-      "date": "2026-06-07",
-      "decision": "Hardcode quy trình 11 bước Nightly Maintenance",
-      "rationale": "Mọi thay đổi thứ tự đều có thể gây lỗi logic cho hệ thống (VD: Cập nhật Elo trước khi Grade). Cố định tuần tự 1->11."
-    },
-    {
-      "date": "2026-06-07",
-      "decision": "M6 sử dụng Walk-Forward Optuna thay vì Fix tĩnh",
-      "rationale": "Chặn đứng Zero-Leakage (chỉ dùng data quá khứ để lấy Window Size) và dùng NSGA-II tìm Pareto Front (Win Rate vs Sharpe)."
-    },
-    {
-      "date": "2026-06-08",
-      "decision": "Thiết lập Timeout 6:00 AM cho train_all_streams.py thay vì chạy vô hạn",
-      "rationale": "Giải phóng RAM và CPU vào ban ngày để chạy hệ thống Live Trading và Frontend Dashboard."
-    },
-    {
-      "date": "2026-06-08",
-      "decision": "Tách biệt tính toán Huyền học khỏi Web Server Vanly API, thiết lập giải pháp offline batch chạy Node.js trong RAM và sẵn sàng cho backfill 11 năm.",
-      "rationale": "Web Server và API quá rườm rà. Code local bằng C++/Node.js trên SQLite nhanh gấp 10,000 lần."
-    },
-    {
-      "date": "2026-06-09",
-      "decision": "Phê duyệt quy trình 'Feature Expansion & Traceability' - Lưu Metadata lý do chọn số thay vì chỉ lưu mảng số.",
-      "rationale": "Lưu trữ Metadata (lý do chọn số) theo format Dict để AI Tầng 4 tự tìm ra quy luật (SHAP analysis). Áp dụng 5 loại quan hệ Sinh/Khắc Ngũ Hành làm Feature."
-    },
-    {
-      "date": "2026-06-09",
-      "decision": "Quyết định chuyển từ SQLite sang Parquet để lưu trữ Feature Matrix khổng lồ phục vụ ML.",
-      "rationale": "Lưu tín hiệu ra file .parquet thay vì SQLite để tối ưu 50x tốc độ đọc XGBoost. Sử dụng 100% Hashed ID (Avatar_*) bảo vệ dữ liệu User."
-    },
-    {
-      "date": "2026-06-10",
-      "decision": "Tạo Feature Lagged 1, 2, 3 độc lập thay vì Union gộp chung (Sprint 24 Phase 2)",
-      "rationale": "Khung 3 ngày trong xổ số có sự khác biệt lớn về tâm lý và xác suất giữa Ngày 1, Ngày 2 và Ngày 3. Gộp chung (Union) sẽ làm mất bối cảnh. Tạo Lag 1,2,3 riêng rẽ giúp XGBoost (AI) phân tách được trọng số."
-    },
-    {
-      "date": "2026-06-10",
-      "decision": "Phát triển 1 Data Tổng Hợp (Feature Matrix Parquet) chứa toàn bộ Lags, Thống Kê và Tử Vi.",
-      "rationale": "Phục vụ cho quy trình Khai phá Quy luật (Rule Mining / SHAP Analysis) cho các mục tiêu (Targets) khác nhau như Top 2 (Đề), Combo 2 (Xiên), Top 3 thay vì chỉ chạy Black-box Prediction."
-    },
-    {
-      "date": "2026-06-13",
-      "decision": "Áp dụng Brier Advantage thay vì Inverse Error / Permutation Test",
-      "rationale": "Đo độ khôn thật sự của một Expert. So sánh tỷ lệ thắng của chuyên gia với tỷ lệ Baseline (1/100 Đề, 27/100 Lô) thay vì chỉ đánh giá MAE (Mean Absolute Error). Ngăn chặn thiên vị những chuyên gia hèn nhát chỉ dự báo xác suất 0.0."
-    },
-    {
-      "date": "2026-06-13",
-      "decision": "Sử dụng ReLU Cutoff trong DEB Meta-Learner",
-      "rationale": "Nếu Brier Advantage <= 0 (Đánh ngu hơn đánh bừa), Expert lập tức bị cắt vốn (Weight = 0). Nếu tất cả chuyên gia đều ngu, không phát lệnh."
-    },
-    {
-      "date": "2026-06-13",
-      "decision": "Bọc tiến trình ML Training bằng os._exit(1) (Tự sát)",
-      "rationale": "Python Garbage Collector (gc.collect) là không đủ với XGBoost đa luồng. Khi RAM > 4GB, việc gửi Exception không giải phóng được Memory gốc C++. Gọi _exit(1) là cách nhanh nhất để nhường quyền thu hồi tài nguyên cho HĐH Windows."
-    },
-    {
-      "date": "2026-06-17",
-      "decision": "Tích hợp cơ chế Double/Repeat Protection vào MetaOptimizer",
-      "rationale": "Tránh cược lại các số vừa ra trong 1-2 phiên gần nhất bằng cách phạt 95% vị thế Đề vừa nổ hôm trước và 50% hôm kia, đồng thời tự động veto vị thế nhỏ hơn 0.5% vốn."
-    },
-    {
-      "date": "2026-06-18",
-      "decision": "Dùng cơ chế Alias Strategy cho PAYOUT_CONFIG (giữ cả tên cũ và tên taxonomy mới).",
-      "rationale": "Tránh sập hệ thống huấn luyện của 8 luồng Trainers khác khi chưa cập nhật hết code."
-    },
-    {
-      "date": "2026-06-18",
-      "decision": "Hoisting các biến React Hook bị lỗi ReferenceError (StreamManager, VltkDashboard).",
-      "rationale": "Giúp sửa lỗi Crash màn hình trắng của React UI mà không phải thiết kế lại toàn bộ quy trình LifeCycle."
-    },
-    {
-      "date": "2026-06-19",
-      "decision": "Triển khai Native Bypass (DoH + Direct IP Routing) cho Telegram Notifier thay vì dùng Proxy ngoài.",
-      "rationale": "Vượt hệ thống chặn SNI của mạng công ty mà không phụ thuộc vào Google Apps Script proxy chậm và hay lỗi."
-    },
-    {
-      "date": "2026-06-19",
-      "decision": "Ủy quyền gửi Telegram Alert sang một Subprocess hoàn toàn độc lập trong ml_inference_runner.py.",
-      "rationale": "Chặn đứng lỗi Segmentation Fault ngầm do xung đột tài nguyên C-level giữa XGBoost (OpenMP) và requests (OpenSSL) trên môi trường Windows."
-    },
-    {
-      "date": "2026-06-21",
-      "decision": "Thiết kế MLOps V2 Gap Analysis v4.0 là Single Source of Truth cho Sprint 32.",
-      "rationale": "Code cũ thiếu Memory Checkpoint, dùng pseudo-code và Data Fake cho M4, có nguy cơ gây crash cho AI khi chạy tự động. Bản v4.0 bao gồm đầy đủ pseudo code và schemas có thể chạy được thực tế."
-    },
-    {
-      "date": "2026-06-22",
-      "decision": "Áp dụng Pipeline Pattern cho `ml_inference_runner.py`",
-      "rationale": "Chia nhỏ tiến trình Inference thành 6 module (Data Ingestion, Builder, M1-M8 Inference, Allocation, Persistence, Notification) để dập tắt tình trạng God Object, thuận lợi cho việc Trace Bug sau này."
-    },
-    {
-      "date": "2026-06-26",
-      "decision": "Lean Ops v3.0 — 4 Phase Architecture thay vì monolithic pipeline",
-      "rationale": "Loại bỏ 3 trigger dư thừa, giảm xung đột scheduler, chuẩn hóa luồng chạy hàng ngày."
-    },
-    {
-      "date": "2026-06-26",
-      "decision": "CPU Governor dùng psutil.suspend/resume qua daemon thread",
-      "rationale": "Kiểm soát CPU ≤80% Full Train / ≤30% Background mà không block AsyncIOScheduler."
-    },
-    {
-      "date": "2026-06-26",
-      "decision": "Adaptive Time Slicing: time_per_model = max(window_min / n_models, 5)",
-      "rationale": "Phân bổ công bằng thời gian train cho tất cả model trong khung giờ người dùng cấu hình."
-    },
-    {
-      "date": "2026-06-26",
-      "decision": "combo_2_hits = nháy >=1 lần, combo_3_hits = nháy >=2 lần",
-      "rationale": "Xiên 2/3 là chiến lược ghép số lúc Inference. Target column cần discriminative: Xiên 3 chỉ model số nóng xuất hiện nhiều giải."
-    },
-    {
-      "date": "2026-06-26",
-      "decision": "date_to_idx dict thay vì sorted_dates.index()",
-      "rationale": "O(1) lookup thay vì O(n²) khi build feature matrix 5 năm dữ liệu."
-    },
-    {
-      "date": "2026-06-27",
-      "decision": "Xây dựng Layer 2 Combo Meta-Learner thay vì nâng cấp Layer 1 Combo Trainer",
-      "rationale": "Layer 1 Combo dùng target đơn lẻ → Train-Serve Skew (Lãi Ảo). Layer 2 train trực tiếp trên tổ hợp thật (pair/triplet) với PnL evaluator đúng luật Xiên."
-    },
-    {
-      "date": "2026-06-27",
-      "decision": "Guided Sampling Top-35 thay vì enumerate toàn bộ C(100,2)=4,950 cặp",
-      "rationale": "Cắt giảm search space 8x (595 cặp) mà vẫn giữ signal chất lượng cao từ L1 scores."
-    },
-    {
-      "date": "2026-06-27",
-      "decision": "Lưu Combo Champion dưới dạng XGBoost JSON thuần + _strategy.json riêng",
-      "rationale": "Features Layer 2 là Float/Int thuần, không cần Categorical Encoder. JSON native an toàn."
-    },
-    {
-      "date": "2026-06-27",
-      "decision": "Quét top_k từ 1→5 cặp/ngày để tự tìm cấu hình PnL tốt nhất",
-      "rationale": "Không hardcode top_k. Meta-Learner tự optimize cấu hình đánh phù hợp với từng Expert."
-    },
-    {
-      "date": "2026-06-30",
-      "decision": "Áp dụng WFOSplitter (Time-indexed Numpy) thay thế GroupShuffleSplit và rng.choice",
-      "rationale": "Triệt tiêu Target Leakage. Cắt đứt rủi ro Test set nằm xen kẽ Train set."
-    },
-    {
-      "date": "2026-06-30",
-      "decision": "Bảo vệ M4 Meta-Evolution bằng cách chỉ cho đọc `_oos_audit.jsonl`",
-      "rationale": "M4 không được phép gọi model M1-M3 để infer ngược lại quá khứ, vì sẽ dính in-sample bias. Đọc file OOS là giải pháp duy nhất an toàn."
-    },
-    {
-      "date": "2026-07-03",
-      "decision": "Vector hóa toàn diện ComboFeatureEngineer (Drop Features Trước Merge, Loc Assignment)",
-      "rationale": "Tránh lỗi OOM khi tạo dữ liệu M1 Combo 2 do ma trận cross-join sinh ra quá nhiều cột L1 vô dụng gây tràn RAM 35GB."
-    },
-    {
-      "date": "2026-07-03",
-      "decision": "Vô hiệu hóa Background Train mặc định và bổ sung RAM Guard (max_ram_mb)",
-      "rationale": "Tránh sập hệ thống (OOM) ngầm khi tính năng tự động học liên tục cố gắng spawn các Trainer ngốn 8GB RAM vào ban ngày. Đưa quyền bật tắt Background Train cho người dùng thông qua AutoTrainManager (React)."
-    },
-    {
-      "date": "2026-07-07",
-      "decision": "Sử dụng Label Encoding (pd.factorize) và lưu _encode_maps.json cho Training",
-      "rationale": "Loại bỏ hoàn toàn get_dummies để giảm Memory Footprint và triệt tiêu lỗi thiếu Feature khi Inference."
-    },
-    {
-      "date": "2026-07-07",
-      "decision": "Thay thế p.terminate() bằng taskkill /F /T trên Windows",
-      "rationale": "Tiến trình Python thường spawn subprocess C++ (XGBoost) nên terminate() không kill được toàn bộ Process Tree. Dùng lệnh OS để kill tận gốc."
-    },
-    {
-      "date": "2026-07-07",
-      "decision": "Set OMP_NUM_THREADS và MKL_NUM_THREADS = 2",
-      "rationale": "Ngăn chặn hiện tượng tranh chấp lõi CPU gây treo máy chủ khi spawn nhiều subprocess XGBoost."
-    },
-    {
-      "date": "2026-07-09",
-      "decision": "Thay thế Sudden Death fitness = -99999999 bằng Penalty lũy tiến",
-      "rationale": "Tránh làm phẳng Gradient của TPE trong Optuna, giúp thuật toán tiếp tục học cách tối ưu PnL."
-    },
-    {
-      "date": "2026-07-09",
-      "decision": "Bổ sung shift(1) cho các feature phong độ của A_Allocator",
-      "rationale": "Chặn triệt để Data Leakage, đảm bảo A_Allocator không nhìn trộm tương lai ngày T để quyết định vốn cho ngày T."
-    },
-    {
-      "date": "2026-07-09",
-      "decision": "Tích hợp Outer Gate Check",
-      "rationale": "Chặn các Agent có chuỗi thua OOS quá lớn, dù cho PnL trung bình (được Optuna ưu tiên) vẫn dương."
-    },
-    {
-      "date": "2026-07-09",
-      "decision": "M8 bắt buộc chạy PnL Simulation",
-      "rationale": "Khắc phục lỗ hổng Fake Pass-through khi max_drawdown luôn mặc định bằng 0.0."
-    }
-  ],
-  "learnings": [
-    {
-      "issue": "Báo động giả (False Alarm) Telegram khi B3 kích hoạt HARD STOP",
-      "cause": "Orchestrator bắt lỗi `subprocess.CalledProcessError` (khi B3 trả về exit code 3) và gộp chung vào nhánh xử lý Exception chung (gọi hàm `send_telegram_alert` thông báo lỗi) trước khi rẽ nhánh ngắt pipeline.",
-      "prevention": "Xử lý bóc tách exit code. Đặt điều kiện `if e.returncode == 3: raise` để bỏ qua việc gửi tin nhắn lỗi chung, vì B3 đã tự có cơ chế gửi Telegram riêng thông báo Thiên Nga Đen.",
-      "scope": "system/orchestration"
-    },
-    {
-      "issue": "Hệ thống MLOps bị từ chối PnL liên tục do Threshold tĩnh (0.55)",
-      "cause": "Thuật toán Classification (XGBoost) không thể tự điều chỉnh ngưỡng probability cut-off. Đặc thù xổ số có xác suất trúng (base rate) rất thấp (< 0.27) nên xác suất model xuất ra thường rất nhỏ (0.1 -> 0.35). Nếu đặt cứng threshold = 0.55, mô hình sẽ không bao giờ ra lệnh (luôn đoán 0).",
-      "prevention": "Triển khai ML-driven Threshold Optimization thông qua Grid Search trên mảng xác suất để tìm ra ngưỡng mang lại PnL thực tế cao nhất, rồi lưu ra `_threshold.json` cho Inference sử dụng.",
-      "scope": "machine_learning/optimization"
-    },
-    {
-      "issue": "GUI Fast API Server bị treo đơ hoàn toàn (hang), timeout trên trình duyệt khi ấn Save",
-      "cause": "Người dùng vô tình click chuột trái vào cửa sổ Windows Console (Terminal) đang chạy uvicorn/python. Tính năng QuickEdit Mode của Windows lập tức tạm dừng (pause) toàn bộ luồng xử lý của process để chờ người dùng bôi đen văn bản.",
-      "prevention": "Tuyệt đối không click vào Terminal đang chạy server, hoặc nhấn phím `ESC` / `Enter` để rã đông (unfreeze) tiến trình. Có thể vô hiệu hóa vĩnh viễn QuickEdit Mode trong Properties của cửa sổ Terminal.",
-      "scope": "system/os_windows"
-    },
-    {
-      "issue": "CPU máy chủ treo 100% khi chạy train MLOps V2",
-      "cause": "Trainer khởi tạo số luồng (Concurrent Processes) bằng số core vật lý (ví dụ: 6) trong khi mỗi XGBoost tự thân nó cũng mở OpenMP đa luồng, gây tranh chấp CPU tột độ (CPU Thrashing).",
-      "prevention": "Hạ `CONCURRENT_PROCESSES = 1` trong Orchestrator (`train_all_streams.py`) và thiết lập `psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS)` để hệ thống tự động nhường CPU.",
-      "scope": "system/concurrency"
-    },
-    {
-      "issue": "Ảo giác Thống kê (Statistical Illusion) với Win Rate 50% ảo",
-      "cause": "Bật class_weight='balanced' trong Decision Tree làm bóp méo xác suất thực.",
-      "prevention": "Tuyệt đối không dùng class_weight='balanced' khi cần mô phỏng đặt cược bằng tiền thật.",
-      "scope": "machine_learning/rl_gym"
-    },
-    {
-      "issue": "Nguy cơ sập hệ thống (OOM) do Memory Leak trong Optuna",
-      "cause": "XGBoost tạo ra hàng loạt đối tượng trong RAM và Python không kịp tự giải phóng qua nhiều vòng lặp while True.",
-      "prevention": "Chủ động xóa biến (`del study`) và gọi `gc.collect()` cuối mỗi Trial.",
-      "scope": "architecture/performance"
-    },
-    {
-      "issue": "Thiên kiến chọn lọc (Selection Bias) trong hàng ngàn kết quả Optuna",
-      "cause": "Tạo ra quá nhiều model và test trên 1 tập dữ liệu (Val/Test) sẽ khiến vài model lọt lưới ăn may (Look-ahead bias ảo).",
-      "prevention": "Áp dụng Holdout Validation trên 1 tập OOS 15% hoàn toàn tách biệt. Model nào cháy túi ở Holdout phải bị loại.",
-      "scope": "machine_learning/backtesting"
-    },
-    {
-      "issue": "Multi-Station Noise ở Miền Trung (MT) & Miền Nam (MN)",
-      "cause": "Đánh nhiều đài 1 ngày khiến chi phí (Cost) tăng gấp 2-3 lần. Win rate giảm do nhiễu.",
-      "prevention": "Hệ thống tự động ép Ngưỡng thăm dò (min_proba) lên rất cao (>44% so với 30% của MB). Phải tôn trọng hành vi Conservative này của AI.",
-      "scope": "machine_learning/trading_psychology"
-    },
-    {
-      "issue": "Sập daily pipeline khi chạy Inference do sai tiền tố mô hình",
-      "cause": "ml_inference_runner.py sử dụng cấu trúc tiền tố cũ (xgb_ensemble_v2, xgb_de,...) trong khi các trainer v2 sử dụng tên mới (xgb_vip_ensemble, xgb_top_2_intraday,...) và lưu với tiền tố miền (MB_, MT_).",
-      "prevention": "Đồng bộ hóa toàn bộ tiền tố trong load_best_model và thêm ký tự đại diện wildcard (*) trước tên mô hình để hỗ trợ tìm kiếm linh hoạt.",
-      "scope": "machine_learning/inference"
-    },
-    {
-      "issue": "Lỗi biên dịch Web App do thiếu gói Axios",
-      "cause": "Viết tầng gọi API với axios nhưng chưa khai báo cài đặt trong package.json khiến lệnh npm run build sập.",
-      "prevention": "Luôn luôn xác minh tệp phụ thuộc và chạy QA Pro Layer 1 trước khi bàn giao.",
-      "scope": "frontend/compilation"
-    },
-    {
-      "issue": "UnicodeEncodeError khi print Emoji trên Windows PowerShell",
-      "cause": "PowerShell mặc định sử dụng cp1252/cp1258 encoding thay vì UTF-8, gây lỗi Crash script khi in emoji.",
-      "prevention": "Bọc cứng sys.stdout bằng io.TextIOWrapper với encoding='utf-8' vào đầu script chạy nền.",
-      "scope": "system/devops"
-    },
-    {
-      "issue": "Data Leakage ẩn trong Target (Chỉ số MLOps)",
-      "cause": "Tập Holdout vô tình nằm xen kẽ tập Train trong quá trình build rolling features.",
-      "prevention": "Áp dụng PartitionGuardedLoader, ép buộc việc chia Train/Test phải theo Manifest (120 blocks) cố định, và chèn `.shift(1)` vào toàn bộ features thống kê ngày (T).",
-      "scope": "machine_learning/anti-leakage"
-    },
-    {
-      "issue": "Mất đi cốt lõi Swarm Ensemble trong quá trình nâng cấp MLOps (Lỗi Sprint 19)",
-      "cause": "Đơn giản hóa hệ thống thành ML pipeline cơ bản (chỉ lấy 1 model tĩnh có AUC > 0.52), vứt bỏ cơ chế Đấu trường Chuyên gia (Swarm Tournament) và Đánh giá liên tục (Elo) của Phase 1.",
-      "prevention": "Tuyệt đối KHÔNG BAO GIỜ gỡ bỏ cơ chế Champion Tournament. Mọi bản nâng cấp Feature/MLOps phải duy trì việc sinh ra hàng ngàn Agents, cho Blind-test thi đấu và phân bổ vốn bằng Kelly Criterion. Model chỉ bị đào thải khi Bankroll cạn kiệt hoặc rớt khỏi bảng xếp hạng Top PnL, thay vì các luật Hard Stop-Loss cứng nhắc.",
-      "scope": "architecture/ensemble"
-    },
-    {
-      "issue": "Huyền Học tĩnh sai lệch thực tế (Concept Drift)",
-      "cause": "Kiến thức Kinh Dịch/Ngũ Hành là tĩnh (64 Quẻ), nhưng tần suất xuất hiện thực tế có thể lệch pha theo từng giai đoạn.",
-      "prevention": "Xây dựng M6 (Feedback Calibrator) để gán trọng số (Weight) động cho từng Quẻ dựa trên độ chính xác của 90 ngày gần nhất.",
-      "scope": "machine_learning/metaphysics"
-    },
-    {
-      "issue": "Kế hoạch cài đặt PM2 thừa thãi (Không hiểu rõ kiến trúc Orchestrator)",
-      "cause": "Không quét kỹ file entry point (`src/dinhso_engine.py`) nên đã vội đề xuất dùng PM2 bên ngoài trong khi hệ thống đã có sẵn `AsyncIOScheduler` chạy nền mạnh mẽ.",
-      "prevention": "Luôn ưu tiên đọc các file Orchestrator hiện có của hệ thống trước khi đề xuất cài đặt tiến trình (Process Manager) từ bên thứ 3.",
-      "scope": "system/architecture"
-    },
-    {
-      "issue": "Lỗi 'unexpected user interaction type: not permission' khi dùng run_command với Python scripts",
-      "cause": "Người dùng không cấp quyền tự động chạy scripts nặng dưới dạng lệnh Terminal từ agent.",
-      "prevention": "Sử dụng tính năng in ra command cho người dùng copy/paste vào Terminal thay vì cố gọi `run_command`.",
-      "scope": "system/interaction"
-    },
-    {
-      "issue": "Khó truy vết nguồn gốc con số chiến thắng (Zero Traceability)",
-      "cause": "Các Engine trước đây nhả ra mảng số vô tri (['01', '10']) khiến M4 không biết vì sao số đó được chọn.",
-      "prevention": "Đổi schema của signal_list từ List sang Dict chứa Metadata. Tích hợp các tag giải thích nguồn gốc.",
-      "scope": "machine_learning/feature_engineering"
-    },
-    {
-      "issue": "Rò rỉ dữ liệu tương lai (Look-ahead bias) khi tính Tần suất trúng (hit_rate_3d)",
-      "cause": "Khi thiết kế logic tính Tần suất trúng của Khung 3 ngày cho ngày T, việc gọi thẳng `hit_count[T]` là hành động nhìn trộm tương lai vì lúc dự báo chưa hề có kết quả xổ số ngày T.",
-      "prevention": "Bắt buộc sử dụng `hit_count` của [T-1, T-2, T-3] (Dùng pandas shift) để tính toán Hit Rate trung bình, tuyệt đối cấm sử dụng T.",
-      "scope": "machine_learning/anti-leakage"
-    },
-    {
-      "issue": "Sử dụng Union cho tín hiệu chuỗi thời gian làm mất Context",
-      "cause": "Cố gắng gộp (Union) mảng các số báo từ T-1, T-2, T-3 vào chung một mảng Khung 3 ngày khiến Mô hình mất đi thông tin 'Con số này xuất hiện ở ngày thứ mấy của khung'.",
-      "prevention": "Xử lý Feature Engineering bằng cách trải phẳng ra các cột Lag độc lập (`lag1`, `lag2`, `lag3`) để Model có thể gán trọng số riêng biệt (Different Weights) cho ngày khởi đầu và ngày chốt hạ.",
-      "scope": "machine_learning/feature_engineering"
-    },
-    {
-      "issue": "Lỗi tràn RAM (OOM) khi Merge file dữ liệu lớn (Matrix Scanner)",
-      "cause": "Đọc toàn bộ file Parquet nhiều Gigabyte bằng pandas.read_parquet đưa thẳng vào RAM trước khi ghi đè.",
-      "prevention": "Sử dụng pyarrow.iter_batches (Chunked Streaming) và ParquetWriter để đọc/ghi cuốn chiếu từng block 50,000 dòng. Xóa biến ngay sau khi block chạy xong.",
-      "scope": "data_engineering/streaming"
-    },
-    {
-      "issue": "Lỗi WinError 5 Access is denied khi ghi đè final.tmp SQLite",
-      "cause": "Quên đóng file handles connection.close() trước khi thực hiện os.replace trên Windows.",
-      "prevention": "Sử dụng context manager with sqlite3.connect hoặc gán cứng .close() trước bất kỳ thao tác file I/O nào bằng hệ điều hành.",
-      "scope": "system/file_io"
-    },
-    {
-      "issue": "Inverse Error Fallacy (Nghịch lý đánh lừa trong Meta-Learning Xổ Số)",
-      "cause": "Dùng (1 - Error) hoặc (1 - MAE) làm trọng số sẽ vô tình tưởng thưởng cho các chuyên gia dự đoán xác suất trúng là 0.0 (Bởi vì xác suất xịt của xổ số là 99%). Do đó AI sẽ dồn tiền cho những chuyên gia hèn nhát.",
-      "prevention": "Sử dụng Brier Advantage. Lấy Brier Score của Baseline trừ đi Brier Score của Chuyên gia. Nếu dương tức là Chuyên gia đang đóng góp Edge thật.",
-      "scope": "machine_learning/meta_learner"
-    },
-    {
-      "issue": "Bọc tiến trình ML Training bằng os._exit(1) (Tự sát)",
-      "cause": "Python Garbage Collector (gc.collect) là không đủ với XGBoost đa luồng. Khi RAM > 4GB, việc gửi Exception không giải phóng được Memory gốc C++. Gọi _exit(1) là cách nhanh nhất để nhường quyền thu hồi tài nguyên cho HĐH Windows.",
-      "prevention": "Sử dụng hệ thống tự sát _exit(1) trong runtime_coordinator để giải phóng RAM cho OS. Tuy nhiên hãy cẩn thận tiến trình Zombie (xem mục học thuật mới nhất).",
-      "scope": "system/resource_management"
-    },
-    {
-      "issue": "Test Runner bị Kill (Crash) khi chạy Unit Test báo lỗi OOM của Daemon Orchestrator",
-      "cause": "Hàm os._exit(1) gọi trực tiếp lệnh tắt process từ OS, làm văng luôn thư viện unittest đang chạy.",
-      "prevention": "Sử dụng @patch('src.scripts.runtime_coordinator.os._exit') từ thư viện unittest.mock để giả lập hàm tự sát, đảm bảo quá trình test an toàn.",
-      "scope": "qa/testing"
-    },
-    {
-      "issue": "Sử dụng từ ngữ nhạy cảm (L*, Đ*, Tr*) vi phạm Taxonomy SOP",
-      "cause": "AI sử dụng các thuật ngữ dân gian thay vì chuẩn Taxonomy (Match_2, Top_2) của dự án Quant Trading trong giao tiếp và code.",
-      "prevention": "Tuân thủ chặt chẽ docs/architecture/taxonomy-sop.md. Tuyệt đối KHÔNG BAO GIỜ được sử dụng các từ nhạy cảm (L*, Đ*, Càng, Xiên, Đánh, Trúng) trong toàn bộ quá trình giao tiếp (chat) với User, cũng như trong code, comment, log. Chỉ được phép sử dụng chuẩn Taxonomy: Match_2 (M2), Match_3 (M3), Top_2 (T2), Top_3, Combo_2, Combo_3, Hit, Order, Allocate.",
-      "scope": "system/communication"
-    },
-    {
-      "issue": "Dự báo ngày bị trễ/lệch so với thực tế và trùng số cũ",
-      "cause": "Lấy nhầm dòng cuối cùng của tập huấn luyện (max date) thay vì ngày gieo mới nhất của ngày tiếp theo (target_date = max_date + 1 day).",
-      "prevention": "Cưỡng bức tính toán target_date và gọi FeatureEngineer.build_dataset với start_date=target_date và use_cache=False để load dữ liệu gieo mới nhất.",
-      "scope": "machine_learning/inference"
-    },
-    {
-      "issue": "Hệ thống tối ưu Optuna bị mù dở (Gradient Flattening)",
-      "cause": "Hàm mục tiêu trả về giá trị cứng -99999999 cho TẤT CẢ các trường hợp PnL âm, khiến thuật toán TPE không thể học được độ dốc (gradient) để tiến dần từ số âm lớn về số âm nhỏ rồi sang số dương.",
-      "prevention": "Chỉ áp dụng penalty -99999999 cho các lỗi vi phạm quy tắc cứng (ví dụ: đánh dưới 50 lệnh). Nếu mô hình bị lỗ PnL, trả về đúng số PnL âm thực tế để TPE có thể tìm đường tối ưu.",
-      "scope": "machine_learning/optimization"
-    },
-    {
-      "issue": "Bùng nổ RAM (OOM) khi xử lý dữ liệu quá khứ Huyền Học",
-      "cause": "Dùng pd.get_dummies() lên các cột phân loại thưa (sparse categories) tạo ra hàng ngàn cột phụ vô giá trị, làm tràn RAM và chậm quá trình phân nhánh của XGBoost.",
-      "prevention": "Áp dụng Label Encoding thông qua pd.factorize() để biến chuỗi (string) thành số nguyên (integers), giúp XGBoost xử lý native nhẹ hơn hàng chục lần.",
-      "scope": "machine_learning/feature_engineering"
-    },
-    {
-      "issue": "Dữ liệu Huyền Học của Base Models bị phá hủy hoàn toàn",
-      "cause": "Trong base_stream_trainer.py, code ép kiểu an toàn dùng pd.to_numeric(..., errors='coerce').fillna(0). Khi gặp chữ Can Chi/Tử Vi, nó biến thành NaN rồi điền số 0 cho tất cả các dòng.",
-      "prevention": "Kiểm tra kiểu dữ liệu và bắt buộc dùng pd.factorize() cho các cột 'object' hoặc 'category' thay vì to_numeric ép kiểu thô bạo.",
-      "scope": "machine_learning/data_processing"
-    },
-    {
-      "issue": "Crash ngầm luồng Inference (Exit code: 1) không có Log báo lỗi rõ ràng",
-      "cause": "Dùng sys.stdout.reconfigure() bên trong một script được import vào Orchestrator đang chạy trên background không có Terminal tương tác thật.",
-      "prevention": "Tuyệt đối không dùng reconfigure stdout. Mọi encoding xử lý ở tầng ngoài cùng hoặc sử dụng io.TextIOWrapper chuyên dụng có kiểm tra .isatty().",
-      "scope": "system/devops"
-    },
-    {
-      "issue": "Data Loss & Type Mismatch khi nạp Allocation Profile",
-      "cause": "Hệ thống M3 On-The-Fly đã chuyển sang nhả kết quả dạng object (dict), nhưng DB Parser cũ của grading_engine lại vẫn giả định là Array (list).",
-      "prevention": "Áp dụng isinstance checking, có code branch cho cả kiểu Dictionary mới lẫn List cũ, giúp hệ thống Backward-compatible không rớt Data.",
-      "scope": "data_engineering/database"
-    },
-    {
-      "issue": "Lỗi ReferenceError gây trắng màn hình React App",
-      "cause": "Khai báo `const fetchSignals` bên dưới thẻ `useEffect` nơi mà nó được gọi, dẫn đến vi phạm Lexical Scope.",
-      "prevention": "Chuyển `const` thành `async function` để tận dụng Javascript Hoisting hoặc dời lên trên vị trí sử dụng.",
-      "scope": "frontend/react"
-    },
-    {
-      "issue": "Tiến trình Python bị Crash đột tử (Exit code 1) không báo lỗi Exception khi gọi requests.post",
-      "cause": "Xung đột hạt nhân C-level giữa thư viện đa luồng OpenMP của XGBoost và OpenSSL của requests (urllib3) khi chạy chung luồng bộ nhớ trên Windows.",
-      "prevention": "Cô lập tác vụ mạng (network io) ra một Subprocess mới hoàn toàn (`subprocess.run([sys.executable, ...])`) để cắt đứt liên kết bộ nhớ với XGBoost.",
-      "scope": "system/concurrency"
-    },
-    {
-      "issue": "Nhà mạng / Công ty chặn kết nối Telegram bằng SNI Deep Packet Inspection",
-      "cause": "Hệ thống chặn DNS lookup hoặc đọc SNI (Server Name Indication) trong luồng handshake của HTTPS.",
-      "prevention": "Sử dụng DNS-over-HTTPS (DoH) qua Google/Cloudflare để lấy IP trần, sau đó gửi request HTTPs trực tiếp tới IP (`https://{ip}`) với `verify=False` và ép header `Host: api.telegram.org` để lách SNI filter.",
-      "scope": "system/networking"
-    },
-    {
-      "issue": "AI implement sai do tài liệu chứa Pseudo-code",
-      "cause": "Tài liệu requirement/GAP sử dụng comment pseudo-code (# pnl = ...) thay vì logic chi tiết, khiến AI/Dev bị NameError hoặc bịa ra code ảo khi implement.",
-      "prevention": "Bất kỳ GAP Analysis nào yêu cầu fix code phải đính kèm Skeleton Code với SQL/Pandas logic chạy được 100%.",
-      "scope": "documentation/spec"
-    },
-    {
-      "issue": "Lỗi AttributeError khi đọc date.today() thay vì datetime.date.today()",
-      "cause": "Biến nội bộ `date` trong vòng lặp Pandas iterrows đã đè lên package `date` được import từ thư viện `datetime`.",
-      "prevention": "Tuyệt đối luôn dùng không gian tên đầy đủ `datetime.date.today()` hoặc tránh đặt tên biến vòng lặp trùng tên thư viện hệ thống.",
-      "scope": "python/syntax"
-    },
-    {
-      "issue": "UnboundLocalError với biến mảng khởi tạo bên trong nhánh if-else",
-      "cause": "Duplication code do copy-paste khiến biến `sorted_dates` được gọi trong nhánh check `.append` trước khi nó thực sự được cấp phát bộ nhớ bằng lệnh `sorted(keys)` bên dưới.",
-      "prevention": "Loại bỏ hoàn toàn code duplication và sử dụng Builder Pattern để phân tách khu vực khởi tạo mảng (Initialization).",
-      "scope": "architecture/refactoring"
-    },
-    {
-      "issue": "Crash Database vì SQLite OperationalError: no such column",
-      "cause": "Script mới ghi dữ liệu vào cột `tag` nhưng database trên đĩa vẫn giữ Schema cũ, không tự động sync.",
-      "prevention": "Phải có một layer tiền kiểm tra `Pre-flight Check` để đọc schema SQLite (`PRAGMA table_info`) trước khi khởi chạy Inference, hoặc bắt buộc sử dụng Alembic migration.",
-      "scope": "database/schema"
-    },
-    {
-      "issue": "B1: NameError biến start/end khi full_train.enabled=False",
-      "cause": "start/end chỉ được khai báo trong if block nhưng dùng ngoài block đó.",
-      "prevention": "Khởi tạo start, end = None, None trước if block. Guard: if in_window and start is not None.",
-      "scope": "python/architecture"
-    },
-    {
-      "issue": "B2: RUNNING_PROCESSES memory leak sau nhiều giờ chạy Round-Robin",
-      "cause": "Mỗi slot trainer được append vào list nhưng không bao giờ dọn process đã dead.",
-      "prevention": "RUNNING_PROCESSES[:] = [p for p in RUNNING_PROCESSES if p.poll() is None] trước mỗi append.",
-      "scope": "system/concurrency"
-    },
-    {
-      "issue": "B3: combo_2_hits/combo_3_hits luôn = 1 (target vô nghĩa)",
-      "cause": "Điều kiện sum(1 for v in daily_lo_counts.values() if v > 0) >= 2 luôn True vì mỗi ngày 20+ số nháy.",
-      "prevention": "combo_2_hits = nháy>=1; combo_3_hits = nháy>=2 (số nóng xuất hiện nhiều giải).",
-      "scope": "machine_learning/feature_engineering"
-    },
-    {
-      "issue": "B6: O(n²) performance khi build feature matrix 5 năm",
-      "cause": "sorted_dates.index(date_str) trong vòng lặp = 1800 lần linear scan = 3.24M so sánh chuỗi.",
-      "prevention": "date_to_idx = {d: i for i, d in enumerate(sorted_dates)} trước vòng lặp. O(1) per lookup.",
-      "scope": "data_engineering/performance"
-    },
-    {
-      "issue": "combo_2 và combo_3 là target training, không phải logic giao dịch",
-      "cause": "Nhầm lẫn giữa ML target (dùng để train model) và chiến lược ghép số lúc Inference.",
-      "prevention": "combo_2_hits = số này có nháy không? (binary). Ghép Xiên 2/3 là bước Inference: pick top-K từ model combo rồi ghép.",
-      "scope": "machine_learning/business_logic"
-    },
-    {
-      "issue": "Lãi Ảo (Train-Serve Skew) trong Model Combo Xiên 2/3",
-      "cause": "Layer 1 Combo Trainer dùng target đơn lẻ (số này có nháy không?). Nhưng khi Inference lại đánh tổ hợp (cặp 2 số). PnL ảo vì 1 số nháy ≠ cặp cùng nháy.",
-      "prevention": "Xây Layer 2 Meta-Learner riêng: train trên dataset tổ hợp (pair label=1 chỉ khi TẤT CẢ chân cùng nổ). Dùng combo_pnl_evaluator.py thay PnL số lẻ.",
-      "scope": "machine_learning/combo_xien"
-    },
-    {
-      "issue": "O(N) pandas lookup trong vòng lặp 2.1 triệu iterations",
-      "cause": "day_scores[day_scores['number'] == num_a] là linear scan O(N) trên DataFrame, gọi 2.1M lần → ~10 phút build dataset.",
-      "prevention": "day_scores_idx = day_scores.set_index('number') bên ngoài vòng lặp con. O(1) per lookup → 3-4 giây.",
-      "scope": "data_engineering/performance"
-    },
-    {
-      "issue": "Bitwise & lỗi TypeError trên float64 Series",
-      "cause": "pivot_table() trả về float64, phép toán & không hỗ trợ kiểu float.",
-      "prevention": "Bắt buộc cast .astype(int) cho hit_df trước khi thực hiện logic AND.",
-      "scope": "python/pandas"
-    },
-    {
-      "issue": "Dinhso Engine (FastAPI) không chạy lệnh Scheduled Job lúc cập nhật thời gian từ Frontend",
-      "cause": "APScheduler chỉ đọc cấu hình từ `autotrain_config.json` 1 lần duy nhất lúc khởi động hệ thống. Các thay đổi thời gian trên JSON/Frontend sẽ không tự động áp dụng.",
-      "prevention": "Yêu cầu người dùng khởi động lại Backend mỗi khi thay đổi lịch trình, hoặc tích hợp API reload APScheduler job trực tiếp.",
-      "scope": "system/scheduler"
-    },
-    {
-      "issue": "Taxonomy Guard báo lỗi Crash hệ thống (Fail-Fast) do sử dụng từ ngữ cấm trong comment code",
-      "cause": "Taxonomy Guard quét toàn bộ src/ và docs/ (trừ thư mục cấm) để check từ cấm. Trong file grading_engine.py vô tình dùng chữ 'Càng' trong comment giải thích.",
-      "prevention": "Xóa từ cấm thay bằng 'Digit' (VD: 3-Digit). Luôn kiểm tra kỹ bình luận code bằng tiếng Việt để tránh xung đột với Taxonomy Legal Guard.",
-      "scope": "system/taxonomy"
-    },
-    {
-      "issue": "M8 Consensus Trainer Crash ngay vòng đầu tiên (UnicodeEncodeError)",
-      "cause": "Sử dụng emoji 🔄 và ký tự có dấu Ặ trong print() gây văng Python trên Windows PowerShell do lỗi cp1252.",
-      "prevention": "Tuyệt đối không sử dụng emoji trong các script chạy ngầm hoặc console scripts trên Windows.",
-      "scope": "system/devops"
-    },
-    {
-      "issue": "Lỗi ValueError: need at least one array to concatenate trong M8 Engineer",
-      "cause": "Hàm load_best_model cắt xén sai tên file JSON (replace 'm2_' thành chuỗi rỗng) khiến nó không tìm thấy Base Model nào, dẫn đến Numpy ghép các mảng xác suất rỗng.",
-      "prevention": "Xây dựng hàm load_champion_by_filename() riêng biệt để nạp đúng file từ get_champions() mà không cần dùng string manipulation rủi ro.",
-      "scope": "machine_learning/model_loader"
-    },
-    {
-      "issue": "Target Leakage toàn phần trong báo cáo report_mlops_v2_top10 (Ảo giác PnL)",
-      "cause": "Sử dụng nguyên Model JSON được train ngẫu nhiên trên 85% data 5 năm để đánh giá lại (Inference) trên chính 5 năm đó theo từng khối 90 ngày. Model đã biết trước tương lai nên cho ra Win Rate 22% vô lý đối với tỷ lệ cược 70:1.",
-      "prevention": "Phải loại bỏ hoàn toàn tập Holdout Test ra khỏi tập Training ban đầu (ví dụ chỉ lấy 2024-2025 làm test mù). Hoặc bắt buộc retrain model tại mỗi đầu khối 90 ngày.",
-      "scope": "machine_learning/anti-leakage"
-    },
-    {
-      "issue": "Mất cấu hình L1/L2 Regularization khi Optuna override Hyperparameters",
-      "cause": "Hàm update lambda dict ghi đè hoàn toàn dictionary cũ thay vì merge dict.",
-      "prevention": "Dùng dict.update() thay vì gán đè toàn cục. Viết Unit Test `test_hyperparams_merge_logic` để khóa chặt.",
-      "scope": "machine_learning/optimization"
-    },
-    {
-      "issue": "Lỗi `ValueError: No objects to concatenate` trong pd.get_dummies",
-      "cause": "Khi `X` rỗng (do filter trả về mảng column trống), pandas get_dummies không thể hoạt động.",
-      "prevention": "Test kỹ đầu vào `get_features` và luôn đảm bảo mảng input cho DataFrame không rỗng.",
-      "scope": "python/pandas"
-    },
-    {
-      "issue": "Bug-7 Max Drawdown tính sai khi PnL bắt đầu bằng số âm",
-      "cause": "Công thức `cum.max() - cum` sai khi PnL không có điểm tựa 0 ban đầu.",
-      "prevention": "Dùng `np.maximum.accumulate` với mảng nối `[0]` để tính Peak đúng.",
-      "scope": "quant/finance"
-    },
-    {
-      "issue": "Khởi động dinhso_engine bị SystemExit 1",
-      "cause": "Taxonomy Guard quét thư mục src và tìm thấy các từ vựng nhạy cảm (như 'Xổ Số', 'càng') trong anomaly_sentinel.py và expert_divergence_scanner.py.",
-      "prevention": "Áp dụng Taxonomy SOP: luôn thay thế các từ bị cấm bằng thuật ngữ chung chung như 'Match', 'Digit', 'Top', v.v.",
-      "scope": "system/taxonomy"
-    },
-    {
-      "issue": "Lỗi Data Mismatch trong ComboScoreExporter khiến scores_history.parquet rỗng",
-      "cause": "ComboScoreExporter dùng pd.factorize() thay vì pd.get_dummies() nên sinh ra các features không khớp với dữ liệu gốc mà Base Models đã học (ví dụ: bazi_day_branch_卯 bị thiếu).",
-      "prevention": "Sửa ComboScoreExporter sử dụng pd.get_dummies(X_infer).astype(float) và reindex các cột (fill_value=0.0) dựa trên model.feature_names.",
-      "scope": "machine_learning/feature_engineering"
-    },
-    {
-      "issue": "Lỗi rò rỉ bộ nhớ (OOM 35GB) và hiệu suất chậm khi build CB2 Dataset",
-      "cause": "ComboFeatureEngineer gọi pd.merge() tự join (Self-join) trên top 35 số mỗi ngày NHƯNG KHÔNG LOẠI BỎ HÀNG TRĂM CỘT FEATURES L1 THỪA trước khi merge. Vòng lặp map co_occur cũng tốn O(N^2).",
-      "prevention": "Vứt bỏ hoàn toàn các cột thừa trước khi merge, chỉ giữ lại [\"date\", \"number\", \"mean_L1\"]. Vector hóa co_occurrence mapping bằng groupby assignment .loc[group_idx] thay vì df.apply, giảm từ 15 phút xuống < 30 giây.",
-      "scope": "data_engineering/performance"
-    },
-    {
-      "issue": "Zombie Process ngốn 7.9GB RAM dù đã tắt hệ thống (CPU Limit không giới hạn RAM)",
-      "cause": "1) CPU Limit chỉ giới hạn độ ưu tiên xử lý (throttle), không thể nén RAM. 2) OOM Guard dùng psutil.Process(os.getpid()) nên bị 'mù' trước các Subprocess con (trainer_top3). 3) Dùng process.terminate() khi shutdown không kill được cây tiến trình con (tree).",
-      "prevention": "1) Thêm RAM Guard (psutil.virtual_memory().available) vào master_dispatcher_job trước khi spawn. 2) Dùng taskkill /F /T để kill toàn bộ cây tiến trình khi tắt server. 3) Tắt Background Train mặc định.",
-      "scope": "system/resource_management"
-    },
-    {
-      "issue": "Xóa nhầm kết quả của mô hình Ensemble V2 (Sprint 36 Pipeline Cleanup)",
-      "cause": "Thực hiện dọn dẹp bulk (Remove-Item *.json) trên toàn bộ thư mục models/ để dọn 5800+ file rác của vip_ensemble cũ, vô tình xóa mất 28 file kết quả của ensemble V2 đang ở trạng thái Suspend.",
-      "prevention": "Khi dọn dẹp rác hàng loạt, tuyệt đối KHÔNG dùng ký tự đại diện chung chung (*.json). Bắt buộc phải phân loại bằng Regex chính xác tên tiền tố của file rác (VD: MB_vip_pnl_report*).",
-      "scope": "system/devops"
-    },
-    {
-      "issue": "Trainer De (Đề) gây Data Leakage",
-      "cause": "Tự ý customize Trainer riêng lẻ (DeTrainer) nhưng thiếu module drop columns tương lai (như is_top_3) khiến mô hình gian lận 100% PnL.",
-      "prevention": "Xóa hoàn toàn DeTrainer. Bắt buộc mọi tác vụ dự báo 2 số cuối giải Đặc Biệt phải dùng luồng chuẩn `top2` kế thừa từ `BaseStreamTrainer` đã có sẵn cơ chế Anti-Leakage.",
-      "scope": "machine_learning/anti-leakage"
-    },
-    {
-      "issue": "Báo cáo báo gửi thành công nhưng Telegram không nhận được tin (False Positive)",
-      "cause": "1. Subprocess.run(check=True) bị mù do script con bên trong nuốt lỗi (trả về False thay vì sys.exit 1). 2. Thư viện requests gửi request IP trần (Native Bypass) bị Zscaler/MetLife tường lửa bóp chết, đánh tráo thành HTML 404.",
-      "prevention": "1. Ép subprocess trả exit code 1 nếu fail. 2. Đồng bộ hóa bypass DNS-over-HTTPS (DoH) sang dùng urllib.request thay vì requests (giống dự án AI Trading) để vượt tường lửa DPI.",
-      "scope": "system/networking"
-    },
-    {
-      "issue": "Hiểu lầm về các Champion có PnL dương (Champion +)",
-      "cause": "Người dùng nhầm lẫn các file Holdout có PnL dương (như m1_match3_win_3305250) là của luồng Match2/Top2. Thực tế 100% các file Holdout của Match2/Top2 đều ghi nhận PnL âm (win_-...).",
-      "prevention": "Thống kê rành mạch và giải thích rõ ràng sự khác biệt giữa luồng Match3/Top3 (có lãi Holdout) và luồng Match2/Top2 (lỗ Holdout nhưng có thể lãi trên Live DB) để tránh gây bức xúc.",
-      "scope": "reporting/analysis"
-    },
-    {
-      "issue": "Thiếu dữ liệu Holdout (PnL, Số lệnh) ở phiên bản Backup V4",
-      "cause": "Kiến trúc cũ V4 không tích hợp WFO nên chỉ lưu chỉ số AUC vào file .pkl mà không chạy giả lập 5 năm để sinh báo cáo Holdout chi tiết.",
-      "prevention": "Tuân thủ sử dụng kiến trúc V5 (WFO) để đảm bảo sinh ra các file `_threshold.json` lưu giữ đầy đủ vết tích PnL, Lệnh đánh và Win Rate.",
-      "scope": "machine_learning/wfo"
-    },
-    {
-      "issue": "Tiến trình con cứng đầu (Zombie processes) rò rỉ RAM trên Windows dù đã p.terminate()",
-      "cause": "Subprocess spawn thêm các luồng C-level, p.terminate() chỉ kill pid cha.",
-      "prevention": "Dùng taskkill /F /T {pid} để diệt tận gốc cây tiến trình.",
-      "scope": "system/resource_management"
-    },
-    {
-      "issue": "RAM tăng theo cấp số nhân trong Walk-Forward Optimization (WFO)",
-      "cause": "Optuna/XGBoost tích lũy object và SQLAlchemy giữ session cache sau mỗi Fold.",
-      "prevention": "Thêm lệnh del df_train, del df_val, del study và gc.collect() cuối mỗi Fold.",
-      "scope": "architecture/performance"
-    },
-    {
-      "issue": "Discrepancy giữa PnL Holdout (âm) và Live Trading (dương)",
-      "cause": "Có dấu hiệu bi quan (Pessimistic Bug) trong hệ thống Holdout/Simulation hoặc Evaluation Pipeline (VD: lệch ngày, lỗi ghi log, khác biệt cost/payout) khiến mô phỏng đánh giá thấp năng lực của model, trong khi Live Ingestion lại hoạt động đúng.",
-      "prevention": "Đã thảo luận và quyết định TÁCH riêng thành EPIC 13 / MLOps & Evaluation Integrity Phase để Audit luồng Holdout. KHÔNG ĐƯA vào EPIC 12 (Vanguard Architecture) để tránh Scope Creep và rủi ro sập hệ thống.",
-      "scope": "qa/evaluation_pipeline"
-    },
-    {
-      "issue": "Lỗi gửi Telegram (API timeout/blocked) mặc dù đã dùng DoH Bypass",
-      "cause": "1. Nhà mạng/Firewall thỉnh thoảng chặn đứng (rate-limit/timeout) IP dự phòng 149.154.167.220. 2. Code cũ ghim cứng lấy đúng 1 IP đầu tiên trong danh sách fallback, nên dù retry 3 lần vẫn đâm đầu vào IP đã chết.",
-      "prevention": "Thiết kế cơ chế IP Rotation: Trả về toàn bộ danh sách 5 IP của Telegram. Dùng vòng lặp thử từng IP, nếu gặp IP chết/timeout thì lập tức thử IP tiếp theo. Cache lại IP vừa gửi thành công lên đầu mảng để tăng tốc.",
-      "scope": "system/networking"
-    },
-    {
-      "issue": "Optuna TPE bị chết cứng (Gradient Flattening) do trả về -99999999",
-      "cause": "Nếu trả về cùng một hằng số cực âm cho mọi thử nghiệm thất bại, TPE không thể phân biệt trial nào tốt hơn trial nào.",
-      "prevention": "Sử dụng hàm penalty lũy tiến phụ thuộc vào thời gian sống sót (days survived).",
-      "scope": "machine_learning/optimization"
-    },
-    {
-      "issue": "A_Allocator học từ Data bị Look-ahead Bias",
-      "cause": "Tính toán chuỗi thắng/thua (streak) và drawdown trên ngày T rồi dùng ngay feature đó để A_Allocator cấp vốn cho giao dịch ngày T.",
-      "prevention": "Bắt buộc dùng .shift(1) trên tất cả các rolling time-series features.",
-      "scope": "machine_learning/anti-leakage"
-    },
-    {
-      "issue": "M8 Champion luôn pass Quality Gate ảo",
-      "cause": "Lấy giá trị max_drawdown từ dictionary bằng metrics.get(\"max_drawdown\", 0.0) nhưng hàm evaluate() không bao giờ tính drawdown.",
-      "prevention": "Ép M8 phải chạy giả lập Backtester (PnL Simulation) bên trong vòng lặp WFO.",
-      "scope": "qa/quality_gate"
-    }
-  ],
-  "continuity": {
-    "active_goal": "Triển khai Bước 0 & Bước 1 của Sprint 42 (Baseline Audit & Inner CV Bankroll).",
-    "current_task": "Chuẩn bị phẫu thuật base_stream_trainer.py.",
-    "just_completed": "Lập kế hoạch và rà soát triệt để kiến trúc phục hưng WFO (Sprint 42).",
-    "next_actions": [
-      "Chạy Baseline Audit lưu ra cache/baseline_audit_sprint42.json",
-      "Chèn Backtester giả lập vào hàm optuna_objective",
-      "Thực thi Penalty lũy tiến"
-    ]
-  },
-  "metrics": {
-    "total_draws_scraped": "2020 days (MB, MT, MN)",
-    "top_model_vip_ensemble_mb": "+9,551,000 VND (Test Set)",
-    "top_model_vip_ensemble_mt": "+574,000 VND (Test Set)",
-    "backfilled_vltk_signals_count": "172,680",
-    "db_size": "534 MB (dinhso.db)"
-  },
-  "lean_ops_v3": {
-    "version": "3.0.0",
-    "phases": {
-      "phase_1_ingest": "18:35 — Scrape KQXS + Astro + Refresh Parquet cache",
-      "phase_2_grade": "18:40 — Grade D-1 + Elo + Holdout + Report + Cleanup",
-      "phase_3_inference": "18:50 — Load Champions → Predict → Kelly → DB → Telegram",
-      "phase_4_train": "24/7 — Round-Robin ALL models (user-configured)"
-    },
-    "cpu_governor": {
-      "full_train_cpu_limit": "≤ 80%",
-      "full_train_priority": "BELOW_NORMAL (0x00004000)",
-      "background_cpu_limit": "≤ 30%",
-      "background_priority": "IDLE (0x00000040)",
-      "mechanism": "psutil.Process.suspend()/resume() via daemon thread"
-    },
-    "adaptive_time_slicing": {
-      "formula": "time_per_model = max(window_minutes / n_models, 5)",
-      "default_window": "22:30 → 05:30 (420 phút)",
-      "default_models": 20,
-      "default_slot": "21 phút/model"
-    }
-  },
-  "target_columns_v3": {
-    "match_2_hits": "Số nhịp hôm nay (2 số cuối) - Count",
-    "is_top_2": "Số trúng Top_2 hôm nay (2 số cuối) - Binary",
-    "match_2_hits_next_3_days": "Số nhịp trong 3 ngày tiếp theo - Count",
-    "match_3_hits": "Số nhịp 3-chữ-số hôm nay (2 số cuối của giải >=3 ký tự) - Count",
-    "is_top_3": "Số trúng Top_3 theo 3 số cuối - Binary",
-    "combo_2_hits": "Combo 2 target: num_str nhịp >= 1 lần trong ngày - Binary",
-    "combo_3_hits": "Combo 3 target: num_str nhịp >= 2 lần trong ngày (số nóng) - Binary",
-    "note": "combo_2/3 là target cho model Combo. Inference: pick top-K từ model, ghép thành cặp Combo khi giao dịch."
-  },
-  "layer2_architecture": {
-    "description": "2-Stage Stacked Meta-Learner cho dự báo Xiên 2/3 — Sprint B 2026-06-27",
-    "layer1": "Base Models (match2, top2, match3) — dự báo xác suất từng số đơn lẻ",
-    "layer2": "Combo Meta-Learner — nhận L1 scores + co-occurrence → dự báo tổ hợp thắng/thua",
-    "key_innovation": "Virtual Trading PnL Evaluator đúng luật All-or-Nothing (combo_pnl_evaluator.py)",
-    "anti_leakage": "shift(1) trên co-occurrence + OOF L1 Scores chống Data Leakage",
-    "guided_sampling": "Chỉ ghép Top-35 số mạnh nhất → C(35,2)=595 cặp/ngày thay vì 4,950",
-    "performance": "O(1) set_index lookup thay vì O(N) DataFrame filter — 10 phút → 3 giây",
-    "tournament": "Walk-Forward 5Y random sampling, thi đấu tìm top_k và PnL champion",
-    "save_convention": "models_champion/CB2_meta_{module}_{ts}_pnl{pnl}.json + _strategy.json",
-    "engine_routing": "dinhso_engine.py inject --stream cb2/cb3 khi dispatch combo2/3 models",
-    "inference_phase": "Phase 4.6 trong ml_inference_runner.py — tag=[META - COMBO 2]",
-    "new_files": [
-      "src/strategy/combo_pnl_evaluator.py",
-      "src/strategy/combo_score_exporter.py",
-      "src/strategy/combo_feature_engineer.py",
-      "src/strategy/trainers/trainer_combo_meta.py"
+    "learnings": [
+        {
+            "issue": "Báo động giả (False Alarm) Telegram khi B3 kích hoạt HARD STOP",
+            "cause": "Orchestrator bắt lỗi `subprocess.CalledProcessError` (khi B3 trả về exit code 3) và gộp chung vào nhánh xử lý Exception chung (gọi hàm `send_telegram_alert` thông báo lỗi) trước khi rẽ nhánh ngắt pipeline.",
+            "prevention": "Xử lý bóc tách exit code. Đặt điều kiện `if e.returncode == 3: raise` để bỏ qua việc gửi tin nhắn lỗi chung, vì B3 đã tự có cơ chế gửi Telegram riêng thông báo Thiên Nga Đen.",
+            "scope": "system/orchestration"
+        },
+        {
+            "issue": "Hệ thống MLOps bị từ chối PnL liên tục do Threshold tĩnh (0.55)",
+            "cause": "Thuật toán Classification (XGBoost) không thể tự điều chỉnh ngưỡng probability cut-off. Đặc thù xổ số có xác suất trúng (base rate) rất thấp (< 0.27) nên xác suất model xuất ra thường rất nhỏ (0.1 -> 0.35). Nếu đặt cứng threshold = 0.55, mô hình sẽ không bao giờ ra lệnh (luôn đoán 0).",
+            "prevention": "Triển khai ML-driven Threshold Optimization thông qua Grid Search trên mảng xác suất để tìm ra ngưỡng mang lại PnL thực tế cao nhất, rồi lưu ra `_threshold.json` cho Inference sử dụng.",
+            "scope": "machine_learning/optimization"
+        },
+        {
+            "issue": "GUI Fast API Server bị treo đơ hoàn toàn (hang), timeout trên trình duyệt khi ấn Save",
+            "cause": "Người dùng vô tình click chuột trái vào cửa sổ Windows Console (Terminal) đang chạy uvicorn/python. Tính năng QuickEdit Mode của Windows lập tức tạm dừng (pause) toàn bộ luồng xử lý của process để chờ người dùng bôi đen văn bản.",
+            "prevention": "Tuyệt đối không click vào Terminal đang chạy server, hoặc nhấn phím `ESC` / `Enter` để rã đông (unfreeze) tiến trình. Có thể vô hiệu hóa vĩnh viễn QuickEdit Mode trong Properties của cửa sổ Terminal.",
+            "scope": "system/os_windows"
+        },
+        {
+            "issue": "CPU máy chủ treo 100% khi chạy train MLOps V2",
+            "cause": "Trainer khởi tạo số luồng (Concurrent Processes) bằng số core vật lý (ví dụ: 6) trong khi mỗi XGBoost tự thân nó cũng mở OpenMP đa luồng, gây tranh chấp CPU tột độ (CPU Thrashing).",
+            "prevention": "Hạ `CONCURRENT_PROCESSES = 1` trong Orchestrator (`train_all_streams.py`) và thiết lập `psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS)` để hệ thống tự động nhường CPU.",
+            "scope": "system/concurrency"
+        },
+        {
+            "issue": "Ảo giác Thống kê (Statistical Illusion) với Win Rate 50% ảo",
+            "cause": "Bật class_weight='balanced' trong Decision Tree làm bóp méo xác suất thực.",
+            "prevention": "Tuyệt đối không dùng class_weight='balanced' khi cần mô phỏng đặt cược bằng tiền thật.",
+            "scope": "machine_learning/rl_gym"
+        },
+        {
+            "issue": "Nguy cơ sập hệ thống (OOM) do Memory Leak trong Optuna",
+            "cause": "XGBoost tạo ra hàng loạt đối tượng trong RAM và Python không kịp tự giải phóng qua nhiều vòng lặp while True.",
+            "prevention": "Chủ động xóa biến (`del study`) và gọi `gc.collect()` cuối mỗi Trial.",
+            "scope": "architecture/performance"
+        },
+        {
+            "issue": "Thiên kiến chọn lọc (Selection Bias) trong hàng ngàn kết quả Optuna",
+            "cause": "Tạo ra quá nhiều model và test trên 1 tập dữ liệu (Val/Test) sẽ khiến vài model lọt lưới ăn may (Look-ahead bias ảo).",
+            "prevention": "Áp dụng Holdout Validation trên 1 tập OOS 15% hoàn toàn tách biệt. Model nào cháy túi ở Holdout phải bị loại.",
+            "scope": "machine_learning/backtesting"
+        },
+        {
+            "issue": "Multi-Station Noise ở Miền Trung (MT) & Miền Nam (MN)",
+            "cause": "Đánh nhiều đài 1 ngày khiến chi phí (Cost) tăng gấp 2-3 lần. Win rate giảm do nhiễu.",
+            "prevention": "Hệ thống tự động ép Ngưỡng thăm dò (min_proba) lên rất cao (>44% so với 30% của MB). Phải tôn trọng hành vi Conservative này của AI.",
+            "scope": "machine_learning/trading_psychology"
+        },
+        {
+            "issue": "Sập daily pipeline khi chạy Inference do sai tiền tố mô hình",
+            "cause": "ml_inference_runner.py sử dụng cấu trúc tiền tố cũ (xgb_ensemble_v2, xgb_de,...) trong khi các trainer v2 sử dụng tên mới (xgb_vip_ensemble, xgb_top_2_intraday,...) và lưu với tiền tố miền (MB_, MT_).",
+            "prevention": "Đồng bộ hóa toàn bộ tiền tố trong load_best_model và thêm ký tự đại diện wildcard (*) trước tên mô hình để hỗ trợ tìm kiếm linh hoạt.",
+            "scope": "machine_learning/inference"
+        },
+        {
+            "issue": "Lỗi biên dịch Web App do thiếu gói Axios",
+            "cause": "Viết tầng gọi API với axios nhưng chưa khai báo cài đặt trong package.json khiến lệnh npm run build sập.",
+            "prevention": "Luôn luôn xác minh tệp phụ thuộc và chạy QA Pro Layer 1 trước khi bàn giao.",
+            "scope": "frontend/compilation"
+        },
+        {
+            "issue": "UnicodeEncodeError khi print Emoji trên Windows PowerShell",
+            "cause": "PowerShell mặc định sử dụng cp1252/cp1258 encoding thay vì UTF-8, gây lỗi Crash script khi in emoji.",
+            "prevention": "Bọc cứng sys.stdout bằng io.TextIOWrapper với encoding='utf-8' vào đầu script chạy nền.",
+            "scope": "system/devops"
+        },
+        {
+            "issue": "Data Leakage ẩn trong Target (Chỉ số MLOps)",
+            "cause": "Tập Holdout vô tình nằm xen kẽ tập Train trong quá trình build rolling features.",
+            "prevention": "Áp dụng PartitionGuardedLoader, ép buộc việc chia Train/Test phải theo Manifest (120 blocks) cố định, và chèn `.shift(1)` vào toàn bộ features thống kê ngày (T).",
+            "scope": "machine_learning/anti-leakage"
+        },
+        {
+            "issue": "Mất đi cốt lõi Swarm Ensemble trong quá trình nâng cấp MLOps (Lỗi Sprint 19)",
+            "cause": "Đơn giản hóa hệ thống thành ML pipeline cơ bản (chỉ lấy 1 model tĩnh có AUC > 0.52), vứt bỏ cơ chế Đấu trường Chuyên gia (Swarm Tournament) và Đánh giá liên tục (Elo) của Phase 1.",
+            "prevention": "Tuyệt đối KHÔNG BAO GIỜ gỡ bỏ cơ chế Champion Tournament. Mọi bản nâng cấp Feature/MLOps phải duy trì việc sinh ra hàng ngàn Agents, cho Blind-test thi đấu và phân bổ vốn bằng Kelly Criterion. Model chỉ bị đào thải khi Bankroll cạn kiệt hoặc rớt khỏi bảng xếp hạng Top PnL, thay vì các luật Hard Stop-Loss cứng nhắc.",
+            "scope": "architecture/ensemble"
+        },
+        {
+            "issue": "Huyền Học tĩnh sai lệch thực tế (Concept Drift)",
+            "cause": "Kiến thức Kinh Dịch/Ngũ Hành là tĩnh (64 Quẻ), nhưng tần suất xuất hiện thực tế có thể lệch pha theo từng giai đoạn.",
+            "prevention": "Xây dựng M6 (Feedback Calibrator) để gán trọng số (Weight) động cho từng Quẻ dựa trên độ chính xác của 90 ngày gần nhất.",
+            "scope": "machine_learning/metaphysics"
+        },
+        {
+            "issue": "Kế hoạch cài đặt PM2 thừa thãi (Không hiểu rõ kiến trúc Orchestrator)",
+            "cause": "Không quét kỹ file entry point (`src/dinhso_engine.py`) nên đã vội đề xuất dùng PM2 bên ngoài trong khi hệ thống đã có sẵn `AsyncIOScheduler` chạy nền mạnh mẽ.",
+            "prevention": "Luôn ưu tiên đọc các file Orchestrator hiện có của hệ thống trước khi đề xuất cài đặt tiến trình (Process Manager) từ bên thứ 3.",
+            "scope": "system/architecture"
+        },
+        {
+            "issue": "Lỗi 'unexpected user interaction type: not permission' khi dùng run_command với Python scripts",
+            "cause": "Người dùng không cấp quyền tự động chạy scripts nặng dưới dạng lệnh Terminal từ agent.",
+            "prevention": "Sử dụng tính năng in ra command cho người dùng copy/paste vào Terminal thay vì cố gọi `run_command`.",
+            "scope": "system/interaction"
+        },
+        {
+            "issue": "Khó truy vết nguồn gốc con số chiến thắng (Zero Traceability)",
+            "cause": "Các Engine trước đây nhả ra mảng số vô tri (['01', '10']) khiến M4 không biết vì sao số đó được chọn.",
+            "prevention": "Đổi schema của signal_list từ List sang Dict chứa Metadata. Tích hợp các tag giải thích nguồn gốc.",
+            "scope": "machine_learning/feature_engineering"
+        },
+        {
+            "issue": "Rò rỉ dữ liệu tương lai (Look-ahead bias) khi tính Tần suất trúng (hit_rate_3d)",
+            "cause": "Khi thiết kế logic tính Tần suất trúng của Khung 3 ngày cho ngày T, việc gọi thẳng `hit_count[T]` là hành động nhìn trộm tương lai vì lúc dự báo chưa hề có kết quả xổ số ngày T.",
+            "prevention": "Bắt buộc sử dụng `hit_count` của [T-1, T-2, T-3] (Dùng pandas shift) để tính toán Hit Rate trung bình, tuyệt đối cấm sử dụng T.",
+            "scope": "machine_learning/anti-leakage"
+        },
+        {
+            "issue": "Sử dụng Union cho tín hiệu chuỗi thời gian làm mất Context",
+            "cause": "Cố gắng gộp (Union) mảng các số báo từ T-1, T-2, T-3 vào chung một mảng Khung 3 ngày khiến Mô hình mất đi thông tin 'Con số này xuất hiện ở ngày thứ mấy của khung'.",
+            "prevention": "Xử lý Feature Engineering bằng cách trải phẳng ra các cột Lag độc lập (`lag1`, `lag2`, `lag3`) để Model có thể gán trọng số riêng biệt (Different Weights) cho ngày khởi đầu và ngày chốt hạ.",
+            "scope": "machine_learning/feature_engineering"
+        },
+        {
+            "issue": "Lỗi tràn RAM (OOM) khi Merge file dữ liệu lớn (Matrix Scanner)",
+            "cause": "Đọc toàn bộ file Parquet nhiều Gigabyte bằng pandas.read_parquet đưa thẳng vào RAM trước khi ghi đè.",
+            "prevention": "Sử dụng pyarrow.iter_batches (Chunked Streaming) và ParquetWriter để đọc/ghi cuốn chiếu từng block 50,000 dòng. Xóa biến ngay sau khi block chạy xong.",
+            "scope": "data_engineering/streaming"
+        },
+        {
+            "issue": "Lỗi WinError 5 Access is denied khi ghi đè final.tmp SQLite",
+            "cause": "Quên đóng file handles connection.close() trước khi thực hiện os.replace trên Windows.",
+            "prevention": "Sử dụng context manager with sqlite3.connect hoặc gán cứng .close() trước bất kỳ thao tác file I/O nào bằng hệ điều hành.",
+            "scope": "system/file_io"
+        },
+        {
+            "issue": "Inverse Error Fallacy (Nghịch lý đánh lừa trong Meta-Learning Xổ Số)",
+            "cause": "Dùng (1 - Error) hoặc (1 - MAE) làm trọng số sẽ vô tình tưởng thưởng cho các chuyên gia dự đoán xác suất trúng là 0.0 (Bởi vì xác suất xịt của xổ số là 99%). Do đó AI sẽ dồn tiền cho những chuyên gia hèn nhát.",
+            "prevention": "Sử dụng Brier Advantage. Lấy Brier Score của Baseline trừ đi Brier Score của Chuyên gia. Nếu dương tức là Chuyên gia đang đóng góp Edge thật.",
+            "scope": "machine_learning/meta_learner"
+        },
+        {
+            "issue": "Bọc tiến trình ML Training bằng os._exit(1) (Tự sát)",
+            "cause": "Python Garbage Collector (gc.collect) là không đủ với XGBoost đa luồng. Khi RAM > 4GB, việc gửi Exception không giải phóng được Memory gốc C++. Gọi _exit(1) là cách nhanh nhất để nhường quyền thu hồi tài nguyên cho HĐH Windows.",
+            "prevention": "Sử dụng hệ thống tự sát _exit(1) trong runtime_coordinator để giải phóng RAM cho OS. Tuy nhiên hãy cẩn thận tiến trình Zombie (xem mục học thuật mới nhất).",
+            "scope": "system/resource_management"
+        },
+        {
+            "issue": "Test Runner bị Kill (Crash) khi chạy Unit Test báo lỗi OOM của Daemon Orchestrator",
+            "cause": "Hàm os._exit(1) gọi trực tiếp lệnh tắt process từ OS, làm văng luôn thư viện unittest đang chạy.",
+            "prevention": "Sử dụng @patch('src.scripts.runtime_coordinator.os._exit') từ thư viện unittest.mock để giả lập hàm tự sát, đảm bảo quá trình test an toàn.",
+            "scope": "qa/testing"
+        },
+        {
+            "issue": "Sử dụng từ ngữ nhạy cảm (L*, Đ*, Tr*) vi phạm Taxonomy SOP",
+            "cause": "AI sử dụng các thuật ngữ dân gian thay vì chuẩn Taxonomy (Match_2, Top_2) của dự án Quant Trading trong giao tiếp và code.",
+            "prevention": "Tuân thủ chặt chẽ docs/architecture/taxonomy-sop.md. Tuyệt đối KHÔNG BAO GIỜ được sử dụng các từ nhạy cảm (L*, Đ*, Càng, Xiên, Đánh, Trúng) trong toàn bộ quá trình giao tiếp (chat) với User, cũng như trong code, comment, log. Chỉ được phép sử dụng chuẩn Taxonomy: Match_2 (M2), Match_3 (M3), Top_2 (T2), Top_3, Combo_2, Combo_3, Hit, Order, Allocate.",
+            "scope": "system/communication"
+        },
+        {
+            "issue": "Dự báo ngày bị trễ/lệch so với thực tế và trùng số cũ",
+            "cause": "Lấy nhầm dòng cuối cùng của tập huấn luyện (max date) thay vì ngày gieo mới nhất của ngày tiếp theo (target_date = max_date + 1 day).",
+            "prevention": "Cưỡng bức tính toán target_date và gọi FeatureEngineer.build_dataset với start_date=target_date và use_cache=False để load dữ liệu gieo mới nhất.",
+            "scope": "machine_learning/inference"
+        },
+        {
+            "issue": "Hệ thống tối ưu Optuna bị mù dở (Gradient Flattening)",
+            "cause": "Hàm mục tiêu trả về giá trị cứng -99999999 cho TẤT CẢ các trường hợp PnL âm, khiến thuật toán TPE không thể học được độ dốc (gradient) để tiến dần từ số âm lớn về số âm nhỏ rồi sang số dương.",
+            "prevention": "Chỉ áp dụng penalty -99999999 cho các lỗi vi phạm quy tắc cứng (ví dụ: đánh dưới 50 lệnh). Nếu mô hình bị lỗ PnL, trả về đúng số PnL âm thực tế để TPE có thể tìm đường tối ưu.",
+            "scope": "machine_learning/optimization"
+        },
+        {
+            "issue": "Bùng nổ RAM (OOM) khi xử lý dữ liệu quá khứ Huyền Học",
+            "cause": "Dùng pd.get_dummies() lên các cột phân loại thưa (sparse categories) tạo ra hàng ngàn cột phụ vô giá trị, làm tràn RAM và chậm quá trình phân nhánh của XGBoost.",
+            "prevention": "Áp dụng Label Encoding thông qua pd.factorize() để biến chuỗi (string) thành số nguyên (integers), giúp XGBoost xử lý native nhẹ hơn hàng chục lần.",
+            "scope": "machine_learning/feature_engineering"
+        },
+        {
+            "issue": "Dữ liệu Huyền Học của Base Models bị phá hủy hoàn toàn",
+            "cause": "Trong base_stream_trainer.py, code ép kiểu an toàn dùng pd.to_numeric(..., errors='coerce').fillna(0). Khi gặp chữ Can Chi/Tử Vi, nó biến thành NaN rồi điền số 0 cho tất cả các dòng.",
+            "prevention": "Kiểm tra kiểu dữ liệu và bắt buộc dùng pd.factorize() cho các cột 'object' hoặc 'category' thay vì to_numeric ép kiểu thô bạo.",
+            "scope": "machine_learning/data_processing"
+        },
+        {
+            "issue": "Crash ngầm luồng Inference (Exit code: 1) không có Log báo lỗi rõ ràng",
+            "cause": "Dùng sys.stdout.reconfigure() bên trong một script được import vào Orchestrator đang chạy trên background không có Terminal tương tác thật.",
+            "prevention": "Tuyệt đối không dùng reconfigure stdout. Mọi encoding xử lý ở tầng ngoài cùng hoặc sử dụng io.TextIOWrapper chuyên dụng có kiểm tra .isatty().",
+            "scope": "system/devops"
+        },
+        {
+            "issue": "Data Loss & Type Mismatch khi nạp Allocation Profile",
+            "cause": "Hệ thống M3 On-The-Fly đã chuyển sang nhả kết quả dạng object (dict), nhưng DB Parser cũ của grading_engine lại vẫn giả định là Array (list).",
+            "prevention": "Áp dụng isinstance checking, có code branch cho cả kiểu Dictionary mới lẫn List cũ, giúp hệ thống Backward-compatible không rớt Data.",
+            "scope": "data_engineering/database"
+        },
+        {
+            "issue": "Lỗi ReferenceError gây trắng màn hình React App",
+            "cause": "Khai báo `const fetchSignals` bên dưới thẻ `useEffect` nơi mà nó được gọi, dẫn đến vi phạm Lexical Scope.",
+            "prevention": "Chuyển `const` thành `async function` để tận dụng Javascript Hoisting hoặc dời lên trên vị trí sử dụng.",
+            "scope": "frontend/react"
+        },
+        {
+            "issue": "Tiến trình Python bị Crash đột tử (Exit code 1) không báo lỗi Exception khi gọi requests.post",
+            "cause": "Xung đột hạt nhân C-level giữa thư viện đa luồng OpenMP của XGBoost và OpenSSL của requests (urllib3) khi chạy chung luồng bộ nhớ trên Windows.",
+            "prevention": "Cô lập tác vụ mạng (network io) ra một Subprocess mới hoàn toàn (`subprocess.run([sys.executable, ...])`) để cắt đứt liên kết bộ nhớ với XGBoost.",
+            "scope": "system/concurrency"
+        },
+        {
+            "issue": "Nhà mạng / Công ty chặn kết nối Telegram bằng SNI Deep Packet Inspection",
+            "cause": "Hệ thống chặn DNS lookup hoặc đọc SNI (Server Name Indication) trong luồng handshake của HTTPS.",
+            "prevention": "Sử dụng DNS-over-HTTPS (DoH) qua Google/Cloudflare để lấy IP trần, sau đó gửi request HTTPs trực tiếp tới IP (`https://{ip}`) với `verify=False` và ép header `Host: api.telegram.org` để lách SNI filter.",
+            "scope": "system/networking"
+        },
+        {
+            "issue": "AI implement sai do tài liệu chứa Pseudo-code",
+            "cause": "Tài liệu requirement/GAP sử dụng comment pseudo-code (# pnl = ...) thay vì logic chi tiết, khiến AI/Dev bị NameError hoặc bịa ra code ảo khi implement.",
+            "prevention": "Bất kỳ GAP Analysis nào yêu cầu fix code phải đính kèm Skeleton Code với SQL/Pandas logic chạy được 100%.",
+            "scope": "documentation/spec"
+        },
+        {
+            "issue": "Lỗi AttributeError khi đọc date.today() thay vì datetime.date.today()",
+            "cause": "Biến nội bộ `date` trong vòng lặp Pandas iterrows đã đè lên package `date` được import từ thư viện `datetime`.",
+            "prevention": "Tuyệt đối luôn dùng không gian tên đầy đủ `datetime.date.today()` hoặc tránh đặt tên biến vòng lặp trùng tên thư viện hệ thống.",
+            "scope": "python/syntax"
+        },
+        {
+            "issue": "UnboundLocalError với biến mảng khởi tạo bên trong nhánh if-else",
+            "cause": "Duplication code do copy-paste khiến biến `sorted_dates` được gọi trong nhánh check `.append` trước khi nó thực sự được cấp phát bộ nhớ bằng lệnh `sorted(keys)` bên dưới.",
+            "prevention": "Loại bỏ hoàn toàn code duplication và sử dụng Builder Pattern để phân tách khu vực khởi tạo mảng (Initialization).",
+            "scope": "architecture/refactoring"
+        },
+        {
+            "issue": "Crash Database vì SQLite OperationalError: no such column",
+            "cause": "Script mới ghi dữ liệu vào cột `tag` nhưng database trên đĩa vẫn giữ Schema cũ, không tự động sync.",
+            "prevention": "Phải có một layer tiền kiểm tra `Pre-flight Check` để đọc schema SQLite (`PRAGMA table_info`) trước khi khởi chạy Inference, hoặc bắt buộc sử dụng Alembic migration.",
+            "scope": "database/schema"
+        },
+        {
+            "issue": "B1: NameError biến start/end khi full_train.enabled=False",
+            "cause": "start/end chỉ được khai báo trong if block nhưng dùng ngoài block đó.",
+            "prevention": "Khởi tạo start, end = None, None trước if block. Guard: if in_window and start is not None.",
+            "scope": "python/architecture"
+        },
+        {
+            "issue": "B2: RUNNING_PROCESSES memory leak sau nhiều giờ chạy Round-Robin",
+            "cause": "Mỗi slot trainer được append vào list nhưng không bao giờ dọn process đã dead.",
+            "prevention": "RUNNING_PROCESSES[:] = [p for p in RUNNING_PROCESSES if p.poll() is None] trước mỗi append.",
+            "scope": "system/concurrency"
+        },
+        {
+            "issue": "B3: combo_2_hits/combo_3_hits luôn = 1 (target vô nghĩa)",
+            "cause": "Điều kiện sum(1 for v in daily_lo_counts.values() if v > 0) >= 2 luôn True vì mỗi ngày 20+ số nháy.",
+            "prevention": "combo_2_hits = nháy>=1; combo_3_hits = nháy>=2 (số nóng xuất hiện nhiều giải).",
+            "scope": "machine_learning/feature_engineering"
+        },
+        {
+            "issue": "B6: O(n²) performance khi build feature matrix 5 năm",
+            "cause": "sorted_dates.index(date_str) trong vòng lặp = 1800 lần linear scan = 3.24M so sánh chuỗi.",
+            "prevention": "date_to_idx = {d: i for i, d in enumerate(sorted_dates)} trước vòng lặp. O(1) per lookup.",
+            "scope": "data_engineering/performance"
+        },
+        {
+            "issue": "combo_2 và combo_3 là target training, không phải logic giao dịch",
+            "cause": "Nhầm lẫn giữa ML target (dùng để train model) và chiến lược ghép số lúc Inference.",
+            "prevention": "combo_2_hits = số này có nháy không? (binary). Ghép Xiên 2/3 là bước Inference: pick top-K từ model combo rồi ghép.",
+            "scope": "machine_learning/business_logic"
+        },
+        {
+            "issue": "Lãi Ảo (Train-Serve Skew) trong Model Combo Xiên 2/3",
+            "cause": "Layer 1 Combo Trainer dùng target đơn lẻ (số này có nháy không?). Nhưng khi Inference lại đánh tổ hợp (cặp 2 số). PnL ảo vì 1 số nháy ≠ cặp cùng nháy.",
+            "prevention": "Xây Layer 2 Meta-Learner riêng: train trên dataset tổ hợp (pair label=1 chỉ khi TẤT CẢ chân cùng nổ). Dùng combo_pnl_evaluator.py thay PnL số lẻ.",
+            "scope": "machine_learning/combo_xien"
+        },
+        {
+            "issue": "O(N) pandas lookup trong vòng lặp 2.1 triệu iterations",
+            "cause": "day_scores[day_scores['number'] == num_a] là linear scan O(N) trên DataFrame, gọi 2.1M lần → ~10 phút build dataset.",
+            "prevention": "day_scores_idx = day_scores.set_index('number') bên ngoài vòng lặp con. O(1) per lookup → 3-4 giây.",
+            "scope": "data_engineering/performance"
+        },
+        {
+            "issue": "Bitwise & lỗi TypeError trên float64 Series",
+            "cause": "pivot_table() trả về float64, phép toán & không hỗ trợ kiểu float.",
+            "prevention": "Bắt buộc cast .astype(int) cho hit_df trước khi thực hiện logic AND.",
+            "scope": "python/pandas"
+        },
+        {
+            "issue": "Dinhso Engine (FastAPI) không chạy lệnh Scheduled Job lúc cập nhật thời gian từ Frontend",
+            "cause": "APScheduler chỉ đọc cấu hình từ `autotrain_config.json` 1 lần duy nhất lúc khởi động hệ thống. Các thay đổi thời gian trên JSON/Frontend sẽ không tự động áp dụng.",
+            "prevention": "Yêu cầu người dùng khởi động lại Backend mỗi khi thay đổi lịch trình, hoặc tích hợp API reload APScheduler job trực tiếp.",
+            "scope": "system/scheduler"
+        },
+        {
+            "issue": "Taxonomy Guard báo lỗi Crash hệ thống (Fail-Fast) do sử dụng từ ngữ cấm trong comment code",
+            "cause": "Taxonomy Guard quét toàn bộ src/ và docs/ (trừ thư mục cấm) để check từ cấm. Trong file grading_engine.py vô tình dùng chữ 'Càng' trong comment giải thích.",
+            "prevention": "Xóa từ cấm thay bằng 'Digit' (VD: 3-Digit). Luôn kiểm tra kỹ bình luận code bằng tiếng Việt để tránh xung đột với Taxonomy Legal Guard.",
+            "scope": "system/taxonomy"
+        },
+        {
+            "issue": "M8 Consensus Trainer Crash ngay vòng đầu tiên (UnicodeEncodeError)",
+            "cause": "Sử dụng emoji 🔄 và ký tự có dấu Ặ trong print() gây văng Python trên Windows PowerShell do lỗi cp1252.",
+            "prevention": "Tuyệt đối không sử dụng emoji trong các script chạy ngầm hoặc console scripts trên Windows.",
+            "scope": "system/devops"
+        },
+        {
+            "issue": "Lỗi ValueError: need at least one array to concatenate trong M8 Engineer",
+            "cause": "Hàm load_best_model cắt xén sai tên file JSON (replace 'm2_' thành chuỗi rỗng) khiến nó không tìm thấy Base Model nào, dẫn đến Numpy ghép các mảng xác suất rỗng.",
+            "prevention": "Xây dựng hàm load_champion_by_filename() riêng biệt để nạp đúng file từ get_champions() mà không cần dùng string manipulation rủi ro.",
+            "scope": "machine_learning/model_loader"
+        },
+        {
+            "issue": "Target Leakage toàn phần trong báo cáo report_mlops_v2_top10 (Ảo giác PnL)",
+            "cause": "Sử dụng nguyên Model JSON được train ngẫu nhiên trên 85% data 5 năm để đánh giá lại (Inference) trên chính 5 năm đó theo từng khối 90 ngày. Model đã biết trước tương lai nên cho ra Win Rate 22% vô lý đối với tỷ lệ cược 70:1.",
+            "prevention": "Phải loại bỏ hoàn toàn tập Holdout Test ra khỏi tập Training ban đầu (ví dụ chỉ lấy 2024-2025 làm test mù). Hoặc bắt buộc retrain model tại mỗi đầu khối 90 ngày.",
+            "scope": "machine_learning/anti-leakage"
+        },
+        {
+            "issue": "Mất cấu hình L1/L2 Regularization khi Optuna override Hyperparameters",
+            "cause": "Hàm update lambda dict ghi đè hoàn toàn dictionary cũ thay vì merge dict.",
+            "prevention": "Dùng dict.update() thay vì gán đè toàn cục. Viết Unit Test `test_hyperparams_merge_logic` để khóa chặt.",
+            "scope": "machine_learning/optimization"
+        },
+        {
+            "issue": "Lỗi `ValueError: No objects to concatenate` trong pd.get_dummies",
+            "cause": "Khi `X` rỗng (do filter trả về mảng column trống), pandas get_dummies không thể hoạt động.",
+            "prevention": "Test kỹ đầu vào `get_features` và luôn đảm bảo mảng input cho DataFrame không rỗng.",
+            "scope": "python/pandas"
+        },
+        {
+            "issue": "Bug-7 Max Drawdown tính sai khi PnL bắt đầu bằng số âm",
+            "cause": "Công thức `cum.max() - cum` sai khi PnL không có điểm tựa 0 ban đầu.",
+            "prevention": "Dùng `np.maximum.accumulate` với mảng nối `[0]` để tính Peak đúng.",
+            "scope": "quant/finance"
+        },
+        {
+            "issue": "Khởi động dinhso_engine bị SystemExit 1",
+            "cause": "Taxonomy Guard quét thư mục src và tìm thấy các từ vựng nhạy cảm (như 'Xổ Số', 'càng') trong anomaly_sentinel.py và expert_divergence_scanner.py.",
+            "prevention": "Áp dụng Taxonomy SOP: luôn thay thế các từ bị cấm bằng thuật ngữ chung chung như 'Match', 'Digit', 'Top', v.v.",
+            "scope": "system/taxonomy"
+        },
+        {
+            "issue": "Lỗi Data Mismatch trong ComboScoreExporter khiến scores_history.parquet rỗng",
+            "cause": "ComboScoreExporter dùng pd.factorize() thay vì pd.get_dummies() nên sinh ra các features không khớp với dữ liệu gốc mà Base Models đã học (ví dụ: bazi_day_branch_卯 bị thiếu).",
+            "prevention": "Sửa ComboScoreExporter sử dụng pd.get_dummies(X_infer).astype(float) và reindex các cột (fill_value=0.0) dựa trên model.feature_names.",
+            "scope": "machine_learning/feature_engineering"
+        },
+        {
+            "issue": "Lỗi rò rỉ bộ nhớ (OOM 35GB) và hiệu suất chậm khi build CB2 Dataset",
+            "cause": "ComboFeatureEngineer gọi pd.merge() tự join (Self-join) trên top 35 số mỗi ngày NHƯNG KHÔNG LOẠI BỎ HÀNG TRĂM CỘT FEATURES L1 THỪA trước khi merge. Vòng lặp map co_occur cũng tốn O(N^2).",
+            "prevention": "Vứt bỏ hoàn toàn các cột thừa trước khi merge, chỉ giữ lại [\"date\", \"number\", \"mean_L1\"]. Vector hóa co_occurrence mapping bằng groupby assignment .loc[group_idx] thay vì df.apply, giảm từ 15 phút xuống < 30 giây.",
+            "scope": "data_engineering/performance"
+        },
+        {
+            "issue": "Zombie Process ngốn 7.9GB RAM dù đã tắt hệ thống (CPU Limit không giới hạn RAM)",
+            "cause": "1) CPU Limit chỉ giới hạn độ ưu tiên xử lý (throttle), không thể nén RAM. 2) OOM Guard dùng psutil.Process(os.getpid()) nên bị 'mù' trước các Subprocess con (trainer_top3). 3) Dùng process.terminate() khi shutdown không kill được cây tiến trình con (tree).",
+            "prevention": "1) Thêm RAM Guard (psutil.virtual_memory().available) vào master_dispatcher_job trước khi spawn. 2) Dùng taskkill /F /T để kill toàn bộ cây tiến trình khi tắt server. 3) Tắt Background Train mặc định.",
+            "scope": "system/resource_management"
+        },
+        {
+            "issue": "Xóa nhầm kết quả của mô hình Ensemble V2 (Sprint 36 Pipeline Cleanup)",
+            "cause": "Thực hiện dọn dẹp bulk (Remove-Item *.json) trên toàn bộ thư mục models/ để dọn 5800+ file rác của vip_ensemble cũ, vô tình xóa mất 28 file kết quả của ensemble V2 đang ở trạng thái Suspend.",
+            "prevention": "Khi dọn dẹp rác hàng loạt, tuyệt đối KHÔNG dùng ký tự đại diện chung chung (*.json). Bắt buộc phải phân loại bằng Regex chính xác tên tiền tố của file rác (VD: MB_vip_pnl_report*).",
+            "scope": "system/devops"
+        },
+        {
+            "issue": "Trainer De (Đề) gây Data Leakage",
+            "cause": "Tự ý customize Trainer riêng lẻ (DeTrainer) nhưng thiếu module drop columns tương lai (như is_top_3) khiến mô hình gian lận 100% PnL.",
+            "prevention": "Xóa hoàn toàn DeTrainer. Bắt buộc mọi tác vụ dự báo 2 số cuối giải Đặc Biệt phải dùng luồng chuẩn `top2` kế thừa từ `BaseStreamTrainer` đã có sẵn cơ chế Anti-Leakage.",
+            "scope": "machine_learning/anti-leakage"
+        },
+        {
+            "issue": "Báo cáo báo gửi thành công nhưng Telegram không nhận được tin (False Positive)",
+            "cause": "1. Subprocess.run(check=True) bị mù do script con bên trong nuốt lỗi (trả về False thay vì sys.exit 1). 2. Thư viện requests gửi request IP trần (Native Bypass) bị Zscaler/MetLife tường lửa bóp chết, đánh tráo thành HTML 404.",
+            "prevention": "1. Ép subprocess trả exit code 1 nếu fail. 2. Đồng bộ hóa bypass DNS-over-HTTPS (DoH) sang dùng urllib.request thay vì requests (giống dự án AI Trading) để vượt tường lửa DPI.",
+            "scope": "system/networking"
+        },
+        {
+            "issue": "Hiểu lầm về các Champion có PnL dương (Champion +)",
+            "cause": "Người dùng nhầm lẫn các file Holdout có PnL dương (như m1_match3_win_3305250) là của luồng Match2/Top2. Thực tế 100% các file Holdout của Match2/Top2 đều ghi nhận PnL âm (win_-...).",
+            "prevention": "Thống kê rành mạch và giải thích rõ ràng sự khác biệt giữa luồng Match3/Top3 (có lãi Holdout) và luồng Match2/Top2 (lỗ Holdout nhưng có thể lãi trên Live DB) để tránh gây bức xúc.",
+            "scope": "reporting/analysis"
+        },
+        {
+            "issue": "Thiếu dữ liệu Holdout (PnL, Số lệnh) ở phiên bản Backup V4",
+            "cause": "Kiến trúc cũ V4 không tích hợp WFO nên chỉ lưu chỉ số AUC vào file .pkl mà không chạy giả lập 5 năm để sinh báo cáo Holdout chi tiết.",
+            "prevention": "Tuân thủ sử dụng kiến trúc V5 (WFO) để đảm bảo sinh ra các file `_threshold.json` lưu giữ đầy đủ vết tích PnL, Lệnh đánh và Win Rate.",
+            "scope": "machine_learning/wfo"
+        },
+        {
+            "issue": "Tiến trình con cứng đầu (Zombie processes) rò rỉ RAM trên Windows dù đã p.terminate()",
+            "cause": "Subprocess spawn thêm các luồng C-level, p.terminate() chỉ kill pid cha.",
+            "prevention": "Dùng taskkill /F /T {pid} để diệt tận gốc cây tiến trình.",
+            "scope": "system/resource_management"
+        },
+        {
+            "issue": "RAM tăng theo cấp số nhân trong Walk-Forward Optimization (WFO)",
+            "cause": "Optuna/XGBoost tích lũy object và SQLAlchemy giữ session cache sau mỗi Fold.",
+            "prevention": "Thêm lệnh del df_train, del df_val, del study và gc.collect() cuối mỗi Fold.",
+            "scope": "architecture/performance"
+        },
+        {
+            "issue": "Discrepancy giữa PnL Holdout (âm) và Live Trading (dương)",
+            "cause": "Có dấu hiệu bi quan (Pessimistic Bug) trong hệ thống Holdout/Simulation hoặc Evaluation Pipeline (VD: lệch ngày, lỗi ghi log, khác biệt cost/payout) khiến mô phỏng đánh giá thấp năng lực của model, trong khi Live Ingestion lại hoạt động đúng.",
+            "prevention": "Đã thảo luận và quyết định TÁCH riêng thành EPIC 13 / MLOps & Evaluation Integrity Phase để Audit luồng Holdout. KHÔNG ĐƯA vào EPIC 12 (Vanguard Architecture) để tránh Scope Creep và rủi ro sập hệ thống.",
+            "scope": "qa/evaluation_pipeline"
+        },
+        {
+            "issue": "Lỗi gửi Telegram (API timeout/blocked) mặc dù đã dùng DoH Bypass",
+            "cause": "1. Nhà mạng/Firewall thỉnh thoảng chặn đứng (rate-limit/timeout) IP dự phòng 149.154.167.220. 2. Code cũ ghim cứng lấy đúng 1 IP đầu tiên trong danh sách fallback, nên dù retry 3 lần vẫn đâm đầu vào IP đã chết.",
+            "prevention": "Thiết kế cơ chế IP Rotation: Trả về toàn bộ danh sách 5 IP của Telegram. Dùng vòng lặp thử từng IP, nếu gặp IP chết/timeout thì lập tức thử IP tiếp theo. Cache lại IP vừa gửi thành công lên đầu mảng để tăng tốc.",
+            "scope": "system/networking"
+        },
+        {
+            "issue": "Optuna TPE bị chết cứng (Gradient Flattening) do trả về -99999999",
+            "cause": "Nếu trả về cùng một hằng số cực âm cho mọi thử nghiệm thất bại, TPE không thể phân biệt trial nào tốt hơn trial nào.",
+            "prevention": "Sử dụng hàm penalty lũy tiến phụ thuộc vào thời gian sống sót (days survived).",
+            "scope": "machine_learning/optimization"
+        },
+        {
+            "issue": "A_Allocator học từ Data bị Look-ahead Bias",
+            "cause": "Tính toán chuỗi thắng/thua (streak) và drawdown trên ngày T rồi dùng ngay feature đó để A_Allocator cấp vốn cho giao dịch ngày T.",
+            "prevention": "Bắt buộc dùng .shift(1) trên tất cả các rolling time-series features.",
+            "scope": "machine_learning/anti-leakage"
+        },
+        {
+            "issue": "M8 Champion luôn pass Quality Gate ảo",
+            "cause": "Lấy giá trị max_drawdown từ dictionary bằng metrics.get(\"max_drawdown\", 0.0) nhưng hàm evaluate() không bao giờ tính drawdown.",
+            "prevention": "Ép M8 phải chạy giả lập Backtester (PnL Simulation) bên trong vòng lặp WFO.",
+            "scope": "qa/quality_gate"
+        },
+        {
+            "issue": "Lệch đơn vị INITIAL_BANKROLL giữa _inner_cv và Outer Gate",
+            "cause": "_inner_cv hardcode 10_000_000 trong khi Outer Gate dùng 10_000.0 (theo config), dẫn đến sai lệch penalty và scale bankroll khi tính PnL.",
+            "prevention": "Đồng bộ hóa dùng chung src.config.gene_schema.INITIAL_BANKROLL (10_000.0 nghìn đồng) ở mọi nơi.",
+            "scope": "machine_learning/wfo_simulation"
+        },
+        {
+            "issue": "Cemetery Distance bị áp đảo bởi tham số có biên độ lớn (daily_penalty)",
+            "cause": "Khoảng cách Euclidean tính trực tiếp trên giá trị thô, daily_penalty (lên đến 50,000) làm mất ý nghĩa của các tham số khác như kelly_fraction (0.01 - 0.30).",
+            "prevention": "Chuẩn hóa Min-Max (có tính log-scale) mọi chiều về [0, 1] trước khi tính khoảng cách.",
+            "scope": "machine_learning/cemetery_sampler"
+        },
+        {
+            "issue": "pytest hanging/crashing do unexpected user interaction trong tool run_command",
+            "cause": "pytest có thể yêu cầu input hoặc tương tác TTY khiến process bị treo khi gọi từ background agent",
+            "prevention": "Luôn truyền cờ -q hoặc dùng unittest module, ưu tiên redirect output ra file log thay vì đọc stdout trực tiếp trên Windows PowerShell",
+            "scope": "qa/testing"
+        }
     ],
-    "deprecated": [
-      "trainer_combo2.py và trainer_combo3.py thay thế bởi trainer_combo_meta.py"
-    ],
-    "tdd_gate": "tests/unit/test_combo_pnl_evaluator.py (3 PASS) + test_combo_feature_engineer.py (PASS)",
-    "qa_status": "QA Pro 5-Layer Gate: ALL PASSED (2026-06-27)"
-  },
-  "taxonomy_note": "Sections decisions[] và learnings[] chứa rationale lịch sử bằng tiếng Việt. Không dùng các từ trong đây để đặt tên biến/hàm/file. Xem taxonomy SOP để biết từ điển thay thế."
+    "continuity": {
+        "active_goal": "Thực thi Sprint 43: Operational Harvest & UI Dashboard.",
+        "current_task": "Sprint 43 hoàn tất.",
+        "just_completed": "Hoàn thành kết nối API Dashboard (Sprint 43) và Taxonomy Audit",
+        "next_actions": []
+    },
+    "metrics": {
+        "total_draws_scraped": "2020 days (MB, MT, MN)",
+        "total_pnl_vip_ensemble_mb": "+9,551,000 VND (Test Set)",
+        "total_pnl_vip_ensemble_mt": "+574,000 VND (Test Set)",
+        "backfilled_vltk_signals_count": "172,680",
+        "db_size": "534 MB (dinhso.db)",
+        "sprint42_status": "100% COMPLETED (All Gaps fixed)"
+    },
+    "lean_ops_v3": {
+        "version": "3.0.0",
+        "phases": {
+            "phase_1_ingest": "18:35 — Scrape KQXS + Astro + Refresh Parquet cache",
+            "phase_2_grade": "18:40 — Grade D-1 + Elo + Holdout + Report + Cleanup",
+            "phase_3_inference": "18:50 — Load Champions → Predict → Kelly → DB → Telegram",
+            "phase_4_train": "24/7 — Round-Robin ALL models (user-configured)"
+        },
+        "cpu_governor": {
+            "full_train_cpu_limit": "≤ 80%",
+            "full_train_priority": "BELOW_NORMAL (0x00004000)",
+            "background_cpu_limit": "≤ 30%",
+            "background_priority": "IDLE (0x00000040)",
+            "mechanism": "psutil.Process.suspend()/resume() via daemon thread"
+        },
+        "adaptive_time_slicing": {
+            "formula": "time_per_model = max(window_minutes / n_models, 5)",
+            "default_window": "22:30 → 05:30 (420 phút)",
+            "default_models": 20,
+            "default_slot": "21 phút/model"
+        }
+    },
+    "target_columns_v3": {
+        "match_2_hits": "Số nhịp hôm nay (2 số cuối) - Count",
+        "is_top_2": "Số trúng Top_2 hôm nay (2 số cuối) - Binary",
+        "match_2_hits_next_3_days": "Số nhịp trong 3 ngày tiếp theo - Count",
+        "match_3_hits": "Số nhịp 3-chữ-số hôm nay (2 số cuối của giải >=3 ký tự) - Count",
+        "is_top_3": "Số trúng Top_3 theo 3 số cuối - Binary",
+        "combo_2_hits": "Combo 2 target: num_str nhịp >= 1 lần trong ngày - Binary",
+        "combo_3_hits": "Combo 3 target: num_str nhịp >= 2 lần trong ngày (số nóng) - Binary",
+        "note": "combo_2/3 là target cho model Combo. Inference: pick top-K từ model, ghép thành cặp Combo khi giao dịch."
+    },
+    "layer2_architecture": {
+        "description": "2-Stage Stacked Meta-Learner cho dự báo Xiên 2/3 — Sprint B 2026-06-27",
+        "layer1": "Base Models (match2, top2, match3) — dự báo xác suất từng số đơn lẻ",
+        "layer2": "Combo Meta-Learner — nhận L1 scores + co-occurrence → dự báo tổ hợp thắng/thua",
+        "key_innovation": "Virtual Trading PnL Evaluator đúng luật All-or-Nothing (combo_pnl_evaluator.py)",
+        "anti_leakage": "shift(1) trên co-occurrence + OOF L1 Scores chống Data Leakage",
+        "guided_sampling": "Chỉ ghép Top-35 số mạnh nhất → C(35,2)=595 cặp/ngày thay vì 4,950",
+        "performance": "O(1) set_index lookup thay vì O(N) DataFrame filter — 10 phút → 3 giây",
+        "tournament": "Walk-Forward 5Y random sampling, thi đấu tìm top_k và PnL champion",
+        "save_convention": "models_champion/CB2_meta_{module}_{ts}_pnl{pnl}.json + _strategy.json",
+        "engine_routing": "dinhso_engine.py inject --stream cb2/cb3 khi dispatch combo2/3 models",
+        "inference_phase": "Phase 4.6 trong ml_inference_runner.py — tag=[META - COMBO 2]",
+        "new_files": [
+            "src/strategy/combo_pnl_evaluator.py",
+            "src/strategy/combo_score_exporter.py",
+            "src/strategy/combo_feature_engineer.py",
+            "src/strategy/trainers/trainer_combo_meta.py"
+        ],
+        "deprecated": [
+            "trainer_combo2.py và trainer_combo3.py thay thế bởi trainer_combo_meta.py"
+        ],
+        "tdd_gate": "tests/unit/test_combo_pnl_evaluator.py (3 PASS) + test_combo_feature_engineer.py (PASS)",
+        "qa_status": "QA Pro 5-Layer Gate: ALL PASSED (2026-06-27)"
+    },
+    "taxonomy_note": "Sections decisions[] và learnings[] chứa rationale lịch sử bằng tiếng Việt. Không dùng các từ trong đây để đặt tên biến/hàm/file. Xem taxonomy SOP để biết từ điển thay thế.",
+    "planning": {
+        "total_epics": 4,
+        "total_stories": 7,
+        "current_sprint": 43,
+        "sprint_velocity": "Pending",
+        "critical_path": [
+            "US-01.1",
+            "US-01.2",
+            "US-02.1"
+        ]
+    }
 }

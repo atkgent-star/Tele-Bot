@@ -1,0 +1,98 @@
+[
+  {
+    "stream": "m1_match2",
+    "max_lose_streak_before": 11,
+    "max_lose_streak_after": "N/A",
+    "max_drawdown_before": 1.1814,
+    "max_drawdown_after": "N/A",
+    "improvement_pct": "N/A"
+  },
+  {
+    "stream": "m1_match3",
+    "max_lose_streak_before": 906,
+    "max_lose_streak_after": "N/A",
+    "max_drawdown_before": 174.6577,
+    "max_drawdown_after": "N/A",
+    "improvement_pct": "N/A"
+  },
+  {
+    "stream": "m1_top2",
+    "max_lose_streak_before": 144,
+    "max_lose_streak_after": "N/A",
+    "max_drawdown_before": 7.1494,
+    "max_drawdown_after": "N/A",
+    "improvement_pct": "N/A"
+  },
+  {
+    "stream": "m1_top3",
+    "max_lose_streak_before": 876,
+    "max_lose_streak_after": "N/A",
+    "max_drawdown_before": 73.9731,
+    "max_drawdown_after": "N/A",
+    "improvement_pct": "N/A"
+  },
+  {
+    "stream": "m2_match2",
+    "max_lose_streak_before": 15,
+    "max_lose_streak_after": "N/A",
+    "max_drawdown_before": 1.4427,
+    "max_drawdown_after": "N/A",
+    "improvement_pct": "N/A"
+  },
+  {
+    "stream": "m2_match3",
+    "max_lose_streak_before": 906,
+    "max_lose_streak_after": "N/A",
+    "max_drawdown_before": 174.6577,
+    "max_drawdown_after": "N/A",
+    "improvement_pct": "N/A"
+  },
+  {
+    "stream": "m2_top2",
+    "max_lose_streak_before": 162,
+    "max_lose_streak_after": "N/A",
+    "max_drawdown_before": 7.1814,
+    "max_drawdown_after": "N/A",
+    "improvement_pct": "N/A"
+  },
+  {
+    "stream": "m2_top3",
+    "max_lose_streak_before": 876,
+    "max_lose_streak_after": "N/A",
+    "max_drawdown_before": 73.9731,
+    "max_drawdown_after": "N/A",
+    "improvement_pct": "N/A"
+  },
+  {
+    "stream": "m3_match2",
+    "max_lose_streak_before": 20,
+    "max_lose_streak_after": "N/A",
+    "max_drawdown_before": 1.582,
+    "max_drawdown_after": "N/A",
+    "improvement_pct": "N/A"
+  },
+  {
+    "stream": "m3_match3",
+    "max_lose_streak_before": 906,
+    "max_lose_streak_after": "N/A",
+    "max_drawdown_before": 174.6577,
+    "max_drawdown_after": "N/A",
+    "improvement_pct": "N/A"
+  },
+  {
+    "stream": "m3_top2",
+    "max_lose_streak_before": 186,
+    "max_lose_streak_after": "N/A",
+    "max_drawdown_before": 7.1094,
+    "max_drawdown_after": "N/A",
+    "improvement_pct": "N/A"
+  },
+  {
+    "stream": "m3_top3",
+    "max_lose_streak_before": 876,
+    "max_lose_streak_after": "N/A",
+    "max_drawdown_before": 73.9731,
+    "max_drawdown_after": "N/A",
+    "improvement_pct": "N/A"
+  }
+]

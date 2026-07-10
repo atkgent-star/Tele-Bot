@@ -1,9 +1,9 @@
 {
     "full_train": {
-        "enabled": false,
-        "start_hour": 21,
-        "start_minute": 0,
-        "end_hour": 5,
+        "enabled": true,
+        "start_hour": 3,
+        "start_minute": 25,
+        "end_hour": 0,
         "end_minute": 10,
         "cpu_limit_pct": 60,
         "priority_class": "BELOW_NORMAL",
@@ -26,6 +26,9 @@
         "m3_match2",
         "m3_top2",
         "m8_consensus",
-        "m4_meta_evolution"
+        "m4_meta_evolution",
+        "m3_combo2",
+        "m2_combo2",
+        "m1_combo2"
     ]
 }

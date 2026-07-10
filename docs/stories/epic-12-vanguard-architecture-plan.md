@@ -27,7 +27,7 @@ tags: [phase, epic, architecture, taxonomy, allocator, guards]
 
 ## 2. Nguyên Nhân Cần Thay Đổi
 
-- M4 đang dùng `KFold(shuffle=True)` → Data Leakage → weights âm cho M1 → đánh ngược xu hướng → **lỗ PnL thực tế**.
+- M4 đang dùng `KFold(shuffle=True)` → Data Leakage → weights âm cho M1 → Allocate ngược xu hướng → **lỗ PnL thực tế**.
 - Danh pháp M1→M8 không phản ánh luồng thực thi, gây nhầm lẫn cho team vận hành.
 - M5, M6, M7 tuy có tài liệu nhưng chưa được đấu nối vào luồng Inference của M4.
 
@@ -88,7 +88,7 @@ tags: [phase, epic, architecture, taxonomy, allocator, guards]
 
 ## 5. Lộ Trình Sprint Con (Đã cập nhật theo V2 & Sửa Xung Đột Lịch Sử)
 
-> **Lưu ý Lịch sử:** Do Sprint 36 và 37 đã hoàn thành (Release v1.37.0), lộ trình này được đánh lại số bắt đầu từ **Sprint 38** để tránh xung đột với `.brain`.
+> **Lưu ý Lịch sử:** Do Sprint 36 và 37 đã hoàn thành (Release v1.37.0), lộ trình này được Allocate lại số bắt đầu từ **Sprint 38** để tránh xung đột với `.brain`.
 
 ### Sprint 38: Emergency Patch — A v1 (Interim)
 > Bản vá khẩn cấp: Dừng chảy máu PnL do KFold leakage. Chưa có regime/calibration.

@@ -213,11 +213,11 @@ def run_top3_inference(date: str = None, top_k: int = 6) -> list:
     Trả về Top K số theo score giảm dần, kèm allocation.
     """
     # 1. Load Champions
-    top3_files = [f for f in glob.glob("models_champion/MB_*_top3_win_*.json") if "threshold" not in f]
+    top3_files = [f for f in glob.glob("models_champion/MB_*_top3_win_*.json") if "threshold" not in f and "encode_maps" not in f]
     top3_files = sorted(top3_files,
                         key=lambda f: float(f.split("_win_")[1].replace(".json","")),
                         reverse=True)
-    match3_files = [f for f in glob.glob("models_champion/MB_*_match3_win_*.json") if "threshold" not in f]
+    match3_files = [f for f in glob.glob("models_champion/MB_*_match3_win_*.json") if "threshold" not in f and "encode_maps" not in f]
     match3_files = sorted(match3_files,
                           key=lambda f: float(f.split("_win_")[1].replace(".json","")),
                           reverse=True)

@@ -98,7 +98,7 @@ class TrainerNews:
                 return balance - 10000000
             
             os.makedirs("models", exist_ok=True)
-            study = optuna.create_study(study_name="optuna_trainer_news", storage="sqlite:///models/optuna_memory.db", load_if_exists=True, direction="maximize")
+            study = optuna.create_study(study_name="optuna_trainer_news", storage="sqlite:///models/optuna_trainer_news.db", load_if_exists=True, direction="maximize")
             optuna.logging.set_verbosity(optuna.logging.INFO)
             study.optimize(objective, n_trials=self.config["n_trials_per_loop"], n_jobs=2)
             

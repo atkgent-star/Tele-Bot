@@ -179,7 +179,7 @@ p_value >= 0.15 → NO_SIGNAL → Giữ Epic 3, 4 PAUSED; Epic 7 vẫn được 
 
 - [ ] **Interaction Features:** `gan × freq_7`, `bazi_energy × tail_group` — chỉ giữ tổ hợp có Mutual Information > 0.05
 - [ ] **Adaptive Lookback Window:** đưa `30 ngày`/`7 ngày` vào CMA-ES Gym (Epic 4)
-- [ ] **Anomaly Detection Sentinel:** phát hiện tự động khi nhà cái đổi luật/format xổ số gây rã Feature Matrix
+- [ ] **Anomaly Detection Sentinel:** phát hiện tự động khi nhà cái đổi luật/format lottery draw gây rã Feature Matrix
 - [ ] **[Bridge Task từ Epic 1]** Nối `TelegramNotifier` vào `AlertNode` khi Graph Pipeline Fail
 
 ---

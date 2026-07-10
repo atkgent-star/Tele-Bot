@@ -107,7 +107,7 @@ class AutoTrainerL2:
             print(f"\n🔄 --- BẮT ĐẦU VÒNG LẶP TIẾN HÓA #{loop_counter} (50 Trials) ---")
             # Khởi tạo lại não bộ để thoát Local Optima
             os.makedirs("models", exist_ok=True)
-            study = optuna.create_study(study_name="optuna_trainer_l2_khung3", storage="sqlite:///models/optuna_memory.db", load_if_exists=True, direction="maximize")
+            study = optuna.create_study(study_name="optuna_trainer_l2_khung3", storage="sqlite:///models/optuna_trainer_l2_khung3.db", load_if_exists=True, direction="maximize")
             study.optimize(objective, n_trials=50, n_jobs=2)
             
             best_params = study.best_params

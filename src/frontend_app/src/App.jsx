@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { LayoutDashboard, Settings, Activity, Trophy, Target, Sparkles, ShieldAlert, Ghost, Bot, PieChart } from 'lucide-react';
 import Overview from './components/Overview';
 import StreamManager from './components/StreamManager';
@@ -13,6 +13,38 @@ import AutoTrainManager from './components/AutoTrainManager';
 
 function App() {
   const [activeTab, setActiveTab] = useState('overview');
+  const [sseConnected, setSseConnected] = useState(false);
+
+  useEffect(() => {
+    // Kết nối SSE để nhận real-time updates từ backend (Gap 14)
+    const eventSource = new EventSource('/api/stream/dashboard');
+    
+    eventSource.onopen = () => {
+      setSseConnected(true);
+      console.log('[SSE] Connected to Dashboard Stream');
+    };
+
+    eventSource.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data);
+        if (data.event === 'refresh_signal') {
+          // Báo cho toàn bộ app refresh lại data
+          window.dispatchEvent(new CustomEvent('dashboard_refresh'));
+        }
+      } catch (err) {
+        console.error('[SSE] JSON parse error:', err);
+      }
+    };
+
+    eventSource.onerror = (err) => {
+      setSseConnected(false);
+      console.error('[SSE] Connection error. Reconnecting...', err);
+    };
+
+    return () => {
+      eventSource.close();
+    };
+  }, []);
 
   const navItems = [
     { id: 'overview',   icon: <LayoutDashboard size={20} />, label: 'Overview' },
@@ -74,8 +106,8 @@ function App() {
         
         <div className="p-4 border-t border-[#2e2e36]">
           <div className="flex items-center gap-3">
-            <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
-            <span className="text-sm text-gray-400">System Online</span>
+            <div className={`w-2 h-2 rounded-full ${sseConnected ? 'bg-green-500 animate-pulse' : 'bg-red-500'}`}></div>
+            <span className="text-sm text-gray-400">{sseConnected ? 'Realtime Connected' : 'Disconnected'}</span>
           </div>
         </div>
       </aside>

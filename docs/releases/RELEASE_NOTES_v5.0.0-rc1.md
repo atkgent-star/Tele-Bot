@@ -8,7 +8,7 @@ Phiên bản `v5.0.0-rc1` đánh dấu bước chuyển mình quan trọng từ 
 
 ## ✨ Tính năng mới (New Features)
 - **Kiến trúc V5 Graph Runner:** Tích hợp `src/pipeline/v5_graph_runner.py` để điều phối Data Ingestion, Model Inference, Allocation, Validation và Notification.
-- **Hierarchical 2-Stage Model (M3):** Dự báo Tâm Càng (Center Digit) kết hợp mô hình Top 2, xử lý fallbacks an toàn nếu confidence < 0.55.
+- **Hierarchical 2-Stage Model (M3):** Dự báo Tâm Center Digit (Center Digit) kết hợp mô hình Top 2, xử lý fallbacks an toàn nếu confidence < 0.55.
 - **Anomaly Sentinel Agent:** Phát hiện Regime Shift và Outliers trong ma trận Feature Parquet.
 - **Debate Swarm & CIO Agent:** Tích hợp logic Tranh biện đa đại lý (Multi-Agent Debate) và báo cáo minh bạch (XAI) thông qua Telegram.
 - **Taxonomy Shield:** Kiểm duyệt tự động các từ khóa nhạy cảm pháp lý (`Match`, `Top`, `Combo`) chống SystemExit.

@@ -51,7 +51,7 @@ meta_model = LogisticRegression(class_weight='balanced', random_state=42)
 ```
 
 Bài học `.brain` (Sprint 12 Learning) đã ghi rõ:
-> *"Tuyệt đối không dùng `class_weight='balanced'` khi cần mô phỏng đặt cược bằng tiền thật."*
+> *"Tuyệt đối không dùng `class_weight='balanced'` khi cần mô phỏng allocate position bằng tiền thật."*
 
 Khi viết `a_allocator.py`, **PHẢI CHẮC CHẮN** không lặp lại sai lầm này. XGBClassifier mặc định **KHÔNG** dùng balanced — nhưng cần có unit test kiểm tra.
 

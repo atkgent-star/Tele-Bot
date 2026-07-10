@@ -1531,6 +1531,33 @@ def trigger_grading(req: GradingTriggerRequest, background_tasks: BackgroundTask
 
 # Removed to move to top
 
+from fastapi import Request
+from fastapi.responses import StreamingResponse
+
+@app.get("/api/stream/dashboard")
+async def stream_dashboard(request: Request):
+    """
+    SSE Endpoint (Server-Sent Events) for real-time dashboard updates (Gap 14).
+    """
+    import json
+    import asyncio
+    from datetime import datetime
+    
+    async def event_generator():
+        while True:
+            if await request.is_disconnected():
+                break
+            
+            # TODO: Trong tương lai có thể gửi full payload thay vì heartbeat
+            payload = {
+                "timestamp": datetime.now().isoformat(), 
+                "event": "refresh_signal"
+            }
+            yield f"data: {json.dumps(payload)}\n\n"
+            await asyncio.sleep(10) # 10 giây ping 1 lần
+
+    return StreamingResponse(event_generator(), media_type="text/event-stream")
+
 # Mount Frontend (Static Files)
 app.mount("/bot-setup", StaticFiles(directory="src/frontend_app/dist", html=True), name="frontend")
 

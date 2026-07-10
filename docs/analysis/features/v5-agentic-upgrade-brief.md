@@ -16,16 +16,16 @@ Bản phân tích chuyên sâu này kết hợp sức mạnh kiến trúc của 
 ### 2.2. Về Thuật Toán AI & Trading (ML & Trading Algorithms)
 | Khía cạnh | Hiện trạng (V4.x) | Nâng cấp V5 (Trading Algorithms) |
 |---|---|---|
-| **Xử lý Xung đột** | Các model (Thống kê, Huyền học) dự báo độc lập. Meta-Learner (Brier) cộng trung bình trọng số một cách máy móc. | **Expert Divergence Scanner (Học từ CloddsBot HFT)**: Quét độ "Phân kỳ". Nếu Model Quant báo 90% Win nhưng Model Huyền học báo 5%, hệ thống sẽ kích hoạt Risk Gate để hạ tỷ trọng (Downgrade) hoặc Veto lệnh đánh. |
+| **Xử lý Xung đột** | Các model (Thống kê, Huyền học) dự báo độc lập. Meta-Learner (Brier) cộng trung bình trọng số một cách máy móc. | **Expert Divergence Scanner (Học từ CloddsBot HFT)**: Quét độ "Phân kỳ". Nếu Model Quant báo 90% Win nhưng Model Huyền học báo 5%, hệ thống sẽ kích hoạt Risk Gate để hạ tỷ trọng (Downgrade) hoặc Veto lệnh Allocate. |
 | **Phân bổ vốn** | Fractional Kelly tĩnh dựa trên Win-rate/Brier Score toàn thời gian. Bị động trước chuỗi thua (Drawdown). | **Dynamic Repricing & Anti-Sniper (Học từ Polymarket LP)**: Tự động phòng vệ. Nếu một chuyên gia bị lệch pha (concept drift) 3 ngày liên tiếp, hệ thống cắt vốn tàn nhẫn (Cut-off) ngay lập tức thay vì chờ Brier Score tụt dần. |
 | **Kiểm duyệt Tín hiệu**| Đầu ra là các mảng xác suất số thực (Float probabilities) khó giải thích. | **Debate Swarm (PydanticAI)**: Đưa các tín hiệu mâu thuẫn vào một "Tòa án AI". LLM Agent (Judge) sẽ đọc Feature Matrix + Metaphysics và xuất ra Giải thích (Explainable AI - XAI) trước khi chốt lệnh. |
-| **Không Gian Tìm Kiếm** | AI phải mò mẫm tìm 1 số trúng trong 100 số, dễ sinh nhiễu và overfit. | **Hierarchical 2-Stage Model**: Dự báo Cụm (Macro) trước, Dự báo Số (Micro) sau. Bóp nghẹt không gian mẫu từ 100 xuống 15 số, tăng mạnh xác suất trúng. |
+| **Không Gian Tìm Kiếm** | AI phải mò mẫm tìm 1 số Hit trong 100 số, dễ sinh nhiễu và overfit. | **Hierarchical 2-Stage Model**: Dự báo Cụm (Macro) trước, Dự báo Số (Micro) sau. Bóp nghẹt không gian mẫu từ 100 xuống 15 số, tăng mạnh xác suất Hit. |
 | **Hiệu Chuẩn Xác Suất** | Xác suất từ XGBoost bị lệch so với thực tế (VD báo 80% Win nhưng thực tế 30%). | **Probability Calibration**: Cấy Isotonic Regression ép xác suất XGBoost về đúng xác suất thực tế, chống ảo giác cho Kelly Criterion. |
-| **Pha Thị Trường** | Dùng 1 bộ mô hình quanh năm bất chấp thị trường đang Bệt hay Lô Gan. | **Markov Regime-Switching**: Tự động nhận diện Đảo Pha. Mùa Gan thì ưu tiên chuyên gia bắt Đáy, mùa Bệt thì dồn tiền cho chuyên gia bắt Trend. |
+| **Pha Thị Trường** | Dùng 1 bộ mô hình quanh năm bất chấp thị trường đang repeat hay Dormant Match. | **Markov Regime-Switching**: Tự động nhận diện Đảo Pha. Mùa Gan thì ưu tiên chuyên gia bắt Đáy, mùa repeat thì dồn tiền cho chuyên gia bắt Trend. |
 
 ## 3. Đối Tượng Người Dùng (Target Users)
 - **Data Scientist/AI Architect:** Cần một framework nghiên cứu không bị OOM, dễ dàng bóc tách hiệu suất của từng Expert.
-- **Hệ Thống Live Trading (Bot):** Cần nhận lệnh có giải thích rõ ràng (XAI) và tự động ngắt cầu dao khi thị trường có dấu hiệu "Dormant" (Lô gan dài ngày) hoặc "Sniper" (Bẻ cầu).
+- **Hệ Thống Live Trading (Bot):** Cần nhận lệnh có giải thích rõ ràng (XAI) và tự động ngắt cầu dao khi thị trường có dấu hiệu "Dormant" (Dormant Match dài ngày) hoặc "Sniper" (Bẻ cầu).
 
 ## 4. Mục Tiêu & Metrics (Goals & Success Metrics)
 ### Chỉ số Hệ thống (System Metrics)
@@ -34,7 +34,7 @@ Bản phân tích chuyên sâu này kết hợp sức mạnh kiến trúc của 
 
 ### Chỉ số Trading & ML (Alpha Metrics)
 - **Tăng Mạnh Win Rate:** Cải thiện tỷ lệ thắng ít nhất 15% nhờ kết hợp bóp nghẹt không gian mẫu (Hierarchical) và đảo pha thị trường (Regime-Switching).
-- **Sharpe Ratio Cải thiện:** Tăng thêm +0.2 do loại bỏ được các lệnh đánh có độ phân kỳ cao (High Divergence).
+- **Sharpe Ratio Cải thiện:** Tăng thêm +0.2 do loại bỏ được các lệnh Allocate có độ phân kỳ cao (High Divergence).
 - **Max Drawdown Giảm:** Giảm 30% Max Drawdown nhờ cơ chế Anti-Sniper cắt vốn chuyên gia lệch pha.
 - **Xác Suất Hiệu Chuẩn:** Hệ số Brier Calibration Loss giảm < 0.05.
 - **Zero Hallucination Validation:** Các quyết định của Debate Swarm phải được Pydantic Model validate 100%, không bị lỗi parse JSON.
@@ -78,7 +78,7 @@ Bản phân tích chuyên sâu này kết hợp sức mạnh kiến trúc của 
 ### Epic 7: Feature Intelligence (Nâng cấp bộ não Feature) - P1
 - [ ] **Interaction Features**: Tạo các Feature tương tác bậc 2 (`gan × freq_7`, `bazi_energy × tail_group`) để nhận diện pattern phi tuyến mà XGBoost đơn thuần bỏ lỡ.
 - [ ] **Adaptive Lookback Window**: Đưa các cửa sổ `30 ngày` và `7 ngày` (feature_engineer.py) vào dàn tham số tiến hóa của CMA-ES Gym.
-- [ ] **Anomaly Detection Sentinel**: Phát hiện tự động khi nhà cái đổi luật/format xổ số gây rã Feature Matrix, ngăn AI học dữ liệu rác.
+- [ ] **Anomaly Detection Sentinel**: Phát hiện tự động khi nhà cái đổi luật/format lottery draw gây rã Feature Matrix, ngăn AI học dữ liệu rác.
 
 ### Epic 8: Hạ tầng Dữ liệu (ClickHouse) - P2
 - [ ] Đẩy Feature Matrix sang ClickHouse để tăng tốc backtest Walk-Forward gấp 10 lần.

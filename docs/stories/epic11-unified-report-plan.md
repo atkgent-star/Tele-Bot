@@ -48,7 +48,7 @@ tại. Phiên bản v2 này sửa như sau:
 | Nguồn dữ liệu | Trạng thái | Dùng cho |
 |---|---|---|
 | `table_model_signals` (ModelSignal) | ✅ Đã có trong DB | Win-rate, PnL, Status |
-| `daily_draws` (DailyDraw) | ✅ Đã có trong DB | Kết quả thực tế xổ số |
+| `daily_draws` (DailyDraw) | ✅ Đã có trong DB | Kết quả thực tế lottery draw |
 | `logs/stake_audit.jsonl` (StakeAuditLog) | ✅ Đã có (file JSONL) | Kelly audit, Capital exposure |
 | `audit_logs` DB table | ❌ Chưa tồn tại — CẦN TẠO (Task V5-11.0) | Lịch sử vận hành |
 | `regime_status` DB table | ❌ Chưa tồn tại — Hoãn sang Epic 10 | CIO directives |

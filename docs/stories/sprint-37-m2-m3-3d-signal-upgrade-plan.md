@@ -239,7 +239,7 @@ python -m src.strategy.trainers.trainer_match3 --module m3
 Trong quá trình implement, đã phát hiện và xử lý 3 vấn đề kiến trúc:
 
 1. **Bug Missing M3 Base Signals**: Fix script `backfill_vltk_signals_3d.py` để duyệt qua `draws_lookup_5d` (Miền Bắc) và backfill toàn bộ M3 Base Signals dựa trên Giải ĐB của ngày T-1.
-2. **QimenTimeEngine 3D Coverage**: Thay vì dùng 4 yếu tố (sinh ra ~12% tập 3D), chỉ dùng 3 yếu tố cốt lõi là (Môn, Tinh, Bóng Môn). Điều này giảm signal coverage xuống còn 2-5% để XGBoost dễ hội tụ weight hơn.
+2. **QimenTimeEngine 3D Coverage**: Thay vì dùng 4 yếu tố (sinh ra ~12% tập 3D), chỉ dùng 3 yếu tố cốt lõi là (Môn, Tinh, shadow Môn). Điều này giảm signal coverage xuống còn 2-5% để XGBoost dễ hội tụ weight hơn.
 3. **BaziTimeEngine 3D Coverage**: Bỏ qua Địa Chi (Branch), chỉ dùng Thiên Can Ngày và Thiên Can Giờ (Stem). Điều này cắt giảm số tổ hợp từ ~720 số (72% độ phủ) xuống còn ~40-80 số (5-8% độ phủ).
 
 > **Kiến trúc ML:** Agent ML (XGBoost) kết hợp cùng thuật toán Kelly Allocator sẽ quyết định trade top bao nhiêu con số 3D (VD: Top 5), sau khi nhận input từ các Engine Huyền học (với độ phủ đã được nén đặc).
