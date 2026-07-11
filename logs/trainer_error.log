@@ -45172,3 +45172,109 @@ BẮT ĐẦU MODEL: m3_top3 LÚC 2026-07-11 09:15:00.016720
 2026-07-11 09:18:13,157 [INFO] 🚀 Bắt đầu train nhánh [m3_top3]...
 2026-07-11 09:18:13,159 [INFO] ⚖️ Scale Pos Weight = 999.00 (Pos: 2603, Neg: 2600397)
 2026-07-11 09:18:13,159 [INFO] 🧠 Warm Start: Tiếp tục học từ Memory trước đó (Checkpoint)!
+2026-07-11 09:19:01,016 [INFO] ✅ Đã train xong [top3]. Train PR-AUC = 0.0357 | Validation PR-AUC = 0.0173
+2026-07-11 09:19:34,316 [INFO] [WFO] Fold 4 cleanup done. RAM freed.
+2026-07-11 09:19:34,316 [INFO] 
+[WFO] Fold 5/5: Train 2016-06-01→2025-06-08 (3236000 rows) | Val 2025-06-24→2026-06-24 (362000 rows)
+2026-07-11 09:19:36,176 [INFO]   [Resume] Fold 5: Đã đủ 99 trials. Bỏ qua.
+2026-07-11 09:19:36,179 [INFO]   Best gene: {'max_depth': 4, 'lr': 0.1333081909664378, 'sub': 0.6090905473739804, 'col': 0.9880736811239084, 'lambda': 3.330844667719685, 'thr_pct': 93} | Inner PnL: -29710
+2026-07-11 09:19:41,486 [INFO] 🚀 Bắt đầu train nhánh [m3_top3]...
+2026-07-11 09:19:41,492 [INFO] ⚖️ Scale Pos Weight = 999.00 (Pos: 3236, Neg: 3232764)
+2026-07-11 09:19:41,493 [INFO] 🧠 Warm Start: Tiếp tục học từ Memory trước đó (Checkpoint)!
+2026-07-11 09:20:41,270 [INFO] ✅ Đã train xong [top3]. Train PR-AUC = 0.0265 | Validation PR-AUC = 0.0049
+2026-07-11 09:21:14,840 [INFO] [WFO] Fold 5 cleanup done. RAM freed.
+2026-07-11 09:21:15,222 [INFO] 
+🚀 === WFO COMPLETION ===
+2026-07-11 09:21:15,222 [INFO] Tổng OOS PnL (True Blind Test): -46,143d
+2026-07-11 09:21:15,222 [INFO] Max OOS Drawdown: 100.0% (Gene Limit: 50.0%)
+2026-07-11 09:21:15,222 [INFO] Max Lose Streak: 4271 (Gene Limit: 30)
+2026-07-11 09:21:15,222 [ERROR] ❌ [OUTER GATE FAILED] outer_gate_drawdown! DD: 100.0%/50.0%, Streak: 4271/30. Tử hình Champion!
+2026-07-11 09:21:15,223 [INFO] ⚰️  Gene đã được lưu vào Nghĩa trang: cache/evolution_cemetery.jsonl
+
+==================================================
+BẮT ĐẦU MODEL: m1_match2 LÚC 2026-07-11 09:22:00.012878
+==================================================
+2026-07-11 09:22:01,332 [INFO] [TIME-AWARE] Budget=88m | n_folds=5 | optuna_timeout/fold=13.3m
+2026-07-11 09:22:01,551 [INFO] ⚡ [CACHE HIT] Đang nạp Feature Matrix từ: 851e221b6fcb48bfbf56768095a8c888
+2026-07-11 09:22:01,787 [INFO] [WFO] Loaded 362000 rows, 3681 days range for stream 'match2'
+2026-07-11 09:22:02,839 [INFO] [WFO] 5 fold hợp lệ được tạo cho stream 'match2'
+2026-07-11 09:22:02,839 [INFO] 
+[WFO] Fold 1/5: Train 2016-06-10→2018-06-10 (72200 rows) | Val 2018-06-26→2019-06-26 (36200 rows)
+2026-07-11 09:22:04,848 [INFO]   [Resume] Fold 1: Đã đủ 6095 trials. Bỏ qua.
+2026-07-11 09:22:04,855 [INFO]   Best gene: {'max_depth': 5, 'lr': 0.11926485226202745, 'sub': 0.7700480793254768, 'col': 0.7494148901974667, 'lambda': 2.2716711294608105, 'thr_pct': 97} | Inner PnL: -1377
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\trainer_match2.py", line 24, in <module>
+    trainer.run_infinite_loop(loops=args.loops, time_budget_seconds=args.budget)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\base_stream_trainer.py", line 988, in run_infinite_loop
+    self.train(X_tr, y_tr, X_inner_val, y_inner_val, loop_id=fold.fold_id, sample_weight_train=weights_tr)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: HierarchicalStreamTrainer.train() got an unexpected keyword argument 'sample_weight_train'
+
+==================================================
+BẮT ĐẦU MODEL: m1_top2 LÚC 2026-07-11 09:23:00.011006
+==================================================
+2026-07-11 09:23:01,236 [INFO] [TIME-AWARE] Budget=88m | n_folds=5 | optuna_timeout/fold=13.3m
+2026-07-11 09:23:01,455 [INFO] ⚡ [CACHE HIT] Đang nạp Feature Matrix từ: 851e221b6fcb48bfbf56768095a8c888
+2026-07-11 09:23:01,699 [INFO] [WFO] Loaded 362000 rows, 3681 days range for stream 'top2'
+2026-07-11 09:23:02,759 [INFO] [WFO] 5 fold hợp lệ được tạo cho stream 'top2'
+2026-07-11 09:23:02,759 [INFO] 
+[WFO] Fold 1/5: Train 2016-06-10→2018-06-10 (72200 rows) | Val 2018-06-26→2019-06-26 (36200 rows)
+2026-07-11 09:23:04,655 [INFO]   [Resume] Fold 1: Đã đủ 5426 trials. Bỏ qua.
+2026-07-11 09:23:04,662 [INFO]   Best gene: {'max_depth': 4, 'lr': 0.14974466989698354, 'sub': 0.625966005018041, 'col': 0.7616842939755256, 'lambda': 0.5030131603777859, 'thr_pct': 97} | Inner PnL: 47
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\trainer_top2.py", line 24, in <module>
+    trainer.run_infinite_loop(loops=args.loops, time_budget_seconds=args.budget)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\base_stream_trainer.py", line 988, in run_infinite_loop
+    self.train(X_tr, y_tr, X_inner_val, y_inner_val, loop_id=fold.fold_id, sample_weight_train=weights_tr)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: HierarchicalStreamTrainer.train() got an unexpected keyword argument 'sample_weight_train'
+
+==================================================
+BẮT ĐẦU MODEL: m2_match2 LÚC 2026-07-11 09:24:00.015750
+==================================================
+2026-07-11 09:24:01,257 [INFO] [TIME-AWARE] Budget=88m | n_folds=5 | optuna_timeout/fold=13.3m
+2026-07-11 09:24:01,479 [INFO] ⚡ [CACHE HIT] Đang nạp Feature Matrix từ: 851e221b6fcb48bfbf56768095a8c888
+2026-07-11 09:24:01,722 [INFO] [WFO] Loaded 362000 rows, 3681 days range for stream 'match2'
+2026-07-11 09:24:02,785 [INFO] [WFO] 5 fold hợp lệ được tạo cho stream 'match2'
+2026-07-11 09:24:02,785 [INFO] 
+[WFO] Fold 1/5: Train 2016-06-10→2018-06-10 (72200 rows) | Val 2018-06-26→2019-06-26 (36200 rows)
+2026-07-11 09:24:05,043 [INFO]   [Resume] Fold 1: Đã đủ 6095 trials. Bỏ qua.
+2026-07-11 09:24:05,053 [INFO]   Best gene: {'max_depth': 5, 'lr': 0.11926485226202745, 'sub': 0.7700480793254768, 'col': 0.7494148901974667, 'lambda': 2.2716711294608105, 'thr_pct': 97} | Inner PnL: -1377
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\trainer_match2.py", line 24, in <module>
+    trainer.run_infinite_loop(loops=args.loops, time_budget_seconds=args.budget)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\base_stream_trainer.py", line 988, in run_infinite_loop
+    self.train(X_tr, y_tr, X_inner_val, y_inner_val, loop_id=fold.fold_id, sample_weight_train=weights_tr)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: HierarchicalStreamTrainer.train() got an unexpected keyword argument 'sample_weight_train'
+
+==================================================
+BẮT ĐẦU MODEL: m2_top2 LÚC 2026-07-11 09:25:00.007220
+==================================================
+2026-07-11 09:25:01,294 [INFO] [TIME-AWARE] Budget=88m | n_folds=5 | optuna_timeout/fold=13.3m
+2026-07-11 09:25:01,574 [INFO] ⚡ [CACHE HIT] Đang nạp Feature Matrix từ: 851e221b6fcb48bfbf56768095a8c888
+2026-07-11 09:25:01,822 [INFO] [WFO] Loaded 362000 rows, 3681 days range for stream 'top2'
+2026-07-11 09:25:02,944 [INFO] [WFO] 5 fold hợp lệ được tạo cho stream 'top2'
+2026-07-11 09:25:02,944 [INFO] 
+[WFO] Fold 1/5: Train 2016-06-10→2018-06-10 (72200 rows) | Val 2018-06-26→2019-06-26 (36200 rows)
+2026-07-11 09:25:05,074 [INFO]   [Resume] Fold 1: Đã đủ 5426 trials. Bỏ qua.
+2026-07-11 09:25:05,082 [INFO]   Best gene: {'max_depth': 4, 'lr': 0.14974466989698354, 'sub': 0.625966005018041, 'col': 0.7616842939755256, 'lambda': 0.5030131603777859, 'thr_pct': 97} | Inner PnL: 47
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\trainer_top2.py", line 24, in <module>
+    trainer.run_infinite_loop(loops=args.loops, time_budget_seconds=args.budget)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\base_stream_trainer.py", line 988, in run_infinite_loop
+    self.train(X_tr, y_tr, X_inner_val, y_inner_val, loop_id=fold.fold_id, sample_weight_train=weights_tr)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: HierarchicalStreamTrainer.train() got an unexpected keyword argument 'sample_weight_train'

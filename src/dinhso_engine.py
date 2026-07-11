@@ -56,21 +56,28 @@ TRAINER_SCRIPT_MAP = {
     "m1_match3": "src/strategy/trainers/trainer_match3.py",
     "m1_top2":   "src/strategy/trainers/trainer_top2.py",
     "m1_top3":   "src/strategy/trainers/trainer_top3.py",
+    "m1_combo2": "src/strategy/trainers/trainer_combo2.py",
+    "m1_combo3": "src/strategy/trainers/trainer_combo3.py",
     
     # === MODULE 2 — VLTK Cá Nhân Hóa ===
     "m2_match2": "src/strategy/trainers/trainer_match2.py",
     "m2_match3": "src/strategy/trainers/trainer_match3.py",
     "m2_top2":   "src/strategy/trainers/trainer_top2.py",
     "m2_top3":   "src/strategy/trainers/trainer_top3.py",
+    "m2_combo2": "src/strategy/trainers/trainer_combo2.py",
+    "m2_combo3": "src/strategy/trainers/trainer_combo3.py",
     
     # === MODULE 3 — Autoregressive (dùng m3_ features) ===
     "m3_match2": "src/strategy/trainers/trainer_match2.py",
     "m3_match3": "src/strategy/trainers/trainer_match3.py",
     "m3_top2":   "src/strategy/trainers/trainer_top2.py",
     "m3_top3":   "src/strategy/trainers/trainer_top3.py",
+    "m3_combo2": "src/strategy/trainers/trainer_combo2.py",
+    "m3_combo3": "src/strategy/trainers/trainer_combo3.py",
     
     # === MODULE 4 & 8 — META & CONSENSUS ===
     "a_allocator": "src/scripts/train_a_allocator.py",
+    "m4_meta_evolution": "src/strategy/trainers/trainer_a_allocator.py",
     "m8_consensus": "src/strategy/trainers/trainer_m8_consensus.py",
 }
 
