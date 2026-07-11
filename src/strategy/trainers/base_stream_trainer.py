@@ -1044,47 +1044,76 @@ class BaseStreamTrainer(ABC):
         total_oos_pnl = sum(t["pnl"] for t in oos_log)
         min_pnl = self.get_min_pnl_to_promote()
         
-        # SPRINT42 STEP 5b: Outer Gate Check — Lá Chắn Cuối Cùng
-        # Mô phỏng Bankroll trên toàn bộ OOS (các folds gộp lại)
+        # SPRINT43 FIX: Outer Gate Check — Lá Chắn Cuối Cùng (Fixed 3 bugs)
+        # BUG-1 FIX: ratio_net tính đúng theo từng dòng dự báo (không hardcode 57/23)
+        # BUG-2 FIX: Bỏ cap cứng 100k — player tự quyết tỷ trọng, hết vốn mới khai tử
+        # BUG-3 FIX: Streak đếm theo NGÀY có PnL âm, không đếm từng tín hiệu riêng lẻ
         from src.config.gene_schema import INITIAL_BANKROLL
+        from collections import defaultdict as _ddict
+
+        # BUG-1 FIX: Lấy ratio hoàn vốn đúng cho stream này
+        try:
+            _mapped = self.stream_name
+            if _mapped == "cb2": _mapped = "combo2"
+            elif _mapped == "cb3": _mapped = "combo3"
+            _c = float(payout_cfg.get(f"{_mapped}_cost",   cost))
+            _p = float(payout_cfg.get(f"{_mapped}_payout", win_payout))
+            ratio_net = (_p - _c) / _c if _c > 0 else (57.0 / 23.0)
+        except Exception:
+            ratio_net = (win_payout - cost) / cost if cost > 0 else (57.0 / 23.0)
+
+        # BUG-2 & BUG-3 FIX: Gom tín hiệu theo ngày, tính bankroll daily
+        _daily_signals = _ddict(list)
+        for _t in sorted(oos_log, key=lambda x: x.get("date", "")):
+            if _t.get("allocated"):
+                _daily_signals[_t["date"]].append(_t)
+
         bankroll = INITIAL_BANKROLL
-        peak = bankroll
-        max_dd = 0.0
+        peak     = bankroll
+        max_dd   = 0.0
         current_l_streak = 0
-        max_l_streak = 0
-        
-        for t in sorted(oos_log, key=lambda x: x.get("date", "")):
-            if not t.get("allocated"):
+        max_l_streak     = 0
+
+        for _d in sorted(_daily_signals.keys()):
+            _signals   = _daily_signals[_d]
+            _n         = len(_signals)
+            if _n == 0:
                 continue
-            
-            gene = t.get("gene_used", best_gene)
-            kelly_f = gene.get("kelly_fraction", 0.05)
-            # Giả định max bet là 100k
-            bet_size = (bankroll * kelly_f)
-            if bet_size > 100.0: bet_size = 100.0
-            
-            # Tính lại PnL theo bet_size thay vì fix cứng 23k
-            # Payout = 80/23 ~ 3.47 (gross), net = 57/23 ~ 2.478
-            ratio_net = 57.0 / 23.0
-            
-            if t["hit"]:
-                pnl = bet_size * ratio_net
+
+            # Kelly fraction từ gene của tín hiệu đầu ngày
+            _gene      = _signals[0].get("gene_used", best_gene)
+            _kelly_f   = _gene.get("kelly_fraction", 0.05)
+
+            # Ngân sách ngày chia đều cho N tín hiệu
+            # Player tự quyết kelly_fraction — không áp cap cứng
+            _budget_per = (bankroll * _kelly_f) / _n
+            # Giới hạn duy nhất: không thể phân bổ nhiều hơn vốn còn lại
+            _budget_per = min(_budget_per, bankroll / _n)
+
+            _hits   = sum(1 for _s in _signals if _s["hit"])
+            _misses = _n - _hits
+            _daily_pnl = _hits * _budget_per * ratio_net - _misses * _budget_per
+
+            bankroll += _daily_pnl
+
+            # BUG-3: Streak tính theo ngày âm liên tiếp
+            if _daily_pnl >= 0:
                 current_l_streak = 0
             else:
-                pnl = -bet_size
                 current_l_streak += 1
                 if current_l_streak > max_l_streak:
                     max_l_streak = current_l_streak
-                    
-            bankroll += pnl
+
             if bankroll > peak:
                 peak = bankroll
             else:
-                dd = (peak - bankroll) / peak if peak > 0 else 1.0
-                if dd > max_dd:
-                    max_dd = dd
-            
+                _dd = (peak - bankroll) / peak if peak > 0 else 1.0
+                if _dd > max_dd:
+                    max_dd = _dd
+
+            # Hết vốn → khai tử
             if bankroll <= 0:
+                max_dd = 1.0
                 break
                     
         limit_dd = best_gene.get("max_dd_limit", 0.50)
