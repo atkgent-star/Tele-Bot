@@ -1,9 +1,34 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Trophy, TrendingUp, TrendingDown, AlertCircle, Loader2 } from 'lucide-react';
+import { Trophy, TrendingUp, TrendingDown, AlertCircle, Loader2, Download } from 'lucide-react';
 import { getLeaderboard } from '../services/api';
 import Plot from 'react-plotly.js';
+import PrudexRadarChart from './PrudexRadarChart';
+import XAIReport from './XAIReport';
 
 // --- Utility Functions ---
+const formatVND = (amount) => {
+  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);
+};
+
+const handleDownloadCSV = (champ) => {
+  if (!champ.daily_pnl_series || champ.daily_pnl_series.length === 0) {
+    alert("Không có dữ liệu PnL series cho model này.");
+    return;
+  }
+  
+  const headers = ["Date", "PnL(VND)"];
+  const rows = champ.daily_pnl_series.map(row => `${row.date},${row.pnl}`);
+  const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows].join("\n");
+  
+  const encodedUri = encodeURI(csvContent);
+  const link = document.createElement("a");
+  link.setAttribute("href", encodedUri);
+  link.setAttribute("download", `${champ.name}_pnl_report.csv`);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+};
+
 const getRankBadgeColor = (rank) => {
   if (rank === 1) return 'bg-yellow-500/20 text-yellow-400';
   if (rank === 2) return 'bg-gray-400/20 text-gray-300';
@@ -124,6 +149,67 @@ function ChampionRow({ champ, idx, isExpanded, onToggleExpand }) {
                     Max Lose Streak: <span className="text-red-400 font-bold">{champ.max_lose_streak} ngày</span>
                   </span>
                 )}
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-8 p-4 bg-[#1a1a1f] rounded-lg border border-[#2e2e36]">
+                <div className="col-span-1">
+                  <h3 className="text-sm font-semibold text-purple-400 mb-2">PRUDEX Compass</h3>
+                  <PrudexRadarChart data={champ.prudex_details} />
+                </div>
+                <div className="col-span-1">
+                  <h3 className="text-sm font-semibold text-blue-400 mb-4">Chi Tiết Holdout 5-Năm</h3>
+                  <div className="space-y-3 text-sm text-gray-300">
+                     <div className="flex justify-between border-b border-[#2e2e36] pb-1">
+                       <span>Vốn thực tế cần:</span> 
+                       <span className="font-mono text-red-400">{champ.actual_capital_required ? formatVND(champ.actual_capital_required) : 'N/A'}</span>
+                     </div>
+                     <div className="flex justify-between border-b border-[#2e2e36] pb-1">
+                       <span>Lệnh TB / Ngày:</span> 
+                       <span className="font-mono">{champ.avg_bets_per_day || 'N/A'}</span>
+                     </div>
+                     <div className="flex justify-between border-b border-[#2e2e36] pb-1">
+                       <span>Lệnh đánh / Số trúng:</span> 
+                       <span className="font-mono">{champ.n_bets || 0} / {champ.n_wins || 0}</span>
+                     </div>
+                     <div className="flex justify-between border-b border-[#2e2e36] pb-1">
+                       <span>Chuỗi thắng Max:</span> 
+                       <div className="text-right">
+                         <span className="font-mono text-green-400">{champ.max_win_streak || 0} ngày</span>
+                         {champ.max_win_period && champ.max_win_period.start !== "N/A" && (
+                           <div className="text-[10px] text-gray-500 mt-0.5">
+                             ({champ.max_win_period.start} → {champ.max_win_period.end})
+                           </div>
+                         )}
+                       </div>
+                     </div>
+                     <div className="flex justify-between border-b border-[#2e2e36] pb-1">
+                       <span>Chuỗi thua Max:</span> 
+                       <div className="text-right">
+                         <span className="font-mono text-red-400">{champ.max_lose_streak || 0} ngày</span>
+                         {champ.max_lose_period && champ.max_lose_period.start !== "N/A" && (
+                           <div className="text-[10px] text-gray-500 mt-0.5">
+                             ({champ.max_lose_period.start} → {champ.max_lose_period.end})
+                           </div>
+                         )}
+                       </div>
+                     </div>
+                     <div className="flex justify-between border-b border-[#2e2e36] pb-1">
+                       <span>Lần Win Gần Nhất:</span> 
+                       <span className="font-mono text-green-400">{champ.last_win_date || 'N/A'}</span>
+                     </div>
+                  </div>
+                  
+                  <button 
+                    onClick={(e) => { e.stopPropagation(); handleDownloadCSV(champ); }}
+                    className="mt-4 w-full bg-[#2e2e36] hover:bg-[#3f3f4a] border border-[#4a4a55] text-white py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center gap-2"
+                  >
+                    <Download size={14} />
+                    Tải PnL Lịch Sử (CSV)
+                  </button>
+                </div>
+                <div className="col-span-1">
+                  <XAIReport features={champ.xai_features} />
+                </div>
               </div>
 
               {/* Equity Curve Plotly */}
