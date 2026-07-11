@@ -1,9 +1,9 @@
 {
     "full_train": {
         "enabled": true,
-        "start_hour": 9,
-        "start_minute": 40,
-        "end_hour": 16,
+        "start_hour": 15,
+        "start_minute": 0,
+        "end_hour": 17,
         "end_minute": 10,
         "cpu_limit_pct": 60,
         "priority_class": "BELOW_NORMAL",

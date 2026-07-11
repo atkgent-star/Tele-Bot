@@ -342,35 +342,30 @@ class AllocatorTrainer(BaseStreamTrainer):
             fold_pnl = 0
             
             for i, expected_pnls in enumerate(preds):
-                # Chỉ đầu tư vào module nào được mô hình dự đoán có PnL > 0
                 positive_pnls = np.maximum(0, expected_pnls)
                 total_expected = np.sum(positive_pnls)
                 
                 if total_expected > 0:
-                    # Tỷ trọng vốn cho từng module (tổng = 1.0)
                     alloc_weights = positive_pnls / total_expected
                     
-                    # Xác định tổng quy mô cấp phát vốn dựa vào Kelly fraction
-                    # Giả định: nếu PnL kỳ vọng cực lớn, mạnh dạn phân bổ max theo kelly_f
-                    total_bet_size = kelly_f * 100_000 # Max 100k
+                    # GAP-2 FIX: Dùng INITIAL_BANKROLL (k VND) thay vì hardcode 100_000
+                    # cost đã chia 1000 → đơn vị k VND, bankroll cũng là k VND → nhất quán
+                    from src.config.gene_schema import INITIAL_BANKROLL
+                    total_bet_size = kelly_f * INITIAL_BANKROLL  # k VND
                     
-                    # Mô phỏng PnL thực tế của từng module (được lưu trong y_v)
                     actual_pnls = y_v.iloc[i].values
                     
-                    # PnL thu về = Phân bổ vốn * PnL sinh ra (đã chuẩn hóa theo 1 vé)
                     for mod_idx in range(3):
                         w = alloc_weights[mod_idx]
                         if w > 0:
-                            mod_bet = total_bet_size * w
-                            if mod_bet >= cost:  # Chặn ép bet tối thiểu sai nguyên tắc Kelly
+                            mod_bet = total_bet_size * w  # k VND
+                            if mod_bet >= cost:  # cost = 23.0 k VND
                                 tickets = int(mod_bet / cost)
                                 actual_cost = tickets * cost
-                                
-                                # Nếu module đó hôm đó thực sự có lãi (hit)
                                 if actual_pnls[mod_idx] > 0:
-                                    fold_pnl += tickets * (win_payout - cost)
+                                    fold_pnl += tickets * (win_payout - cost)  # k VND
                                 else:
-                                    fold_pnl -= actual_cost
+                                    fold_pnl -= actual_cost  # k VND
                                 
             pnls.append(fold_pnl)
 
@@ -519,18 +514,20 @@ class AllocatorTrainer(BaseStreamTrainer):
                     alloc_m2 = float(alloc_weights[1])
                     alloc_m3 = float(alloc_weights[2])
                     
-                    total_bet_size = kelly_f * 100_000
+                    # GAP-2 FIX: Dùng INITIAL_BANKROLL (k VND) — khớp với đơn vị Outer Gate
+                    from src.config.gene_schema import INITIAL_BANKROLL
+                    total_bet_size = kelly_f * INITIAL_BANKROLL  # k VND
                     
                     for mod_idx, w in enumerate(alloc_weights):
                         if w > 0:
-                            mod_bet = total_bet_size * w
-                            if mod_bet >= cost:
+                            mod_bet = total_bet_size * w  # k VND
+                            if mod_bet >= cost:  # cost = 23.0 k VND
                                 tickets = int(mod_bet / cost)
                                 actual_cost = tickets * cost
                                 if actual_pnls[mod_idx] > 0:
-                                    pnl_today += tickets * (win_payout - cost)
+                                    pnl_today += tickets * (win_payout - cost)  # k VND
                                 else:
-                                    pnl_today -= actual_cost
+                                    pnl_today -= actual_cost  # k VND
                                 
                 oos_log.append({
                     "date": str(df_row.get("date", "")),
@@ -539,7 +536,7 @@ class AllocatorTrainer(BaseStreamTrainer):
                     "alloc_m2": alloc_m2,
                     "alloc_m3": alloc_m3,
                     "expected_pnls": [float(p) for p in expected_pnls],
-                    "pnl": int(pnl_today),
+                    "pnl": float(pnl_today),  # GAP-2 FIX: float thay vì int (k VND có thể lẻ)
                 })
                 
         # SPRINT42 P1-A FIX: Guard khi tất cả trials đều bị Prune

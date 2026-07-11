@@ -34,7 +34,7 @@ class CemeteryAwareSampler(TPESampler):
         "dd_penalty_mult":  (0.5, 5.0),
     }
 
-    def __init__(self, stream_name, cemetery_file="cache/evolution_cemetery.jsonl", distance_threshold=0.10, **kwargs):
+    def __init__(self, stream_name, cemetery_file="cache/evolution_cemetery.jsonl", distance_threshold=0.25, **kwargs):  # GAP-4 FIX: 0.10→0.25 tránh block toàn bộ gene space khi Cemetery đầy
         super().__init__(**kwargs)
         self.stream_name = stream_name
         self.cemetery_file = cemetery_file
@@ -515,7 +515,7 @@ class BaseStreamTrainer(ABC):
                         bankroll += (day_revenue - day_cost)
                         
                         if day_hits == 0:
-                            current_streak += day_bets
+                            current_streak += 1  # GAP-1 FIX: +1 mỗi ngày thua, không cộng theo số tín hiệu
                         else:
                             current_streak = 0
                             

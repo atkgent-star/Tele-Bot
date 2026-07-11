@@ -50103,3 +50103,93 @@ BẮT ĐẦU MODEL: m1_top3 LÚC 2026-07-11 14:44:00.012606
 2026-07-11 14:46:09,302 [INFO] ⚖️ Scale Pos Weight = 999.00 (Pos: 3236, Neg: 3232764)
 2026-07-11 14:46:09,302 [INFO] 🧠 Warm Start: Tiếp tục học từ Memory trước đó (Checkpoint)!
 2026-07-11 14:47:02,352 [INFO] ✅ Đã train xong [top3]. Train PR-AUC = 0.0068 | Validation PR-AUC = 0.0016
+2026-07-11 14:47:39,475 [INFO] [WFO] Fold 3 cleanup done. RAM freed.
+2026-07-11 14:47:39,723 [INFO] 
+🚀 === WFO COMPLETION ===
+2026-07-11 14:47:39,723 [INFO] Tổng OOS PnL (True Blind Test): -15,663d
+2026-07-11 14:47:39,723 [INFO] Max OOS Drawdown: 100.0% (Gene Limit: 50.0%)
+2026-07-11 14:47:39,723 [INFO] Max Lose Streak: 2839 (Gene Limit: 30)
+2026-07-11 14:47:39,723 [ERROR] ❌ [OUTER GATE FAILED] outer_gate_drawdown! DD: 100.0%/50.0%, Streak: 2839/30. Tử hình Champion!
+2026-07-11 14:47:39,724 [INFO] ⚰️  Gene đã được lưu vào Nghĩa trang: cache/evolution_cemetery.jsonl
+
+==================================================
+BẮT ĐẦU MODEL: m2_top3 LÚC 2026-07-11 14:48:00.008917
+==================================================
+2026-07-11 14:48:01,595 [INFO] [TIME-AWARE] Budget=35m | n_folds=3 | optuna_timeout/fold=8.0m
+2026-07-11 14:48:01,596 [INFO] ⚡ [CACHE HIT] Đang nạp Feature Matrix từ: 3digit_MB_train
+2026-07-11 14:48:02,904 [INFO] [WFO] Loaded 3630000 rows, 3691 days range for stream 'top3'
+2026-07-11 14:48:09,645 [INFO] [WFO] 3 fold hợp lệ được tạo cho stream 'top3'
+2026-07-11 14:48:09,645 [INFO] 
+[WFO] Fold 1/3: Train 2016-06-01→2018-06-01 (722000 rows) | Val 2018-06-17→2019-06-17 (362000 rows)
+2026-07-11 14:48:10,867 [INFO]   [Resume] Fold 1: Đã đủ 1994 trials. Bỏ qua.
+2026-07-11 14:48:10,873 [INFO]   Best gene: {'max_depth': 2, 'lr': 0.011309130735409633, 'sub': 0.758224712421147, 'col': 0.9459375622542738, 'lambda': 0.8580558264531805, 'thr_pct': 97} | Inner PnL: -4798
+2026-07-11 14:48:12,059 [INFO] 🚀 Bắt đầu train nhánh [m2_top3]...
+2026-07-11 14:48:12,060 [INFO] ⚖️ Scale Pos Weight = 999.00 (Pos: 722, Neg: 721278)
+2026-07-11 14:48:15,433 [INFO] ✅ Đã train xong [top3]. Train PR-AUC = 0.0018 | Validation PR-AUC = 0.0024
+2026-07-11 14:48:51,697 [INFO] [WFO] Fold 1 cleanup done. RAM freed.
+2026-07-11 14:48:51,697 [INFO] 
+[WFO] Fold 2/3: Train 2016-06-01→2021-12-04 (1970000 rows) | Val 2021-12-20→2022-12-20 (362000 rows)
+2026-07-11 14:48:52,935 [INFO]   [Resume] Fold 2: Đã đủ 850 trials. Bỏ qua.
+2026-07-11 14:48:52,940 [INFO]   Best gene: {'max_depth': 5, 'lr': 0.025290180020741435, 'sub': 0.9928589060802071, 'col': 0.8410829521466795, 'lambda': 0.9847754062542002, 'thr_pct': 97} | Inner PnL: -9044
+2026-07-11 14:48:56,243 [INFO] 🚀 Bắt đầu train nhánh [m2_top3]...
+2026-07-11 14:48:56,245 [INFO] ⚖️ Scale Pos Weight = 999.00 (Pos: 1970, Neg: 1968030)
+2026-07-11 14:48:56,245 [INFO] 🧠 Warm Start: Tiếp tục học từ Memory trước đó (Checkpoint)!
+2026-07-11 14:49:09,198 [INFO] ✅ Đã train xong [top3]. Train PR-AUC = 0.0037 | Validation PR-AUC = 0.0082
+2026-07-11 14:49:47,380 [INFO] [WFO] Fold 2 cleanup done. RAM freed.
+2026-07-11 14:49:47,380 [INFO] 
+[WFO] Fold 3/3: Train 2016-06-01→2025-06-08 (3236000 rows) | Val 2025-06-24→2026-06-24 (362000 rows)
+2026-07-11 14:49:49,168 [INFO]   [Resume] Fold 3: Đã đủ 406 trials. Bỏ qua.
+2026-07-11 14:49:49,172 [INFO]   Best gene: {'max_depth': 4, 'lr': 0.01011540042133589, 'sub': 0.7648922471578697, 'col': 0.6211169970178564, 'lambda': 0.6973212890888008, 'thr_pct': 97} | Inner PnL: -13120
+2026-07-11 14:49:54,322 [INFO] 🚀 Bắt đầu train nhánh [m2_top3]...
+2026-07-11 14:49:54,326 [INFO] ⚖️ Scale Pos Weight = 999.00 (Pos: 3236, Neg: 3232764)
+2026-07-11 14:49:54,326 [INFO] 🧠 Warm Start: Tiếp tục học từ Memory trước đó (Checkpoint)!
+2026-07-11 14:50:43,675 [INFO] ✅ Đã train xong [top3]. Train PR-AUC = 0.0041 | Validation PR-AUC = 0.0030
+2026-07-11 14:51:20,887 [INFO] [WFO] Fold 3 cleanup done. RAM freed.
+2026-07-11 14:51:21,169 [INFO] 
+🚀 === WFO COMPLETION ===
+2026-07-11 14:51:21,169 [INFO] Tổng OOS PnL (True Blind Test): -17,357d
+2026-07-11 14:51:21,169 [INFO] Max OOS Drawdown: 100.0% (Gene Limit: 50.0%)
+2026-07-11 14:51:21,169 [INFO] Max Lose Streak: 100 (Gene Limit: 30)
+2026-07-11 14:51:21,169 [ERROR] ❌ [OUTER GATE FAILED] outer_gate_drawdown! DD: 100.0%/50.0%, Streak: 100/30. Tử hình Champion!
+2026-07-11 14:51:21,170 [INFO] ⚰️  Gene đã được lưu vào Nghĩa trang: cache/evolution_cemetery.jsonl
+
+==================================================
+BẮT ĐẦU MODEL: m3_top3 LÚC 2026-07-11 14:52:00.022870
+==================================================
+2026-07-11 14:52:01,720 [INFO] [TIME-AWARE] Budget=35m | n_folds=3 | optuna_timeout/fold=8.0m
+2026-07-11 14:52:01,722 [INFO] ⚡ [CACHE HIT] Đang nạp Feature Matrix từ: 3digit_MB_train
+2026-07-11 14:52:03,114 [INFO] [WFO] Loaded 3630000 rows, 3691 days range for stream 'top3'
+2026-07-11 14:52:10,353 [INFO] [WFO] 3 fold hợp lệ được tạo cho stream 'top3'
+2026-07-11 14:52:10,354 [INFO] 
+[WFO] Fold 1/3: Train 2016-06-01→2018-06-01 (722000 rows) | Val 2018-06-17→2019-06-17 (362000 rows)
+2026-07-11 14:52:11,859 [INFO]   [Resume] Fold 1: Đã đủ 1994 trials. Bỏ qua.
+2026-07-11 14:52:11,865 [INFO]   Best gene: {'max_depth': 2, 'lr': 0.011309130735409633, 'sub': 0.758224712421147, 'col': 0.9459375622542738, 'lambda': 0.8580558264531805, 'thr_pct': 97} | Inner PnL: -4798
+2026-07-11 14:52:13,172 [INFO] 🚀 Bắt đầu train nhánh [m3_top3]...
+2026-07-11 14:52:13,173 [INFO] ⚖️ Scale Pos Weight = 999.00 (Pos: 722, Neg: 721278)
+2026-07-11 14:52:15,837 [INFO] ✅ Đã train xong [top3]. Train PR-AUC = 0.0019 | Validation PR-AUC = 0.0021
+2026-07-11 14:52:52,747 [INFO] [WFO] Fold 1 cleanup done. RAM freed.
+2026-07-11 14:52:52,747 [INFO] 
+[WFO] Fold 2/3: Train 2016-06-01→2021-12-04 (1970000 rows) | Val 2021-12-20→2022-12-20 (362000 rows)
+2026-07-11 14:52:54,215 [INFO]   [Resume] Fold 2: Đã đủ 850 trials. Bỏ qua.
+2026-07-11 14:52:54,221 [INFO]   Best gene: {'max_depth': 5, 'lr': 0.025290180020741435, 'sub': 0.9928589060802071, 'col': 0.8410829521466795, 'lambda': 0.9847754062542002, 'thr_pct': 97} | Inner PnL: -9044
+2026-07-11 14:52:57,499 [INFO] 🚀 Bắt đầu train nhánh [m3_top3]...
+2026-07-11 14:52:57,501 [INFO] ⚖️ Scale Pos Weight = 999.00 (Pos: 1970, Neg: 1968030)
+2026-07-11 14:52:57,501 [INFO] 🧠 Warm Start: Tiếp tục học từ Memory trước đó (Checkpoint)!
+2026-07-11 14:53:09,510 [INFO] ✅ Đã train xong [top3]. Train PR-AUC = 0.0038 | Validation PR-AUC = 0.0056
+2026-07-11 14:53:46,074 [INFO] [WFO] Fold 2 cleanup done. RAM freed.
+2026-07-11 14:53:46,074 [INFO] 
+[WFO] Fold 3/3: Train 2016-06-01→2025-06-08 (3236000 rows) | Val 2025-06-24→2026-06-24 (362000 rows)
+2026-07-11 14:53:47,923 [INFO]   [Resume] Fold 3: Đã đủ 406 trials. Bỏ qua.
+2026-07-11 14:53:47,926 [INFO]   Best gene: {'max_depth': 4, 'lr': 0.01011540042133589, 'sub': 0.7648922471578697, 'col': 0.6211169970178564, 'lambda': 0.6973212890888008, 'thr_pct': 97} | Inner PnL: -13120
+2026-07-11 14:53:53,293 [INFO] 🚀 Bắt đầu train nhánh [m3_top3]...
+2026-07-11 14:53:53,296 [INFO] ⚖️ Scale Pos Weight = 999.00 (Pos: 3236, Neg: 3232764)
+2026-07-11 14:53:53,296 [INFO] 🧠 Warm Start: Tiếp tục học từ Memory trước đó (Checkpoint)!
+2026-07-11 14:54:45,451 [INFO] ✅ Đã train xong [top3]. Train PR-AUC = 0.0045 | Validation PR-AUC = 0.0036
+2026-07-11 14:55:21,710 [INFO] [WFO] Fold 3 cleanup done. RAM freed.
+2026-07-11 14:55:21,960 [INFO] 
+🚀 === WFO COMPLETION ===
+2026-07-11 14:55:21,960 [INFO] Tổng OOS PnL (True Blind Test): -20,123d
+2026-07-11 14:55:21,960 [INFO] Max OOS Drawdown: 100.0% (Gene Limit: 50.0%)
+2026-07-11 14:55:21,960 [INFO] Max Lose Streak: 102 (Gene Limit: 30)
+2026-07-11 14:55:21,960 [ERROR] ❌ [OUTER GATE FAILED] outer_gate_drawdown! DD: 100.0%/50.0%, Streak: 102/30. Tử hình Champion!
+2026-07-11 14:55:21,961 [INFO] ⚰️  Gene đã được lưu vào Nghĩa trang: cache/evolution_cemetery.jsonl
