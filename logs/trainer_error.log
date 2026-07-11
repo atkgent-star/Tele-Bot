@@ -45278,3 +45278,76 @@ Traceback (most recent call last):
     self.train(X_tr, y_tr, X_inner_val, y_inner_val, loop_id=fold.fold_id, sample_weight_train=weights_tr)
     ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 TypeError: HierarchicalStreamTrainer.train() got an unexpected keyword argument 'sample_weight_train'
+
+==================================================
+BẮT ĐẦU MODEL: m3_match2 LÚC 2026-07-11 09:26:00.022616
+==================================================
+2026-07-11 09:26:01,281 [INFO] [TIME-AWARE] Budget=88m | n_folds=5 | optuna_timeout/fold=13.3m
+2026-07-11 09:26:01,519 [INFO] ⚡ [CACHE HIT] Đang nạp Feature Matrix từ: 851e221b6fcb48bfbf56768095a8c888
+2026-07-11 09:26:01,757 [INFO] [WFO] Loaded 362000 rows, 3681 days range for stream 'match2'
+2026-07-11 09:26:02,875 [INFO] [WFO] 5 fold hợp lệ được tạo cho stream 'match2'
+2026-07-11 09:26:02,875 [INFO] 
+[WFO] Fold 1/5: Train 2016-06-10→2018-06-10 (72200 rows) | Val 2018-06-26→2019-06-26 (36200 rows)
+2026-07-11 09:26:05,148 [INFO]   [Resume] Fold 1: Đã đủ 6095 trials. Bỏ qua.
+2026-07-11 09:26:05,157 [INFO]   Best gene: {'max_depth': 5, 'lr': 0.11926485226202745, 'sub': 0.7700480793254768, 'col': 0.7494148901974667, 'lambda': 2.2716711294608105, 'thr_pct': 97} | Inner PnL: -1377
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\trainer_match2.py", line 24, in <module>
+    trainer.run_infinite_loop(loops=args.loops, time_budget_seconds=args.budget)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\base_stream_trainer.py", line 988, in run_infinite_loop
+    self.train(X_tr, y_tr, X_inner_val, y_inner_val, loop_id=fold.fold_id, sample_weight_train=weights_tr)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: HierarchicalStreamTrainer.train() got an unexpected keyword argument 'sample_weight_train'
+
+==================================================
+BẮT ĐẦU MODEL: m3_top2 LÚC 2026-07-11 09:27:00.014244
+==================================================
+2026-07-11 09:27:01,316 [INFO] [TIME-AWARE] Budget=88m | n_folds=5 | optuna_timeout/fold=13.3m
+2026-07-11 09:27:01,536 [INFO] ⚡ [CACHE HIT] Đang nạp Feature Matrix từ: 851e221b6fcb48bfbf56768095a8c888
+2026-07-11 09:27:01,776 [INFO] [WFO] Loaded 362000 rows, 3681 days range for stream 'top2'
+2026-07-11 09:27:02,849 [INFO] [WFO] 5 fold hợp lệ được tạo cho stream 'top2'
+2026-07-11 09:27:02,849 [INFO] 
+[WFO] Fold 1/5: Train 2016-06-10→2018-06-10 (72200 rows) | Val 2018-06-26→2019-06-26 (36200 rows)
+2026-07-11 09:27:04,715 [INFO]   [Resume] Fold 1: Đã đủ 5426 trials. Bỏ qua.
+2026-07-11 09:27:04,723 [INFO]   Best gene: {'max_depth': 4, 'lr': 0.14974466989698354, 'sub': 0.625966005018041, 'col': 0.7616842939755256, 'lambda': 0.5030131603777859, 'thr_pct': 97} | Inner PnL: 47
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\trainer_top2.py", line 24, in <module>
+    trainer.run_infinite_loop(loops=args.loops, time_budget_seconds=args.budget)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\GrowMindset\Dinh so\src\strategy\trainers\base_stream_trainer.py", line 988, in run_infinite_loop
+    self.train(X_tr, y_tr, X_inner_val, y_inner_val, loop_id=fold.fold_id, sample_weight_train=weights_tr)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: HierarchicalStreamTrainer.train() got an unexpected keyword argument 'sample_weight_train'
+
+==================================================
+BẮT ĐẦU MODEL: m8_consensus LÚC 2026-07-11 09:28:00.021449
+==================================================
+2026-07-11 09:28:01,643 [INFO] ⚡ [CACHE HIT] Đang nạp Feature Matrix từ: 851e221b6fcb48bfbf56768095a8c888
+
+===== M8 VONG LAP #1/1 ====
+[M8 ENGINEER] Champions M2: ['MB_m1_match2_win_-11814', 'MB_m2_match2_win_-14374', 'MB_m3_match2_win_-15734']
+[M8 ENGINEER] Champions T2: ['MB_m3_top2_win_102', 'MB_m1_top2_win_-248', 'MB_m2_top2_win_-528']
+[LOAD] Champion loaded: MB_m1_match2_win_-11814.json
+[LOAD] Champion loaded: MB_m2_match2_win_-14374.json
+[LOAD] Champion loaded: MB_m3_match2_win_-15734.json
+[LOAD] Champion loaded: MB_m3_top2_win_102.json
+[LOAD] Champion loaded: MB_m1_top2_win_-248.json
+[LOAD] Champion loaded: MB_m2_top2_win_-528.json
+[M8 ENGINEER] Consensus matrix: (362000, 9), targets: (362000, 2)
+[M8 ENGINEER] Positive rate match_2_hits: 0.270
+[M8 ENGINEER] Positive rate is_top_2:     0.010
+[M8 TRAINER] WFO Split: train=322600 rows, val=36200 rows (OOS)
+[M8 TRAINER] Train pos rates: match_2=0.270, top_2=0.010
+[M8 TRAINER] scale_pos_weight: match2=3.6, top2=99.0, avg=51.3
+[M8 TRAINER] WARNING: scale_pos_weight chênh lệch lớn. Cân nhắc tách thành 2 XGBClassifier độc lập.
+[M8 EVAL] AUC match_2_hits: 0.4936
+[M8 EVAL] AUC is_top_2: 0.5259
+[M8 SIMULATION] Bets: 5430, Max DD: 215.99%, Max L-Streak: 22, Final Bankroll: -11,850k
+[M8 TRAINER] Wrote 36200 lines to models_champion/m8_consensus_oos_audit.jsonl
+[M8 QUALITY GATE] avg_auc=0.5098 >= 0.52, bets=5430 >= 50, dd=2.16 <= 0.5 → FAIL
+[M8 TRAINER] Model KHÔNG đủ điều kiện. Không promote.
+[WARNING] Vòng lặp 1 không đủ tiêu chuẩn Promote.

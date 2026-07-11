@@ -1,9 +1,9 @@
 {
     "full_train": {
         "enabled": true,
-        "start_hour": 3,
-        "start_minute": 25,
-        "end_hour": 0,
+        "start_hour": 9,
+        "start_minute": 40,
+        "end_hour": 16,
         "end_minute": 10,
         "cpu_limit_pct": 60,
         "priority_class": "BELOW_NORMAL",
@@ -13,7 +13,7 @@
         "enabled": false,
         "cpu_limit_pct": 20,
         "priority_class": "IDLE",
-        "max_ram_mb": 2048
+        "max_ram_mb": 7168
     },
     "models": [
         "m1_top3",
@@ -26,9 +26,6 @@
         "m3_match2",
         "m3_top2",
         "m8_consensus",
-        "m4_meta_evolution",
-        "m3_combo2",
-        "m2_combo2",
-        "m1_combo2"
+        "m4_meta_evolution"
     ]
 }
