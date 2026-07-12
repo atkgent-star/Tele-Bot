@@ -76,7 +76,7 @@ TRAINER_SCRIPT_MAP = {
     "m3_combo3": "src/strategy/trainers/trainer_combo3.py",
     
     # === MODULE 4 & 8 — META & CONSENSUS ===
-    "a_allocator": "src/scripts/train_a_allocator.py",
+    "a_allocator": "src/strategy/trainers/trainer_a_allocator.py",
     "m4_meta_evolution": "src/strategy/trainers/trainer_a_allocator.py",
     "m8_consensus": "src/strategy/trainers/trainer_m8_consensus.py",
 }
@@ -1564,6 +1564,43 @@ async def stream_dashboard(request: Request):
             await asyncio.sleep(10) # 10 giây ping 1 lần
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
+
+from fastapi import Request, Header, HTTPException
+import hmac
+import hashlib
+
+WEBHOOK_SECRET = os.getenv("CGH_WEBHOOK_SECRET", "my_super_secret")
+
+@app.post("/api/dinhso/training-callback")
+async def receive_hub_result(request: Request, x_hub_signature_256: str = Header(None)):
+    body = await request.body()
+    
+    if not x_hub_signature_256:
+        raise HTTPException(status_code=400, detail="Missing signature")
+        
+    expected_hash = "sha256=" + hmac.new(WEBHOOK_SECRET.encode(), body, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(x_hub_signature_256, expected_hash):
+        logger.warning("Chữ ký giả mạo từ Webhook!")
+        raise HTTPException(status_code=403, detail="Chữ ký giả mạo! Hacker cút ra!")
+        
+    try:
+        import json
+        payload = json.loads(body)
+        job_id = payload.get("job_id")
+        status = payload.get("status")
+        
+        if status == "DONE":
+            logger.info(f"🎉 Model {job_id} đã train xong trên Hub. Chuẩn bị tải về...")
+            # Import hàm tải file để không bị circular import
+            from src.mlops.hub_client import download_best_model
+            # Tải model về
+            save_path = download_best_model(job_id)
+            logger.info(f"🚀 Sẵn sàng đưa model {save_path} vào chạy Predict Live!")
+            
+        return {"status": "ok"}
+    except Exception as e:
+        logger.error(f"Lỗi xử lý Webhook: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
 
 # Mount Frontend (Static Files)
 app.mount("/bot-setup", StaticFiles(directory="src/frontend_app/dist", html=True), name="frontend")

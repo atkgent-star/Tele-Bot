@@ -9,9 +9,36 @@ def save_all_signals_to_db(proba_dict, m3_allocation, infer_date):
         # Save M1, M2 models
         for model_name, probas in proba_dict.items():
             if not probas: continue
-            top_nums = sorted(probas.items(), key=lambda x: x[1], reverse=True)[:3]
+            import glob, os, numpy as np
+            
+            # Đọc threshold_pct của model từ file _threshold.json
+            thr_pct = 97 # Default fallback
+            files = glob.glob(f"models_champion/*{model_name}*_threshold.json")
+            if files:
+                try:
+                    with open(files[0], "r") as f:
+                        th_data = json.load(f)
+                        thr_pct = th_data.get("threshold_pct", th_data.get("thr_pct", 97))
+                except Exception:
+                    pass
+                    
+            # Chọn các số vượt qua ngưỡng percentiles
+            probas_vals = list(probas.values())
+            if not probas_vals: continue
+            
+            threshold_val = float(np.percentile(probas_vals, thr_pct))
+            
+            # Nếu tất cả các số đều 0 hoặc threshold_val <= 0, ta lấy top 1 hoặc fallback
+            if threshold_val <= 0:
+                top_nums = sorted(probas.items(), key=lambda x: x[1], reverse=True)[:1]
+            else:
+                top_nums = [(n, p) for n, p in probas.items() if p >= threshold_val]
+                
             if not top_nums: continue
             
+            # Sort lại theo proba giảm dần
+            top_nums = sorted(top_nums, key=lambda x: x[1], reverse=True)
+
             if "top3" in model_name or "match3" in model_name:
                 numbers = [str(n).zfill(3) for n, p in top_nums]
             else:

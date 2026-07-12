@@ -1,0 +1,30 @@
+2026-07-12 19:30:04,546 [INFO] 
+[ALLOCATOR WFO] Fold 1/3: Train 2018-06-26→2018-12-23
+2026-07-12 19:30:05,752 [INFO] 
+[ALLOCATOR WFO] Fold 2/3: Train 2018-06-26→2022-07-27
+2026-07-12 19:30:06,931 [INFO] 
+[ALLOCATOR WFO] Fold 3/3: Train 2018-06-26→2026-02-28
+2026-07-12 19:30:08,258 [INFO] 
+🚀 === ALLOCATOR WFO COMPLETION ===
+2026-07-12 19:30:08,258 [INFO] Tổng OOS PnL (Multi-Agent Capital Allocation): -9,998.096d
+2026-07-12 19:30:08,258 [INFO] Max OOS Drawdown: 100.0% (Gene Limit: 42.1%)
+2026-07-12 19:30:08,258 [INFO] Max Lose Streak: 384
+2026-07-12 19:30:08,258 [ERROR] ❌ [OUTER GATE FAILED] OOS Drawdown (100.0%) vượt ngưỡng an toàn của Gene (42.1%). Tử hình Champion!
+
+==================================================
+BẮT ĐẦU MODEL: a_allocator LÚC 2026-07-12 19:31:00.040095
+==================================================
+2026-07-12 19:31:01,189 [INFO] A_Allocator: Bắt đầu build Feature Matrix từ 8 năm OOS Audit (M1, M2, M3)...
+2026-07-12 19:31:04,598 [INFO] ✅ Hoàn thành build Feature Matrix: 108600 rows, từ 2018-06-26 đến 2026-06-12
+2026-07-12 19:31:04,661 [INFO] 
+[ALLOCATOR WFO] Fold 1/3: Train 2018-06-26→2018-12-23
+2026-07-12 19:31:05,882 [INFO] 
+[ALLOCATOR WFO] Fold 2/3: Train 2018-06-26→2022-07-27
+2026-07-12 19:31:07,089 [INFO] 
+[ALLOCATOR WFO] Fold 3/3: Train 2018-06-26→2026-02-28
+2026-07-12 19:31:08,459 [INFO] 
+🚀 === ALLOCATOR WFO COMPLETION ===
+2026-07-12 19:31:08,459 [INFO] Tổng OOS PnL (Multi-Agent Capital Allocation): -9,998.096d
+2026-07-12 19:31:08,459 [INFO] Max OOS Drawdown: 100.0% (Gene Limit: 42.1%)
+2026-07-12 19:31:08,459 [INFO] Max Lose Streak: 384
+2026-07-12 19:31:08,459 [ERROR] ❌ [OUTER GATE FAILED] OOS Drawdown (100.0%) vượt ngưỡng an toàn của Gene (42.1%). Tử hình Champion!

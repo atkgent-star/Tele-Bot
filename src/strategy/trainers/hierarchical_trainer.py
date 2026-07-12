@@ -103,14 +103,14 @@ class HierarchicalStreamTrainer(BaseStreamTrainer):
             return num % 3
         return 0
 
-    def train(self, X_train: pd.DataFrame, y_train: pd.Series, X_val: pd.DataFrame, y_val: pd.Series, loop_id: int = 0) -> Dict[str, Any]:
+    def train(self, X_train: pd.DataFrame, y_train: pd.Series, X_val: pd.DataFrame, y_val: pd.Series, loop_id: int = 0, sample_weight_train=None) -> Dict[str, Any]:
         """
         Ghi đè hàm train. Nếu không phải match2/top2 thì gọi super().train().
         Nếu đúng, train Macro + Micro models.
         """
         if not self.is_hierarchical or self._df_cache is None:
             logger.info(f"⏭️ Stream {self.stream_name} không dùng Hierarchical hoặc mất cache. Fallback Direct Ranking.")
-            return super().train(X_train, y_train, X_val, y_val, loop_id)
+            return super().train(X_train, y_train, X_val, y_val, loop_id, sample_weight_train=sample_weight_train)
             
         logger.info(f"🚀 Bắt đầu train HIERARCHICAL nhánh [{self.module_name}_{self.stream_name}]...")
         
@@ -158,7 +158,7 @@ class HierarchicalStreamTrainer(BaseStreamTrainer):
         
         # --- STAGE 1: Train Macro Model ---
         logger.info("--- Training Stage 1 (Macro/Global) ---")
-        macro_results = super().train(X_train, y_train_macro_s, X_val, y_val_macro_s, loop_id)
+        macro_results = super().train(X_train, y_train_macro_s, X_val, y_val_macro_s, loop_id, sample_weight_train=sample_weight_train)
         macro_model = self.model
         
         # --- STAGE 2: Train Micro Models ---
@@ -178,8 +178,10 @@ class HierarchicalStreamTrainer(BaseStreamTrainer):
             X_t_g, y_t_g = X_train[mask_t], y_train[mask_t]
             X_v_g, y_v_g = X_val[mask_v], y_val[mask_v]
             
+            w_t_g = sample_weight_train[mask_t] if sample_weight_train is not None else None
+            
             # Train model cho group này
-            super().train(X_t_g, y_t_g, X_v_g, y_v_g, loop_id + g)
+            super().train(X_t_g, y_t_g, X_v_g, y_v_g, loop_id + g, sample_weight_train=w_t_g)
             micro_models[g] = self.model
             
         # Gán lại self.model = Wrapper

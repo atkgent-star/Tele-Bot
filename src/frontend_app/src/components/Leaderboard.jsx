@@ -98,10 +98,9 @@ function ChampionRow({ champ, idx, isExpanded, onToggleExpand }) {
           </span>
         </td>
 
-        {/* Max Drawdown */}
         <td className="px-4 py-3 text-center">
           <span className={`text-xs font-medium px-2 py-0.5 rounded ${getDrawdownBadgeClass(champ.max_drawdown || 0)}`}>
-            {champ.max_drawdown !== undefined ? `${champ.max_drawdown.toFixed(1)}%` : '—'}
+            {champ.max_drawdown !== undefined ? `${champ.max_drawdown.toFixed(0)}K` : '—'}
           </span>
         </td>
 
@@ -151,7 +150,7 @@ function ChampionRow({ champ, idx, isExpanded, onToggleExpand }) {
                 )}
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-8 p-4 bg-[#1a1a1f] rounded-lg border border-[#2e2e36]">
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-8 p-4 bg-[#1a1a1f] rounded-lg border border-[#2e2e36]">
                 <div className="col-span-1">
                   <h3 className="text-sm font-semibold text-purple-400 mb-2">PRUDEX Compass</h3>
                   <PrudexRadarChart data={champ.prudex_details} />
@@ -207,6 +206,46 @@ function ChampionRow({ champ, idx, isExpanded, onToggleExpand }) {
                     Tải PnL Lịch Sử (CSV)
                   </button>
                 </div>
+                
+                {/* 15 Days Live Trade */}
+                <div className="col-span-1">
+                  <h3 className="text-sm font-semibold text-yellow-400 mb-4 flex items-center gap-2">
+                    <span className="relative flex h-2 w-2">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-yellow-400 opacity-75"></span>
+                      <span className="relative inline-flex rounded-full h-2 w-2 bg-yellow-500"></span>
+                    </span>
+                    Live Trade (15 Ngày)
+                  </h3>
+                  {champ.live_trade_15d ? (
+                    <div className="space-y-3 text-sm text-gray-300">
+                      <div className="flex justify-between border-b border-[#2e2e36] pb-1">
+                        <span>Net PnL:</span> 
+                        <span className={`font-mono font-bold ${champ.live_trade_15d.pnl > 0 ? 'text-green-400' : 'text-red-400'}`}>
+                          {champ.live_trade_15d.pnl > 0 ? '+' : ''}{champ.live_trade_15d.pnl}K
+                        </span>
+                      </div>
+                      <div className="flex justify-between border-b border-[#2e2e36] pb-1">
+                        <span>Lệnh đánh / Trúng:</span> 
+                        <span className="font-mono">{champ.live_trade_15d.n_bets} / {champ.live_trade_15d.n_wins}</span>
+                      </div>
+                      <div className="flex justify-between border-b border-[#2e2e36] pb-1">
+                        <span>Win Rate:</span> 
+                        <span className="font-mono text-blue-400">{champ.live_trade_15d.win_rate}%</span>
+                      </div>
+                      <div className="flex justify-between border-b border-[#2e2e36] pb-1">
+                        <span>Giai đoạn:</span> 
+                        <span className="text-[10px] text-gray-500">{champ.live_trade_15d.date_range}</span>
+                      </div>
+                      
+                      <div className="mt-4 p-2 bg-yellow-500/10 border border-yellow-500/20 rounded text-xs text-yellow-200/80">
+                        15 ngày OOS cuối cùng (Blind Forward Test) - Chỉ test thực tế trên Champion.
+                      </div>
+                    </div>
+                  ) : (
+                    <span className="text-gray-500 text-xs">Chưa có dữ liệu</span>
+                  )}
+                </div>
+
                 <div className="col-span-1">
                   <XAIReport features={champ.xai_features} />
                 </div>

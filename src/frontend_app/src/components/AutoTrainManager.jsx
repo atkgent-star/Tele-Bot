@@ -25,7 +25,7 @@ const ALL_MODELS = [
   { id: 'm3_combo3', label: 'M3 Combo-3', tier: 1, default: true },
   // Tier 2 — Meta (mặc định ON)
   { id: 'm8_consensus',      label: 'M8 Consensus',      tier: 2, default: true },
-  { id: 'm4_meta_evolution', label: 'M4 Meta-Evolution', tier: 2, default: true },
+  { id: 'a_allocator', label: 'A Allocator', tier: 2, default: true },
   // Tier 3 — Legacy (mặc định OFF)
   { id: 'vip_ensemble', label: 'VIP Ensemble', tier: 3, default: false },
   { id: 'de',           label: 'DE (Đề)',      tier: 3, default: false },

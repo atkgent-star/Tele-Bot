@@ -339,19 +339,18 @@ class AllocatorTrainer(BaseStreamTrainer):
             
             kelly_f = params.get("kelly_fraction", 0.25)
             
-            fold_pnl = 0
+            from src.config.gene_schema import INITIAL_BANKROLL
+            inner_bankroll = INITIAL_BANKROLL
             
             for i, expected_pnls in enumerate(preds):
                 positive_pnls = np.maximum(0, expected_pnls)
                 total_expected = np.sum(positive_pnls)
                 
-                if total_expected > 0:
+                if total_expected > 0 and inner_bankroll > 0:
                     alloc_weights = positive_pnls / total_expected
                     
-                    # GAP-2 FIX: Dùng INITIAL_BANKROLL (k VND) thay vì hardcode 100_000
-                    # cost đã chia 1000 → đơn vị k VND, bankroll cũng là k VND → nhất quán
-                    from src.config.gene_schema import INITIAL_BANKROLL
-                    total_bet_size = kelly_f * INITIAL_BANKROLL  # k VND
+                    # GAP-2 DYNAMIC FIX: Dùng vốn thực tế hiện tại
+                    total_bet_size = kelly_f * inner_bankroll  # k VND
                     
                     actual_pnls = y_v.iloc[i].values
                     
@@ -363,11 +362,11 @@ class AllocatorTrainer(BaseStreamTrainer):
                                 tickets = int(mod_bet / cost)
                                 actual_cost = tickets * cost
                                 if actual_pnls[mod_idx] > 0:
-                                    fold_pnl += tickets * (win_payout - cost)  # k VND
+                                    inner_bankroll += tickets * (win_payout - cost)  # k VND
                                 else:
-                                    fold_pnl -= actual_cost  # k VND
+                                    inner_bankroll -= actual_cost  # k VND
                                 
-            pnls.append(fold_pnl)
+            pnls.append(inner_bankroll - INITIAL_BANKROLL)
 
         return pnls
 
@@ -419,6 +418,8 @@ class AllocatorTrainer(BaseStreamTrainer):
         oos_log = []
         best_gene = None
         db_path = f"sqlite:///models/optuna_wfo_allocator_{self.stream_name}.db"
+        from src.config.gene_schema import INITIAL_BANKROLL
+        running_bankroll = INITIAL_BANKROLL
 
         for fold in folds:
             logger.info(f"\n[ALLOCATOR WFO] Fold {fold.fold_id}/{len(folds)}: Train {fold.train_start}→{fold.train_end}")
@@ -508,15 +509,14 @@ class AllocatorTrainer(BaseStreamTrainer):
                 alloc_m1 = alloc_m2 = alloc_m3 = 0.0
                 pnl_today = 0
                 
-                if total_expected > 0:
+                if total_expected > 0 and running_bankroll > 0:
                     alloc_weights = positive_pnls / total_expected
                     alloc_m1 = float(alloc_weights[0])
                     alloc_m2 = float(alloc_weights[1])
                     alloc_m3 = float(alloc_weights[2])
                     
-                    # GAP-2 FIX: Dùng INITIAL_BANKROLL (k VND) — khớp với đơn vị Outer Gate
-                    from src.config.gene_schema import INITIAL_BANKROLL
-                    total_bet_size = kelly_f * INITIAL_BANKROLL  # k VND
+                    # GAP-2 DYNAMIC FIX: Dùng số vốn thực tế chạy xuyên fold
+                    total_bet_size = kelly_f * running_bankroll  # k VND
                     
                     for mod_idx, w in enumerate(alloc_weights):
                         if w > 0:
@@ -528,6 +528,8 @@ class AllocatorTrainer(BaseStreamTrainer):
                                     pnl_today += tickets * (win_payout - cost)  # k VND
                                 else:
                                     pnl_today -= actual_cost  # k VND
+                                
+                running_bankroll += pnl_today
                                 
                 oos_log.append({
                     "date": str(df_row.get("date", "")),

@@ -121,6 +121,23 @@ def read_oos_audit(champion_json_path: str) -> dict:
             if current_win_streak > 0: break
             current_lose_streak += 1
 
+    # Tính toán 15 ngày Live Trade (Trade mù thực tế gần nhất)
+    live_dates = dates_sorted[-15:] if len(dates_sorted) >= 15 else dates_sorted
+    live_trades = [t for t in allocated if t["date"] in live_dates]
+    live_wins = [t for t in live_trades if t.get("hit")]
+    live_pnl = sum(t.get("pnl", 0) for t in live_trades)
+    live_bets = len(live_trades)
+    live_hits = len(live_wins)
+    live_win_rate = round(live_hits / max(live_bets, 1) * 100, 2)
+    
+    live_trade_15d = {
+        "pnl": live_pnl,
+        "n_bets": live_bets,
+        "n_wins": live_hits,
+        "win_rate": live_win_rate,
+        "date_range": f"{live_dates[0]} → {live_dates[-1]}" if live_dates else "N/A"
+    }
+
     return {
         "net_pnl":            sum(t.get("pnl", 0) for t in trades),
         "n_bets":             len(allocated),
@@ -128,6 +145,8 @@ def read_oos_audit(champion_json_path: str) -> dict:
         "win_rate":           round(len(wins) / max(len(allocated), 1) * 100, 2),
         "max_drawdown_vnd":   max_dd,
         "max_drawdown":       max_dd, # Fallback compatibility
+        "actual_capital_required": max_dd * 1000,
+        "avg_bets_per_day":   round(len(allocated) / max(len(dates_sorted), 1), 2),
         "sharpe_ratio":       round(sharpe, 3),
         "n_folds":            len(set(t.get("fold_id", 0) for t in trades)),
         "date_range":         f"{dates_sorted[0]} → {dates_sorted[-1]}" if dates_sorted else "",
@@ -137,7 +156,8 @@ def read_oos_audit(champion_json_path: str) -> dict:
         "current_win_streak": current_win_streak,
         "current_lose_streak": current_lose_streak,
         "max_win_streak":     max_win_streak,
-        "max_lose_streak":    max_lose_streak
+        "max_lose_streak":    max_lose_streak,
+        "live_trade_15d":     live_trade_15d
     }
 
 def detect_stream_type(model_filename: str) -> str:
@@ -188,6 +208,21 @@ def build_leaderboard() -> list:
                     stats["lineage"] = lineage
             except:
                 pass
+                
+        # Extract Feature Importance (XAI) directly from XGBoost model
+        try:
+            import xgboost as xgb
+            booster = xgb.Booster()
+            booster.load_model(path)
+            scores = booster.get_score(importance_type='gain')
+            if scores:
+                total_gain = sum(scores.values())
+                # Normalize to percentages
+                xai_features = [{"name": k, "weight": int(round((v/total_gain)*100, 0))} for k, v in scores.items()]
+                xai_features.sort(key=lambda x: x["weight"], reverse=True)
+                xai_features = xai_features[:5]
+        except Exception as e:
+            pass
         
         # PRUDEX computation compatibility
         try:
@@ -219,6 +254,24 @@ def build_leaderboard() -> list:
             stats["prudex_details"] = {}
             
         stats["xai_features"] = xai_features
+        golden_path = path.replace(".json", "_golden.json")
+        golden_stats = {
+            "pnl": 0,
+            "n_bets": 0,
+            "n_wins": 0,
+            "win_rate": 0,
+            "date_range": "Đang chạy mô phỏng..."
+        }
+        if os.path.exists(golden_path):
+            try:
+                with open(golden_path, "r", encoding="utf-8") as f:
+                    golden_stats = json.load(f)
+            except:
+                pass
+                
+        # Ghi đè live_trade_15d bằng dữ liệu Golden Holdout thực tế
+        stats["live_trade_15d"] = golden_stats
+                
         champions.append(stats)
 
     # Sort: WFO certified trước, sau đó theo net_pnl

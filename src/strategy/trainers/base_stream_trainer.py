@@ -936,10 +936,15 @@ class BaseStreamTrainer(ABC):
                 sampler=CemeteryAwareSampler(stream_name=self.module_name + "_" + self.stream_name, seed=42)
             )
             existing_trials = len(study.trials)
-            trials_to_run = _MAX_OPTUNA_TRIALS - existing_trials
+            
+            # SPRINT 42 PATCH: Không bị chặn bởi _MAX_OPTUNA_TRIALS cứng nếu đang chạy theo Time Budget (Round-Robin)
+            if _optuna_timeout_per_fold is not None:
+                trials_to_run = 1000  # Dùng số rất lớn, tiến trình sẽ tự dừng khi hết giờ (_optuna_timeout_per_fold)
+            else:
+                trials_to_run = max(20, _MAX_OPTUNA_TRIALS - existing_trials) # Luôn ép chạy thêm ít nhất 20 vòng
 
             if trials_to_run > 0:
-                logger.info(f"  [Resume] Fold {fold.fold_id}: Chạy thêm {trials_to_run} trials (Đã có {existing_trials})...")
+                logger.info(f"  [Resume] Fold {fold.fold_id}: Chạy thêm tối đa {trials_to_run} trials (Đã có {existing_trials})...")
                 if _optuna_timeout_per_fold is not None:
                     study.optimize(
                         optuna_objective,

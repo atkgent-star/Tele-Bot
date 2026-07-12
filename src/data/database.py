@@ -314,6 +314,16 @@ def save_daily_draw(date_str: str, results: dict, region_code: str = "MB"):
         
         db.commit()
         logger.info(f"✅ Đã lưu kết quả {region_code} ngày {date_str} vào DB.")
+
+        # AUTO-INVALIDATE FEATURE CACHE: Xóa cache cũ ngay khi có dữ liệu mới
+        # Đảm bảo mọi caller (bulk_scrape, query_draw, scheduler) đều "dắt theo" cache reset
+        try:
+            from src.data.feature_cache import FeatureCacheManager
+            FeatureCacheManager().invalidate_all()
+            logger.info(f"🧹 Feature Cache đã được xóa sau khi cập nhật dữ liệu {region_code} ngày {date_str}.")
+        except Exception as cache_err:
+            logger.warning(f"⚠️ Không thể xóa Feature Cache (sẽ tự làm mới lần train tiếp theo): {cache_err}")
+
     except Exception as e:
         db.rollback()
         logger.error(f"❌ Lỗi khi lưu kết quả ngày {date_str}: {e}")

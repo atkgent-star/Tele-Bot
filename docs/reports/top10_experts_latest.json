@@ -1,184 +1,58 @@
 {
-  "date": "2026-06-21",
+  "date": "2026-07-11",
   "champions": [
     {
       "rank": 1,
-      "name": "champion_37_win_8748000",
+      "name": "MB_m1_top3_win_-19077",
       "region": "MB",
-      "win_rate": 25.6,
-      "net_pnl": 8748000,
-      "max_drawdown": 16.2,
+      "win_rate": 0,
+      "net_pnl": -19077,
+      "max_drawdown": 0,
       "numbers": [
-        10,
-        52,
-        50
+        0,
+        14,
+        57
       ],
       "probas": [
-        0.284,
-        0.2674,
-        0.2563
+        0.4862,
+        0.4747,
+        0.4716
       ]
     },
     {
       "rank": 2,
-      "name": "champion_23_win_8140000",
+      "name": "MB_m2_top3_win_-19077",
       "region": "MB",
-      "win_rate": 23.0,
-      "net_pnl": 8140000,
-      "max_drawdown": 22.3,
+      "win_rate": 0,
+      "net_pnl": -19077,
+      "max_drawdown": 0,
       "numbers": [
         0,
-        7,
-        78
+        14,
+        57
       ],
       "probas": [
-        0.3245,
-        0.3101,
-        0.3051
+        0.4862,
+        0.4747,
+        0.4716
       ]
     },
     {
       "rank": 3,
-      "name": "champion_6_win_8043000",
+      "name": "MB_m3_top3_win_-19077",
       "region": "MB",
-      "win_rate": 25.7,
-      "net_pnl": 8043000,
-      "max_drawdown": 24.9,
+      "win_rate": 0,
+      "net_pnl": -19077,
+      "max_drawdown": 0,
       "numbers": [
-        10,
-        77,
-        78
+        0,
+        14,
+        57
       ],
       "probas": [
-        0.4019,
-        0.3599,
-        0.3566
-      ]
-    },
-    {
-      "rank": 4,
-      "name": "champion_83_win_7478000",
-      "region": "MB",
-      "win_rate": 23.9,
-      "net_pnl": 7478000,
-      "max_drawdown": 28.3,
-      "numbers": [
-        12,
-        54,
-        9
-      ],
-      "probas": [
-        0.2518,
-        0.2514,
-        0.2499
-      ]
-    },
-    {
-      "rank": 5,
-      "name": "champion_21_win_7472000",
-      "region": "MB",
-      "win_rate": 20.2,
-      "net_pnl": 7472000,
-      "max_drawdown": 19.9,
-      "numbers": [
-        81,
-        10,
-        27
-      ],
-      "probas": [
-        0.3491,
-        0.3206,
-        0.3109
-      ]
-    },
-    {
-      "rank": 6,
-      "name": "champion_11_win_7395000",
-      "region": "MB",
-      "win_rate": 30.4,
-      "net_pnl": 7395000,
-      "max_drawdown": 20.0,
-      "numbers": [
-        85,
-        54,
-        78
-      ],
-      "probas": [
-        0.2532,
-        0.2521,
-        0.2514
-      ]
-    },
-    {
-      "rank": 7,
-      "name": "champion_85_win_7265000",
-      "region": "MB",
-      "win_rate": 25.2,
-      "net_pnl": 7265000,
-      "max_drawdown": 29.0,
-      "numbers": [
-        78,
-        21,
-        10
-      ],
-      "probas": [
-        0.2939,
-        0.2727,
-        0.2714
-      ]
-    },
-    {
-      "rank": 8,
-      "name": "champion_42_win_6783000",
-      "region": "MB",
-      "win_rate": 23.5,
-      "net_pnl": 6783000,
-      "max_drawdown": 16.6,
-      "numbers": [
-        73,
-        77,
-        82
-      ],
-      "probas": [
-        0.2946,
-        0.2838,
-        0.2823
-      ]
-    },
-    {
-      "rank": 9,
-      "name": "champion_95_win_6701000",
-      "region": "MB",
-      "win_rate": 21.4,
-      "net_pnl": 6701000,
-      "max_drawdown": 26.7,
-      "numbers": [
-        10,
-        85,
-        73
-      ],
-      "probas": [
-        0.2675,
-        0.2665,
-        0.26
-      ]
-    },
-    {
-      "rank": 10,
-      "name": "champion_56_win_6584000",
-      "region": "MB",
-      "win_rate": 28.6,
-      "net_pnl": 6584000,
-      "max_drawdown": 12.7,
-      "numbers": [
-        10,
-        78,
-        73
-      ],
-      "probas": [
-        0.2912,
-        0.2877,
-        0.2793
+        0.4862,
+        0.4747,
+        0.4716
       ]
     }
   ]
