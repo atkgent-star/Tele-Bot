@@ -21,6 +21,8 @@ export const saveAutoTrainConfig = (data) => api.post('/settings/autotrain', dat
 
 export const triggerScrape = (data) => api.post('/pipeline/scrape', data);
 export const triggerTrain = (data) => api.post('/pipeline/train', data);
+export const triggerCloudTrain = (data) => api.post('/pipeline/train_cloud', data);
+export const getCloudStatus = () => api.get('/pipeline/cloud_status');
 export const triggerInference = () => api.post('/pipeline/trigger', { mode: 'daily' });
 export const stopPipeline = () => api.post('/pipeline/stop');
 

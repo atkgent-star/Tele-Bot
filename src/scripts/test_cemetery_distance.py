@@ -14,7 +14,7 @@ def test_cemetery_distance():
         "sub": 0.8,
         "col": 0.8,
         "lambda": 2.0,
-        "thr_pct": 85,
+        "thr_pct": 85,  # gene mẫu nằm gỏa vùng [0, 99]
         "kelly_fraction": 0.15,
         "max_dd_limit": 0.35,
         "max_l_streak_limit": 50,
@@ -30,7 +30,7 @@ def test_cemetery_distance():
         "sub": {"low": 0.6, "high": 1.0, "log": False},
         "col": {"low": 0.6, "high": 1.0, "log": False},
         "lambda": {"low": 0.5, "high": 5.0, "log": False},
-        "thr_pct": {"low": 80, "high": 93, "log": False},
+        "thr_pct": {"low": 0, "high": 99, "log": False},  # SPRINT43: Mở toàn bộ [0-99]
         "kelly_fraction": {"low": 0.01, "high": 0.30, "log": True},
         "max_dd_limit": {"low": 0.15, "high": 0.60, "log": False},
         "max_l_streak_limit": {"low": 5, "high": 500, "log": False},

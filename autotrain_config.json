@@ -1,17 +1,17 @@
 {
     "full_train": {
         "enabled": true,
-        "start_hour": 18,
-        "start_minute": 45,
-        "end_hour": 22,
-        "end_minute": 20,
+        "start_hour": 21,
+        "start_minute": 30,
+        "end_hour": 5,
+        "end_minute": 30,
         "cpu_limit_pct": 70,
         "priority_class": "BELOW_NORMAL",
         "max_ram_mb": 2048
     },
     "background_train": {
-        "enabled": true,
-        "cpu_limit_pct": 30,
+        "enabled": false,
+        "cpu_limit_pct": 20,
         "priority_class": "IDLE",
         "max_ram_mb": 1536
     },

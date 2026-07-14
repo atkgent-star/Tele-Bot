@@ -170,10 +170,8 @@ class FeatureEngineer:
             sorted_dates = sorted(draw_dict.keys())
             
             # HỖ TRỢ INFERENCE: Bổ sung các ngày tương lai từ astro_dict (chưa có draw_result)
-            if sorted_dates:
-                last_draw_date = max(sorted_dates)
-                future_dates = [d for d in astro_dict.keys() if d > last_draw_date]
-                sorted_dates.extend(sorted(future_dates))
+            # BUG FIX: Đoạn mã cũ append toàn bộ 365 ngày tương lai gây OOM và lỗi ngày inference = 2027-07-03.
+            # Chỉ cần append đúng 1 ngày inference ở logic phía dưới.
                 
             if mode == 'inference':
                 today_iso = datetime.date.today().isoformat()

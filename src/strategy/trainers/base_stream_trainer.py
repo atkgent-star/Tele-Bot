@@ -472,7 +472,7 @@ class BaseStreamTrainer(ABC):
             tmp.fit(X_tr, y_tr, sample_weight=weights_tr, eval_set=[(X_v, y_v)], verbose=False)
 
             preds     = tmp.predict_proba(X_v)[:, 1] if hasattr(tmp, 'predict_proba') else tmp.predict(X_v)
-            thr_pct   = params.get("thr_pct", params.get("threshold_pct", 85))
+            thr_pct   = params.get("thr_pct", params.get("threshold_pct", 50))  # FIX: fallback 85→50 (trung tính, không thiên vị)
             threshold = float(np.percentile(preds, thr_pct))
 
             dates_v = df_train.iloc[val_idx]['date'].values
@@ -884,9 +884,9 @@ class BaseStreamTrainer(ABC):
             df_inner_val   = df_train.iloc[-n_inner_val:]
 
             # Hàm mục tiêu cho Nested Optuna
-            # FIX: thr_pct range mở rộng xuống 80 để AI bet nhiều bộ số hơn mỗi kỳ
-            # Lý do: thr_pct=97 chỉ bet 3 số/kỳ → không đủ để học và tiến hóa
-            # thr_pct=80 → bet 20 số/kỳ → AI có đủ volume để tích lũy edge
+            # SPRINT 43: thr_pct hoàn toàn do Optuna tự quyết định (0-99)
+            # 0% = threshold=min(preds) → bet tất cả, 99% = threshold=max → bet 1 số duy nhất
+            # Không hardcode giới hạn — AI tự học từ PnL và Cemetery để tìm giá trị tối ưu.
             def optuna_objective(trial):
                 params = {
                     "max_depth":        trial.suggest_int("max_depth", 2, 6),
@@ -894,7 +894,7 @@ class BaseStreamTrainer(ABC):
                     "subsample":        trial.suggest_float("sub", 0.6, 1.0),
                     "colsample_bytree": trial.suggest_float("col", 0.6, 1.0),
                     "reg_lambda":       trial.suggest_float("lambda", 0.5, 5.0),
-                    "threshold_pct":    trial.suggest_int("thr_pct", 80, 93),  # FIX: 75-97 → 80-93
+                    "threshold_pct":    trial.suggest_int("thr_pct", 0, 99),  # Không hardcode — AI tự quyết
                     # SPRINT 42: Tham số tiến hóa rủi ro (Kelly & Drawdown Limit)
                     "kelly_fraction":   trial.suggest_float("kelly_fraction",  0.01, 0.30, log=True),
                     "max_dd_limit":     trial.suggest_float("max_dd_limit",    0.15, 0.60),
@@ -912,7 +912,7 @@ class BaseStreamTrainer(ABC):
                         "sub": {"low": 0.6, "high": 1.0, "log": False},
                         "col": {"low": 0.6, "high": 1.0, "log": False},
                         "lambda": {"low": 0.5, "high": 5.0, "log": False},
-                        "thr_pct": {"low": 80, "high": 93, "log": False},
+                        "thr_pct": {"low": 0, "high": 99, "log": False},
                         "kelly_fraction": {"low": 0.01, "high": 0.30, "log": True},
                         "max_dd_limit": {"low": 0.15, "high": 0.60, "log": False},
                         "max_l_streak_limit": {"low": 5, "high": streak_upper, "log": False},
@@ -1000,7 +1000,7 @@ class BaseStreamTrainer(ABC):
             self.predict_proba_safe = getattr(self, "predict_proba_safe", lambda x: self.predict_proba(x))
             val_preds   = self.predict_proba_safe(X_val)
             
-            _thr_pct = best_gene.get("thr_pct", best_gene.get("threshold_pct", 93))
+            _thr_pct = best_gene.get("thr_pct", best_gene.get("threshold_pct", 50))  # FIX: fallback 93→50 (trung tính, không thiên vị)
             threshold   = float(np.percentile(val_preds, _thr_pct))
 
             n_dropped = len(df_val) - len(val_kept_idx)

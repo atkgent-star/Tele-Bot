@@ -1,11 +1,9 @@
-# Sprint 43: Task Tracker
-
 | Task ID | Description | File | Test Command | Status |
-|---------|-------------|------|--------------|--------|
-| T-43-01 | Orchestrator Script for auto-resuming WFO retraining across 18 streams | `src/scripts/orchestrate_retrain.py` | `python src/scripts/orchestrate_retrain.py --dry-run` | Done |
-| T-43-02 | Retrain M8 Meta-Learner with updated data | `src/scripts/train_m8.py` | `python src/scripts/train_m8.py` | Todo |
-| T-43-03 | Retrain A_Allocator with updated data | `src/scripts/train_a_allocator.py` | `python src/scripts/train_a_allocator.py` | Todo |
-| T-43-04 | Execute Post-Fix Audit Script | `src/scripts/post_fix_audit_sprint43.py` | `python src/scripts/post_fix_audit_sprint43.py` | Todo |
-| T-43-05 | Create HTML Survival Dashboard generator | `src/scripts/generate_survival_dashboard.py` | `python src/scripts/generate_survival_dashboard.py` | Done |
-| T-43-06 | Implement Arrow-based Feature Pipeline wrapper | `src/data/arrow_feeder.py` | `python -m pytest tests/test_arrow_feeder.py` | Done |
-| T-43-07 | Integrate GAN Sample Weighting into XGBoost fit | `src/strategy/trainers/base_stream_trainer.py` | `pytest tests/test_sample_weight.py` | Done |
+|---|---|---|---|---|
+| T-00A | Tạo Endpoint `GET /api/pipeline/cloud_status` gọi API sang Hub để check status thật (Tránh nghẽn Webhook) | src/dinhso_engine.py & hub_client.py | | DONE |
+| T-00B | Thêm logic Guard vào `POST /api/pipeline/train_cloud`: Chặn Spam click nếu Job trước đang RUNNING/PENDING | src/dinhso_engine.py | | DONE |
+| T-01 | Phân tích state `selected_models` trong AutoTrainManager hiện tại | src/frontend_app/src/components/AutoTrainManager.jsx | | DONE |
+| T-02 | Tạo Component `CloudTrainWidget` để hiển thị input `n_trials` (số vòng), input `hours` (số giờ tối đa) và nút submit | src/frontend_app/src/components/AutoTrainManager.jsx | | DONE |
+| T-03 | Code logic `handleCloudTrain` gom payload và POST `/api/pipeline/train_cloud` | src/frontend_app/src/components/AutoTrainManager.jsx | | DONE |
+| T-04 | Code logic Polling GET `/api/pipeline/cloud_status` (mỗi 10s) + Update UI status | src/frontend_app/src/components/AutoTrainManager.jsx | | DONE |
+| T-05 | Đảm bảo nút "Push to Cloud" bị disable khi đang ở trạng thái PENDING/RUNNING | src/frontend_app/src/components/AutoTrainManager.jsx | | DONE |

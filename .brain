@@ -91,7 +91,9 @@
         "zombie_process_rca": "docs/analysis/features/zombie-process-root-cause.md",
         "sprint_36_cleanup_plan": "docs/stories/sprint-36-pipeline-cleanup-plan.md",
         "sprint_41_prd": "docs/planning/prd-epic12-sprint41.md",
-        "sprint_42_plan": "docs/stories/sprint42-evolutionary-renaissance.md"
+        "sprint_42_plan": "docs/stories/sprint42-evolutionary-renaissance.md",
+        "cloud_autotrain_manager_brief": "docs/analysis/features/cloud-autotrain-manager-brief.md",
+        "cloud_autotrain_manager_prd": "docs/planning/cloud-autotrain-manager-prd.md"
     },
     "key_files": {
         "feature_engineer": "src/strategy/feature_engineer.py",

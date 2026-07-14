@@ -1026,6 +1026,101 @@ class TrainRequest(BaseModel):
     optuna_loops: int = 300
     holdout_ratio: float = 0.15
 
+class CloudTrainRequest(BaseModel):
+    n_trials: int = 500
+    timeout_seconds: int = None
+    selected_models: list = None
+
+import json
+import os
+CLOUD_STATE_FILE = "cloud_job_state.json"
+
+def _load_cloud_state():
+    if os.path.exists(CLOUD_STATE_FILE):
+        try:
+            with open(CLOUD_STATE_FILE, "r") as f:
+                return json.load(f)
+        except Exception:
+            pass
+    return {"last_job_id": None, "status": None, "error": None}
+
+def _save_cloud_state(state: dict):
+    with open(CLOUD_STATE_FILE, "w") as f:
+        json.dump(state, f)
+
+@app.post("/api/pipeline/train_cloud")
+def trigger_cloud_train(request: CloudTrainRequest, background_tasks: BackgroundTasks):
+    """Bắn lệnh chạy nguyên Pipeline lên Cloud GPU Hub (bao gồm sync Kaggle Dataset)"""
+    state = _load_cloud_state()
+    terminal_states = {"COMPLETED", "FAILED", "DEAD_LETTER"}
+
+    # Guard: Chặn nếu job trước chưa xong (trạng thái != terminal)
+    if state.get("status") not in terminal_states and state.get("last_job_id") is not None:
+        return {"success": False, "message": "Có Job đang chạy trên Cloud, không thể gửi thêm!"}
+
+    from src.mlops.hub_client import submit_ml_job
+    try:
+        logger.info(f"☁️ Đang bắn lệnh Train lên Cloud GPU Hub (n_trials={request.n_trials})...")
+        job_id = submit_ml_job(n_trials=request.n_trials, timeout_seconds=request.timeout_seconds, selected_models=request.selected_models)
+        logger.info(f"✅ Gửi Cloud thành công! Job ID: {job_id}")
+        
+        _save_cloud_state({"last_job_id": job_id, "status": "PENDING", "error": None})
+        
+        return {"success": True, "message": "☁️ Đã bắn lệnh huấn luyện lên Cloud GPU Hub!", "job_id": job_id}
+    except Exception as e:
+        logger.error(f"❌ Lỗi khi gửi Cloud: {e}")
+        return {"success": False, "message": f"Lỗi khi gửi Cloud: {e}"}
+
+_cloud_status_cache = {"last_fetch": 0, "data": None}
+
+@app.get("/api/pipeline/cloud_status")
+def get_cloud_status():
+    import time
+    state = _load_cloud_state()
+    job_id = state.get("last_job_id")
+    
+    if not job_id:
+        return {"job_id": None, "status": "NOT_FOUND", "error": None}
+        
+    terminal_states = {"COMPLETED", "FAILED", "DEAD_LETTER"}
+    if state.get("status") in terminal_states:
+        return state
+        
+    # NFR-P02: Cache 5 giây để chống spam Hub khi mở nhiều tab
+    now = time.time()
+    if _cloud_status_cache["data"] and (now - _cloud_status_cache["last_fetch"] < 5):
+        # Trả về cache nếu job_id khớp
+        if _cloud_status_cache["data"].get("job_id") == job_id:
+            return _cloud_status_cache["data"]
+        
+    from src.mlops.hub_client import HUB_URL, API_KEY
+    import requests
+    headers = {"Authorization": f"Bearer {API_KEY}"}
+    url = f"{HUB_URL}/api/v1/jobs/{job_id}/status"
+    
+    try:
+        resp = requests.get(url, headers=headers, timeout=5)
+        if resp.status_code == 200:
+            hub_status = resp.json()
+            new_status = hub_status.get("status", "UNKNOWN")
+            error = hub_status.get("error", None)
+            
+            if new_status != state.get("status"):
+                state["status"] = new_status
+                state["error"] = error
+                _save_cloud_state(state)
+            
+            # Cập nhật cache
+            result = {"job_id": job_id, "status": new_status, "error": error}
+            _cloud_status_cache["last_fetch"] = now
+            _cloud_status_cache["data"] = result
+            return result
+    except Exception as e:
+        logger.warning(f"⚠️ Lỗi polling Hub: {e}")
+        
+    return state
+
+
 @app.get("/api/pipeline/status")
 def get_pipeline_status():
     # Cập nhật trạng thái Real-time dựa trên psutil (Gap 2 fixed)
@@ -1561,18 +1656,18 @@ async def stream_dashboard(request: Request):
                 "event": "refresh_signal"
             }
             yield f"data: {json.dumps(payload)}\n\n"
-            await asyncio.sleep(10) # 10 giây ping 1 lần
+            await asyncio.sleep(300) # 300 giây ping 1 lần (5 phút)
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
 
-from fastapi import Request, Header, HTTPException
+from fastapi import Request, Header, HTTPException, BackgroundTasks
 import hmac
 import hashlib
 
 WEBHOOK_SECRET = os.getenv("CGH_WEBHOOK_SECRET", "my_super_secret")
 
 @app.post("/api/dinhso/training-callback")
-async def receive_hub_result(request: Request, x_hub_signature_256: str = Header(None)):
+async def receive_hub_result(request: Request, background_tasks: BackgroundTasks, x_hub_signature_256: str = Header(None)):
     body = await request.body()
     
     if not x_hub_signature_256:
@@ -1588,19 +1683,80 @@ async def receive_hub_result(request: Request, x_hub_signature_256: str = Header
         payload = json.loads(body)
         job_id = payload.get("job_id")
         status = payload.get("status")
+        error = payload.get("error")
         
-        if status == "DONE":
-            logger.info(f"🎉 Model {job_id} đã train xong trên Hub. Chuẩn bị tải về...")
-            # Import hàm tải file để không bị circular import
-            from src.mlops.hub_client import download_best_model
-            # Tải model về
-            save_path = download_best_model(job_id)
-            logger.info(f"🚀 Sẵn sàng đưa model {save_path} vào chạy Predict Live!")
+        # Cập nhật state nội bộ
+        state = _load_cloud_state()
+        if state.get("last_job_id") == job_id:
+            state["status"] = status
+            state["error"] = error
+            _save_cloud_state(state)
+        
+        if status == "COMPLETED":
+            logger.info(f"🎉 Model {job_id} đã train xong trên Hub. Đang đẩy vào Background Queue để tải về...")
+
+            def background_download():
+                try:
+                    from src.mlops.hub_client import download_and_promote
+                    artifact_dir = download_and_promote(job_id)
+                    logger.info(f"🚀 [Cloud] Đã promote model từ {artifact_dir} vào models_champion/")
+                    # Gửi Telegram thông báo thành công
+                    try:
+                        from src.notifications.telegram_notifier import send_telegram_message
+                        send_telegram_message(
+                            f"✅ *Cloud Train Hoàn Tất!*\n"
+                            f"Job ID: `{job_id}`\n"
+                            f"Model mới đã được promote vào `models_champion/`\n"
+                            f"Hệ thống sẵn sàng Predict Live!"
+                        )
+                    except Exception:
+                        pass  # Telegram lỗi không làm hỏng luồng chính
+                except Exception as e:
+                    logger.error(f"❌ [Cloud] Lỗi khi tải/promote model từ Hub: {e}")
+                    try:
+                        from src.notifications.telegram_notifier import send_telegram_message
+                        send_telegram_message(f"❌ *Cloud Train Lỗi!*\nJob: `{job_id}`\nLỗi: {str(e)[:200]}")
+                    except Exception:
+                        pass
+
+            # Đưa việc tải/promote vào Background Task để KHÔNG block Event Loop của FastAPI
+            background_tasks.add_task(background_download)
+
+        elif status in ("FAILED", "DEAD_LETTER"):
+            logger.error(f"❌ Hub báo Job {job_id} thất bại với status={status}")
+            try:
+                from src.notifications.telegram_notifier import send_telegram_message
+                send_telegram_message(f"❌ *Cloud Train Thất Bại!*\nJob: `{job_id}`\nStatus: `{status}`")
+            except Exception:
+                pass
             
-        return {"status": "ok"}
+        return {"status": "ok", "message": "Webhook received, processing in background."}
     except Exception as e:
         logger.error(f"Lỗi xử lý Webhook: {e}")
         raise HTTPException(status_code=500, detail=str(e))
+
+# ============================================================
+# [GAP 5] Cloud Job Status Polling Endpoint
+# ============================================================
+_cloud_job_state: dict = {}  # Lưu job_id mới nhất để UI polling
+
+@app.get("/api/pipeline/cloud_status")
+def get_cloud_job_status():
+    """Trả về trạng thái Job Cloud mới nhất từ Hub."""
+    job_id = _cloud_job_state.get("last_job_id")
+    if not job_id:
+        return {"status": "idle", "job_id": None, "message": "Chưa có job nào được bắn lên Cloud."}
+    try:
+        import requests as _req
+        headers = {"Authorization": f"Bearer {os.getenv('CGH_API_KEY', 'hub_secure_token_xxx')}"}
+        hub_url = os.getenv("CGH_HUB_URL", "http://127.0.0.1:8090")
+        resp = _req.get(f"{hub_url}/api/v1/jobs/{job_id}/status", headers=headers, timeout=5)
+        if resp.status_code == 200:
+            data = resp.json()
+            return {"job_id": job_id, "status": data.get("status"), "source": "hub_live"}
+        return {"job_id": job_id, "status": "UNKNOWN", "source": "hub_error", "detail": resp.text}
+    except Exception as e:
+        return {"job_id": job_id, "status": "HUB_UNREACHABLE", "error": str(e)}
 
 # Mount Frontend (Static Files)
 app.mount("/bot-setup", StaticFiles(directory="src/frontend_app/dist", html=True), name="frontend")

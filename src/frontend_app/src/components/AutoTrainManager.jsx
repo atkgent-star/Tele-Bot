@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Brain, Clock, Cpu, Save, RefreshCw, CheckSquare, Square, Play, StopCircle } from 'lucide-react';
-import { getAutoTrainConfig, saveAutoTrainConfig, triggerTrain, stopPipeline } from '../services/api';
+import { Brain, Clock, Cpu, Save, RefreshCw, CheckSquare, Square, Play, StopCircle, CloudLightning } from 'lucide-react';
+import { getAutoTrainConfig, saveAutoTrainConfig, triggerTrain, triggerCloudTrain, stopPipeline, getCloudStatus } from '../services/api';
 
 // Danh sách toàn bộ models có thể train (Sprint 34 — Lean Ops v3.0)
 const ALL_MODELS = [
@@ -84,6 +84,31 @@ export default function AutoTrainManager() {
   const [saving, setSaving]       = useState(false);
   const [status, setStatus]       = useState('');
   const [timePerModel, setTimePerModel] = useState(null);
+
+  // Cloud Train State
+  const [cloudConfig, setCloudConfig] = useState({ n_trials: 500, hours: '' });
+  const [cloudStatus, setCloudStatus] = useState(null);
+  const [isCloudLoading, setIsCloudLoading] = useState(false);
+
+  // Polling Cloud Status
+  useEffect(() => {
+    let intervalId;
+    const fetchStatus = async () => {
+      try {
+        const res = await getCloudStatus();
+        if (res.data) setCloudStatus(res.data);
+      } catch (err) {
+        console.error("Lỗi polling cloud_status", err);
+      }
+    };
+    fetchStatus();
+    intervalId = setInterval(() => {
+      if (!cloudStatus || !["COMPLETED", "FAILED", "DEAD_LETTER", "NOT_FOUND"].includes(cloudStatus.status)) {
+        fetchStatus();
+      }
+    }, 10000);
+    return () => clearInterval(intervalId);
+  }, [cloudStatus?.status]);
 
   // Tính adaptive time-per-model (preview)
   useEffect(() => {
@@ -176,6 +201,57 @@ export default function AutoTrainManager() {
     }
   };
 
+  const handleCloudTrain = async () => {
+    // GAP 1: Lọc bỏ các model không hợp lệ (Tier 3)
+    const cloudModels = Array.from(selected).filter(id => {
+      const model = ALL_MODELS.find(m => m.id === id);
+      return model && model.tier <= 2;
+    });
+
+    if (cloudModels.length === 0) {
+      setStatus('❌ Vui lòng chọn ít nhất 1 model hợp lệ (Tier 1 hoặc Tier 2) để train trên Cloud. Nhóm Legacy không được hỗ trợ.');
+      return;
+    }
+    const n_trials = parseInt(cloudConfig.n_trials);
+    const hours = parseFloat(cloudConfig.hours);
+    
+    if (isNaN(n_trials) || n_trials <= 0) {
+      setStatus('❌ Số vòng Optuna (n_trials) phải > 0');
+      return;
+    }
+    
+    let timeout_seconds = null;
+    if (cloudConfig.hours !== '') {
+      if (isNaN(hours) || hours <= 0) {
+        setStatus('❌ Số giờ tối đa phải > 0');
+        return;
+      }
+      timeout_seconds = Math.floor(hours * 3600);
+    }
+
+    setIsCloudLoading(true);
+    setStatus('');
+    try {
+      const payload = {
+        n_trials,
+        timeout_seconds,
+        selected_models: cloudModels
+      };
+      const res = await triggerCloudTrain(payload);
+      if (res.data && res.data.success) {
+        setStatus('☁️ Đã bắn lệnh huấn luyện lên Cloud GPU Hub! Job ID: ' + res.data.job_id);
+        const statusRes = await getCloudStatus();
+        if (statusRes.data) setCloudStatus(statusRes.data);
+      } else {
+        setStatus('❌ ' + (res.data?.message || 'Lỗi không xác định'));
+      }
+    } catch (err) {
+      setStatus('❌ Lỗi Cloud Hub: ' + (err.response?.data?.message || err.message));
+    } finally {
+      setIsCloudLoading(false);
+    }
+  };
+
   const tierGroups = [1, 2, 3].map(tier => ({
     tier,
     models: ALL_MODELS.filter(m => m.tier === tier),
@@ -198,13 +274,23 @@ export default function AutoTrainManager() {
             <p className="text-xs text-gray-400">Lean Ops v3.0 — CPU Governor + Adaptive Scheduling</p>
           </div>
         </div>
-        <button
-          onClick={handleStop}
-          className="flex items-center gap-2 px-3 py-1.5 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 rounded-lg text-sm transition-colors"
-        >
-          <StopCircle size={14} />
-          Stop All
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={handleCloudTrain}
+            disabled={selected.size === 0 || isCloudLoading || (cloudStatus && !["COMPLETED", "FAILED", "DEAD_LETTER", "NOT_FOUND"].includes(cloudStatus.status))}
+            className="flex items-center gap-2 px-3 py-1.5 bg-blue-500/10 hover:bg-blue-500/20 disabled:opacity-50 disabled:cursor-not-allowed border border-blue-500/20 text-blue-400 rounded-lg text-sm transition-colors"
+          >
+            <CloudLightning size={14} />
+            Push to Cloud GPU
+          </button>
+          <button
+            onClick={handleStop}
+            className="flex items-center gap-2 px-3 py-1.5 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 rounded-lg text-sm transition-colors"
+          >
+            <StopCircle size={14} />
+            Stop All
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -348,6 +434,68 @@ export default function AutoTrainManager() {
             </div>
           </div>
 
+          {/* Cloud AutoTrain Widget */}
+          <div className="bg-[#1a1a1f] p-5 rounded-xl border border-[#2e2e36]">
+            <div className="flex items-center gap-2 mb-4">
+              <CloudLightning className="text-blue-400" size={15} />
+              <span className="text-sm font-semibold text-gray-200">Cloud AutoTrain Settings</span>
+            </div>
+            
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[10px] uppercase text-gray-500 mb-1">Số vòng (n_trials)</label>
+                  <input
+                    type="number" min="1"
+                    value={cloudConfig.n_trials}
+                    onChange={e => setCloudConfig(prev => ({...prev, n_trials: e.target.value}))}
+                    className="w-full bg-[#121214] border border-[#2e2e36] rounded-lg px-2 py-1.5 text-sm text-white focus:outline-none focus:border-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] uppercase text-gray-500 mb-1">Tối đa (Giờ) (Tùy chọn)</label>
+                  <input
+                    type="number" min="0" step="0.5"
+                    value={cloudConfig.hours}
+                    onChange={e => setCloudConfig(prev => ({...prev, hours: e.target.value}))}
+                    placeholder="Không giới hạn"
+                    className="w-full bg-[#121214] border border-[#2e2e36] rounded-lg px-2 py-1.5 text-sm text-white focus:outline-none focus:border-blue-500"
+                  />
+                </div>
+              </div>
+              
+              {/* Status Tracking */}
+              <div className="mt-3 p-3 bg-[#121214] border border-[#2e2e36] rounded-lg flex items-center justify-between">
+                <div>
+                  <div className="text-[10px] text-gray-500 uppercase">Trạng thái Hub</div>
+                  <div className={`text-sm font-bold mt-1 ${
+                    !cloudStatus || cloudStatus.status === 'NOT_FOUND' ? 'text-gray-400' :
+                    cloudStatus.status === 'COMPLETED' ? 'text-green-400' :
+                    ['FAILED', 'DEAD_LETTER'].includes(cloudStatus.status) ? 'text-red-400' :
+                    'text-blue-400'
+                  }`}>
+                    {(() => {
+                      if (!cloudStatus || cloudStatus.status === 'NOT_FOUND') return 'KHÔNG CÓ JOB NÀO';
+                      const s = cloudStatus.status;
+                      if (s === 'PENDING') return 'ĐANG CHỜ WORKER (PENDING)';
+                      if (s === 'RUNNING') return 'ĐANG TRAIN TRÊN KAGGLE (RUNNING)';
+                      if (s === 'COMPLETED') return 'ĐÃ HOÀN TẤT (COMPLETED)';
+                      if (s === 'FAILED') return 'LỖI (FAILED)';
+                      if (s === 'DEAD_LETTER') return 'CẦN KIỂM TRA THỦ CÔNG (DEAD_LETTER)';
+                      return s;
+                    })()}
+                  </div>
+                  {cloudStatus && cloudStatus.error && (
+                    <div className="text-xs text-red-400 mt-1 line-clamp-2" title={cloudStatus.error}>Lỗi: {cloudStatus.error}</div>
+                  )}
+                </div>
+                {cloudStatus && !["COMPLETED", "FAILED", "DEAD_LETTER", "NOT_FOUND"].includes(cloudStatus.status) && (
+                  <RefreshCw size={16} className="text-blue-400 animate-spin" />
+                )}
+              </div>
+            </div>
+          </div>
+
           {/* Save button */}
           <button
             onClick={handleSave}
@@ -415,17 +563,24 @@ export default function AutoTrainManager() {
                           : <Square size={13} className="shrink-0" />
                         }
                         <div className="min-w-0">
-                          <p className="text-xs font-medium truncate">{m.label}</p>
-                          <p className="text-[10px] text-gray-600 truncate font-mono">{m.id}</p>
+                          <p className="text-xs font-medium text-gray-200 truncate">{m.label}</p>
+                          <p className={`text-[10px] truncate ${on ? 'text-gray-400' : 'text-gray-600'}`}>
+                            {m.id}
+                            {m.tier === 3 && (
+                              <span className="ml-1 text-amber-500/70" title="Không hỗ trợ train trên Cloud">(No Cloud)</span>
+                            )}
+                          </p>
                         </div>
                         {/* Quick train button */}
-                        <button
-                          onClick={e => { e.stopPropagation(); handleTrainOne(m.id); }}
-                          title="Train thử 1 loop"
-                          className="ml-auto shrink-0 opacity-0 group-hover:opacity-100 hover:opacity-100 text-gray-600 hover:text-purple-400 transition-opacity"
-                        >
-                          <Play size={10} />
-                        </button>
+                        {on && (
+                          <button
+                            onClick={e => { e.stopPropagation(); handleTrainOne(m.id); }}
+                            title="Train thử 1 loop"
+                            className="ml-auto shrink-0 opacity-0 group-hover:opacity-100 hover:opacity-100 text-gray-600 hover:text-purple-400 transition-opacity"
+                          >
+                            <Play size={10} />
+                          </button>
+                        )}
                       </div>
                     );
                   })}
