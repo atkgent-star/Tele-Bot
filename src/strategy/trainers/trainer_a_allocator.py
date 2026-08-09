@@ -27,15 +27,25 @@ class AllocatorTrainer(BaseStreamTrainer):
         Pivot thành DataFrame có đủ 12 features.
         """
         logger.info("A_Allocator: Bắt đầu build Feature Matrix từ 8 năm OOS Audit (M1, M2, M3)...")
+        import time
+        from collections import defaultdict
+        
         records = []
-        audit_files = glob.glob("models_champion/*_oos_audit.jsonl")
+        # BUG #5 FIX (2026-07-29): Loai bo cac file audit cua chinh allocator khoi danh sach doc
+        # de triet tieu Circular Dependency (model tu doc lai output PnL cua minh lam input)
+        audit_files = [f for f in glob.glob("models_champion/*_oos_audit.jsonl") 
+                       if "allocator" not in os.path.basename(f)]
         
         if not audit_files:
             logger.warning("Không tìm thấy file OOS audit nào. Trả về DataFrame rỗng.")
             return pd.DataFrame()
             
-        # SPRINT42 P1 FIX: Chỉ lấy file audit MỚI NHẤT cho mỗi stream để tránh OOM
-        stream_latest_files = {}
+        # BUG #1 FIX (2026-07-29): Bo filter oos_pnl > 0 cua S44-8/GAP-4.
+        # A_Allocator la Portfolio Commander — no can HOC ca data thang lan thua
+        # de biet KHINAO nen tranh (M1/M2 am thi giam allocation, khong phai loai bo data).
+        # Filter cu: model chi thay M3_top2 (duy nhat duong) => target pnl_m1/m2_match2 = 0 het
+        # => XGBoost hoc "predict zero la tot nhat" => Champion khong phat lenh nao.
+        active_audit_files = []
         for audit_path in audit_files:
             basename = os.path.basename(audit_path)
             parts = basename.split('_')
@@ -45,17 +55,26 @@ class AllocatorTrainer(BaseStreamTrainer):
             else:
                 continue
                 
+            # Chi nap m1, m2, m3 (khong nap allocator chinh no vao data cua no)
             if mod not in ["m1", "m2", "m3", "m8"] or st not in ["match2", "top2"]:
                 continue
-                
-            stream_key = f"{mod}_{st}"
-            mtime = os.path.getmtime(audit_path)
-            if stream_key not in stream_latest_files or mtime > stream_latest_files[stream_key][1]:
-                stream_latest_files[stream_key] = (audit_path, mtime)
-                
-        latest_audit_files = [path for path, _ in stream_latest_files.values()]
+            
+            # Kiem tra file co du lieu hop le khong (co ton tai audit file)
+            if os.path.exists(audit_path):
+                active_audit_files.append((mod, st, audit_path))
         
-        for audit_path in latest_audit_files:
+        # Chỉ giữ lại 1 file mới nhất (theo os.path.getmtime) cho mỗi cặp (mod, st) để chống OOM và trùng lặp
+        latest_files_map = {}
+        for mod, st, path in active_audit_files:
+            key = (mod, st)
+            mtime = os.path.getmtime(path)
+            if key not in latest_files_map or mtime > latest_files_map[key][1]:
+                latest_files_map[key] = (path, mtime)
+                
+        selected_audit_files = [v[0] for v in latest_files_map.values()]
+        logger.info(f"[A_Allocator] Nap {len(selected_audit_files)}/{len(audit_files)} audit files (bao gom ca am de hoc pattern tranh)")
+        
+        for audit_path in selected_audit_files:
             basename = os.path.basename(audit_path)
             parts = basename.split('_')
             mod = parts[1]
@@ -88,11 +107,12 @@ class AllocatorTrainer(BaseStreamTrainer):
         df_raw = df_raw[df_raw['number'] != -1]
         
         # 1. Pivot table để mỗi (date, number) là 1 dòng cho các feature cơ bản
+        # Thay vì aggfunc='first', dùng 'mean' cho proba (Swarm Consensus), 'max' cho hit, 'sum' cho pnl
         pivot_df = df_raw.pivot_table(
             index=['date', 'number'],
             columns=['module', 'stream'],
             values=['proba', 'hit', 'pnl'],
-            aggfunc='first'
+            aggfunc={'proba': 'mean', 'hit': 'max', 'pnl': 'sum'}
         ).reset_index()
         
         new_cols = []
@@ -227,8 +247,11 @@ class AllocatorTrainer(BaseStreamTrainer):
         return pivot_df
 
     def get_target_col(self) -> list:
-        # SPRINT42 STEP 4b: Target là PnL liên tục của M1, M2, M3
-        return [f"pnl_m1_{self.stream_name}", f"pnl_m2_{self.stream_name}", f"pnl_m3_{self.stream_name}"]
+        # SPRINT42 STEP 4b: Target là PnL liên tục của M1, M2, M3 cho cả 2 luồng
+        return [
+            "pnl_m1_match2", "pnl_m2_match2", "pnl_m3_match2",
+            "pnl_m1_top2", "pnl_m2_top2", "pnl_m3_top2"
+        ]
 
     def prepare_data(self, df: pd.DataFrame, target_cols: list):
         """Override để không binarize target và trả về multi-output"""
@@ -269,14 +292,15 @@ class AllocatorTrainer(BaseStreamTrainer):
         ]
         
         # SPRINT42: Rolling features (Đã shift 1) + Day of week + M8
-        st = self.stream_name
-        rolling_features = [
-            'day_of_week',
-            f"m1_{st}_streak", f"m1_{st}_win_rate_7d", f"m1_{st}_win_rate_30d", f"m1_{st}_pnl_7d_momentum", f"m1_{st}_drawdown",
-            f"m2_{st}_streak", f"m2_{st}_win_rate_7d", f"m2_{st}_win_rate_30d", f"m2_{st}_pnl_7d_momentum", f"m2_{st}_drawdown",
-            f"m3_{st}_streak", f"m3_{st}_win_rate_7d", f"m3_{st}_win_rate_30d", f"m3_{st}_pnl_7d_momentum", f"m3_{st}_drawdown",
-            f"m8_{st}_streak", f"m8_{st}_win_rate_7d", f"m8_{st}_win_rate_30d", f"m8_{st}_pnl_7d_momentum", f"m8_{st}_drawdown"
-        ]
+        rolling_features = ['day_of_week']
+        
+        for st in ["match2", "top2"]:
+            rolling_features.extend([
+                f"m1_{st}_streak", f"m1_{st}_win_rate_7d", f"m1_{st}_win_rate_30d", f"m1_{st}_pnl_7d_momentum", f"m1_{st}_drawdown",
+                f"m2_{st}_streak", f"m2_{st}_win_rate_7d", f"m2_{st}_win_rate_30d", f"m2_{st}_pnl_7d_momentum", f"m2_{st}_drawdown",
+                f"m3_{st}_streak", f"m3_{st}_win_rate_7d", f"m3_{st}_win_rate_30d", f"m3_{st}_pnl_7d_momentum", f"m3_{st}_drawdown",
+                f"m8_{st}_streak", f"m8_{st}_win_rate_7d", f"m8_{st}_win_rate_30d", f"m8_{st}_pnl_7d_momentum", f"m8_{st}_drawdown"
+            ])
         
         available = [f for f in (base_features + rolling_features) if f in df_columns]
         return available
@@ -294,11 +318,11 @@ class AllocatorTrainer(BaseStreamTrainer):
 
     def _inner_cv(
         self, df_train, target_cols: list, params: dict,
-        cost: float, win_payout: float, n_inner: int = 3
+        costs: list, payouts: list, n_inner: int = 3
     ) -> list:
         """
         SPRINT42 STEP 4b: Multi-Output Regressor học phân bổ vốn
-        Dự đoán PnL kỳ vọng của M1, M2, M3. Sau đó dùng Softmax/Max(0) để chia vốn.
+        Dự đoán PnL kỳ vọng của 6 streams.
         """
         import os
         from sklearn.model_selection import TimeSeriesSplit
@@ -328,49 +352,76 @@ class AllocatorTrainer(BaseStreamTrainer):
                 "reg_lambda":       params.get("lambda", 5.0),
             })
             
-            # Regression không dùng scale_pos_weight
-            
             base_model = XGBRegressor(**tmp_params)
             tmp = MultiOutputRegressor(base_model)
             tmp.fit(X_tr, y_tr)
 
-            # Dự đoán PnL kỳ vọng cho M1, M2, M3
-            preds = tmp.predict(X_v) # shape (N, 3)
+            # Dự đoán PnL kỳ vọng cho 6 streams
+            preds = tmp.predict(X_v) # shape (N, 6)
             
             kelly_f = params.get("kelly_fraction", 0.25)
             
             from src.config.gene_schema import INITIAL_BANKROLL
+            # FIX #3: Reset vốn độc lập CHO TỪNG inner fold — tránh tích lũy cross-fold
             inner_bankroll = INITIAL_BANKROLL
+            peak_bankroll = inner_bankroll
+            
+            target_keys = [
+                ("m1", "match2"), ("m2", "match2"), ("m3", "match2"),
+                ("m1", "top2"), ("m2", "top2"), ("m3", "top2")
+            ]
             
             for i, expected_pnls in enumerate(preds):
-                positive_pnls = np.maximum(0, expected_pnls)
-                total_expected = np.sum(positive_pnls)
+                ev_pnls = np.zeros(6)
+                for j in range(6):
+                    if expected_pnls[j] >= costs[j]:
+                        ev_pnls[j] = expected_pnls[j]
+                
+                df_row_val = df_train.iloc[val_idx[i]]  # FIX WARN#1: Đổi tên biến cho rõ ngữ cảnh
+                for j, (mod, st) in enumerate(target_keys):
+                    pnl_7d = df_row_val.get(f"{mod}_{st}_pnl_7d_momentum", 0.0)
+                    if pnl_7d < 0:
+                        ev_pnls[j] *= 0.5
+                
+                total_expected = np.sum(ev_pnls)
                 
                 if total_expected > 0 and inner_bankroll > 0:
-                    alloc_weights = positive_pnls / total_expected
-                    
-                    # GAP-2 DYNAMIC FIX: Dùng vốn thực tế hiện tại
-                    total_bet_size = kelly_f * inner_bankroll  # k VND
+                    alloc_weights = ev_pnls / total_expected
+                    total_bet_size = kelly_f * inner_bankroll
                     
                     actual_pnls = y_v.iloc[i].values
                     
-                    for mod_idx in range(3):
-                        w = alloc_weights[mod_idx]
+                    for j in range(6):
+                        w = alloc_weights[j]
+                        cost_val = costs[j]
+                        win_val = payouts[j]
+                        
                         if w > 0:
-                            mod_bet = total_bet_size * w  # k VND
-                            if mod_bet >= cost:  # cost = 23.0 k VND
-                                tickets = int(mod_bet / cost)
-                                actual_cost = tickets * cost
-                                if actual_pnls[mod_idx] > 0:
-                                    inner_bankroll += tickets * (win_payout - cost)  # k VND
+                            mod_bet = total_bet_size * w
+                            max_cap = 0.05 * inner_bankroll
+                            mod_bet = min(mod_bet, max_cap)
+                            
+                            if mod_bet >= cost_val:
+                                tickets = int(mod_bet / cost_val)
+                                actual_cost = tickets * cost_val
+                                if actual_pnls[j] > 0:
+                                    inner_bankroll += tickets * (win_val - cost_val)
                                 else:
-                                    inner_bankroll -= actual_cost  # k VND
+                                    inner_bankroll -= actual_cost
+                                
+                # FIX WATERMARK (Take Profit 20%)
+                if inner_bankroll > peak_bankroll * 1.20:
+                    profit_to_withdraw = (inner_bankroll - peak_bankroll) * 0.50
+                    inner_bankroll -= profit_to_withdraw
+                    peak_bankroll = inner_bankroll
+                elif inner_bankroll > peak_bankroll:
+                    peak_bankroll = inner_bankroll
                                 
             pnls.append(inner_bankroll - INITIAL_BANKROLL)
 
         return pnls
 
-    def train(self, X_tr, y_tr, X_v, y_v, loop_id=1):
+    def train(self, X_tr, y_tr, X_v, y_v, loop_id=1, sample_weight_train=None, **kwargs):
         """Override train to use MultiOutputRegressor"""
         from sklearn.multioutput import MultiOutputRegressor
         from xgboost import XGBRegressor
@@ -381,7 +432,7 @@ class AllocatorTrainer(BaseStreamTrainer):
 
     def run_infinite_loop(self, loops: int = 1, time_budget_seconds: int = 0):
         """
-        SPRINT42 STEP 4b: Custom WFO cho Allocator.
+        SPRINT42 STEP 4b: Custom WFO cho Allocator (UNIFIED).
         """
         import time as _time
         import optuna, os, json, hashlib, joblib
@@ -391,11 +442,18 @@ class AllocatorTrainer(BaseStreamTrainer):
         from src.strategy.wfo_splitter import WFOSplitter
         from src.strategy.trainers.base_stream_trainer import CemeteryAwareSampler
         from src.strategy.evolutionary_gym import get_payout_config
-        # SPRINT42 P0-A FIX: get_payout_config trả về dict, cần truyền region="MB"
+        
         payout_cfg = get_payout_config("MB", "offline")
-        # Chia 1000 để khớp với đơn vị nghìn đồng trong hàm _inner_cv
-        cost       = float(payout_cfg.get(f"{self.stream_name}_cost", 23000)) / 1000
-        win_payout = float(payout_cfg.get(f"{self.stream_name}_payout", 80000)) / 1000
+        
+        # 6 targets
+        c_m2 = float(payout_cfg.get("match2_cost", 23000)) / 1000
+        p_m2 = float(payout_cfg.get("match2_payout", 80000)) / 1000
+        c_t2 = float(payout_cfg.get("top2_cost", 10000)) / 1000
+        p_t2 = float(payout_cfg.get("top2_payout", 700000)) / 1000
+        
+        costs = [c_m2, c_m2, c_m2, c_t2, c_t2, c_t2]
+        payouts = [p_m2, p_m2, p_m2, p_t2, p_t2, p_t2]
+        
         optuna.logging.set_verbosity(optuna.logging.WARNING)
 
         os.makedirs("models", exist_ok=True)
@@ -408,18 +466,18 @@ class AllocatorTrainer(BaseStreamTrainer):
             return
 
         schema_hash = hashlib.md5(str(df_full.columns.tolist()).encode()).hexdigest()
-        # SPRINT42 P0-B FIX: Sửa sai tham số của WFOSplitter (n_splits -> n_folds, min_val_days -> val_window_days, gap -> gap_days)
-        # Đồng thời tăng min_train_days lên 180 vì dữ liệu WFO cần lịch sử dài hơn
         splitter = WFOSplitter(n_folds=5, val_window_days=90, gap_days=7, min_train_days=180)
-        folds = list(splitter.split(df_full)) # Không truyền date_col vào split()
+        folds = list(splitter.split(df_full))
         if not folds:
             return
 
         oos_log = []
         best_gene = None
-        db_path = f"sqlite:///models/optuna_wfo_allocator_{self.stream_name}.db"
+        last_model = None  # FIX #1: Track model của fold CUỐI thành công để tránh scope leak
+        db_path = f"sqlite:///models/optuna_wfo_allocator_unified.db"
         from src.config.gene_schema import INITIAL_BANKROLL
         running_bankroll = INITIAL_BANKROLL
+        peak_bankroll = INITIAL_BANKROLL
 
         for fold in folds:
             logger.info(f"\n[ALLOCATOR WFO] Fold {fold.fold_id}/{len(folds)}: Train {fold.train_start}→{fold.train_end}")
@@ -435,11 +493,9 @@ class AllocatorTrainer(BaseStreamTrainer):
                     "lambda":           trial.suggest_float("lambda", 0.5, 5.0),
                     "kelly_fraction":   trial.suggest_float("kelly_fraction",  0.01, 0.30, log=True),
                     "max_dd_limit":     trial.suggest_float("max_dd_limit",    0.15, 0.60),
-                    # GAP FIX G2: Bỏ daily_penalty và dd_penalty_mult — không dùng trong _inner_cv
                 }
                 
-                # Chặn gene mạo hiểm
-                if isinstance(study.sampler, CemeteryAwareSampler) and study.sampler.dead_genes:
+                if isinstance(trial.study.sampler, CemeteryAwareSampler) and trial.study.sampler.dead_genes:
                     _space = {
                         "max_depth": {"low": 2, "high": 6, "log": False},
                         "lr": {"low": 0.01, "high": 0.15, "log": True},
@@ -449,23 +505,23 @@ class AllocatorTrainer(BaseStreamTrainer):
                         "kelly_fraction": {"low": 0.01, "high": 0.30, "log": True},
                         "max_dd_limit": {"low": 0.15, "high": 0.60, "log": False},
                     }
-                    if not study.sampler._is_safe(params, _space):
+                    if not trial.study.sampler._is_safe(params, _space):
                         raise optuna.TrialPruned("Gene quá gần nghĩa trang.")
 
-                inner_pnls = self._inner_cv(df_train, target_cols, params, cost=cost, win_payout=win_payout, n_inner=3)
+                inner_pnls = self._inner_cv(df_train, target_cols, params, costs=costs, payouts=payouts, n_inner=3)
                 return float(np.mean(inner_pnls))
 
             study = optuna.create_study(
                 direction="maximize",
-                study_name=f"wfo_alloc_{self.stream_name}_fold{fold.fold_id}",
+                study_name=f"wfo_alloc_unified_fold{fold.fold_id}",
                 storage=db_path,
                 load_if_exists=True,
-                sampler=CemeteryAwareSampler(stream_name="allocator_" + self.stream_name, seed=42)
+                sampler=CemeteryAwareSampler(stream_name="allocator_unified", seed=42)
             )
             
             existing_trials = len(study.trials)
-            if existing_trials < 30:
-                study.optimize(optuna_objective, n_trials=30 - existing_trials, n_jobs=1, show_progress_bar=False)
+            if existing_trials < loops:
+                study.optimize(optuna_objective, n_trials=loops - existing_trials, n_jobs=1, show_progress_bar=False)
 
             try:
                 best_gene = study.best_params
@@ -479,7 +535,6 @@ class AllocatorTrainer(BaseStreamTrainer):
 
             # Re-train for Validation (OOS)
             X_tr, y_tr = self.prepare_data(df_train, target_cols)
-
             X_val, y_val_raw = self.prepare_data(df_val, target_cols)
             
             hp = self.get_hyperparams()
@@ -494,64 +549,82 @@ class AllocatorTrainer(BaseStreamTrainer):
             base_model = XGBRegressor(**hp, random_state=42, verbosity=0)
             model = MultiOutputRegressor(base_model)
             model.fit(X_tr, y_tr)
+            last_model = model  # FIX #1: Cập nhật model của fold thành công mới nhất
             
             val_preds = model.predict(X_val)
             kelly_f = best_gene.get("kelly_fraction", 0.25)
+            
+            target_keys = [
+                ("m1", "match2"), ("m2", "match2"), ("m3", "match2"),
+                ("m1", "top2"), ("m2", "top2"), ("m3", "top2")
+            ]
             
             for pos in range(len(df_val)):
                 df_row = df_val.iloc[pos]
                 expected_pnls = val_preds[pos]
                 actual_pnls = y_val_raw.iloc[pos].values
                 
-                positive_pnls = np.maximum(0, expected_pnls)
-                total_expected = np.sum(positive_pnls)
+                ev_pnls = np.zeros(6)
+                for j in range(6):
+                    if expected_pnls[j] >= costs[j]:
+                        ev_pnls[j] = expected_pnls[j]
                 
-                alloc_m1 = alloc_m2 = alloc_m3 = 0.0
+                for j, (mod, st) in enumerate(target_keys):
+                    pnl_7d = df_row.get(f"{mod}_{st}_pnl_7d_momentum", 0.0)
+                    if pnl_7d < 0:
+                        ev_pnls[j] *= 0.5
+                
+                total_expected = np.sum(ev_pnls)
                 pnl_today = 0
                 
+                alloc_weights = np.zeros(6)
+                
                 if total_expected > 0 and running_bankroll > 0:
-                    alloc_weights = positive_pnls / total_expected
-                    alloc_m1 = float(alloc_weights[0])
-                    alloc_m2 = float(alloc_weights[1])
-                    alloc_m3 = float(alloc_weights[2])
-                    
-                    # GAP-2 DYNAMIC FIX: Dùng số vốn thực tế chạy xuyên fold
+                    alloc_weights = ev_pnls / total_expected
                     total_bet_size = kelly_f * running_bankroll  # k VND
                     
-                    for mod_idx, w in enumerate(alloc_weights):
+                    for j in range(6):
+                        w = alloc_weights[j]
+                        cost_val = costs[j]
+                        win_val = payouts[j]
+                        
                         if w > 0:
                             mod_bet = total_bet_size * w  # k VND
-                            if mod_bet >= cost:  # cost = 23.0 k VND
-                                tickets = int(mod_bet / cost)
-                                actual_cost = tickets * cost
-                                if actual_pnls[mod_idx] > 0:
-                                    pnl_today += tickets * (win_payout - cost)  # k VND
+                            max_cap = 0.05 * running_bankroll
+                            mod_bet = min(mod_bet, max_cap)
+                            
+                            if mod_bet >= cost_val:
+                                tickets = int(mod_bet / cost_val)
+                                actual_cost = tickets * cost_val
+                                if actual_pnls[j] > 0:
+                                    pnl_today += tickets * (win_val - cost_val)
                                 else:
-                                    pnl_today -= actual_cost  # k VND
+                                    pnl_today -= actual_cost
                                 
                 running_bankroll += pnl_today
+                
+                # FIX WATERMARK (Take Profit 20%)
+                if running_bankroll > peak_bankroll * 1.20:
+                    profit_to_withdraw = (running_bankroll - peak_bankroll) * 0.50
+                    running_bankroll -= profit_to_withdraw
+                    peak_bankroll = running_bankroll
+                elif running_bankroll > peak_bankroll:
+                    peak_bankroll = running_bankroll
                                 
                 oos_log.append({
                     "date": str(df_row.get("date", "")),
                     "fold_id": fold.fold_id,
-                    "alloc_m1": alloc_m1,
-                    "alloc_m2": alloc_m2,
-                    "alloc_m3": alloc_m3,
+                    "alloc_weights": [float(w) for w in alloc_weights],
                     "expected_pnls": [float(p) for p in expected_pnls],
-                    "pnl": float(pnl_today),  # GAP-2 FIX: float thay vì int (k VND có thể lẻ)
+                    "pnl": float(pnl_today),
                 })
                 
-        # SPRINT42 P1-A FIX: Guard khi tất cả trials đều bị Prune
         if best_gene is None or not oos_log:
-            logger.error("Không có fold nào thành công (tất cả đều bị Cemetery Prune). Hủy WFO.")
+            logger.error("Khong co fold nao thanh cong (tat ca deu bi Cemetery Prune). Huy WFO.")
             return
             
         total_oos_pnl = sum(t["pnl"] for t in oos_log)
         
-        # SPRINT42 STEP 5b: Outer Gate Check cho A_Allocator
-        # ⚠️ Đơn vị: nghìn đồng (k VND), nhất quán với oos_log["pnl"]
-        #    cost/win_payout đã chia 1000 → 23.0 / 80.0 (k VND)
-        #    Bankroll 10_000 = 10,000k VND = 10 triệu đồng ban đầu
         bankroll = 10_000.0  # = 10M VND
         peak = bankroll
         max_dd = 0.0
@@ -568,7 +641,10 @@ class AllocatorTrainer(BaseStreamTrainer):
                 current_l_streak = 0
                 
             bankroll += pnl
-            if bankroll > peak:
+            if bankroll > peak * 1.20:
+                bankroll -= (bankroll - peak) * 0.50
+                peak = bankroll
+            elif bankroll > peak:
                 peak = bankroll
             else:
                 dd = (peak - bankroll) / peak if peak > 0 else 0
@@ -577,50 +653,79 @@ class AllocatorTrainer(BaseStreamTrainer):
                     
         limit_dd = best_gene.get("max_dd_limit", 0.50)
         
-        logger.info(f"\n🚀 === ALLOCATOR WFO COMPLETION ===")
-        logger.info(f"Tổng OOS PnL (Multi-Agent Capital Allocation): {total_oos_pnl:,}d")
+        active_sessions = sum(1 for t in oos_log if t.get("pnl", 0) != 0)
+        activity_rate = active_sessions / len(oos_log) if oos_log else 0
+        MIN_ACTIVITY_RATE = 0.05
+        
+        logger.info(f"\n=== ALLOCATOR WFO COMPLETION ===")
+        logger.info(f"Tong OOS PnL (Multi-Agent Capital Allocation): {total_oos_pnl:,}")
         logger.info(f"Max OOS Drawdown: {max_dd:.1%} (Gene Limit: {limit_dd:.1%})")
         logger.info(f"Max Lose Streak: {max_l_streak}")
+        logger.info(f"Activity Rate: {activity_rate:.1%} ({active_sessions}/{len(oos_log)} phien co lenh)")
+        
+        if activity_rate < MIN_ACTIVITY_RATE:
+            logger.error(
+                f"[OUTER GATE FAILED - LAZY MODEL] Model chi kich hoat {activity_rate:.1%} phien "
+                f"({active_sessions}/{len(oos_log)}), yeu cau toi thieu {MIN_ACTIVITY_RATE:.0%}. "
+                "Root cause: Data Starvation - thieu input tu M1/M2/M3. Tu hinh Champion!"
+            )
+            return
         
         if max_dd > limit_dd:
             logger.error(
-                f"❌ [OUTER GATE FAILED] OOS Drawdown ({max_dd:.1%}) vượt ngưỡng an toàn "
-                f"của Gene ({limit_dd:.1%}). Tử hình Champion!"
+                f"[OUTER GATE FAILED] OOS Drawdown ({max_dd:.1%}) vuot nguong an toan "
+                f"cua Gene ({limit_dd:.1%}). Tu hinh Champion!"
             )
-            return  # Dừng ngay, không lưu model
+            return
             
         logger.info("🏆 Đạt chuẩn Outer Gate, lưu Champion Model...")
         
-        # Save Champion Model (Joblib vì là MultiOutputRegressor)
-        model_filename = f"models_champion/MB_allocator_{self.stream_name}_win_{total_oos_pnl}.joblib"
-        joblib.dump(model, model_filename)
+        if last_model is None:
+            logger.error("[BUG GUARD] last_model là None — không có fold nào train thành công. Hủy lưu.")
+            return
+            
+        model_filename = f"models_champion/MB_allocator_unified_champion.joblib"
+        joblib.dump(last_model, model_filename)
         
-        # Save Threshold / Metadata
-        meta_filename = f"models_champion/MB_allocator_{self.stream_name}_win_{total_oos_pnl}_threshold.json"
+        meta_filename = f"models_champion/MB_allocator_unified_champion_threshold.json"
         with open(meta_filename, "w", encoding="utf-8") as f:
             json.dump({
                 "best_gene": best_gene,
                 "oos_pnl": total_oos_pnl,
                 "wfo_certified": True,
                 "model_type": "MultiOutputRegressor",
-                "features": self.get_features(df_full.columns.tolist())
+                "features": self.get_features(df_full.columns.tolist()),
+                "schema_hash": schema_hash  # FIX #2: Lưu schema_hash để detect drift
             }, f, indent=2)
         
-        # Save OOS Audit
-        with open(f"models_champion/MB_allocator_{self.stream_name}_oos_audit.jsonl", "w", encoding="utf-8") as f:
-            f.write(json.dumps({"_type": "AUDIT_HEADER", "stream": self.stream_name, "total_pnl": total_oos_pnl}) + "\n")
+        audit_filename = f"models_champion/MB_allocator_unified_champion_oos_audit.jsonl"
+        with open(audit_filename, "w", encoding="utf-8") as f:
+            f.write(json.dumps({"_type": "AUDIT_HEADER", "stream": "unified", "total_pnl": total_oos_pnl}) + "\n")
             for t in oos_log:
                 f.write(json.dumps(t) + "\n")
                 
         logger.info(f"✅ Đã lưu OOS Audit và Model {model_filename} cho A_Allocator.")
+        
+        import shutil
+        os.makedirs("cache/models", exist_ok=True)
+        promote_path = "cache/models/a_allocator_wfo.joblib"
+        shutil.copy(model_filename, promote_path)
+        logger.info(f"🚀 [PROMOTE BRIDGE] Champion da duoc phong chuc -> {promote_path}")
+
+        marker_path = "cache/models/.new_champion_ready"
+        try:
+            with open(marker_path, "w", encoding="utf-8") as mf:
+                json.dump({"stream": f"allocator_unified", "oos_pnl": total_oos_pnl}, mf)
+            logger.info(f"🔥 [HOT-SWAP] Đã tạo marker {marker_path}")
+        except Exception as e:
+            logger.warning(f"Lỗi tạo marker hot-swap: {e}")
 
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser()
-    parser.add_argument("--stream", type=str, default="match2", choices=["match2", "top2"])
     parser.add_argument("--loops", type=int, default=1)
     parser.add_argument("--budget", type=float, default=0)
     args = parser.parse_args()
     
-    trainer = AllocatorTrainer(stream_name=args.stream)
+    trainer = AllocatorTrainer(stream_name="unified")
     trainer.run_infinite_loop(loops=args.loops, time_budget_seconds=args.budget)

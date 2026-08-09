@@ -18,15 +18,13 @@ from src.pipeline.v5_nodes import (
 )
 
 # Define the Agentic Core Graph
-agentic_graph = Graph(
-    nodes=[
-        FetchDataNode,
-        ValidateDataNode,
-        InferenceNode,
-        StoreResultNode,
-        AlertNode
-    ]
-)
+agentic_graph = Graph(nodes=[
+    FetchDataNode,
+    ValidateDataNode,
+    InferenceNode,
+    StoreResultNode,
+    AlertNode
+])
 
 async def run_pipeline_for_stream(target_date: date, stream_name: str) -> InferenceState:
     """
