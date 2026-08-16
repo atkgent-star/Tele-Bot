@@ -34,7 +34,7 @@ def run_infinite_loop(self, loops: int = 1, model_loader_fn=None):
         raise ValueError("M8 Trainer cần model_loader_fn...")
 ```
 
-**Vấn đề Runtime:** Khi hệ thống Auto-Train gọi `trainer.run_infinite_loop(loops=3)` theo chuẩn MLOps V2 (không truyền `model_loader_fn`), M8 sẽ **raise ValueError và crash**. Bất kỳ Scheduler hay Script nào gọi trainer này theo cách chung (generic) đều thất bại.
+**Vấn Top Runtime:** Khi hệ thống Auto-Train gọi `trainer.run_infinite_loop(loops=3)` theo chuẩn MLOps V2 (không truyền `model_loader_fn`), M8 sẽ **raise ValueError và crash**. Bất kỳ Scheduler hay Script nào gọi trainer này theo cách chung (generic) đều thất bại.
 
 **Fix cần thiết:** Cần cung cấp một default loader hoặc tự khởi tạo loader bên trong hàm khi `model_loader_fn is None`.
 

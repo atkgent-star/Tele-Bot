@@ -5,7 +5,7 @@ Mục tiêu của Sprint 20 là đưa toàn bộ hệ sinh thái Multi-Agent Swa
 ## User Review Required
 
 > [!IMPORTANT]
-> - **Cấu trúc Tab Hệ thống**: Đề xuất thiết kế Dashboard bao gồm các phân khu chính:
+> - **Cấu trúc Tab Hệ thống**: Top xuất thiết kế Dashboard bao gồm các phân khu chính:
 >   - **Base Swarm (M1-M3)**: Giám sát hàng ngàn Agents, Leaderboard và quá trình lai ghép/đào thải.
 >   - **Meta-Learner & Allocation (M4)**: Trạng thái phân bổ vốn và quyết định chốt số cuối cùng.
 >   - **Defensive Guards (M5, M6, M7)**: Bảng điều khiển riêng cho Hệ thống phòng vệ.
@@ -22,7 +22,7 @@ Mục tiêu của Sprint 20 là đưa toàn bộ hệ sinh thái Multi-Agent Swa
 > 4. **Thiếu API XAI & PRUDEX (M1-M3)**: Endpoint `/api/predictions/latest` và `/api/grading/daily` hiện tại chỉ trả về số liệu cơ bản, chưa trả về mảng 5 trục PRUDEX và Feature Importance (XAI) của từng Champion.
 > 5. **Thiếu API Swarm Graveyard**: Chưa có endpoint đọc từ `graveyard.json` hoặc DB để hiển thị danh sách Agent bị tiêu diệt / đang ngủ đông.
 >
-> **Giải pháp đề xuất (Workaround)**: Trong lúc chờ Backend bổ sung các API này, Frontend sẽ tạo cấu trúc Mock Data (dữ liệu giả lập) để xây dựng trọn vẹn khung giao diện (UI) và hiệu ứng chuyển cảnh trước.
+> **Giải pháp Top xuất (Workaround)**: Trong lúc chờ Backend bổ sung các API này, Frontend sẽ tạo cấu trúc Mock Data (dữ liệu giả lập) để xây dựng trọn vẹn khung giao diện (UI) và hiệu ứng chuyển cảnh trước.
 > **LƯU Ý QUAN TRỌNG TỪ USER**: Tất cả các khu vực/component đang sử dụng Mock Data **bắt buộc phải có một Badge hoặc cảnh báo rõ ràng (VD: 🟡 MOCK DATA MODE)** ngay trên giao diện để tránh việc User hiểu nhầm đó là số liệu thực tế đang chạy ở backend.
 
 ## Proposed Changes

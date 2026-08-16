@@ -55,7 +55,7 @@ project/
 
 ### DL-1 🔴 Feature Parquet — Thiếu Schema Versioning
 
-**Vấn đề:** Nếu `feature_engineer.py` thêm/xóa 1 column, cache Parquet cũ vẫn được load → `shape mismatch` lúc predict. Không có cơ chế phát hiện.
+**Vấn Top:** Nếu `feature_engineer.py` thêm/xóa 1 column, cache Parquet cũ vẫn được load → `shape mismatch` lúc predict. Không có cơ chế phát hiện.
 
 **Fix — Schema Hash Registry:**
 
@@ -130,7 +130,7 @@ def build_dataset(cls, use_cache=True, ...):
 
 ### DL-2 🔴 OOS Audit JSONL — Thiếu Integrity Check
 
-**Vấn đề:** Nếu quá trình ghi bị ngắt (server crash giữa chừng), file `.jsonl` bị truncate → `read_oos_audit()` parse im lặng, PnL sai mà không có warning.
+**Vấn Top:** Nếu quá trình ghi bị ngắt (server crash giữa chừng), file `.jsonl` bị truncate → `read_oos_audit()` parse im lặng, PnL sai mà không có warning.
 
 **Fix — Header Record + Checksum:**
 
@@ -209,7 +209,7 @@ def read_oos_audit(champion_json_path: str) -> dict:
 
 ### DL-3 🟠 Parquet Partitioning — Cần Viết Đúng Format
 
-**Vấn đề:** `pd.read_parquet(filters=[date_range])` chỉ hoạt động khi file được viết với `partition_cols`. Nếu viết sai → lazy loading load toàn bộ 3.65M dòng → OOM.
+**Vấn Top:** `pd.read_parquet(filters=[date_range])` chỉ hoạt động khi file được viết với `partition_cols`. Nếu viết sai → lazy loading load toàn bộ 3.65M dòng → OOM.
 
 **Fix — Partitioned Write/Read Pattern:**
 
@@ -272,7 +272,7 @@ df[FLOAT_COLS] = df[FLOAT_COLS].astype("float32")
 
 ### DL-4 🟠 Optuna DB — 1 DB Per Stream (Thay Vì Shared)
 
-**Vấn đề:** Shared `optuna_wfo.db` + parallel training → `SQLITE_BUSY` error.
+**Vấn Top:** Shared `optuna_wfo.db` + parallel training → `SQLITE_BUSY` error.
 
 **Fix:**
 
@@ -305,7 +305,7 @@ study = optuna.create_study(
 
 ### DL-5 🟠 Warm Start .pkl — Version Compatibility Metadata
 
-**Vấn đề:** `pickle.load()` crash nếu XGBoost version thay đổi.
+**Vấn Top:** `pickle.load()` crash nếu XGBoost version thay đổi.
 
 **Fix — PKL Metadata + Fallback:**
 
@@ -369,7 +369,7 @@ def _load_warm_start(stream: str, module: str):
 
 ### DL-6 🟡 Unified Signal Export (Backtest + Live) cho ML/Quant
 
-**Vấn đề:** Backtest signals (OOS audit) và Live production signals (ModelSignal SQLite) không có cách join để phân tích PnL attribution.
+**Vấn Top:** Backtest signals (OOS audit) và Live production signals (ModelSignal SQLite) không có cách join để phân tích PnL attribution.
 
 **Fix — `export_quant_pack.py` (File mới):**
 
@@ -606,7 +606,7 @@ with open(f"{base}_threshold.json", "w") as f:
 | `allocated` | bool | `True` | Có đặt lệnh không |
 | `allocation_pct` | float32 | `1.23` | % bankroll (Kelly) |
 | `hit` | bool | `True` | Kết quả |
-| `hit_type` | category | `top2\|match2\|miss` | Loại trúng |
+| `hit_type` | category | `top2\|match2\|miss` | Loại Hit |
 | `pnl_units` | int32 | `57000` | PnL tuyệt đối (VND) |
 | `pnl_pct` | float32 | `0.0123` | PnL % bankroll |
 | `proba_rank` | float32 | `0.95` | Percentile trong ngày |

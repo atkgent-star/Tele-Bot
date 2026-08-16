@@ -62,26 +62,30 @@ class AgentProfile:
         dd_vnd = self.metrics.get('max_drawdown', 0)
         wr = self.metrics.get('win_rate_pct', 0)
         
-        # 1. Profitability (Max 30)
-        self.profitability = min(30.0, max(0, pnl / 10000000) * 15)
+        # 1. Profitability (Max 30) - Thang điểm nhạy cảm với lợi nhuận
+        pnl_positive = max(0.0, float(pnl))
+        # Cho điểm tuyến tính: với PnL = 500,000đ đạt 15đ; PnL >= 1,000,000đ đạt 30đ
+        self.profitability = min(30.0, (pnl_positive / 1_000_000.0) * 30.0)
         
         # 2. Risk-Control (Max 20)
-        self.risk_control = min(20.0, max(0, 100 - dd_pct) * 0.2)
+        self.risk_control = min(20.0, max(0.0, 100.0 - float(dd_pct)) * 0.2)
         
         # 3. Consistency (Max 20)
-        self.consistency = min(20.0, wr * 0.5)
+        self.consistency = min(20.0, float(wr) * 0.5)
         
-        # 4. Recovery (Max 20)
-        recov_val = (pnl / (dd_vnd + 1)) if dd_vnd > 0 else 5.0
-        self.recovery = min(20.0, max(0, recov_val) * 4)
+        # 4. Recovery (Max 20) - Calmar Ratio (PnL VND / Max Drawdown VND)
+        # dd_vnd tính theo nghìn đồng -> nhân 1000 để cùng đơn vị VNĐ với pnl
+        dd_total_vnd = float(dd_vnd) * 1000.0 if float(dd_vnd) > 0 else 1.0
+        calmar = pnl_positive / (dd_total_vnd + 1.0)
+        self.recovery = min(20.0, max(0.0, calmar * 10.0))
         
         # 5. Diversity (Max 10) - Gap 2: Tính dựa trên Jensen-Shannon Divergence
         jsd_score = self.metrics.get('jsd_diversity_score', None)
         if jsd_score is not None:
             # JSD thường chạy từ [0, 1]. Nếu JSD = 0 (Giống hệt đám đông) -> Điểm = 0
-            self.diversity = min(10.0, jsd_score * 10.0)
+            self.diversity = min(10.0, float(jsd_score) * 10.0)
         else:
-            self.diversity = self.metrics.get('diversity_score', 5.0) 
+            self.diversity = float(self.metrics.get('diversity_score', 5.0))
         
         self.prudex_score = self.profitability + self.risk_control + self.consistency + self.recovery + self.diversity
 

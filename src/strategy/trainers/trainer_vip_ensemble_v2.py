@@ -473,6 +473,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--region", type=str, default="MB", choices=["MB", "MT", "MN"])
     parser.add_argument("--loops", type=int, default=300, help="Số vòng lặp tối đa")
+    parser.add_argument("--budget", type=float, default=0, help="Time budget (giay)")
     args = parser.parse_args()
     
     trainer = VIPEnsembleTrainerV2(region=args.region)

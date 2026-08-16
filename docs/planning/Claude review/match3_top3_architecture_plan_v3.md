@@ -15,7 +15,7 @@ description: >
 
 ## 🔍 ĐIỂM KHÁC BIỆT v3.0 SO VỚI v2.1
 
-| # | Vấn đề trong v2.1 | Cách xử lý trong v3.0 |
+| # | Vấn Top trong v2.1 | Cách xử lý trong v3.0 |
 |---|---|---|
 | 1 | **Mâu thuẫn kiến trúc** — Giai đoạn 1 mô tả Unified Ranker 1000 dòng/ngày, Giai đoạn 2 lại mô tả Center_Digit 10 dòng/ngày — 2 kiến trúc tồn tại song song, không thể cùng implement | Chốt dứt khoát: **Kiến trúc Unified 3-Digit Ranker (1000 dòng/ngày)** |
 | 2 | `target_map` có 2 phiên bản: `match3_hits` vs `match_3_hits` | Chuẩn hóa: `match3_hits` (không có dấu `_` giữa) |
@@ -34,7 +34,7 @@ description: >
 > 🔗 **Bản cập nhật mới nhất:** Đã có báo cáo phân tích Gap chuyên sâu sau khi fix lỗi tại [Báo Cáo Phân Tích Gap v3.0 (28/06/2026)](../../analysis/features/match3_top3_gap_analysis.md)
 
 
-| Thành phần | Trạng thái | Vấn đề |
+| Thành phần | Trạng thái | Vấn Top |
 |---|---|---|
 | `trainer_center_digit.py` (`TrainerL3Cang`) | ✅ Tồn tại | ❌ Không kế thừa `BaseStreamTrainer`, split thủ công, không Walk-Forward → XÓA |
 | `trainer_match3.py` | ✅ Tồn tại | ❌ Dùng `build_dataset()` 100 dòng/ngày, target sai → XÓA, viết lại |
@@ -57,7 +57,7 @@ description: >
 > **Trade-off chấp nhận**: Dataset lớn hơn 10x (3.1M mẫu/vòng thay vì 310k). Giải quyết bằng lazy loading + float32.
 
 ```
-INPUT: KQXS 10 năm
+INPUT: Match 10 năm
     ↓
 [FeatureEngineer.build_3digit_dataset()]
     ↓ 1000 dòng/ngày × 3650 ngày = 3.65M dòng → Parquet ~44MB (float32)
@@ -208,7 +208,7 @@ def build_3digit_dataset(
         return pd.read_parquet(cache_path)
 
     records = []
-    # Load toàn bộ lịch sử KQXS một lần
+    # Load toàn bộ lịch sử Match một lần
     raw = load_kqxs_history(region_code=region_code,
                              start_date=start_date, end_date=end_date)
     sorted_dates = sorted(raw["date"].unique())
@@ -621,7 +621,7 @@ def run_top3_inference(date: str = None, top_k: int = 6) -> List[Dict]:
     for _, row in df_signals.iterrows():
         kelly_pct = compute_fractional_kelly(
             win_prob=row["top3_prob"],
-            win_payout=400/23,      # 3-Càng real payout: 400x, cost 23 đơn vị
+            win_payout=400/23,      # 3-Center_Digit real payout: 400x, cost 23 đơn vị
             fraction=0.25           # Quarter Kelly
         )
         results.append({
@@ -654,7 +654,7 @@ def grade_3digit_signal(signal_number: str, actual_result: dict) -> dict:
 
     Args:
         signal_number: chuỗi 3 ký tự, VD "423", "007" — LUÔN 3 ký tự
-        actual_result: KQXS ngày hôm đó
+        actual_result: Match ngày hôm đó
 
     Returns:
         {"hit": bool, "type": "top3"|"match3"|"miss", "pnl": float}
@@ -667,7 +667,7 @@ def grade_3digit_signal(signal_number: str, actual_result: dict) -> dict:
     dac_biet_3d = str(actual_result["giai_db"]).zfill(5)[-3:]
 
     if signal_number == dac_biet_3d:
-        return {"hit": True, "type": "top3", "pnl": 400/23 - 1}   # 3-Càng payout
+        return {"hit": True, "type": "top3", "pnl": 400/23 - 1}   # 3-Center_Digit payout
     elif any(str(v).endswith(last2) for v in actual_result["all_prizes_3plus"]):
         return {"hit": True, "type": "match3", "pnl": 4.5 - 1}    # Proxy payout
     else:

@@ -13,7 +13,7 @@ Theo yêu cầu kích hoạt `/abi review`, hệ thống đã thực hiện phâ
 - **Logic Tính Toán:** Thuật toán tính `Brier Score` và `Brier Advantage` (Lợi thế Brier so với Baseline) được triển khai chính xác. Việc áp dụng Decay Factor ($0.9^k$) giúp hệ thống ưu tiên hiệu suất gần đây.
 - **ReLU Cutoff:** Cơ chế trừng phạt các chuyên gia dự báo kém (`weight = max(0.0, adv)`) hoạt động chuẩn xác. Chuyên gia có lợi thế âm lập tức bị cắt vốn.
 - **Fallback Safety:** Đã xử lý tốt trường hợp không có chuyên gia nào hợp lệ (cắt toàn bộ vốn `deb_probability = 0.0` hoặc dùng Average tĩnh nếu chưa có lịch sử).
-- **💡 Đề xuất tối ưu (Tương lai):** Biến số `baseline_prob=0.27` hiện đang hardcode mặc định cho Match. Khi triển khai Multi-Stream, cần truyền động (Dynamic) giá trị này từ `PAYOUT_CONFIG` (vd: Top 2 = 0.01, Match = 0.27) khi gọi hàm.
+- **💡 Top xuất tối ưu (Tương lai):** Biến số `baseline_prob=0.27` hiện đang hardcode mặc định cho Match. Khi triển khai Multi-Stream, cần truyền động (Dynamic) giá trị này từ `PAYOUT_CONFIG` (vd: Top 2 = 0.01, Match = 0.27) khi gọi hàm.
 
 ## 2. Module DinhSo Risk Gate (`src/models/dinhso_risk_gate.py`)
 ✅ **Trạng thái:** XUẤT SẮC (Cấu trúc Clean & Clear)
@@ -21,7 +21,7 @@ Theo yêu cầu kích hoạt `/abi review`, hệ thống đã thực hiện phâ
 - **Bảo vệ rủi ro:** 
   - `VETO`: Hoạt động đúng theo ngưỡng `gan_threshold`.
   - `DOWNGRADE`: Hoạt động đúng theo ngưỡng quá mua (`cycle_pressure >= overbought_threshold`).
-- **💡 Đề xuất tối ưu:** Có thể bổ sung thêm tính năng lưu log tĩnh (Audit Log) mỗi khi cổng Risk Gate thực hiện `VETO` để giúp quá trình debug và giải thích (XAI Report) minh bạch hơn.
+- **💡 Top xuất tối ưu:** Có thể bổ sung thêm tính năng lưu log tĩnh (Audit Log) mỗi khi cổng Risk Gate thực hiện `VETO` để giúp quá trình debug và giải thích (XAI Report) minh bạch hơn.
 
 ## 3. Module Daemon Orchestrator (`src/scripts/runtime_coordinator.py`)
 ✅ **Trạng thái:** TỐT (Giải quyết triệt để bài toán OOM)

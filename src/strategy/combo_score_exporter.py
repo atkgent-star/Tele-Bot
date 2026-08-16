@@ -18,21 +18,34 @@ class ComboScoreExporter:
         
     def _find_base_models(self) -> List[str]:
         """Tìm tất cả các file champion models của Layer 1 trong models_champion."""
-        # Ưu tiên load file JSON trước, sau đó là PKL
         files = glob.glob("models_champion/*_win_*.json") + glob.glob("models_champion/*_win_*.pkl")
-        # Lọc bỏ các file threshold
-        files = [f for f in files if not f.endswith("_threshold.json")]
+        
+        # Lọc bỏ các file metadata và fallback macro_only
+        exclude_exts = ["_threshold.json", "_encode_maps.json", "_golden.json", "_strategy.json", "_pnl_report.json"]
+        files = [f for f in files if not any(f.endswith(ext) for ext in exclude_exts) and "macro_only" not in f]
         
         valid_streams = ["match2", "top2", "match3", "top3"]
-        base_models = []
+        best_models = {}
+        
         for f in files:
             filename = os.path.basename(f)
             # ví dụ: MB_m1_match2_win_1234.json
             for st in valid_streams:
                 if f"_{st}_" in filename:
-                    base_models.append(f)
+                    try:
+                        # Extract col_name (e.g. 'm1_match2')
+                        parts = filename.split('_win_')
+                        col_name = parts[0].replace("MB_", "").replace("MN_", "").replace("MT_", "")
+                        # Extract PnL
+                        pnl = int(parts[1].split(".")[0].split("_")[0])
+                        
+                        if col_name not in best_models or pnl > best_models[col_name][1]:
+                            best_models[col_name] = (f, pnl)
+                    except Exception:
+                        pass
                     break
-        return base_models
+                    
+        return [f for f, _ in best_models.values()]
 
     def export_historical_scores(self) -> pd.DataFrame:
         """
@@ -44,7 +57,7 @@ class ComboScoreExporter:
         # 1. Lấy Full Dataset (giới hạn 90 ngày để tránh OOM nhưng đủ cho rolling 30 ngày)
         import datetime
         start_date = (datetime.date.today() - datetime.timedelta(days=90)).isoformat()
-        df_full = self.fe.build_dataset(region_code=self.region, start_date=start_date, use_cache=False, mode="all")
+        df_full = self.fe.build_dataset(region_code=self.region, start_date=start_date, use_cache=True, mode="all")
         if df_full.empty:
             logger.error("Dataset rỗng.")
             return pd.DataFrame()
@@ -89,10 +102,19 @@ class ComboScoreExporter:
                         X_input = X_infer
                         
                     # Chuyển đổi DataFrame sang DMatrix để dự báo
+                    print(f"    -> [DEBUG] Creating DMatrix for {col_name}...")
                     dmatrix = xgb.DMatrix(X_input)
+                    print(f"    -> [DEBUG] Predicting with XGBoost for {col_name}...")
                     preds = model.predict(dmatrix)
+                    print(f"    -> [DEBUG] DONE Predicting for {col_name}!")
                 else:
-                    model = joblib.load(model_path)
+                    # Nếu là file .pkl, khả năng cao là HierarchicalWrapper (chứa bundle dict)
+                    try:
+                        from src.strategy.trainers.hierarchical_trainer import HierarchicalWrapper
+                        model = HierarchicalWrapper.load_bundle(model_path)
+                    except Exception:
+                        model = joblib.load(model_path)
+                        
                     # Get model features if available
                     feats = getattr(model, "feature_names_in_", None)
                     if feats is not None:
@@ -101,7 +123,14 @@ class ComboScoreExporter:
                         X_input = X_infer.reindex(columns=feats, fill_value=0.0)
                     else:
                         X_input = X_infer
+                        
+                    # BUG GAP FIX: Inject context cho HierarchicalWrapper trong Combo Exporter
+                    if hasattr(model, 'set_predict_context') and 'number' in df_full.columns:
+                        model.set_predict_context(df_full['number'].values.astype(int))
+                        
+                    print(f"    -> [DEBUG] Predicting with PKL model for {col_name}...")
                     preds = model.predict_proba(X_input)[:, 1]
+                    print(f"    -> [DEBUG] DONE Predicting for {col_name}!")
                     
                 score_df[f"score_{col_name}"] = preds
             except Exception as e:
@@ -114,10 +143,28 @@ class ComboScoreExporter:
             return pd.DataFrame()
 
         # 3. Save to Parquet
+        print("    -> [DEBUG] Preparing to save Parquet...")
         out_path = os.path.join(self.cache_dir, "scores_history.parquet")
-        score_df.to_parquet(out_path, index=False)
+        try:
+            print(f"    -> [DEBUG] Calling to_parquet on score_df ({score_df.shape})...")
+            # Ép kiểu dữ liệu để cắt đứt liên kết bộ nhớ C++ của XGBoost
+            for c in score_df.columns:
+                if c.startswith("score_"):
+                    score_df[c] = score_df[c].astype('float64')
+                    
+            # Thử lưu bằng fastparquet để tránh lỗi segfault của pyarrow
+            try:
+                score_df.to_parquet(out_path, index=False, engine="fastparquet")
+            except Exception:
+                score_df.to_parquet(out_path, index=False, engine="pyarrow")
+                
+            print("    -> [DEBUG] to_parquet SUCCESS!")
+        except Exception as e:
+            print(f"    -> [DEBUG] to_parquet FAILED: {e}")
+            raise
+            
         logger.info(f"Đã lưu ma trận scores Layer 1: {out_path} ({len(score_df)} rows, {len(score_df.columns)} cols)")
-        
+        print("    -> [DEBUG] Exiting export_historical_scores normally")
         return score_df
 
 if __name__ == "__main__":

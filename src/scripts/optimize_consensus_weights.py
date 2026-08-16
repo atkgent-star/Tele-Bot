@@ -121,7 +121,7 @@ def optimize():
     # Ghi đè vào file cấu hình hoặc cập nhật trực tiếp vào router
     print("\n✍️ Đang cập nhật trọng số mới vào ConsensusRouter...")
     # Cập nhật code của ConsensusRouter bằng cách chỉnh sửa trực tiếp (hoặc lưu config)
-    # Để đơn giản và nhanh gọn, ta sẽ đề xuất lưu vào file cấu hình.
+    # Để đơn giản và nhanh gọn, ta sẽ Top xuất lưu vào file cấu hình.
 
 if __name__ == "__main__":
     optimize()

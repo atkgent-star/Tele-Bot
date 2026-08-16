@@ -165,8 +165,8 @@ tags: [planning, mvp, checklist]
 - [x] **Task E.4.2:** Kết nối API & WebSocket Frontend (Axios Proxy ngầm). ✅
 - [x] **Task E.4.3:** Phát triển Hệ thống Tự động Chấm Điểm Thực Tế & Phản Hồi Vòng Lặp (Real-World Grading). ✅
 - [x] **Task E.5:** End-to-end test toàn bộ hệ thống (Backend + Frontend + Tele-Bot). ✅
-- [ ] **Task E.6:** Nâng cấp Backend lưu cấu hình Inference vào `ModelSignal` & Hiển thị "Top Dự Báo Hôm Nay" lên giao diện Overview Frontend. ⏳
-- [ ] **Task E.7:** Thực thi [Sprint 31: Dashboard Data Gap Fill](../stories/sprint-31-dashboard-gap-fill-plan.md) để lấp đầy 5 khoảng trống Mock Data giữa Frontend và Backend. ⏳
+- [x] **Task E.6:** Nâng cấp Backend lưu cấu hình Inference vào `ModelSignal` & Hiển thị "Top Dự Báo Hôm Nay" lên giao diện Overview Frontend. ✅
+- [x] **Task E.7:** Thực thi [Sprint 31: Dashboard Data Gap Fill](../stories/sprint-31-dashboard-gap-fill-plan.md) để lấp đầy 5 khoảng trống Mock Data giữa Frontend và Backend. ✅
 
 ### Sprint 18: Lấp Lỗ Hổng Kiến Trúc VLTK (Gap Closure) (Chưa hoàn tất 100%)
 > **Tài liệu:** [sprint-18-vltk-gap-closure-plan.md](../stories/sprint-18-vltk-gap-closure-plan.md)
@@ -228,7 +228,7 @@ tags: [planning, mvp, checklist]
 - [ ] **Task 20.13:** **M5 & M7 Monitor UI:** Thêm Widget hiển thị "Thời tiết Vĩ mô" (Chaos/Trending/Ranging) và Trạng thái Cầu Dao Tổng (Circuit Breaker Status / KL Divergence Score).
 - [ ] **Task 20.14:** **PRUDEX Leaderboard UI:** Tích hợp Radar Chart (Biểu đồ mạng nhện) hiển thị 5 trục sức mạnh của Agent. Thêm Badge hiển thị trạng thái của Agent (Probation, Active, Legend).
 - [ ] **Task 20.15:** **Evolution & Graveyard View:** Thêm bảng thống kê "Nghĩa trang" hiển thị tỷ lệ đào thải (Death Rate), số lượng Agent Zombie bị từ chối, và lịch sử Lai ghép Gen (Crossover Lineage).
-- [ ] **Task 20.16:** **Daily XAI Report (Explainable AI):** Nâng cấp hệ thống Report (Telegram & Dashboard) để liệt kê rõ: Top số chốt, do Agent nào đề xuất, đi kèm hiệu suất hiện tại của Agent đó (Vốn thực, Tổng PnL, Drawdown, Trạng thái). Đảm bảo tính minh bạch trước khi xuống tiền.
+- [ ] **Task 20.16:** **Daily XAI Report (Explainable AI):** Nâng cấp hệ thống Report (Telegram & Dashboard) để liệt kê rõ: Top số chốt, do Agent nào Top xuất, đi kèm hiệu suất hiện tại của Agent đó (Vốn thực, Tổng PnL, Drawdown, Trạng thái). Đảm bảo tính minh bạch trước khi xuống tiền.
 
 ### Sprint 24: Matrix Pattern Mining & Feature Expansion (Hoàn thành)
 > **Tài liệu:** [sprint-24-phase2-feature-engineering-plan.md](../stories/sprint-24-phase2-feature-engineering-plan.md)
@@ -291,7 +291,7 @@ tags: [planning, mvp, checklist]
 ### Sprint B: Combo Meta-Learner (Layer 2) — Hoàn thành 2026-06-27
 > **Tài liệu:** [sprint-b-combo-meta-learner-plan.md](../stories/sprint-b-combo-meta-learner-plan.md)
 
-**Vấn đề giải quyết:** Loại bỏ hoàn toàn "Lãi Ảo" (Train-Serve Skew) trong mô hình Combo 2/3.  
+**Vấn Top giải quyết:** Loại bỏ hoàn toàn "Lãi Ảo" (Train-Serve Skew) trong mô hình Combo 2/3.  
 Cũ: Model Combo train trên target đơn lẻ → đánh giá PnL sai luật.  
 Mới: Layer 2 Meta-Learner train trên tổ hợp thật → Virtual Trading đúng luật All-or-Nothing.
 
@@ -312,7 +312,7 @@ Mới: Layer 2 Meta-Learner train trên tổ hợp thật → Virtual Trading đ
 ### Sprint 35: Match_3 Architecture (Sắp tới)
 > **Tài liệu:** [feature-match-3-architecture-plan.md](../stories/feature-match-3-architecture-plan.md)
 
-**Vấn đề giải quyết:** Tách biệt hoàn toàn mô hình Top_3 (1 giải Special) và Match_3 (23 giải MB). Giải quyết lỗi Train-Serve Skew do trộn chung target 3-digit vào matrix 100 dòng của Match_2 bằng Kiến trúc 2-Stage.
+**Vấn Top giải quyết:** Tách biệt hoàn toàn mô hình Top_3 (1 giải Special) và Match_3 (23 giải MB). Giải quyết lỗi Train-Serve Skew do trộn chung target 3-digit vào matrix 100 dòng của Match_2 bằng Kiến trúc 2-Stage.
 
 - [ ] **Task 35.1:** Refactor `feature_engineer.py`, tạo `build_center_dataset_top3()` và `build_center_dataset_match3()`.
 - [ ] **Task 35.2:** Xây dựng `trainer_center_top3.py` và `trainer_center_match3.py`.
@@ -360,8 +360,8 @@ Mới: Layer 2 Meta-Learner train trên tổ hợp thật → Virtual Trading đ
 - [x] **Task E.4.2:** Kết nối API & WebSocket Frontend (Axios Proxy ngầm). ✅
 - [x] **Task E.4.3:** Phát triển Hệ thống Tự động Chấm Điểm Thực Tế & Phản Hồi Vòng Lặp (Real-World Grading). ✅
 - [x] **Task E.5:** End-to-end test toàn bộ hệ thống (Backend + Frontend + Tele-Bot). ✅
-- [ ] **Task E.6:** Nâng cấp Backend lưu cấu hình Inference vào `ModelSignal` & Hiển thị "Top Dự Báo Hôm Nay" lên giao diện Overview Frontend. ⏳
-- [ ] **Task E.7:** Thực thi [Sprint 31: Dashboard Data Gap Fill](../stories/sprint-31-dashboard-gap-fill-plan.md) để lấp đầy 5 khoảng trống Mock Data giữa Frontend và Backend. ⏳
+- [x] **Task E.6:** Nâng cấp Backend lưu cấu hình Inference vào `ModelSignal` & Hiển thị "Top Dự Báo Hôm Nay" lên giao diện Overview Frontend. ✅
+- [x] **Task E.7:** Thực thi [Sprint 31: Dashboard Data Gap Fill](../stories/sprint-31-dashboard-gap-fill-plan.md) để lấp đầy 5 khoảng trống Mock Data giữa Frontend và Backend. ✅
 
 ### Sprint 18: Lấp Lỗ Hổng Kiến Trúc VLTK (Gap Closure) (Chưa hoàn tất 100%)
 > **Tài liệu:** [sprint-18-vltk-gap-closure-plan.md](../stories/sprint-18-vltk-gap-closure-plan.md)
@@ -423,7 +423,7 @@ Mới: Layer 2 Meta-Learner train trên tổ hợp thật → Virtual Trading đ
 - [ ] **Task 20.13:** **M5 & M7 Monitor UI:** Thêm Widget hiển thị "Thời tiết Vĩ mô" (Chaos/Trending/Ranging) và Trạng thái Cầu Dao Tổng (Circuit Breaker Status / KL Divergence Score).
 - [ ] **Task 20.14:** **PRUDEX Leaderboard UI:** Tích hợp Radar Chart (Biểu đồ mạng nhện) hiển thị 5 trục sức mạnh của Agent. Thêm Badge hiển thị trạng thái của Agent (Probation, Active, Legend).
 - [ ] **Task 20.15:** **Evolution & Graveyard View:** Thêm bảng thống kê "Nghĩa trang" hiển thị tỷ lệ đào thải (Death Rate), số lượng Agent Zombie bị từ chối, và lịch sử Lai ghép Gen (Crossover Lineage).
-- [ ] **Task 20.16:** **Daily XAI Report (Explainable AI):** Nâng cấp hệ thống Report (Telegram & Dashboard) để liệt kê rõ: Top số chốt, do Agent nào đề xuất, đi kèm hiệu suất hiện tại của Agent đó (Vốn thực, Tổng PnL, Drawdown, Trạng thái). Đảm bảo tính minh bạch trước khi xuống tiền.
+- [ ] **Task 20.16:** **Daily XAI Report (Explainable AI):** Nâng cấp hệ thống Report (Telegram & Dashboard) để liệt kê rõ: Top số chốt, do Agent nào Top xuất, đi kèm hiệu suất hiện tại của Agent đó (Vốn thực, Tổng PnL, Drawdown, Trạng thái). Đảm bảo tính minh bạch trước khi xuống tiền.
 
 ### Sprint 24: Matrix Pattern Mining & Feature Expansion (Hoàn thành)
 > **Tài liệu:** [sprint-24-phase2-feature-engineering-plan.md](../stories/sprint-24-phase2-feature-engineering-plan.md)
@@ -486,7 +486,7 @@ Mới: Layer 2 Meta-Learner train trên tổ hợp thật → Virtual Trading đ
 ### Sprint B: Combo Meta-Learner (Layer 2) — Hoàn thành 2026-06-27
 > **Tài liệu:** [sprint-b-combo-meta-learner-plan.md](../stories/sprint-b-combo-meta-learner-plan.md)
 
-**Vấn đề giải quyết:** Loại bỏ hoàn toàn "Lãi Ảo" (Train-Serve Skew) trong mô hình Combo 2/3.  
+**Vấn Top giải quyết:** Loại bỏ hoàn toàn "Lãi Ảo" (Train-Serve Skew) trong mô hình Combo 2/3.  
 Cũ: Model Combo train trên target đơn lẻ → đánh giá PnL sai luật.  
 Mới: Layer 2 Meta-Learner train trên tổ hợp thật → Virtual Trading đúng luật All-or-Nothing.
 
@@ -507,7 +507,7 @@ Mới: Layer 2 Meta-Learner train trên tổ hợp thật → Virtual Trading đ
 ### Sprint 35: Match_3 Architecture (Sắp tới)
 > **Tài liệu:** [feature-match-3-architecture-plan.md](../stories/feature-match-3-architecture-plan.md)
 
-**Vấn đề giải quyết:** Tách biệt hoàn toàn mô hình Top_3 (1 giải Special) và Match_3 (23 giải MB). Giải quyết lỗi Train-Serve Skew do trộn chung target 3-digit vào matrix 100 dòng của Match_2 bằng Kiến trúc 2-Stage.
+**Vấn Top giải quyết:** Tách biệt hoàn toàn mô hình Top_3 (1 giải Special) và Match_3 (23 giải MB). Giải quyết lỗi Train-Serve Skew do trộn chung target 3-digit vào matrix 100 dòng của Match_2 bằng Kiến trúc 2-Stage.
 
 - [ ] **Task 35.1:** Refactor `feature_engineer.py`, tạo `build_center_dataset_top3()` và `build_center_dataset_match3()`.
 - [ ] **Task 35.2:** Xây dựng `trainer_center_top3.py` và `trainer_center_match3.py`.
@@ -549,3 +549,34 @@ Mới: Layer 2 Meta-Learner train trên tổ hợp thật → Virtual Trading đ
 - [x] **Sprint 39 (B1 Regime Radar):** Code `b1_regime_radar` (HMM), tích hợp vào `orchestrator.py`. ✅
 - [x] **Sprint 40 (B2 Calibrator):** Code `b2_calibrator` nắn chỉnh xác suất (Isotonic/Platt), wire vào `a_allocator`. ✅
 - [x] **Sprint 41 (B3 Circuit Breaker):** Code cầu dao tổng (KL Divergence + Isolation Forest), auto-reset, shadow mode 7 ngày, chặn đứng Inference nếu thị trường sập. ✅
+
+### Sprint 45: Cloud Pipeline Hardening & Polars Phase 1 (Đã hoàn thành)
+> **Tài liệu:** [sprint45-cloud-hardening-polars-plan.md](../stories/sprint45-cloud-hardening-polars-plan.md)
+
+**Mục tiêu:** Sửa dứt điểm lỗi WFO Kaggle trả về Champion bị thiếu features do cache cũ, đồng thời loại bỏ các hotfix string-replace tạm bợ trên cloud. Bước đầu migrate cache sang Polars để chuẩn bị cho Phase 2.
+
+- [x] **Task 45.1:** Fix `auto_mlops.py` & `hub_client.py` exclude `*.parquet` khi đóng gói zip. ✅
+- [x] **Task 45.2:** Xóa Hotfix Cell Kaggle, đọc `distance_threshold` từ ENV. ✅
+- [x] **Task 45.3:** Fix dung lượng upload (loại trừ file db Optuna khổng lồ). ✅
+- [x] **Task 45.4:** Thay `os.system` bằng `subprocess` trong `extract_json_only.ipynb` & validate `encode_maps` bắt buộc có bazi. ✅
+- [x] **Task 45.5:** Xây dựng Gatekeeper `smoke_test_champion` check PnL và features trước khi kéo về. ✅
+- [x] **Task 45.6:** Standardized encode_maps fallback warning logging trong inference. ✅
+- [x] **Task 45.7:** Làm rõ CEMETERY_DISTANCE_THRESHOLD qua ENV variable. ✅
+- [x] **Task 45.8:** Sửa độ dài md5 `gene_hash` từ 7 -> 12 ký tự để chống collision. ✅
+- [x] **Task 45.9:** Thêm Version Tagging tự động cho Kaggle Dataset Metadata. ✅
+- [x] **Task 45.10:** Polars Migration Phase 1 - Tối ưu `read_parquet` / `write_parquet` trong `feature_cache.py`. ✅
+- [x] **Task 45.11:** Chạy test suite `test_polars_cache.py` (Pass 100%). ✅
+
+**🏛️ Council Review Post-Fixes (2026-08-03):**
+- [x] **GAP-1 CRITICAL FIX:** Khôi phục `*.json` champion models trong ZIP gửi Kaggle — `auto_mlops.py` & `hub_client.py` bỏ `'*.json'` khỏi ignore pattern. Đây là nguyên nhân gốc khiến train cold start 9h+. ✅ 🔴
+- [x] **GAP-2 FIX:** Đổi `print()` → `logger.warning()` cho encode_maps fallback trong `model_inference.py`. ✅ 🟡
+- [x] **GAP-4 FIX:** Xóa duplicate `logger = logging.getLogger()` trong `feature_cache.py`. ✅ 🟢
+- [x] **Pandas4Warning FIX (User):** Thêm `'str'` vào `select_dtypes` trong `base_stream_trainer.py`. ✅ 🟡
+- [x] **B2_Calibrator FIX:** Clamp probability `min(1.0, ...)` tránh `ValueError` khi Brier Score > 1.0. ✅ 🔴
+- [x] **QA Pro Final:** 101 passed, 1 skipped — toàn bộ test suite xanh sau tất cả fixes. ✅
+
+### Sprint 46: Cross-Region Breeding (Lai tạo liên miền)
+- [ ] **Task 46.1:** Khởi tạo cơ chế Cross-Region DNA Crossover (Lấy siêu tham số Miền Bắc để Warm-start hoặc Lai ghép cho đài Miền Trung/Miền Nam).
+- [ ] **Task 46.2:** Cập nhật Evolution Engine hỗ trợ đa khu vực (Region-aware fitness scoring).
+- [ ] **Task 46.3:** Viết test suite cho luồng Cross-Region.
+

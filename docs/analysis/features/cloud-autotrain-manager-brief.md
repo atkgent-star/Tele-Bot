@@ -3,7 +3,7 @@
 ## 1. Tóm Tắt Điều Hành (Executive Summary)
 Tích hợp giao diện quản lý huấn luyện đám mây (Cloud GPU Hub) trực tiếp vào tab "AutoTrain Manager" của hệ thống DestinyQuant. Cho phép người dùng tùy chỉnh số lượng vòng lặp (n_trials), chọn các model/stream cụ thể để huấn luyện, và theo dõi trạng thái Real-time của các Job trên Cloud mà không cần thao tác qua code.
 
-## 2. Định Nghĩa Vấn Đề (Problem Statement)
+## 2. Định Nghĩa Vấn Top (Problem Statement)
 Hiện tại việc gửi lệnh huấn luyện lên Cloud GPU Hub (Push to Cloud) đang là một nút bấm "chết": luôn chạy số vòng lặp cố định (500) và chạy toàn bộ các nhánh (ALL). Người dùng không có cách nào điều khiển chi tiết (ví dụ: chỉ train lại m1-match2 với 1000 vòng) hoặc theo dõi tiến độ Job đang chạy trên Cloud từ giao diện web.
 
 ## 3. Đối Tượng Người Dùng (Target Users)

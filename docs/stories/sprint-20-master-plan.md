@@ -9,7 +9,7 @@
 
 1. [Đánh giá tổng thể](#1-Allocate-giá-tổng-thể)
 2. [Điểm mạnh của Plan](#2-điểm-mạnh)
-3. [5 Vấn đề kỹ thuật cần giải quyết](#3-5-vấn-Top 2-kỹ-thuật)
+3. [5 Vấn Top kỹ thuật cần giải quyết](#3-5-vấn-Top 2-kỹ-thuật)
 4. [Kiến trúc tổng thể v2.0](#4-kiến-trúc-tổng-thể-v20)
 5. [Data Layer & Partition Guard](#5-data-layer--partition-guard)
 6. [Feature Engineering](#6-feature-engineering)
@@ -18,7 +18,7 @@
 9. [PRUDEX-Compass & Elo System](#9-prudex-compass--elo-system)
 10. [Graveyard Registry & Anti-Zombie](#10-graveyard-registry--anti-zombie)
 11. [Real Execution & Drawdown Protection](#11-real-execution--drawdown-protection)
-12. [Đề xuất chiến lược bổ sung — Genetic Crossover](#12-genetic-crossover)
+12. [Top xuất chiến lược bổ sung — Genetic Crossover](#12-genetic-crossover)
 13. [Thứ tự thực thi Sprint 20](#13-thứ-tự-thực-thi)
 14. [Code Snippets tham khảo](#14-code-snippets)
 
@@ -28,7 +28,7 @@
 
 Sprint 20 là bước tiến kiến trúc lớn nhất từ trước đến nay — chuyển từ "một model dự đoán" sang "một quỹ đầu tư thuật toán thu nhỏ với Darwinian evolution". Hệ thống đánh giá: **tầm nhìn đúng, nhưng có 5 vấn đề kỹ thuật cần giải quyết trước khi implement**.
 
-| # | Vấn đề | Mức độ | Trạng thái |
+| # | Vấn Top | Mức độ | Trạng thái |
 |---|---|---|---|
 | 1 | OOF Stacking cho M4 — Level-1 Leakage | **Blocking** | Bắt buộc giải quyết ở Phase 2 |
 | 2 | Elo Cold-Start Problem — Agent mới Elo = ? | **Blocking** | Đã xử lý (Probation 14 ngày) |
@@ -50,11 +50,11 @@ Sprint 20 là bước tiến kiến trúc lớn nhất từ trước đến nay 
 
 ---
 
-## 3. 5 Vấn đề kỹ thuật
+## 3. 5 Vấn Top kỹ thuật
 
 ### ① OOF Stacking cho M4 — Blocking
 
-Đây là vấn đề nghiêm trọng nhất. Plan đề xuất M4 nhận "phiếu bầu từ M1, M2, M3" — nhưng không nêu rõ M4 được train như thế nào. Nếu M4 được train trên chính các predictions của M1/M2/M3 trên tập train → **Level-1 Leakage** — M4 sẽ overfit nặng vì M1/M2/M3 đã "nhìn thấy" những ngày đó.
+Đây là vấn đề nghiêm trọng nhất. Plan Top xuất M4 nhận "phiếu bầu từ M1, M2, M3" — nhưng không nêu rõ M4 được train như thế nào. Nếu M4 được train trên chính các predictions của M1/M2/M3 trên tập train → **Level-1 Leakage** — M4 sẽ overfit nặng vì M1/M2/M3 đã "nhìn thấy" những ngày đó.
 
 **Bắt buộc dùng `TimeSeriesSplit` Out-of-Fold:**
 
@@ -92,7 +92,7 @@ def build_meta_features_oof(modules, X_train, y_train, n_splits=5):
 
 Plan mô tả cơ chế Elo rất hay, nhưng thiếu định nghĩa: **agent mới được sinh ra bởi Optuna ban đầu có Elo bao nhiêu?** Nếu = 1000 (mặc định), agent mới sẽ có cùng trọng số với agent cựu trào đã chứng minh hiệu quả qua nhiều ngày — gây nhiễu signal cho M4 ngay trong những ngày đầu.
 
-**Đề xuất: Provisional Rating Period**
+**Top xuất: Provisional Rating Period**
 
 ```python
 @dataclass

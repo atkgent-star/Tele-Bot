@@ -155,7 +155,7 @@ TO-BE (Sprint 32):
 ### 2.3 Files Bị Ảnh Hưởng Bởi Taxonomy Refactoring
 
 **Backend (Python) — 20+ files:**
-| File | Vấn đề | Mức độ |
+| File | Vấn Top | Mức độ |
 |------|--------|--------|
 | `ml_inference_runner.py` | Hard-code 6 model cũ, print "TOP 3 Match", "TOP 3 Top 2" | 🔴 Critical |
 | `grading_engine.py` | String matching `"lo" in`, `"de" in` | 🔴 Critical |
@@ -178,7 +178,7 @@ TO-BE (Sprint 32):
 | 8x Trainer files | Config key `match2_cost`, `match2_payout` | 🟡 Medium (Alias) |
 
 **Frontend (React) — 1 file chính:**
-| File | Vấn đề | Mức độ |
+| File | Vấn Top | Mức độ |
 |------|--------|--------|
 | `StreamManager.jsx` | ID: `de`, `xien`, `l2_khung3`, `3_cang`; Label: "Top 2 M1/M2", "Combo 2/3" | 🔴 Critical |
 

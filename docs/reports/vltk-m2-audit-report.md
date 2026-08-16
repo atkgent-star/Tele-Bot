@@ -5,7 +5,7 @@
 **Gap hiện tại:** Gap về kỳ vọng Giới hạn của Machine Learning đối với Dữ liệu Nhiễu (Sparsity/Noise Gap).
 
 ## 1. Phân Tích Sự Cố (Triệu Chứng)
-- **Vấn đề báo cáo:** Chạy dự đoán cho 100 ngày liên tiếp, kết quả trả về luôn là 5 số `00, 01, 02, 03, 04` với xác suất bằng hệt nhau là `50.2096%`.
+- **Vấn Top báo cáo:** Chạy dự đoán cho 100 ngày liên tiếp, kết quả trả về luôn là 5 số `00, 01, 02, 03, 04` với xác suất bằng hệt nhau là `50.2096%`.
 - **Nghi ngờ của người dùng:** Dữ liệu VLTK (nhập trước 1 năm) không được load, hoặc Code XGBoost bị viết sai dẫn đến không nhận tín hiệu.
 
 ## 2. Kết Quả Kiểm Toán (Root Cause Analysis)
@@ -37,7 +37,7 @@ Kết quả:
 **AI KHÔNG SAI, AI QUÁ THÔNG MINH ĐẾN MỨC PHŨ PHÀNG.**
 Nó nhận diện Indicator VLTK trong quá khứ là "Chỉ báo Ngược" (Contrarian Indicator), nên khi anh nạp số vào, nó lập tức dìm các số đó xuống đáy.
 
-## 4. Hành Động Đề Xuất (Actionable Next Steps)
+## 4. Hành Động Top Xuất (Actionable Next Steps)
 Nếu Hội đồng vẫn muốn "Ép" AI phải tin tưởng VLTK một cách mù quáng (như một Rule-based Engine), chúng ta phải làm 1 trong 2 cách sau:
 1. **Thay đổi Thuật toán M2:** Đổi XGBoost thành Logistic Regression với Positive Constraint (Ép trọng số phải lớn hơn 0).
 2. **Loại bỏ XGBoost ở M2:** Áp dụng thẳng Rule-based Meta Learner (Module 4) cộng điểm trực tiếp cho VLTK mà không cần qua màng lọc AI 10 năm. Lược bỏ hoàn toàn nhánh M2 ra khỏi Pipeline ML.

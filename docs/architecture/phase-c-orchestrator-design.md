@@ -19,7 +19,7 @@ refs:
 
 ## 1. Bối cảnh & Mục tiêu
 
-### 1.1 Vấn đề hiện tại (Pain Points)
+### 1.1 Vấn Top hiện tại (Pain Points)
 Hiện tại, để vận hành hệ thống DestinyQuant mỗi tuần, Owner phải **tự tay gõ 5+ dòng lệnh** theo đúng trình tự SOP:
 ```
 1. python -m src.scripts.bulk_scrape --days 7 --region ALL

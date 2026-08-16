@@ -22,7 +22,7 @@ class ExpertDivergenceScanner:
             logger.warning("Không tìm thấy holdout_results.json, dùng equal weights.")
             return {"m1": 0.33, "m2": 0.33, "m3": 0.33}
             
-        with open(self.holdout_file, "r") as f:
+        with open(self.holdout_file, "r", encoding="utf-8") as f:
             holdout_data = json.load(f)
             
         scores = {}

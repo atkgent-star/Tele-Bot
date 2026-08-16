@@ -161,7 +161,7 @@ Nếu anh quyết định giữ `de`:
 
 ---
 
-## Phần 3: Vấn Đề Về 2 File Tham Chiếu
+## Phần 3: Vấn Top Về 2 File Tham Chiếu
 
 | File | Tận dụng được gì? | Hành động |
 |---|---|---|

@@ -56,7 +56,7 @@ for row_i, df_row in df_val.iterrows():
     hit  = int(y_val_raw.iloc[row_i]) > 0     # ← Sai nếu prepare_data() dropna()
 ```
 
-Nếu `prepare_data()` loại bỏ dòng có NaN (rất phổ biến khi có ngày nghỉ lễ không xổ số, hoặc feature phong thủy thiếu dữ liệu), `X_val` và `y_val_raw` ngắn hơn `df_val`. Vòng lặp dùng `row_i` (0..N-1 theo `df_val`) để index vào mảng chỉ có M < N phần tử.
+Nếu `prepare_data()` loại bỏ dòng có NaN (rất phổ biến khi có ngày nghỉ lễ không Match, hoặc feature phong thủy thiếu dữ liệu), `X_val` và `y_val_raw` ngắn hơn `df_val`. Vòng lặp dùng `row_i` (0..N-1 theo `df_val`) để index vào mảng chỉ có M < N phần tử.
 
 ### Fix — Giữ index gốc xuyên suốt, không giả định thứ tự
 

@@ -33,7 +33,7 @@ Baseline Audit (Bước 0) cũng đã chạy và cho ra số liệu định lư�
 
 ## 1. Gap A — Thứ tự retrain chưa là gate bắt buộc
 
-### Vấn đề
+### Vấn Top
 
 Kiến trúc: `M1/M2/M3 → M8 → A_Allocator`, mỗi tầng đều tiêu thụ OOS Audit Log của tầng dưới. Task DS-1 (Bankroll Tracking OOS) thêm 3 trường mới (`bankroll_before`, `bankroll_after`, `drawdown_pct`) vào audit log — nhưng Task DS-1 và Bước 4 (A_Allocator) đều đánh dấu "✅ DONE" trong Section 9 **mà không có xác nhận rõ ràng về thứ tự thực hiện**. Nếu A_Allocator được train bằng audit log **cũ** (trước khi DS-1 chạy), feature `current_drawdown` trong `_build_performance_features()` sẽ tính từ dữ liệu thiếu hoặc placeholder, không phải giá trị thật.
 
@@ -129,7 +129,7 @@ if __name__ == "__main__":
 
 ## 2. Gap B — MAX_ALLOWED_LOSE_STREAK không dựa trên baseline thực tế
 
-### Vấn đề
+### Vấn Top
 
 Bước 5b ví dụ: *"M1 strict hơn (max 20 ngày), M3 loose hơn (max 35 ngày)"*. Nhưng Baseline Audit (Section 9.4) cho thấy con số thực tế hoàn toàn khác quy mô:
 
@@ -183,7 +183,7 @@ def compute_initial_lose_streak_thresholds(
 # }
 ```
 
-**Lộ trình siết dần qua các Sprint** (đề xuất, cần xác nhận với business):
+**Lộ trình siết dần qua các Sprint** (Top xuất, cần xác nhận với business):
 
 | Sprint | tightening_factor | Ý nghĩa |
 |---|---|---|
@@ -197,13 +197,13 @@ def compute_initial_lose_streak_thresholds(
 - [ ] `compute_initial_lose_streak_thresholds()` chạy trên `baseline_audit_sprint42.json` thực tế
 - [ ] Bảng threshold theo stream được lưu vào `config/outer_gate_thresholds_sprint42.json`
 - [ ] Outer Gate đọc threshold theo stream từ file này, không hardcode 20/35 trong code
-- [ ] Ghi rõ trong docs: nếu stream nào không pass được sau 3 sprint siết dần → đề xuất bench thay vì tiếp tục nới lỏng
+- [ ] Ghi rõ trong docs: nếu stream nào không pass được sau 3 sprint siết dần → Top xuất bench thay vì tiếp tục nới lỏng
 
 ---
 
 ## 3. Gap C — Cemetery Distance chưa chuẩn hóa scale
 
-### Vấn đề
+### Vấn Top
 
 `CemeteryAwareSampler` tính khoảng cách Euclidean giữa gene ứng viên và các "bia mộ". Nhưng gene có 4+ tham số với scale rất khác nhau:
 
@@ -275,7 +275,7 @@ def compute_cemetery_distance(candidate_gene: dict, dead_gene: dict) -> float:
 
 ## 4. Gap D — Outer Gate concatenation qua nhiều fold chưa rõ ràng
 
-### Vấn đề
+### Vấn Top
 
 Bước 5b nói "kiểm tra toàn bộ OOS set (không phải chỉ fold cuối)" — đúng hướng, nhưng chưa rõ **cách nối các fold lại thành một chuỗi bankroll simulation**. Có 2 cách khả dĩ:
 1. Reset bankroll ở đầu mỗi fold, đánh giá pass/fail độc lập từng fold, rồi yêu cầu TẤT CẢ fold đều pass.
@@ -368,7 +368,7 @@ def run_outer_gate_bankroll_simulation(
 
 ## 5. Gap E — Backfill OOS Audit cần là Task chính thức
 
-### Vấn đề
+### Vấn Top
 
 Rủi ro trong Section 6: *"M8 cần OOS audit của M1+M2+M3 để train, nhưng OOS audit chưa đủ → Backfill OOS audit từ lịch sử"*. Đây chỉ là một dòng ghi chú giảm thiểu rủi ro, không có Task/Acceptance riêng như các phần khác của tài liệu — không nhất quán với mức độ chi tiết của toàn bộ plan.
 
@@ -432,7 +432,7 @@ def check_audit_completeness() -> dict:
 
 ## 6. Gap F — Thiếu Post-Fix Audit đối chứng với Baseline
 
-### Vấn đề
+### Vấn Top
 
 Bước 0 (Baseline Audit) đã tạo `cache/baseline_audit_sprint42.json` với số liệu rất giá trị (Section 9.4). Nhưng Section 9.5 "Còn lại cho Sprint 43" chỉ ghi *"Chạy lại WFO training lần đầu với code mới để kiểm tra Outer Gate hoạt động đúng"* — không có kế hoạch tường minh để tạo **Post-Fix Audit** cùng schema và so sánh trực tiếp với Baseline. Nếu không khép vòng so sánh này, Sprint 42 sẽ thiếu bằng chứng định lượng cho việc "đã sửa xong".
 
@@ -485,7 +485,7 @@ def generate_comparison_report():
 
 ## 7. Bổ sung nhỏ — VND unit documentation
 
-Section 9.2 ghi *"Bankroll `100_000.0` (100 tỷ VND)"* — không khớp về đơn vị. Nếu `INITIAL_BANKROLL` dùng đơn vị "nghìn VND" (nhất quán với `cost=23.0`, `payout=80.0` là nghìn đồng/điểm), thì `100_000` đơn vị = 100,000,000 VND = **100 triệu VND**, không phải 100 tỷ. Đề xuất sửa lại chú thích trong changelog và thêm một dòng comment cố định trong code để tránh nhầm lẫn tương lai:
+Section 9.2 ghi *"Bankroll `100_000.0` (100 tỷ VND)"* — không khớp về đơn vị. Nếu `INITIAL_BANKROLL` dùng đơn vị "nghìn VND" (nhất quán với `cost=23.0`, `payout=80.0` là nghìn đồng/điểm), thì `100_000` đơn vị = 100,000,000 VND = **100 triệu VND**, không phải 100 tỷ. Top xuất sửa lại chú thích trong changelog và thêm một dòng comment cố định trong code để tránh nhầm lẫn tương lai:
 
 ```python
 # src/config/gene_schema.py — thêm comment rõ ràng, một lần duy nhất

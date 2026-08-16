@@ -24,17 +24,24 @@ class ComboFeatureEngineer:
         return pd.read_parquet(score_path)
         
     def _load_draw_history(self) -> pd.DataFrame:
+        print("      -> [DEBUG CB2] _load_draw_history: Calculating start_date...")
         # Tái cấu trúc draw dictionary thành ma trận [date x 100] (1 nếu có nổ, 0 nếu ko)
         import datetime
         start_date = (datetime.date.today() - datetime.timedelta(days=90)).isoformat()
+        
+        print("      -> [DEBUG CB2] _load_draw_history: Calling build_dataset(mode='all')...")
         df_full = self.fe.build_dataset(region_code=self.region, start_date=start_date, use_cache=False, mode="all")
+        print("      -> [DEBUG CB2] _load_draw_history: DONE build_dataset(mode='all')")
+        
         # df_full có cột 'date', 'number', 'match_2_hits'
         if df_full.empty:
             return pd.DataFrame()
             
-        pivot_df = df_full.pivot(index='date', columns='number', values='match_2_hits').fillna(0)
-        # Chuyển hits thành binary (1 nếu nổ >= 1, 0 nếu xịt)
-        hit_df = (pivot_df > 0).astype(int)
+        print("      -> [DEBUG CB2] _load_draw_history: Pivoting dataframe...")
+        # Pivot: index=date, columns=number, values=match_2_hits > 0
+        hit_df = df_full.pivot_table(index="date", columns="number", values="match_2_hits", aggfunc="sum").fillna(0)
+        hit_df = (hit_df > 0).astype(int)
+        print("      -> [DEBUG CB2] _load_draw_history: DONE Pivoting!")
         return hit_df
         
     def _compute_rolling_co_occur(self, hit_df: pd.DataFrame, num_a: int, num_b: int, window: int) -> pd.Series:
@@ -44,13 +51,8 @@ class ComboFeatureEngineer:
         return co_hit.shift(1).rolling(window=window, min_periods=1).sum().fillna(0)
         
     def build_cb2_dataset(self, module_name: str = None, max_pairs_per_day: int = 500) -> pd.DataFrame:
-        """
-        Xây dựng dataset cho Combo 2.
-        Vì C(100, 2) = 4,950 cặp mỗi ngày là quá lớn, ta sẽ dùng "Guided Sampling":
-        Chỉ lấy top K số có điểm trung bình cao nhất từ Layer 1, rồi ghép cặp.
-        Hoặc ngẫu nhiên sample. Ở đây kết hợp cả hai.
-        """
         logger.info("Đang xây dựng dataset CB2...")
+        
         scores_df = self._load_base_scores()
         hit_df = self._load_draw_history()
         
@@ -75,7 +77,10 @@ class ComboFeatureEngineer:
         top_scores = scores_df.sort_values(["date", "mean_L1"], ascending=[True, False]).groupby("date").head(35)
         
         # CHỈ giữ lại các cột cần thiết trước khi merge để tránh MemoryError (giảm hàng chục GB RAM)
-        top_scores = top_scores[["date", "number", "mean_L1"]]
+        top_scores = top_scores[["date", "number", "mean_L1"]].copy()
+        top_scores["date"] = top_scores["date"].astype(str)
+        top_scores["number"] = top_scores["number"].astype(int)
+        top_scores["mean_L1"] = top_scores["mean_L1"].astype('float64')
         
         # Self-join để tạo ra mọi cặp có thể trong ngày
         pairs_df = pd.merge(top_scores, top_scores, on="date", suffixes=("_a", "_b"))
@@ -97,6 +102,10 @@ class ComboFeatureEngineer:
         # Chuyển hit_df từ dạng pivot sang dạng melt để join
         hit_melt = hit_df.reset_index().melt(id_vars=["date"], var_name="number", value_name="hit")
         hit_melt["number"] = hit_melt["number"].astype(int)
+        
+        # [CRITICAL FIX] Ép kiểu date sang object (native Python) trên cả 2 DF để tránh PyArrow C++ Segfault!
+        pairs_df["date"] = pairs_df["date"].astype("object")
+        hit_melt["date"] = hit_melt["date"].astype("object")
         
         pairs_df = pairs_df.merge(hit_melt, left_on=["date", "num_a"], right_on=["date", "number"], how="left")
         pairs_df = pairs_df.rename(columns={"hit": "hit_a"}).drop(columns=["number"])
@@ -130,7 +139,10 @@ class ComboFeatureEngineer:
         
         suffix = f"_{module_name}" if module_name else ""
         out_path = os.path.join(self.cache_dir, f"cb2_dataset{suffix}.parquet")
-        cb2_df.to_parquet(out_path, index=False)
+        
+        # Sử dụng fastparquet để tránh lỗi pyarrow backend
+        cb2_df.to_parquet(out_path, index=False, engine="fastparquet")
+        
         logger.info(f"Hoàn tất CB2 dataset: {out_path}")
         return cb2_df
 

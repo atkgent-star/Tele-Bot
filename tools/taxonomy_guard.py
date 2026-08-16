@@ -22,7 +22,7 @@ FORBIDDEN_PATTERNS = [
 # Các thư mục không bao giờ quét (tên thư mục gốc/nhỏ)
 EXCLUDE_DIRS = {
     '.git', 'node_modules', '__pycache__', 'venv', 'env', 
-    '.abi_cache', '.gemini', 'models_champion', 'frontend_app', 'docs'
+    '.abi_cache', '.gemini', 'models_champion', 'dist', 'build'
 }
 
 def is_protected(filepath: str, project_root: str) -> bool:
@@ -100,6 +100,12 @@ if __name__ == "__main__":
     if src_violations > 0:
         print(f"[CRITICAL]: Found {src_violations} taxonomy violations in SRC!")
         print("Please replace with: Match, Top, Combo, Center_Digit, Allocate, Hit.")
+        try:
+            sys.path.append(project_root)
+            from src.notifications.telegram_notifier import send_telegram_alert
+            send_telegram_alert(f"🚨 <b>[TAXONOMY CRITICAL HALT]</b>\nPhát hiện {src_violations} từ vi phạm trong `src/`. Hệ thống Backend đã DỪNG KHẨN CẤP. Vui lòng kiểm tra log!")
+        except Exception as e:
+            print(f"Failed to send Telegram alert for SRC violations: {e}")
         sys.exit(1)
     elif docs_violations > 0:
         print(f"[WARNING]: Found {docs_violations} taxonomy violations in DOCS!")

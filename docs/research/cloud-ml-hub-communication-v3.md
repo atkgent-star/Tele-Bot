@@ -57,7 +57,7 @@ CLIENT (Dinh So / Auto-Factory)          CLOUD-ML-HUB          CLOUD EXECUTOR (K
 
 ## Kênh 1: CODE — Chia Sẻ Mã Nguồn Trainer
 
-### Vấn đề cần giải quyết
+### Vấn Top cần giải quyết
 Kaggle/Colab cần chạy đúng **cùng một Trainer code** như trên máy local. Làm sao đồng bộ?
 
 ### Các lựa chọn
@@ -69,7 +69,7 @@ Kaggle/Colab cần chạy đúng **cùng một Trainer code** như trên máy lo
 | **C. Pip Package (khuyến nghị)** | Đóng gói Trainers thành `pip install dinh-so-trainers` | Versioned, clean | Phức tạp hơn ban đầu |
 | **D. Inline trong Notebook** | Copy-paste code thẳng vào Notebook | Đơn giản nhất | Khó maintain, dễ lệch version |
 
-### ✅ Quyết định đề xuất: **Phương án A (Git Clone) cho Phase 1, chuyển B khi stable**
+### ✅ Quyết định Top xuất: **Phương án A (Git Clone) cho Phase 1, chuyển B khi stable**
 
 > [!WARNING]
 > 🔧 **[FIX v2 — G2 + G6]**
@@ -125,7 +125,7 @@ MODEL_OUT  = os.getenv("MODEL_OUTPUT_PATH", "models/")
 
 ## Kênh 2: DATA — Truyền Dữ Liệu Feature
 
-### Vấn đề cần giải quyết
+### Vấn Top cần giải quyết
 Feature Parquet Cache (~vài GB) cần lên được Kaggle để Trainer đọc. Làm sao sync hiệu quả?
 
 ### Kiến trúc Data Flow
@@ -272,7 +272,7 @@ def wait_for_dataset_ready(dataset_name: str, timeout_seconds: int = 300, poll_i
 
 ### 3A. Optuna Distributed Study (Training Memory)
 
-**Vấn đề**: Khi nhiều Kaggle Notebook chạy song song, mỗi cái tự tối ưu riêng → lãng phí. Nếu dùng shared Optuna Study, chúng **học chung** từ nhau → tốt hơn rất nhiều.
+**Vấn Top**: Khi nhiều Kaggle Notebook chạy song song, mỗi cái tự tối ưu riêng → lãng phí. Nếu dùng shared Optuna Study, chúng **học chung** từ nhau → tốt hơn rất nhiều.
 
 ```
 Kaggle Notebook 1 (MB_top2)  ─┐
@@ -281,7 +281,7 @@ Kaggle Notebook 3 (MN_top2)  ─┘         (Neon free tier — xem FIX v2 bên 
 ```
 
 > [!WARNING]
-> 🔧 **[FIX v2 — G1]** Đề xuất ban đầu dùng **Supabase** free tier, nhưng Supabase **tự động pause project sau 7 ngày không hoạt động** và cần **bấm nút resume thủ công trên dashboard** — không có cách nào tự động hoá bước resume này. Với job chạy đêm tự động (22:00 hằng ngày) thì rủi ro thấp vì tần suất connect dày, nhưng nếu có tuần nghỉ train (>7 ngày) thì job đầu tiên sau đó sẽ **fail cứng** khi connect DB.
+> 🔧 **[FIX v2 — G1]** Top xuất ban đầu dùng **Supabase** free tier, nhưng Supabase **tự động pause project sau 7 ngày không hoạt động** và cần **bấm nút resume thủ công trên dashboard** — không có cách nào tự động hoá bước resume này. Với job chạy đêm tự động (22:00 hằng ngày) thì rủi ro thấp vì tần suất connect dày, nhưng nếu có tuần nghỉ train (>7 ngày) thì job đầu tiên sau đó sẽ **fail cứng** khi connect DB.
 > **Khuyến nghị: dùng Neon thay Supabase làm mặc định.** Neon cũng free tier PostgreSQL nhưng cơ chế "autosuspend" chỉ tạm ngưng compute và **tự động wake khi có kết nối mới** (không cần thao tác tay), phù hợp hơn cho automation không người trực. Giữ Supabase làm phương án dự phòng nếu Neon đổi chính sách.
 
 > [!WARNING]
@@ -382,7 +382,7 @@ PENDING ──[dispatch]──▶ RUNNING ──[success]──▶ DONE
 > [!WARNING]
 > 🔧 **[FIX — G10, thay đổi kiến trúc]** Bản gốc dùng Google Drive làm trung gian, yêu cầu Notebook authenticate bằng Service Account (`credentials.json` phải nhét vào Kaggle Secrets — rườm rà, thêm 1 bề mặt rò rỉ credential). Kaggle đã có sẵn cơ chế **Kernel Output**: mọi file Notebook lưu vào `/kaggle/working/` sẽ tự động gắn với version của Kernel đó, và Hub chỉ cần gọi `kaggle kernels output <user>/<kernel-slug> -p ./registry/` để tải toàn bộ về — không cần thêm credential, không cần thêm service nào khác.
 > **Quyết định: bỏ hoàn toàn Google Drive khỏi Kênh 4.** Đơn giản hơn, nhanh hơn, ít bề mặt tấn công hơn.
-> **Đánh đổi cần biết:** Kernel Output chỉ có khi Notebook **hoàn tất/commit thành công**; nếu kernel bị kill giữa chừng (vd. hết 12h — xem G3) thì sẽ **không có output nào để tải**. Vì vậy thiết kế này **phụ thuộc vào Kênh 3A (Optuna DB trên Neon) làm nguồn sự thật cho trial history** — nếu kernel chết giữa chừng, không mất công tối ưu (đã lưu ở Neon), chỉ cần dispatch job mới để **refit nhanh model cuối cùng từ best_params đã tìm được** (vài phút, không cần chạy lại 500 trials) rồi commit lại để lấy Output.
+> **Trade-off cần biết:** Kernel Output chỉ có khi Notebook **hoàn tất/commit thành công**; nếu kernel bị kill giữa chừng (vd. hết 12h — xem G3) thì sẽ **không có output nào để tải**. Vì vậy thiết kế này **phụ thuộc vào Kênh 3A (Optuna DB trên Neon) làm nguồn sự thật cho trial history** — nếu kernel chết giữa chừng, không mất công tối ưu (đã lưu ở Neon), chỉ cần dispatch job mới để **refit nhanh model cuối cùng từ best_params đã tìm được** (vài phút, không cần chạy lại 500 trials) rồi commit lại để lấy Output.
 
 ```
 [Kaggle Notebook]                                          [Dinh So Local / Hub]

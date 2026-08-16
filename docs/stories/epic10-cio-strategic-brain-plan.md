@@ -22,7 +22,7 @@ author: ABI Council
 
 ## 2. Mô Tả Tính Năng (Vietnamese - For Developers)
 **Tên tính năng**: Trí Tuệ Chiến Lược CIO (Tổng Giám Đốc Đầu Tư)
-**Mục tiêu**: Xây dựng một Agent cấp cao nhất (Apex Agent) theo dõi toàn bộ "sức khỏe" của hệ thống V5. Nó tiêu hóa các logs vận hành (từ Epic 1, 6, 11) và tự động đưa ra các "Chỉ thị chiến lược" nhằm tái cân bằng danh mục, cắt vốn mô hình lỗi, hoặc đề xuất tăng vốn.
+**Mục tiêu**: Xây dựng một Agent cấp cao nhất (Apex Agent) theo dõi toàn bộ "sức khỏe" của hệ thống V5. Nó tiêu hóa các logs vận hành (từ Epic 1, 6, 11) và tự động đưa ra các "Chỉ thị chiến lược" nhằm tái cân bằng danh mục, cắt vốn mô hình lỗi, hoặc Top xuất tăng vốn.
 **Đối tượng sử dụng**: Người vận hành hệ thống, Nhà nghiên cứu định lượng.
 
 ### User Stories (Vietnamese)

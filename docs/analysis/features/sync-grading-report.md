@@ -24,7 +24,7 @@ Dưới đây là chi tiết trạng thái sau đồng bộ:
 | **02/06/2026** | `xgb_vip_ensemble` | `["30", "59", "79", "99", "69"]` | `WIN` | `+105.0` | Đã chấm điểm |
 
 > [!NOTE]
-> Mô hình `xgb_vip_ensemble` vào ngày **02/06/2026** đạt lợi nhuận cực tốt với **+105.0 điểm (VND)** nhờ Hit thưởng thực tế từ các con số được đề xuất, chứng minh tính chính xác của Grading Engine mới.
+> Mô hình `xgb_vip_ensemble` vào ngày **02/06/2026** đạt lợi nhuận cực tốt với **+105.0 điểm (VND)** nhờ Hit thưởng thực tế từ các con số được Top xuất, chứng minh tính chính xác của Grading Engine mới.
 
 ---
 

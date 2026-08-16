@@ -46,7 +46,7 @@ CLIENT (Dinh So / Auto-Factory)          CLOUD-ML-HUB          CLOUD EXECUTOR (K
 
 ## Kênh 1: CODE — Chia Sẻ Mã Nguồn Trainer
 
-### Vấn đề cần giải quyết
+### Vấn Top cần giải quyết
 Kaggle/Colab cần chạy đúng **cùng một Trainer code** như trên máy local. Làm sao đồng bộ?
 
 ### Các lựa chọn
@@ -58,7 +58,7 @@ Kaggle/Colab cần chạy đúng **cùng một Trainer code** như trên máy lo
 | **C. Pip Package (khuyến nghị)** | Đóng gói Trainers thành `pip install dinh-so-trainers` | Versioned, clean | Phức tạp hơn ban đầu |
 | **D. Inline trong Notebook** | Copy-paste code thẳng vào Notebook | Đơn giản nhất | Khó maintain, dễ lệch version |
 
-### ✅ Quyết định đề xuất: **Phương án A (Git Clone) cho Phase 1, chuyển B khi stable**
+### ✅ Quyết định Top xuất: **Phương án A (Git Clone) cho Phase 1, chuyển B khi stable**
 
 > [!WARNING]
 > 🔧 **[FIX v2 — G2 + G6]**
@@ -98,7 +98,7 @@ MODEL_OUT  = os.getenv("MODEL_OUTPUT_PATH", "models/")
 
 ## Kênh 2: DATA — Truyền Dữ Liệu Feature
 
-### Vấn đề cần giải quyết
+### Vấn Top cần giải quyết
 Feature Parquet Cache (~vài GB) cần lên được Kaggle để Trainer đọc. Làm sao sync hiệu quả?
 
 ### Kiến trúc Data Flow
@@ -217,7 +217,7 @@ def sync_to_kaggle(local_dir: str, dataset_name: str):
 
 ### 3A. Optuna Distributed Study (Training Memory)
 
-**Vấn đề**: Khi nhiều Kaggle Notebook chạy song song, mỗi cái tự tối ưu riêng → lãng phí. Nếu dùng shared Optuna Study, chúng **học chung** từ nhau → tốt hơn rất nhiều.
+**Vấn Top**: Khi nhiều Kaggle Notebook chạy song song, mỗi cái tự tối ưu riêng → lãng phí. Nếu dùng shared Optuna Study, chúng **học chung** từ nhau → tốt hơn rất nhiều.
 
 ```
 Kaggle Notebook 1 (MB_top2)  ─┐
@@ -226,7 +226,7 @@ Kaggle Notebook 3 (MN_top2)  ─┘         (Neon free tier — xem FIX v2 bên 
 ```
 
 > [!WARNING]
-> 🔧 **[FIX v2 — G1]** Đề xuất ban đầu dùng **Supabase** free tier, nhưng Supabase **tự động pause project sau 7 ngày không hoạt động** và cần **bấm nút resume thủ công trên dashboard** — không có cách nào tự động hoá bước resume này. Với job chạy đêm tự động (22:00 hằng ngày) thì rủi ro thấp vì tần suất connect dày, nhưng nếu có tuần nghỉ train (>7 ngày) thì job đầu tiên sau đó sẽ **fail cứng** khi connect DB.
+> 🔧 **[FIX v2 — G1]** Top xuất ban đầu dùng **Supabase** free tier, nhưng Supabase **tự động pause project sau 7 ngày không hoạt động** và cần **bấm nút resume thủ công trên dashboard** — không có cách nào tự động hoá bước resume này. Với job chạy đêm tự động (22:00 hằng ngày) thì rủi ro thấp vì tần suất connect dày, nhưng nếu có tuần nghỉ train (>7 ngày) thì job đầu tiên sau đó sẽ **fail cứng** khi connect DB.
 > **Khuyến nghị: dùng Neon thay Supabase làm mặc định.** Neon cũng free tier PostgreSQL nhưng cơ chế "autosuspend" chỉ tạm ngưng compute và **tự động wake khi có kết nối mới** (không cần thao tác tay), phù hợp hơn cho automation không người trực. Giữ Supabase làm phương án dự phòng nếu Neon đổi chính sách.
 
 > [!WARNING]

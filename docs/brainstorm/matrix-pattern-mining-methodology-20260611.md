@@ -45,7 +45,7 @@
 
 ## 2. Problem Statement
 
-### ❌ Vấn Đề: Chưa Đối Chiếu Đa Mục Tiêu (Multi-Target)
+### ❌ Vấn Top: Chưa Đối Chiếu Đa Mục Tiêu (Multi-Target)
 
 Hiện tại hệ thống chỉ đối chiếu đơn giản:
 - `hit_count` = Đếm số lượng con số trùng khớp với **tất cả 27 Match** (Match2 only)
@@ -242,7 +242,7 @@ row["expert_weighted_score"]       = sum(expert.pnl_weight * expert.has(num))
 
 ---
 
-## 5. Kiến Trúc Module Đề Xuất
+## 5. Kiến Trúc Module Top Xuất
 
 ```
 src/mining/
@@ -502,7 +502,7 @@ src/experts/
 └── expert_elo_system.py           # Phase 5: Elo Rating cho Expert
 
 src/strategy/trainers/
-├── trainer_expert_top2.py         # Phase 4: XGBoost chuyên Top2 từ Expert signals
+├── trainer_expert_top2.py         # Phase 4: XGBoost chuyên đề2 từ Expert signals
 ├── trainer_expert_match2.py       # Phase 4: XGBoost chuyên Match2
 ├── trainer_expert_combo2.py       # Phase 4: XGBoost chuyên Combo2
 └── trainer_expert_meta.py         # Phase 4: Stacking Meta-Learner
@@ -912,14 +912,14 @@ Dựa trên quá trình triển khai thực tế (Sprint 27), hệ thống đã 
 
 Thay vì cấp vốn dựa trên Inverse Error (có rủi ro thiên vị những chuyên gia "hèn nhát" chuyên dự báo xác suất 0.0), hệ thống hiện sử dụng **Brier Advantage**:
 1. Tính `Brier_Advantage = Brier(Random) - Brier(Expert)` có áp dụng Time-Decay.
-2. Cấp vốn bằng thuật toán **ReLU Cutoff**: Chỉ những chuyên gia Allocate khôn hơn đánh bừa (`Advantage > 0`) mới được chia tiền.
-3. Nếu tất cả đều thua đánh bừa, hệ thống tự động khóa vốn (`Weight = 0.0` cho tất cả).
+2. Cấp vốn bằng thuật toán **ReLU Cutoff**: Chỉ những chuyên gia Allocate khôn hơn Allocate bừa (`Advantage > 0`) mới được chia tiền.
+3. Nếu tất cả đều thua Allocate bừa, hệ thống tự động khóa vốn (`Weight = 0.0` cho tất cả).
 
 ### 14.2. DinhSo Risk Gate (Quản trị Rủi ro Tín hiệu)
 **Vị trí:** `src/models/dinhso_risk_gate.py`
 
 Một cổng kiểm duyệt (Validation Gate) được đặt ngay trước khi phát lệnh Telegram, hoạt động dựa trên Vận Lý và Chu kỳ thị trường:
-- **Rule VETO (Cấm Allocate):** Kích hoạt khi tín hiệu đề xuất nằm trong vùng Dormant Match cực đại (Vd: >= 15 ngày chưa về). Không "cố đấm ăn xôi" bắt đáy.
+- **Rule VETO (Cấm Allocate):** Kích hoạt khi tín hiệu Top xuất nằm trong vùng Dormant Match cực đại (Vd: >= 15 ngày chưa về). Không "cố đấm ăn xôi" bắt đáy.
 - **Rule DOWNGRADE (Giảm tỷ trọng):** Kích hoạt khi chu kỳ thị trường (Tổng Chẵn/Lẻ) rơi vào trạng thái Quá Mua (Overbought). Lệnh vẫn được duyệt nhưng vốn (Weight) bị phạt giảm 50% (Penalty).
 - **Rule APPROVE:** Tín hiệu bình thường, chu kỳ an toàn.
 

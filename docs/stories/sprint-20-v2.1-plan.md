@@ -1,6 +1,6 @@
 ---
 title: Sprint 20 v2.1 (Claude Review Integration) - Kế Hoạch Triển Khai
-description: Kế hoạch triển khai các bản vá lỗi và nâng cấp theo đề xuất từ bản Review v2.1 của Claude cho Sprint 20. Tập trung vào M4 Regime, M6 Cold Start, Diversity Score, và Regime-Aware Kelly.
+description: Kế hoạch triển khai các bản vá lỗi và nâng cấp theo Top xuất từ bản Review v2.1 của Claude cho Sprint 20. Tập trung vào M4 Regime, M6 Cold Start, Diversity Score, và Regime-Aware Kelly.
 status: PLANNING
 ---
 
@@ -10,7 +10,7 @@ Tài liệu này vạch ra lộ trình thực thi các bản vá kiến trúc d�
 
 ## ⚠️ Thông Báo Quan Trọng Chờ Xác Nhận (User Review Required)
 
-- **Quyết định về Thứ tự Ưu tiên:** Hệ thống đề xuất tuân thủ triệt để lộ trình của Claude: Xử lý các lỗi **Blocking** (Gap 1 và Gap 3) ngay lập tức vì nó ảnh hưởng trực tiếp đến PnL. Các tính năng về Logging và Giao diện (Gap 4, Gap 5) sẽ làm sau cùng.
+- **Quyết định về Thứ tự Ưu tiên:** Hệ thống Top xuất tuân thủ triệt để lộ trình của Claude: Xử lý các lỗi **Blocking** (Gap 1 và Gap 3) ngay lập tức vì nó ảnh hưởng trực tiếp đến PnL. Các tính năng về Logging và Giao diện (Gap 4, Gap 5) sẽ làm sau cùng.
 - **Về Gap 3 (Pre-warm M6):** Script này sẽ chạy lùi về 365 ngày lịch sử. Database `trading_memory.db` của bạn hiện tại đã cào đủ 1 năm dữ liệu chưa? Hay chúng ta cần chạy Data Backfill (như thảo luận ở các phiên trước) trước khi chạy Pre-warm M6?
 
 ---

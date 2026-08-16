@@ -1,6 +1,6 @@
 # Master Plan: Sprint 20 - VLTK Meta-Evolution & Multi-Agent Swarm
 
-## 1. Problem Statement (Vấn Đề Lõi)
+## 1. Problem Statement (Vấn Top Lõi)
 Sprint 19 đã để lại những lỗ hổng chí mạng về MLOps và Data Science. Dựa trên phân tích 3 repo hàng đầu (MiroFish, AI Hedge Fund, TradeMaster), hệ thống Dinh So hiện tại cần giải quyết:
 1. **Temporal Leakage (Rò rỉ tương lai):** Các hàm `rolling()` thiếu `shift(1)` khiến mô hình học trộm dữ liệu tương lai.
 2. **Hard-Block Partition (Phân tách dữ liệu lỏng lẻo):** Chưa có cơ chế khóa cứng (Guard) tập dữ liệu mù (Holdout), dễ dẫn đến Data Leakage và tốn thời gian train lại liên tục (thiếu Caching).

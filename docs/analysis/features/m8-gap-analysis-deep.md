@@ -66,7 +66,7 @@ entries = [e for e in data["champions"] if e.get("stream_type") == target_stream
 ```
 Tức là cấu trúc JSON = `{"champions": [{"stream_type": "match2", ...}, ...]}`
 
-**Vấn đề:** Hai schema JSON hoàn toàn khác nhau. Nếu hệ thống sinh `holdout_results.json` theo format cũ của plan (`{"m2": [...], "t2": [...]}`), thì code mới sẽ throw `KeyError: 'champions'`. Nếu hệ thống sinh theo format mới thì plan gốc bị lỗi.
+**Vấn Top:** Hai schema JSON hoàn toàn khác nhau. Nếu hệ thống sinh `holdout_results.json` theo format cũ của plan (`{"m2": [...], "t2": [...]}`), thì code mới sẽ throw `KeyError: 'champions'`. Nếu hệ thống sinh theo format mới thì plan gốc bị lỗi.
 
 **Câu hỏi mở:** `holdout_results.json` thực tế của hệ thống có key `"champions"` hay `"m2"`/`"t2"`?
 

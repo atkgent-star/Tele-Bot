@@ -75,7 +75,7 @@ Với 2182 lượt chạy đã tích lũy, nếu **toàn bộ vùng search space
 
 ### Công thức hòa vốn cho target "1-trong-100"
 
-Với target kiểu top2 (chỉ đúng 1 số trúng/ngày trong 100 số khả dĩ), nếu chọn basket N số **hoàn toàn ngẫu nhiên** (zero-skill), kỳ vọng PnL/ngày:
+Với target kiểu top2 (chỉ đúng 1 số Hit/ngày trong 100 số khả dĩ), nếu chọn basket N số **hoàn toàn ngẫu nhiên** (zero-skill), kỳ vọng PnL/ngày:
 
 ```
 E[daily_pnl] = budget_per × N × [(payout/cost)/100 - 1]
@@ -93,7 +93,7 @@ Với `payout=80, cost=23`: `(payout/cost)/100 = 80/2300 ≈ 0.0348`. Ngoặc vu
 
 **Lưu ý quan trọng:** hit-rate hòa vốn **không phụ thuộc vào độ rộng basket** trong mô hình zero-skill — nó luôn là `100/(payout/cost) ≈ 28.7%`. Cái thực sự thay đổi theo basket width là: **basket hẹp hơn cho phép model TẬP TRUNG vào những dự đoán có confidence cao nhất, nơi hit-rate THỰC TẾ (không phải baseline ngẫu nhiên) có cơ hội vượt ngưỡng 28.6% nếu model có edge thật sự.** Basket rộng (20 số) pha loãng edge đó — kể cả những ngày model "đúng hướng", 19/20 số vẫn trật, khiến net PnL âm hầu hết các ngày.
 
-### Vấn đề then chốt: search space Optuna hiện tại bị khóa
+### Vấn Top then chốt: search space Optuna hiện tại bị khóa
 
 ```python
 "threshold_pct": trial.suggest_int("thr_pct", 80, 93),  # bị khóa cứng
@@ -125,7 +125,7 @@ Baseline Audit (Sprint 42) cho thấy `m1_match2` có `max_lose_streak=11`, `m2_
 
 ### Câu hỏi 3 — "A_Allocator DD=100% vì thiếu OOS audit data mới — có cho skip Gate không?"
 
-**Khuyến nghị: KHÔNG skip Gate.** Đây chính xác là Gap A đã cảnh báo ở lượt review trước (thứ tự retrain M1/M2/M3 → M8 → A_Allocator chưa được verify). Skip Gate sẽ promote một A_Allocator đang predict dựa trên feature sai/thiếu — nguy hiểm hơn nhiều so với việc tạm thời không có champion nào. Đúng quy trình: chạy `verify_retrain_order_sprint42.py` (đã đề xuất ở review trước), xác nhận M1/M2/M3 đã retrain xong với audit log mới, rồi mới retrain A_Allocator.
+**Khuyến nghị: KHÔNG skip Gate.** Đây chính xác là Gap A đã cảnh báo ở lượt review trước (thứ tự retrain M1/M2/M3 → M8 → A_Allocator chưa được verify). Skip Gate sẽ promote một A_Allocator đang predict dựa trên feature sai/thiếu — nguy hiểm hơn nhiều so với việc tạm thời không có champion nào. Đúng quy trình: chạy `verify_retrain_order_sprint42.py` (đã Top xuất ở review trước), xác nhận M1/M2/M3 đã retrain xong với audit log mới, rồi mới retrain A_Allocator.
 
 ---
 
@@ -196,8 +196,8 @@ def verify_payout_config(streams: list):
     """
     QUAN TRỌNG: Xác nhận payout_cfg thực tế cho từng stream KHÔNG bị
     nhầm lẫn (vd top2 vô tình dùng payout của match2).
-    Lô đề Việt Nam thực tế: top2 (đề) thường có tỷ lệ ăn ~1:70-99,
-    match2 (lô) thường thấp hơn nhiều (~1:3-4 do có 27 cơ hội/ngày).
+    lô đề Việt Nam thực tế: top2 (Top) thường có tỷ lệ ăn ~1:70-99,
+    match2 (Combo) thường thấp hơn nhiều (~1:3-4 do có 27 cơ hội/ngày).
     Nếu payout_cfg cho top2 đang gần giống match2 → đây là bug
     nghiêm trọng hơn cả vấn đề search space.
     """
@@ -212,7 +212,7 @@ def verify_payout_config(streams: list):
         print(f"  {stream}: cost={cost}, payout={payout}, ratio={ratio}")
         if stream in ("top2", "top3") and ratio and ratio < 20:
             print(f"    ⚠️ CẢNH BÁO: ratio={ratio:.1f}x quá thấp cho target "
-                  f"'1-trong-100'. Lô đề thực tế thường ~70-99x. "
+                  f"'1-trong-100'. lô đề thực tế thường ~70-99x. "
                   f"KIỂM TRA XEM CÓ NHẦM CONFIG VỚI match2 KHÔNG.")
 
 
@@ -284,7 +284,7 @@ Chạy `match2` (m1/m2/m3) trước — đây là bằng chứng quyết định
 
 ### Bước 5 — Verify A_Allocator theo đúng thứ tự đã cảnh báo
 
-Chỉ retrain `a_allocator` sau khi TOÀN BỘ M1/M2/M3 đã pass Outer Gate với search space mới, và `verify_retrain_order_sprint42.py` (đã đề xuất ở review trước) chạy PASS.
+Chỉ retrain `a_allocator` sau khi TOÀN BỘ M1/M2/M3 đã pass Outer Gate với search space mới, và `verify_retrain_order_sprint42.py` (đã Top xuất ở review trước) chạy PASS.
 
 ---
 

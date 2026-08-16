@@ -26,7 +26,7 @@ tags: [prd, sprint-14, evolution, ml]
 ### 1.2. Yêu cầu từ Stakeholder (nguyên văn)
 1. Nâng cấp báo cáo ML theo hướng **Phân Hạng** (tương tự TradingView Trades Analysis) — không phải L/S mà là các hạng, có customize phù hợp dự án.
 2. Nâng cấp ML:
-   - 2.1. Hàng tuần đề xuất model hiệu quả đưa vào triển khai.
+   - 2.1. Hàng tuần Top xuất model hiệu quả đưa vào triển khai.
    - 2.2. ML tiếp tục pick top rank module/models → sinh ra module/models mới → lại tiếp tục ML → vòng lặp tiến hóa.
    - Tạo ML mới có thể chạy riêng 1 module hoặc kết hợp nhiều module.
    - Hiện có 7-8 modules, Ensemble có 3 luồng (MB, MN, MT), các module còn lại chưa chạy test.
@@ -229,7 +229,7 @@ Flow cho 1 model:
   - Phân vị 75% (P75) của Holdout PnL toàn bộ models → Ngưỡng Champion PnL
   - Phân vị 50% (P50) → Ngưỡng Contender PnL
   - Trung bình WR thực tế × 0.85 → Ngưỡng WR tối thiểu
-- Ngưỡng mới được **đề xuất** (không tự động áp) → Stakeholder approve/reject qua log
+- Ngưỡng mới được **Top xuất** (không tự động áp) → Stakeholder approve/reject qua log
 
 **FR-05.2: Settings file**
 ```json
@@ -257,7 +257,7 @@ Flow cho 1 model:
 
 **Acceptance Criteria FR-05:**
 - [ ] AC-05.1: File `config/evolution_settings.json` tồn tại và được load bởi tất cả modules
-- [ ] AC-05.2: Sau 4 vòng Evolution, hệ thống đề xuất ngưỡng mới dựa trên P75/P50
+- [ ] AC-05.2: Sau 4 vòng Evolution, hệ thống Top xuất ngưỡng mới dựa trên P75/P50
 - [ ] AC-05.3: Ngưỡng mới chỉ áp dụng sau khi được log (không tự động override)
 
 ---

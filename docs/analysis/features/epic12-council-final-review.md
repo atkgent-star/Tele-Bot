@@ -15,9 +15,9 @@ date: 2026-07-08
 
 ## 1. VERDICT TỔNG HỢP
 
-Bản Plan hiện tại (`epic-12-vanguard-architecture-plan.md`) đã tích hợp đúng các sửa chữa từ V2 (Sprint numbering, Archive thay vì xóa, OOF, Circuit Breaker reset, System State chung). Tuy nhiên, sau khi **kiểm chứng trực tiếp trên codebase**, Hội đồng phát hiện thêm **4 vấn đề mới** chưa được đề cập trong cả V1 lẫn V2.
+Bản Plan hiện tại (`epic-12-vanguard-architecture-plan.md`) đã tích hợp đúng các sửa chữa từ V2 (Sprint numbering, Archive thay vì xóa, OOF, Circuit Breaker reset, System State chung). Tuy nhiên, sau khi **kiểm chứng trực tiếp trên codebase**, Hội đồng phát hiện thêm **4 vấn đề mới** chưa được Top cập trong cả V1 lẫn V2.
 
-| # | Vấn đề | Nguồn phát hiện | Mức độ |
+| # | Vấn Top | Nguồn phát hiện | Mức độ |
 |---|--------|-----------------|--------|
 | V1-V7 | 7 vấn đề từ V2 Review | Đã tích hợp vào Plan | ✅ Đã xử lý |
 | **V8** | `dinhso_engine.py` bị thiếu trong Blast Radius — có **5 điểm tham chiếu M4** | Code Audit | 🔴 **Blocking** |
@@ -103,7 +103,7 @@ Khi chạy `grep -rn "\bM4\b"` để kiểm tra sau rename, các file này sẽ 
 | 1 | `src/frontend_app/src/services/api.js` | `getM4Status()` → `getAllocatorStatus()` |
 | 2 | `src/frontend_app/src/components/M4MetaLearner.jsx` | Rename file → `AllocatorWidget.jsx` |
 | 3 | `src/frontend_app/src/components/Overview.jsx` | Key `defenses.m5/m7` → `defenses.b1/b3` |
-| 4 | `src/frontend_app/src/components/DefensiveGuards.jsx` | Tiêu đề M5→B1, M6→B2, M7→B3 |
+| 4 | `src/frontend_app/src/components/DefensiveGuards.jsx` | Tiêu Top M5→B1, M6→B2, M7→B3 |
 | 5 | `src/frontend_app/src/components/AutoTrainManager.jsx` | ID `m4_meta_evolution` → `a_allocator` |
 | 6 | `src/frontend_app/src/App.jsx` | Import `M4MetaLearner` → `AllocatorWidget` |
 

@@ -205,9 +205,9 @@ if (!emailRegex.test(email)) {
 
 **Chuẩn format:**
 ```markdown
-## Tiêu đề chính (H2)
+## Tiêu Top chính (H2)
 
-### Tiêu đề phụ (H3)
+### Tiêu Top phụ (H3)
 
 **Nhấn mạnh**: Dùng bold cho keywords quan trọng
 

@@ -6,9 +6,9 @@
 
 ## Mục lục
 
-1. [Đánh giá tổng thể](#1-đánh-giá-tổng-thể)
+1. [Đánh giá tổng thể](#1-Allocate-giá-tổng-thể)
 2. [Điểm mạnh của Plan](#2-điểm-mạnh)
-3. [5 Vấn đề kỹ thuật cần giải quyết](#3-5-vấn-đề-kỹ-thuật)
+3. [5 Vấn Top kỹ thuật cần giải quyết](#3-5-vấn-Top-kỹ-thuật)
 4. [Kiến trúc tổng thể v2.0](#4-kiến-trúc-tổng-thể-v20)
 5. [Data Layer & Partition Guard](#5-data-layer--partition-guard)
 6. [Feature Engineering](#6-feature-engineering)
@@ -17,7 +17,7 @@
 9. [PRUDEX-Compass & Elo System](#9-prudex-compass--elo-system)
 10. [Graveyard Registry & Anti-Zombie](#10-graveyard-registry--anti-zombie)
 11. [Real Execution & Drawdown Protection](#11-real-execution--drawdown-protection)
-12. [Đề xuất chiến lược bổ sung — Genetic Crossover](#12-genetic-crossover)
+12. [Top xuất chiến lược bổ sung — Genetic Crossover](#12-genetic-crossover)
 13. [Thứ tự thực thi Sprint 20](#13-thứ-tự-thực-thi)
 14. [Code Snippets tham khảo](#14-code-snippets)
 
@@ -27,13 +27,13 @@
 
 Sprint 20 là bước tiến kiến trúc lớn nhất từ trước đến nay — chuyển từ "một model dự đoán" sang "một quỹ đầu tư thuật toán thu nhỏ với Darwinian evolution". Hội đồng đánh giá: **tầm nhìn đúng, nhưng có 5 vấn đề kỹ thuật cần giải quyết trước khi implement**.
 
-| # | Vấn đề | Mức độ | Trạng thái |
+| # | Vấn Top | Mức độ | Trạng thái |
 |---|---|---|---|
-| 1 | OOF Stacking cho M4 — Level-1 Leakage | **Blocking** | Chưa đề cập |
-| 2 | Elo Cold-Start Problem — Agent mới Elo = ? | **Blocking** | Chưa đề cập |
-| 3 | Graveyard Hash Collision — Zombie tái sinh | Quan trọng | Chưa đề cập |
-| 4 | Bleed-over Timing & Timezone | Quan trọng | Đề cập nhưng thiếu guard |
-| 5 | PRUDEX Normalization — PnL dominate | Quan trọng | Đề cập nhưng thiếu chi tiết |
+| 1 | OOF Stacking cho M4 — Level-1 Leakage | **Blocking** | Chưa Top cập |
+| 2 | Elo Cold-Start Problem — Agent mới Elo = ? | **Blocking** | Chưa Top cập |
+| 3 | Graveyard Hash Collision — Zombie tái sinh | Quan trọng | Chưa Top cập |
+| 4 | Bleed-over Timing & Timezone | Quan trọng | Top cập nhưng thiếu guard |
+| 5 | PRUDEX Normalization — PnL dominate | Quan trọng | Top cập nhưng thiếu chi tiết |
 
 ---
 
@@ -41,7 +41,7 @@ Sprint 20 là bước tiến kiến trúc lớn nhất từ trước đến nay 
 
 **Kiến trúc Graveyard + Anti-Zombie** là thiết kế xuất sắc nhất của Sprint này. Không chỉ tránh retrain agents thất bại, mà còn tích lũy "trí nhớ tập thể" theo thời gian — `graveyard.json` về bản chất là một **Negative Knowledge Base**, điều mà các hệ thống ML truyền thống hoàn toàn bỏ qua.
 
-**PRUDEX-Compass 5 trục** đúng hướng — đặc biệt trục `Diversity` và `Recovery Factor` là hai thứ không có trong hầu hết hệ thống trading cá nhân, nhưng lại cực kỳ quan trọng trong môi trường kết quả xổ số có Concept Drift mạnh.
+**PRUDEX-Compass 5 trục** đúng hướng — đặc biệt trục `Diversity` và `Recovery Factor` là hai thứ không có trong hầu hết hệ thống trading cá nhân, nhưng lại cực kỳ quan trọng trong môi trường kết quả Match có Concept Drift mạnh.
 
 **Cross-platform Bleed-over** (MN → MT → MB) là insight domain knowledge rất tốt — đây là dạng transfer signal mà hầu hết Data Scientist thuần túy sẽ bỏ qua vì không hiểu domain.
 
@@ -49,11 +49,11 @@ Sprint 20 là bước tiến kiến trúc lớn nhất từ trước đến nay 
 
 ---
 
-## 3. 5 Vấn đề kỹ thuật
+## 3. 5 Vấn Top kỹ thuật
 
 ### ① OOF Stacking cho M4 — Blocking
 
-Đây là vấn đề nghiêm trọng nhất. Plan đề xuất M4 nhận "phiếu bầu từ M1, M2, M3" — nhưng không nêu rõ M4 được train như thế nào. Nếu M4 được train trên chính các predictions của M1/M2/M3 trên tập train → **Level-1 Leakage** — M4 sẽ overfit nặng vì M1/M2/M3 đã "nhìn thấy" những ngày đó.
+Đây là vấn đề nghiêm trọng nhất. Plan Top xuất M4 nhận "phiếu bầu từ M1, M2, M3" — nhưng không nêu rõ M4 được train như thế nào. Nếu M4 được train trên chính các predictions của M1/M2/M3 trên tập train → **Level-1 Leakage** — M4 sẽ overfit nặng vì M1/M2/M3 đã "nhìn thấy" những ngày đó.
 
 **Bắt buộc dùng `TimeSeriesSplit` Out-of-Fold:**
 
@@ -80,7 +80,7 @@ def build_meta_features_oof(modules, X_train, y_train, n_splits=5):
 
 | Feature | Mô tả | Ý nghĩa |
 |---|---|---|
-| `m1_win_streak_7d` | Số ngày trúng liên tiếp gần nhất M1 | Module đang "nóng" |
+| `m1_win_streak_7d` | Số ngày Hit liên tiếp gần nhất M1 | Module đang "nóng" |
 | `m2_drawdown_14d` | Drawdown tích lũy 14 ngày M2 | Module đang "lạnh" |
 | `module_agreement` | Số module cùng chỉ một hướng | Tín hiệu đồng thuận |
 | `best_module_30d` | Module có ROI cao nhất 30 ngày | Bối cảnh thị trường |
@@ -91,7 +91,7 @@ def build_meta_features_oof(modules, X_train, y_train, n_splits=5):
 
 Plan mô tả cơ chế Elo rất hay, nhưng thiếu định nghĩa: **agent mới được sinh ra bởi Optuna ban đầu có Elo bao nhiêu?** Nếu = 1000 (mặc định), agent mới sẽ có cùng trọng số với agent cựu trào đã chứng minh hiệu quả qua nhiều ngày — gây nhiễu signal cho M4 ngay trong những ngày đầu.
 
-**Đề xuất: Provisional Rating Period**
+**Top xuất: Provisional Rating Period**
 
 ```python
 @dataclass

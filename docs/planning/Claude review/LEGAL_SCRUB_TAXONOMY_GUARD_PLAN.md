@@ -31,7 +31,7 @@ Vòng lặp thất bại hiện tại:
 
 **Regex phát hiện vi phạm:**
 ```regex
-(?i)\b(lô|đề|càng|xiên|bóng|bệt|rơi|trúng|phế|lo|de|cang|xien)\b
+(?i)\b(Combo|Top|Center_Digit|xiên|bóng|bệt|rơi|Hit|phế|lo|de|cang|xien)\b
 ```
 
 ---
@@ -94,7 +94,7 @@ Thực hiện theo thứ tự **Lớp → Nền → Bề mặt** để tránh br
 
 ```python
 # Blacklist Regex (case-insensitive, cả dạng có dấu và không dấu)
-BLACKLIST = r"\b(lô|đề|càng|xiên|bóng|bệt|rơi|trúng|phế|lo|de|cang|xien|danh|trung)\b"
+BLACKLIST = r"\b(Combo|Top|Center_Digit|xiên|bóng|bệt|rơi|Hit|phế|lo|de|cang|xien|danh|trung)\b"
 
 # Phạm vi quét
 SCAN_DIRS  = ["src/", "docs/"]
@@ -158,7 +158,7 @@ if _guard.returncode != 0:
 | File Cũ | File Mới | Lý Do |
 |---|---|---|
 | `trainer_xien.py` | `trainer_combo.py` | "xiên" → "combo" |
-| `trainer_l3_cang.py` | `trainer_center_digit.py` | "càng" → "center digit" |
+| `trainer_l3_cang.py` | `trainer_center_digit.py` | "Center_Digit" → "center digit" |
 
 **Cập nhật `TRAINER_SCRIPT_MAP` trong `dinhso_engine.py`:**
 ```python
@@ -185,7 +185,7 @@ TRAINER_SCRIPT_MAP = {
 
 #### TASK 3.2 — Backward Compatibility cho ML Config Keys (Rủi Ro Cực Cao)
 
-**Vấn đề:** Data cũ trong DB/file config vẫn dùng key `lo_cost`, `de_cost`. Nếu xóa ngay → crash toàn bộ Backtest.
+**Vấn Top:** Data cũ trong DB/file config vẫn dùng key `lo_cost`, `de_cost`. Nếu xóa ngay → crash toàn bộ Backtest.
 
 **Chiến lược Backward Compatibility:**
 ```python
@@ -215,21 +215,21 @@ combo_cost  = config.get("combo_cost",  config.get("xien_cost", 15000))
 
 | String Cũ | String Mới | File |
 |---|---|---|
-| `"Match2 (Lô)"` | `"Match 2 (Intraday)"` | `report_top10_experts.py` |
+| `"Match2 (Combo)"` | `"Match 2 (Intraday)"` | `report_top10_experts.py` |
 | `"Combo2 (Xiên 2)"` | `"Combo 2"` | `report_top10_experts.py` |
-| `"Top2 (Đề)"` | `"Top 2 (Close)"` | `simple_isolated_backtest.py` |
-| `"Lô Gan"` | `"Dormant Match"` | `risk_gate.py` + `test_dinhso_risk_gate.py` |
+| `"Top2 (Top)"` | `"Top 2 (Close)"` | `simple_isolated_backtest.py` |
+| `"Combo Gan"` | `"Dormant Match"` | `risk_gate.py` + `test_dinhso_risk_gate.py` |
 
 **Test assertion cần sửa đồng bộ:**
 ```python
 # TRƯỚC (test_dinhso_risk_gate.py)
-assert "Lô Gan" in res.reason
+assert "Combo Gan" in res.reason
 
 # SAU
 assert "Dormant Match" in res.reason
 
 # Đồng thời sửa trong risk_gate.py:
-# reason = "Lô Gan detected" → reason = "Dormant Match detected"
+# reason = "Combo Gan detected" → reason = "Dormant Match detected"
 ```
 
 **Checklist:**
@@ -246,17 +246,17 @@ assert "Dormant Match" in res.reason
 
 | Cũ (Tiếng Việt nhạy cảm) | Mới (Thuật ngữ trung lập) |
 |---|---|
-| `nháy lô` | `Match Hits` |
-| `trúng đề` | `Hit Top 2` |
+| `nháy Combo` | `Match Hits` |
+| `Hit Top` | `Hit Top 2` |
 | `xiên 2 về` | `Combo 2 resolved` |
-| `càng ra` | `Center digit triggered` |
-| `lô gan ngày X` | `Dormant Match day X` |
-| `# Tính tiền lô` | `# Calculate Match2 cost` |
+| `Center_Digit ra` | `Center digit triggered` |
+| `Combo gan ngày X` | `Dormant Match day X` |
+| `# Tính tiền Combo` | `# Calculate Match2 cost` |
 
 **Phương pháp:**
 ```bash
 # Dùng sed để thay thế hàng loạt (an toàn, không ảnh hưởng runtime)
-find src/ -name "*.py" -exec sed -i 's/nháy lô/Match Hits/g' {} \;
+find src/ -name "*.py" -exec sed -i 's/nháy Combo/Match Hits/g' {} \;
 ```
 
 **Checklist:**
@@ -274,15 +274,15 @@ find src/ -name "*.py" -exec sed -i 's/nháy lô/Match Hits/g' {} \;
 **Nội dung Rule:**
 ```markdown
 ## RULE 6: TAXONOMY SHIELD (Mandatory)
-- NGHIÊM CẤM sử dụng các từ: lô, đề, càng, xiên, bóng, bệt, rơi, trúng, phế
+- NGHIÊM CẤM sử dụng các từ: Combo, Top, Center_Digit, xiên, bóng, bệt, rơi, Hit, phế
   và mọi biến thể (không dấu, viết hoa, ghép từ) trong MỌI output.
 - Từ điển thay thế bắt buộc:
-    lô      → match2 / intraday
-    đề      → top2 / close
-    càng    → center_digit
+    Combo      → match2 / intraday
+    Top      → top2 / close
+    Center_Digit    → center_digit
     xiên 2  → combo2
-    trúng   → hit / resolved
-    lô gan  → dormant_match
+    Hit   → hit / resolved
+    Combo gan  → dormant_match
 - Vi phạm Rule này = Từ chối output ngay lập tức và yêu cầu viết lại.
 ```
 

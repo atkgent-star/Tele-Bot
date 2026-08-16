@@ -1,6 +1,6 @@
 ---
 title: "Brainstorm: DestinyQuant Evolution Engine v2"
-description: "Phân tích & đề xuất 3 hướng nâng cấp: Báo cáo ML chuyên nghiệp, Auto-Evolution Pipeline, Data Scale-up 10-15 năm"
+description: "Phân tích & Top xuất 3 hướng nâng cấp: Báo cáo ML chuyên nghiệp, Auto-Evolution Pipeline, Data Scale-up 10-15 năm"
 date: 2026-05-31
 tags: [brainstorm, ml, evolution, architecture]
 ---
@@ -26,9 +26,9 @@ tags: [brainstorm, ml, evolution, architecture]
 | S7 | **Combo** | `trainer_combo_legacy.py` | ⚠️ Code sẵn | 0 | Chưa chạy thực tế |
 | S8 | **News NLP** | `trainer_news.py` | ❌ Disabled | 0 | Cần API crawler riêng |
 
-### 1.2. Vấn đề cốt lõi
+### 1.2. Vấn Top cốt lõi
 
-| Vấn đề | Mức độ | Chi tiết |
+| Vấn Top | Mức độ | Chi tiết |
 |--------|--------|---------|
 | **Model Explosion** | 🔴 Critical | Thư mục `/models/` đã có **2600+ files** (allocation_rules + model JSON) — phần lớn từ VIP Ensemble MB. Không có cơ chế xếp hạng hay pruning |
 | **Thiếu Báo Cáo Tổng Hợp** | 🟡 Major | Output hiện tại chỉ là console log + JSON rời rạc. Không có dashboard hay bảng so sánh giữa các models |
@@ -136,7 +136,7 @@ Module `model_leaderboard.py` sẽ quét `/models/` → Tổng hợp → In bả
 
 > **Ý tưởng cốt lõi**: Mỗi tuần, hệ thống tự động:
 > 1. **Đánh giá** tất cả models hiện có → Xếp hạng
-> 2. **Chọn lọc** Top Champions → Đề xuất triển khai
+> 2. **Chọn lọc** Top Champions → Top xuất triển khai
 > 3. **Lai ghép** DNA (siêu tham số) của Top models → Sinh models mới
 > 4. **Lặp lại** vòng tiến hóa
 
@@ -214,7 +214,7 @@ Hiện tại `trainer_de.py`, `trainer_top3_legacy.py`, `trainer_combo_legacy.py
 
 **Hiện tại**: Split cố định 60/20/20 theo thời gian → Chỉ test 1 window
 
-**Đề xuất**: 3 chế độ validation song song
+**Top xuất**: 3 chế độ validation song song
 
 | Chế độ | Cách chia | Mục đích |
 |--------|----------|----------|

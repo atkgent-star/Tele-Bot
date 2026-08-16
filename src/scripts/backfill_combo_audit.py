@@ -1,4 +1,4 @@
-"""
+r"""
 Script tái tạo (Backfill) OOS Audit Log thực sự cho các Champion Combo đang có mock data.
 Chạy: $env:PYTHONIOENCODING="utf-8"; .venv\Scripts\python.exe src/scripts/backfill_combo_audit.py
 """

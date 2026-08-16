@@ -51,7 +51,7 @@ TUYỆT ĐỐI KHÔNG dùng các từ tiếng Việt như: `lo`, `de`, `cang`, `
 
 | Target Column | Training Target (Label) | Inference Strategy |
 |---|---|---|
-| `match_2_hits` | Số lần `num_str` xuất hiện trong kết quả ngày đó (Count) | Model dự đoán số nháy nhiều → Top-K đề xuất Match |
+| `match_2_hits` | Số lần `num_str` xuất hiện trong kết quả ngày đó (Count) | Model dự đoán số nháy nhiều → Top-K Top xuất Match |
 | `is_top_2` | = 1 nếu `num_str` là 2 số cuối Giải ĐB (Binary) | Model dự đoán khả năng Hit Giải ĐB |
 | `match_3_hits` | Số lần `num_str` xuất hiện ở các giải ≥3 chữ số (Count) | Model dự đoán số Match_3 nhiều |
 | `is_top_3` | = 1 nếu 3 số cuối ĐB khớp `num_str` (Binary) | Model dự đoán Top_3 |

@@ -21,7 +21,7 @@ Sau các vòng fix lỗi vừa qua, hệ thống đã chuyển mình thành côn
 - **KHOẢNG TRỐNG (GAP):**
   - **Tầng 3 (Champion Scores của M1/M2):** Chưa code. Lý do: Tính toán điểm Champion cho 3.65M dòng trong 10 năm quá khứ dễ sinh ra lỗi Train-Serve Skew do "Data Leakage" (Model nhìn thấy điểm của tương lai).
   - **Tầng 4 (Co-occurrence 90d):** Chưa code do chi phí CPU (join 1000 số trên rolling window 90 ngày) sẽ làm chậm 10x tốc độ sinh dữ liệu, dễ dính OOM trên máy chủ.
-- **👉 Đề xuất:** Chuyển Tầng 3 & 4 xuống mức ưu tiên **Nice-to-Have (P2)**. Tầng 1 và 2 hiện đã nắm giữ >85% Predictive Power của mô hình Tree-based.
+- **👉 Top xuất:** Chuyển Tầng 3 & 4 xuống mức ưu tiên **Nice-to-Have (P2)**. Tầng 1 và 2 hiện đã nắm giữ >85% Predictive Power của mô hình Tree-based.
 
 ### 🔴 GAP 1.5: Probability Calibration Cho Kelly (CRITICAL RISK TỪ REVIEW BOARD)
 *Hội đồng AI phát hiện: `scale_pos_weight=999` làm lạm phát xác suất.*
@@ -33,11 +33,11 @@ Sau các vòng fix lỗi vừa qua, hệ thống đã chuyển mình thành côn
 *Theo thiết kế v3.0, phần Giai Đoạn 0 yêu cầu Cleanup toàn bộ.*
 - **KHOẢNG TRỐNG:** Mặc dù code đã hoàn thiện chuẩn xác (sửa target `match3_hits`, xử lý Label Encoding vs Dummies), nhưng trong thư mục `cache/models/` và `models_champion/` của hệ thống Dinh So hiện tại vẫn đang chứa các file `.pkl` và `.json` được sinh ra từ **CODE CŨ BỊ LỖI**.
 - **Hệ quả:** Nếu AutoTrain kích hoạt, `joblib.load()` sẽ nạp một mô hình cũ (từng bị lỗi categorical encoding) làm Warm Start. Dù ta đã có `try-except ValueError (feature_names mismatch)`, tốt nhất là phải xóa sổ các tàn dư này để mô hình bắt đầu vòng đời "sạch sẽ".
-- **👉 Đề xuất:** Cần chạy lệnh xóa tàn dư: `rm models_champion/MB_m1_top3_*.json` và `rm cache/models/*top3_latest.pkl`.
+- **👉 Top xuất:** Cần chạy lệnh xóa tàn dư: `rm models_champion/MB_m1_top3_*.json` và `rm cache/models/*top3_latest.pkl`.
 
 ### 🟢 GAP 3: Quyền Phủ Quyết (VETO) Của Siêu Phễu Khí Vận
 - **KHOẢNG TRỐNG:** `run_top3_inference()` đưa ra danh sách các số 3-Digit tốt nhất. Nhưng trong plan v3.0 chưa xác định rõ việc các số 3-Digit này có bị **Siêu Phễu Khí Vận (Risk Gate / Bazi)** loại bỏ hay không. Nếu Risk Gate từ chối 2 số cuối, thì 3 số cuối chứa 2 số đó có bị VETO theo không?
-- **👉 Đề xuất:** Giữ nguyên trạng (Fail-Open) để quan sát tỷ lệ Win-rate thực tế trong 1 tuần đầu. 3-Digit là dạng có kỳ vọng cao (400x), nên để ML thuần túy quyết định trước khi áp dụng bộ lọc phong thủy quá nghiêm ngặt.
+- **👉 Top xuất:** Giữ nguyên trạng (Fail-Open) để quan sát tỷ lệ Win-rate thực tế trong 1 tuần đầu. 3-Digit là dạng có kỳ vọng cao (400x), nên để ML thuần túy quyết định trước khi áp dụng bộ lọc phong thủy quá nghiêm ngặt.
 
 ---
 

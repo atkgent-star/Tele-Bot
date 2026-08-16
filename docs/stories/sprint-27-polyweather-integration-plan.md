@@ -22,11 +22,11 @@ Dựa trên kết quả phân tích Deep Dive từ dự án `yangyuan-zhen/PolyW
 ### Epic 1: Expert Factory với DEB (Dynamic Error Balancing)
 - [x] Xây dựng file `src/models/meta_learner_brier_deb.py`.
 - [x] Thay đổi cơ chế đánh giá: Tính **Brier Advantage** thay vì Brier Score thông thường để tránh thiên vị chuyên gia hèn nhát (Inverse Error Fallacy).
-- [x] Áp dụng **ReLU Cutoff**: Chỉ những chuyên gia Allocate khôn hơn đánh bừa mới được cấp vốn, phạt (cắt vốn) các chuyên gia dự báo sai.
+- [x] Áp dụng **ReLU Cutoff**: Chỉ những chuyên gia Allocate khôn hơn Allocate bừa mới được cấp vốn, phạt (cắt vốn) các chuyên gia dự báo sai.
 
 ### Epic 2: DinhSo Risk Gate (Quản trị Rủi ro Tín hiệu)
 - [x] Xây dựng file `src/models/dinhso_risk_gate.py`.
-- [x] Áp dụng quy tắc "Không cố đấm ăn xôi": Nếu Expert Factory đề xuất mua Match/Top 2 X, nhưng chu kỳ Dormant Match hoặc Tổng Chẵn/Lẻ đang ở đỉnh quá mua (Overbought), Gate sẽ ra quyết định:
+- [x] Áp dụng quy tắc "Không cố đấm ăn xôi": Nếu Expert Factory Top xuất mua Match/Top 2 X, nhưng chu kỳ Dormant Match hoặc Tổng Chẵn/Lẻ đang ở đỉnh quá mua (Overbought), Gate sẽ ra quyết định:
   - `Veto`: Cấm Allocate (Bảo vệ vốn) nếu rơi vào Dormant Match Cực Đại.
   - `Downgrade`: Hạ vốn position xuống mức an toàn (-50%) nếu Quá Mua.
   - `Approve`: Đồng ý Allocate.

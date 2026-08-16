@@ -26,57 +26,122 @@ class HierarchicalWrapper:
         return 0
 
     def get_booster(self):
-        # Fallback to macro model for saving/metadata (dirty hack for base trainer compatibility)
+        # Fallback to macro model ONLY for XGBoost metadata/feature importance queries.
+        # WARNING: Do NOT use this for saving champions! Use save_bundle() instead.
         return self.macro_model.get_booster()
+
+    def save_bundle(self, path: str):
+        """Serialize toàn bộ HierarchicalWrapper (Macro + tất cả Micro) vào file pkl.
+        
+        Phải dùng hàm này thay vì get_booster().save_model() để tránh mất Micro models.
+        original_df KHÔNG được serialize (quá lớn, sẽ inject lại lúc inference).
+        """
+        import joblib, os
+        os.makedirs(os.path.dirname(path) if os.path.dirname(path) else ".", exist_ok=True)
+        bundle = {
+            "macro_model":  self.macro_model,
+            "micro_models": self.micro_models,
+            "stream_name":  self.stream_name,
+        }
+        joblib.dump(bundle, path, compress=3)
+        logger.info(f"[HierarchicalWrapper] Bundle saved: {path} (macro + {len(self.micro_models)} micro models)")
+
+    @classmethod
+    def load_bundle(cls, path: str, original_df=None):
+        """Load HierarchicalWrapper từ file pkl được tạo bởi save_bundle().
+        
+        Args:
+            path: Đường dẫn đến file .pkl
+            original_df: DataFrame đầy đủ để inject cho predict_proba (có thể inject sau).
+        """
+        import joblib
+        bundle = joblib.load(path)
+        instance = cls(
+            macro_model=bundle["macro_model"],
+            micro_models=bundle["micro_models"],
+            stream_name=bundle["stream_name"],
+            original_df=original_df,
+        )
+        logger.info(f"[HierarchicalWrapper] Bundle loaded: {path} (macro + {len(instance.micro_models)} micro models)")
+        return instance
+
+    def set_predict_context(self, numbers: np.ndarray):
+        """Inject mảng 'number' values để dùng thay cho original_df khi inference.
+        
+        Dùng cho Live Trading: thay vì nạp original_df (hàng trăm MB) vào RAM,
+        chỉ cần truyền mảng [num_0, num_1, ..., num_N] tương ứng với từng row của X.
+        
+        Ví dụ (inference_bot.py):
+            for num in range(100):
+                if hasattr(model, 'set_predict_context'):
+                    model.set_predict_context(np.array([num]))
+                prob = model.predict_proba(final_row)[0][1]
+        """
+        self._predict_numbers = numbers
 
     def predict_proba(self, X):
         """
-        Merge P(Macro) * P(Micro|Macro).
-        X is pd.DataFrame with the original index.
+        Merge P(Macro) * P(Micro|Macro) theo 2-stage Hierarchical architecture.
+        
+        X là pd.DataFrame. Ưu tiên lookup 'number' theo thứ tự:
+          1. self._predict_numbers (được set qua set_predict_context – Live Inference)
+          2. self.original_df.loc[X.index]  (được inject khi WFO)
+          3. Fallback: macro_model only (degraded mode, log WARNING)
         """
-        if not hasattr(X, 'index') or self.original_df is None:
-            # Fallback to direct macro if index is lost
-            return self.macro_model.predict_proba(X)
-            
         probas = np.zeros((len(X), 2))
         
-        # 1. Macro prediction
+        # 1. Macro prediction (luôn chạy)
         macro_probas = self.macro_model.predict_proba(X)
         
-        # 2. Iterate and apply Micro
+        # 2. Resolve mảng 'number' để chọn đúng Micro Model
+        numbers = None
+        
+        # Ưu tiên 1: context được set explicitly (Live Inference)
+        if hasattr(self, '_predict_numbers') and self._predict_numbers is not None:
+            if len(self._predict_numbers) == len(X):
+                numbers = self._predict_numbers
+            else:
+                logger.warning(f"[HierarchicalWrapper] _predict_numbers length mismatch ({len(self._predict_numbers)} vs {len(X)}). Fallback macro.")
+        
+        # Ưu tiên 2: lookup từ original_df (WFO mode)
+        if numbers is None and self.original_df is not None:
+            try:
+                numbers = self.original_df.loc[X.index, 'number'].values
+            except KeyError as e:
+                logger.error(
+                    f"[HierarchicalWrapper] Index mismatch khi lookup original_df: {e}. "
+                    f"X.index sample={list(X.index[:5])}, original_df.index sample={list(self.original_df.index[:5])}. "
+                    f"Fallback macro."
+                )
+                numbers = None
+        
+        # Fallback: chỉ có Macro nếu không resolve được numbers
+        if numbers is None:
+            logger.warning("[HierarchicalWrapper] Không resolve được 'number'. Dùng macro_model only (degraded).")
+            return macro_probas
+        
+        # 3. Tính P(Micro|Macro) cho từng row
         try:
-            numbers = self.original_df.loc[X.index, 'number'].values
-            
             for i in range(len(X)):
                 num = numbers[i]
                 group = self._get_macro_group(num)
                 
-                p_macro = macro_probas[i, 1] # Probability of target=1
+                p_macro = macro_probas[i, 1]  # P(Macro Group có hit)
                 
-                # Check confidence (NFR-D01)
-                # Note: macro model predicts target=1. If confidence is low, fallback.
-                # Actually, macro predicts which group it belongs to?
-                # Wait, PRD: "Tầng Macro: Output P(hàng chục 0-4) vs P(hàng chục 5-9)"
-                # But macro_model is trained on WHAT target?
-                # Ah, we need to train Macro on a CUSTOM target, not the original y!
-                # If target is custom, the Wrapper approach for predict_proba is completely custom.
-                
-                # To prevent blocking, we will implement this safely
-                p_micro = 0.5
+                p_micro = 0.5  # Default nếu group không có micro model
                 if group in self.micro_models:
                     row_X = X.iloc[[i]]
                     p_micro = self.micro_models[group].predict_proba(row_X)[0, 1]
                 
-                # This is a simplification. The correct way is P(Group X) * P(Hit | Group X)
-                # If confidence < 0.55, fallback logic applies.
+                # Nếu macro không tự tin (< 0.55), ưu tiên micro signal trực tiếp
                 if p_macro < 0.55:
-                    probas[i, 1] = p_micro # Fallback to direct (assuming micro is trained like direct)
+                    probas[i, 1] = p_micro
                 else:
                     probas[i, 1] = p_macro * p_micro
                     
                 probas[i, 0] = 1 - probas[i, 1]
         except Exception as e:
-            logger.error(f"Hierarchical Inference Error: {e}")
+            logger.error(f"[HierarchicalWrapper] Micro inference error: {e}. Fallback macro.")
             return macro_probas
             
         return probas

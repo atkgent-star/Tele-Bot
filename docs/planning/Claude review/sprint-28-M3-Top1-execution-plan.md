@@ -125,7 +125,7 @@ trainers:
 
   m3_top:
     enabled: true
-    target_column: "is_top2_hit"       # Cột label: 1 nếu số trúng giải ĐB, 0 nếu không
+    target_column: "is_top2_hit"       # Cột label: 1 nếu số Hit giải ĐB, 0 nếu không
     feature_prefix: "m3_"              # Chỉ dùng cột bắt đầu bằng m3_
     feature_columns:
       - "m3_bz_time_lag1"
@@ -208,7 +208,7 @@ class DataPartitionGuard:
             raise ValueError(
                 f"[PARTITION VIOLATION] {caller} cố đọc data từ {start} đến {end}.\n"
                 f"Holdout bắt đầu từ {HOLDOUT_START_DATE}.\n"
-                f"Gọi DataPartitionGuard.unlock_for_final_eval() nếu đây là lần đánh mù cuối."
+                f"Gọi DataPartitionGuard.unlock_for_final_eval() nếu đây là lần Allocate mù cuối."
             )
 
     @classmethod
@@ -608,7 +608,7 @@ class M3TopRiskManager:
         Cập nhật state sau mỗi ngày và trả về RiskMode hiện tại.
 
         today_pnl: PnL ngày hôm nay (VND, âm là lỗ)
-        today_hit: True nếu M3_Top có ít nhất 1 số trúng hôm nay
+        today_hit: True nếu M3_Top có ít nhất 1 số Hit hôm nay
         today_date: Ngày hôm nay (YYYY-MM-DD)
         """
         t = self.thresholds
@@ -687,16 +687,16 @@ class M3TopRiskManager:
 ```python
 def compute_daily_pnl_from_grading(
         grading_df: pd.DataFrame,
-        bet_amount_per_number: float = 23_000,   # VND, lô offline
-        payout_per_hit: float = 80_000,          # VND, ăn lô offline
+        bet_amount_per_number: float = 23_000,   # VND, Combo offline
+        payout_per_hit: float = 80_000,          # VND, ăn Combo offline
 ) -> pd.Series:
     """
     Tính PnL thực tế từng ngày dựa trên kết quả grading.
 
     grading_df cần có columns:
         - date: ngày
-        - numbers_bet: list các số M3_Top đề xuất hôm đó
-        - numbers_hit: list các số thực sự trúng
+        - numbers_bet: list các số M3_Top Top xuất hôm đó
+        - numbers_hit: list các số thực sự Hit
     """
     if not all(c in grading_df.columns for c in ["date", "numbers_bet", "numbers_hit"]):
         raise ValueError("grading_df thiếu cột bắt buộc: date, numbers_bet, numbers_hit")
@@ -715,7 +715,7 @@ def compute_daily_pnl_from_grading(
 **Definition of Done Task 3.2:**
 - [ ] Hàm nhận đúng input format (grading_df với 3 cột)
 - [ ] PnL tính đúng: `PnL = (n_hit × 80_000) - (n_bet × 23_000)`
-- [ ] Test với dữ liệu mock: 5 số đặt, 2 số trúng → PnL = 2×80k - 5×23k = 160k - 115k = 45k
+- [ ] Test với dữ liệu mock: 5 số đặt, 2 số Hit → PnL = 2×80k - 5×23k = 160k - 115k = 45k
 - [ ] Git commit: `feat(epic3): add rolling PnL calculator`
 
 ---
@@ -908,7 +908,7 @@ class Sprint28QAReport:
 
     # Performance metrics
     auc_holdout: float = 0.0
-    hit_rate_top2: float = 0.0          # Tỷ lệ ngày M3_Top đoán trúng Top2
+    hit_rate_top2: float = 0.0          # Tỷ lệ ngày M3_Top đoán Hit Top2
     hit_rate_baseline: float = 0.01     # Baseline = 1/100
 
     # PnL metrics

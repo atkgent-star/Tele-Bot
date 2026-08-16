@@ -47,4 +47,4 @@ Bổ sung **Semantic Colors cho 5 Engines**:
 - **Match / Top Card:** Liệt kê các số có tỷ lệ ăn cao.
 - **Combo Card (CB2/CB3):**
   - Hiển thị các cặp số ghép với nhau.
-  - **Gauge Chart nhỏ:** Hiển thị Fractional Kelly Allocation (VD: "Đề xuất phân bổ: 5% Vốn").
+  - **Gauge Chart nhỏ:** Hiển thị Fractional Kelly Allocation (VD: "Top xuất phân bổ: 5% Vốn").

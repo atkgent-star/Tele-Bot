@@ -133,7 +133,7 @@ Dự án không chỉ Allocate đồng mọi người chơi (Broad Prediction) m
 
 ### Các vấn đề phát hiện
 
-| # | Mức độ | Vấn đề | File liên quan | Hậu quả |
+| # | Mức độ | Vấn Top | File liên quan | Hậu quả |
 |---|--------|--------|----------------|---------|
 | BUG-001 | 🔴 Critical | **Scraper parse sai data** — HTML xskt bọc mỗi chữ số trong `<span>` riêng, `re.findall(r'\d+')` tách rời từng ký tự thay vì lấy nguyên cụm số | `src/services/sequence_scraper.py` | Toàn bộ Backtest chạy trên data rác → kết quả vô nghĩa |
 | BUG-002 | 🔴 Critical | **astro_synthesis.py import 4 module không tồn tại** (`energy_calculator`, `planetary_hours`, `numerology_calculator`, `astro_fuzzy_scorer`) | `src/astro/astro_synthesis.py` | Crash ngay khi gọi `AstroSynthesis.calculate()` |
@@ -277,7 +277,7 @@ Dự án không chỉ Allocate đồng mọi người chơi (Broad Prediction) m
 
 ### Các vấn đề phát hiện
 
-| # | Mức độ | Vấn đề | File liên quan | Hậu quả |
+| # | Mức độ | Vấn Top | File liên quan | Hậu quả |
 |---|--------|--------|----------------|---------|
 | BUG-001 | 🔴 Critical | **Scraper parse sai data** — HTML xskt bọc mỗi chữ số trong `<span>` riêng, `re.findall(r'\d+')` tách rời từng ký tự thay vì lấy nguyên cụm số | `src/services/sequence_scraper.py` | Toàn bộ Backtest chạy trên data rác → kết quả vô nghĩa |
 | BUG-002 | 🔴 Critical | **astro_synthesis.py import 4 module không tồn tại** (`energy_calculator`, `planetary_hours`, `numerology_calculator`, `astro_fuzzy_scorer`) | `src/astro/astro_synthesis.py` | Crash ngay khi gọi `AstroSynthesis.calculate()` |

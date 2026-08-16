@@ -6,7 +6,7 @@ tags: [architecture, center3, match3, top3]
 
 # Kế Hoạch Triển Khai Kiến Trúc Center_3 (Match_3 & Top_3)
 
-## 1. Phân Tích Yêu Cầu & Root Cause (Vấn Đề Hiện Tại)
+## 1. Phân Tích Yêu Cầu & Root Cause (Vấn Top Hiện Tại)
 Hệ thống hiện tại (trong `feature_engineer.py`) cố gắng nhồi nhét target của 3 chữ số (`match_3_hits`, `is_top_3`) vào ma trận Feature Matrix 100 dòng (dành cho Match_2 `00-99`). Nó chỉ đếm 2 số cuối của các giải 3 số, dẫn đến:
 - Không thể dự đoán nguyên vẹn 3 chữ số (`000-999`).
 - Gây nhiễu dữ liệu (Label Noise) cho thuật toán học vì đặc điểm thống kê của Match_2 và Center_3 hoàn toàn khác nhau.

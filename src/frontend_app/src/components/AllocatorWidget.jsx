@@ -112,7 +112,7 @@ export default function AllocatorWidget() {
               <div className="text-4xl font-black text-red-400 bg-[#121214] border border-red-500/50 w-16 h-16 flex items-center justify-center rounded-xl">
                 {String(final.number).padStart(2, '0')}
               </div>
-              <div className="text-xs text-gray-500 mt-1">Số chốt</div>
+              <div className="text-xs text-gray-500 mt-1">Tín hiệu phân bổ</div>
             </div>
 
             {/* Details */}

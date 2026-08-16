@@ -138,6 +138,8 @@ def read_oos_audit(champion_json_path: str) -> dict:
         "date_range": f"{live_dates[0]} → {live_dates[-1]}" if live_dates else "N/A"
     }
 
+    # ======================== LIVE PnL MERGE ========================
+    # Trả về dict tạm để build_leaderboard() có thể inject stream_key sau
     return {
         "net_pnl":            sum(t.get("pnl", 0) for t in trades),
         "n_bets":             len(allocated),
@@ -157,8 +159,89 @@ def read_oos_audit(champion_json_path: str) -> dict:
         "current_lose_streak": current_lose_streak,
         "max_win_streak":     max_win_streak,
         "max_lose_streak":    max_lose_streak,
-        "live_trade_15d":     live_trade_15d
+        "live_trade_15d":     live_trade_15d,
+        # Metadata nội bộ để build_leaderboard() inject live data
+        "_oos_last_date":     dates_sorted[-1] if dates_sorted else None,
+        "_wfo_net_pnl":       sum(t.get("pnl", 0) for t in trades),
+        "_wfo_daily_dates":   dates_sorted,
+        "_wfo_daily_pnl":     pnl_values,
     }
+
+def extract_stream_key(champion_name: str) -> str:
+    """
+    Parse tên Champion → DB model_name trong bảng ModelSignal.
+    Ví dụ: 'MB_m3_top2_win_102' → 'm3_top2'
+    """
+    parts = champion_name.split("_")
+    # Format: MB_m3_top2_win_102 → parts[0]=MB, parts[1]=m3, parts[2]=top2, ...
+    if len(parts) >= 3 and parts[0] in ["MB", "MT", "MN"]:
+        return f"{parts[1]}_{parts[2]}"
+    elif len(parts) >= 2:
+        return f"{parts[0]}_{parts[1]}"
+    return champion_name
+
+
+def load_live_pnl_from_db(stream_key: str, oos_last_date: str) -> dict:
+    """
+    Query ModelSignal để lấy Live PnL thực tế từ ngày sau OOS Audit đến hôm nay.
+    Chỉ lấy records đã graded (status != PENDING).
+    Trả về dict {date_str: pnl} + go_live_date + total_bets + total_hits.
+    """
+    try:
+        import sys
+        sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '../../')))
+        from src.data.database import SessionLocal, ModelSignal as _ModelSignal
+        db = SessionLocal()
+        try:
+            # Lấy toàn bộ records đã graded cho stream này
+            rows = db.query(_ModelSignal).filter(
+                _ModelSignal.model_name == stream_key,
+                _ModelSignal.status != "PENDING"
+            ).order_by(_ModelSignal.date).all()
+
+            if not rows:
+                return {"daily": {}, "go_live_date": None, "total_bets": 0, "total_hits": 0}
+
+            # Aggregate PnL theo ngày (nhiều numbers/ngày → cộng lại) và đếm lệnh allocate thực
+            daily = {}
+            total_bets = 0
+            total_hits = 0
+            for r in rows:
+                d = r.date
+                pnl = r.actual_pnl or 0
+                daily[d] = daily.get(d, 0) + pnl
+                n_nums = 1
+                if r.predicted_numbers:
+                    try:
+                        preds = json.loads(r.predicted_numbers)
+                        if isinstance(preds, list):
+                            n_nums = len(preds)
+                        elif isinstance(preds, dict):
+                            n_nums = len(preds)
+                    except Exception:
+                        n_nums = 1
+                total_bets += n_nums
+                # Tính số nhịp hit thực tế từ PnL
+                if "top" in stream_key:
+                    hits = int(round((pnl + n_nums * 1.0) / 70.0))
+                elif "match3" in stream_key or "top3" in stream_key:
+                    hits = int(round((pnl + n_nums * 23.0) / 960.0)) if "match" in stream_key else int(round((pnl + n_nums * 1.0) / 900.0))
+                else: # match2 MB cost=23, payout=80
+                    hits = int(round((pnl + n_nums * 23.0) / 80.0))
+                total_hits += max(0, hits)
+
+            # go_live_date = ngày đầu tiên champion xuất hiện trong DB (kể cả PENDING)
+            first_row = db.query(_ModelSignal).filter(
+                _ModelSignal.model_name == stream_key
+            ).order_by(_ModelSignal.date).first()
+            go_live_date = first_row.date if first_row else None
+
+            return {"daily": daily, "go_live_date": go_live_date, "total_bets": total_bets, "total_hits": total_hits}
+        finally:
+            db.close()
+    except Exception:
+        return {"daily": {}, "go_live_date": None, "total_bets": 0, "total_hits": 0}
+
 
 def detect_stream_type(model_filename: str) -> str:
     name = model_filename.lower()
@@ -206,7 +289,21 @@ def build_leaderboard() -> list:
                     # Lấy lineage
                     lineage = th_data.get("lineage", {})
                     stats["lineage"] = lineage
-            except:
+                    # Sprint 48 CPCV & Sprint 47 P_abs metadata
+                    stats["cpcv_certified"] = th_data.get("cpcv_certified", stats.get("wfo_certified", False))
+                    cpcv_val = th_data.get("cpcv_10y_pnl")
+                    if cpcv_val is None:
+                        cpcv_val = th_data.get("oos_pnl", stats.get("net_pnl", 0))
+                    stats["cpcv_10y_pnl"] = cpcv_val
+                    stats["vault_6m_pnl"] = th_data.get("vault_6m_pnl")
+                    stats["cpcv_max_dd"] = th_data.get("cpcv_max_dd", stats.get("max_drawdown_vnd"))
+                    stats["cpcv_max_streak"] = th_data.get("cpcv_max_streak", stats.get("max_lose_streak"))
+                    stats["vault_max_dd"] = th_data.get("vault_max_dd")
+                    stats["vault_max_streak"] = th_data.get("vault_max_streak")
+                    stats["p_abs"] = th_data.get("p_abs", th_data.get("p_abs_oos_p10"))
+                    stats["p_abs_status"] = th_data.get("p_abs_status", "ACTIVE" if stats.get("net_pnl", 0) > 0 else "HOLD")
+                    stats["threshold_meta"] = th_data
+            except Exception:
                 pass
                 
         # Extract Feature Importance (XAI) directly from XGBoost model
@@ -221,21 +318,30 @@ def build_leaderboard() -> list:
                 xai_features = [{"name": k, "weight": int(round((v/total_gain)*100, 0))} for k, v in scores.items()]
                 xai_features.sort(key=lambda x: x["weight"], reverse=True)
                 xai_features = xai_features[:5]
-        except Exception as e:
+        except Exception:
             pass
         
         # PRUDEX computation compatibility
         try:
             from src.optimizer.model_leaderboard import AgentProfile
+            from src.config.gene_schema import INITIAL_BANKROLL
+            
+            # PnL in VND = net_pnl * 1000
+            pnl_vnd = float(stats.get("net_pnl", 0)) * 1000.0
+            max_dd_val = float(stats.get("max_drawdown_vnd", 0))
+            # Calculate actual max drawdown percentage against initial bankroll (10M VND)
+            bankroll_base = float(INITIAL_BANKROLL) if float(INITIAL_BANKROLL) > 0 else 10000.0
+            max_dd_pct = min(100.0, (max_dd_val / bankroll_base) * 100.0)
+            
             agent = AgentProfile(
                 model_id=stats["name"],
                 region="MB",
                 module=stats["model_type"],
                 rank="Prospect",
                 metrics={
-                    "total_pnl_holdout": stats.get("net_pnl", 0),
-                    "max_drawdown_pct": 0, # Cannot compute pct properly without capital required
-                    "max_drawdown": stats.get("max_drawdown_vnd", 0),
+                    "total_pnl_holdout": pnl_vnd,
+                    "max_drawdown_pct": max_dd_pct,
+                    "max_drawdown": max_dd_val,
                     "win_rate_pct": stats.get("win_rate", 0),
                     "diversity_score": 5.0
                 }
@@ -249,7 +355,7 @@ def build_leaderboard() -> list:
                 "recovery": round(agent.recovery, 2),
                 "diversity": round(agent.diversity, 2)
             }
-        except ImportError:
+        except Exception:
             stats["prudex_score"] = 0
             stats["prudex_details"] = {}
             
@@ -271,7 +377,117 @@ def build_leaderboard() -> list:
                 
         # Ghi đè live_trade_15d bằng dữ liệu Golden Holdout thực tế
         stats["live_trade_15d"] = golden_stats
-                
+
+        # ============================================================
+        # LIVE PnL INTEGRATION: Merge dữ liệu thực từ DB vào Net PnL
+        # ============================================================
+        # Guard: chỉ inject Live data nếu model là WFO-certified (có _wfo_net_pnl)
+        # Legacy champion (không có _oos_audit.jsonl) sẽ không có metadata _wfo_*
+        if "_wfo_net_pnl" not in stats:
+            for _k in ["_oos_last_date", "_wfo_net_pnl", "_wfo_daily_dates", "_wfo_daily_pnl"]:
+                stats.pop(_k, None)
+            champions.append(stats)
+            continue
+
+        champion_name = stats.get("name", "")
+        stream_key = extract_stream_key(champion_name)
+        oos_last_date = stats.get("_oos_last_date") or ""
+
+        live_result = load_live_pnl_from_db(stream_key, oos_last_date)
+        live_daily = live_result["daily"]        # {date: pnl}
+        go_live_date = live_result["go_live_date"]  # ngày đầu champion go-live
+
+        wfo_pnl = stats.get("_wfo_net_pnl", stats.get("net_pnl", 0))
+        stats["wfo_holdout_pnl"] = round(wfo_pnl, 0)
+
+        if live_daily:
+            stats["is_live_active"] = True
+            stats["live_trade_status"] = "ACTIVE"
+            live_dates_sorted = sorted(live_daily.keys())
+            live_end_date = live_dates_sorted[-1]
+            live_total_pnl = sum(live_daily.values())
+            stats["live_trade_pnl"] = round(live_total_pnl, 0)
+
+            # --- Recalculate Net PnL = WFO + Live ---
+            stats["net_pnl"] = stats["_wfo_net_pnl"] + live_total_pnl
+
+            # --- Rebuild full daily_pnl_series (WFO + Live) ---
+            combined_series = stats["daily_pnl_series"] + [
+                {"date": d, "pnl": live_daily[d]} for d in live_dates_sorted
+            ]
+            stats["daily_pnl_series"] = combined_series
+
+            # --- Recalculate Max Drawdown trên toàn chuỗi WFO + Live ---
+            all_pnl_values = stats["_wfo_daily_pnl"] + [live_daily[d] for d in live_dates_sorted]
+            cum_all = np.cumsum(all_pnl_values)
+            cum_with_zero = np.concatenate([[0], cum_all])
+            new_max_dd = int((np.maximum.accumulate(cum_with_zero) - cum_with_zero).max())
+            stats["max_drawdown_vnd"] = new_max_dd
+            stats["max_drawdown"] = new_max_dd
+            stats["actual_capital_required"] = new_max_dd * 1000
+
+            # --- Update date_range để hiển thị đến ngày live ---
+            oos_start = stats["date_range"].split(" → ")[0] if " → " in stats["date_range"] else oos_last_date
+            stats["date_range"] = f"{oos_start} → {live_end_date}"
+
+            # --- Cập nhật live_trade_15d với thông tin Live thực tế ---
+            # Quy tắc: tính từ go_live_date. Nếu ngắn hơn 15 ngày live → pad từ OOS
+            if go_live_date:
+                live_start = go_live_date
+            else:
+                live_start = live_dates_sorted[0]
+
+            live_period_days = len(live_dates_sorted)
+            if live_period_days < 15:
+                # Lấy thêm từ OOS để đủ 15 ngày
+                oos_dates = stats.get("_wfo_daily_dates", [])
+                needed = 15 - live_period_days
+                pad_dates = oos_dates[-needed:] if len(oos_dates) >= needed else oos_dates
+                live_start = pad_dates[0] if pad_dates else live_start
+
+            # Tính PnL, ngày thắng, và lệnh trade / hit từ live DB data
+            live_period_days = len(live_dates_sorted)
+            live_win_days = sum(1 for pnl in live_daily.values() if pnl > 0)
+            live_win_days_rate = round(live_win_days / max(live_period_days, 1) * 100, 2)
+            
+            live_total_bets = live_result.get("total_bets", live_period_days)
+            live_total_hits = live_result.get("total_hits", live_win_days)
+            live_hit_rate = round(live_total_hits / max(live_total_bets, 1) * 100, 2)
+
+            stats["live_trade_15d"] = {
+                "pnl": round(live_total_pnl, 0),
+                "n_days": live_period_days,
+                "n_win_days": live_win_days,
+                "win_days_rate": live_win_days_rate,
+                "n_bets": live_total_bets,
+                "n_wins": live_total_hits,
+                "win_rate": live_hit_rate,
+                "date_range": f"{live_start} → {live_end_date}"
+            }
+            if stats.get("vault_6m_pnl") is None:
+                stats["vault_6m_pnl"] = round(live_total_pnl, 0)
+        else:
+            # Model Champion WFO đã được phong cấp và sẵn sàng Live hôm nay
+            stats["is_live_active"] = True
+            stats["live_trade_status"] = "ACTIVE"
+            stats["live_trade_pnl"] = 0
+            stats["live_trade_15d"] = {
+                "pnl": 0,
+                "n_days": 1,
+                "n_win_days": 0,
+                "win_days_rate": 0.0,
+                "n_bets": 0,
+                "n_wins": 0,
+                "win_rate": 0.0,
+                "date_range": "Live Sẵn Sàng"
+            }
+            stats["vault_6m_pnl"] = 0
+
+        # Xóa các metadata nội bộ trước khi ghi ra JSON
+
+        for _k in ["_oos_last_date", "_wfo_net_pnl", "_wfo_daily_dates", "_wfo_daily_pnl"]:
+            stats.pop(_k, None)
+
         champions.append(stats)
 
     # Sort: WFO certified trước, sau đó theo net_pnl
@@ -314,15 +530,20 @@ def run():
         results.sort(key=lambda x: (x.get("prudex_score", 0), x.get("net_pnl", 0)), reverse=True)
         champions_by_stream[stream] = results[:top_k_setting]
 
+    valid_champions = [c for c in champions if "error" not in c]
     os.makedirs("cache", exist_ok=True)
+
     output = {
         "success": True, 
         "date": pd.Timestamp.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "champions": valid_champions,
         "champions_by_stream": champions_by_stream, 
-        "total_models_tested": len(champions)
+        "total_models_tested": len(valid_champions)
     }
     with open("cache/holdout_results.json", "w", encoding="utf-8") as f:
         json.dump(output, f, ensure_ascii=False, indent=2)
+
+
 
     print("\\n" + "=" * 60)
     print("✅ Đã tạo Report (Dumb Reporter) và lưu vào cache/holdout_results.json")

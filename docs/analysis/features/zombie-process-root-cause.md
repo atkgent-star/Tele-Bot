@@ -31,7 +31,7 @@ for p in RUNNING_PROCESSES:
         p.terminate()  # ← CHỈ GỬI SIGNAL ĐẾN TIẾN TRÌNH GỐC
 ```
 
-**Vấn đề:** `subprocess.Popen.terminate()` trên Windows chỉ gửi SIGTERM đến tiến trình *gốc* (Python launcher, PID 13388). Tiến trình gốc này nhẹ (~1.5 MB) và có thể tắt nhanh. Tuy nhiên nó đã `fork()` ra tiến trình Con nặng (python3.13.exe, PID 12256) — chứa toàn bộ bộ nhớ XGBoost 7.9 GB — và **không có cơ chế cascade kill**. Tiến trình Con trở thành Zombie (Orphan Process), tiếp tục sống dù Server đã tắt.
+**Vấn Top:** `subprocess.Popen.terminate()` trên Windows chỉ gửi SIGTERM đến tiến trình *gốc* (Python launcher, PID 13388). Tiến trình gốc này nhẹ (~1.5 MB) và có thể tắt nhanh. Tuy nhiên nó đã `fork()` ra tiến trình Con nặng (python3.13.exe, PID 12256) — chứa toàn bộ bộ nhớ XGBoost 7.9 GB — và **không có cơ chế cascade kill**. Tiến trình Con trở thành Zombie (Orphan Process), tiếp tục sống dù Server đã tắt.
 
 **Bằng chứng:** Endpoint `POST /api/pipeline/stop` đã dùng đúng `taskkill /F /T` (dòng 804), nhưng hàm `lifespan` cleanup khi tắt hệ thống lại dùng `p.terminate()` thay vì `taskkill`.
 

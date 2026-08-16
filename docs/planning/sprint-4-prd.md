@@ -61,4 +61,4 @@
 - **US-004**: Refactor `src/api/server.py` để nhúng Model.
 
 ## 7. Open Questions
-- Làm sao để biến đổi các đặc tính "Ngũ Hành" (Kim, Mộc, Thủy, Hỏa, Thổ) thành số cho XGBoost hiểu tốt nhất? (Đề xuất: Ordinal Encoding hoặc One-Hot Encoding).
+- Làm sao để biến đổi các đặc tính "Ngũ Hành" (Kim, Mộc, Thủy, Hỏa, Thổ) thành số cho XGBoost hiểu tốt nhất? (Top xuất: Ordinal Encoding hoặc One-Hot Encoding).

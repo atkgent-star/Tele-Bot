@@ -107,8 +107,8 @@ def run_full_pipeline(mode: str = "daily", process_tracker=None):
             PIPELINE_STATUS["progress_pct"] = 80
 
         if PIPELINE_STATUS.get("current_stage") != "idle":
-            # BƯỚC 4.5: Train A_Allocator (Vanguard Meta-Learner)
-            run_subprocess(f'"{sys.executable}" -m src.scripts.train_a_allocator', "a_allocator_train", process_tracker)
+            # BƯỚC 4.5: Train A_Allocator (Vanguard WFO MultiOutputRegressor)
+            run_subprocess(f'"{sys.executable}" -m src.strategy.trainers.trainer_a_allocator --stream match2', "a_allocator_train", process_tracker)
             PIPELINE_STATUS["progress_pct"] = 85
 
         if PIPELINE_STATUS.get("current_stage") != "idle":

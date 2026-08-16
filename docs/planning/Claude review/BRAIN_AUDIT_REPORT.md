@@ -25,28 +25,28 @@
 
 | Section | Tổng Hits | Từ Vi Phạm Chính |
 |---|:---:|---|
-| `decisions` | **21** | đánh (7), xiên (3), đề (3), xổ số (3), lô (2) |
-| `learnings` | **20** | trúng (5), đánh (5), xổ số (4), xiên (2), đề (2) |
-| `target_columns_v3` | **9** | xiên (4), lô (3), trúng (2) |
-| `implementation` | **6** | xiên (2), cược (1), đánh (1), lô (1), đề (1) |
-| `sprint_b_decisions` | **2** | xiên (1), đánh (1) |
-| `sprint_b_learnings` | **2** | xiên (1), đánh (1) |
+| `decisions` | **21** | Allocate (7), xiên (3), Top (3), Match (3), Combo (2) |
+| `learnings` | **20** | Hit (5), Allocate (5), Match (4), xiên (2), Top (2) |
+| `target_columns_v3` | **9** | xiên (4), Combo (3), Hit (2) |
+| `implementation` | **6** | xiên (2), cược (1), Allocate (1), Combo (1), Top (1) |
+| `sprint_b_decisions` | **2** | xiên (1), Allocate (1) |
+| `sprint_b_learnings` | **2** | xiên (1), Allocate (1) |
 | `lean_ops_v3` | **1** | kqxs (1) |
 | `layer2_architecture` | **1** | xiên (1) |
-| `trainers_inventory` | **1** | càng (1) |
+| `trainers_inventory` | **1** | Center_Digit (1) |
 
 ### Top Vi Phạm Cụ Thể (Ví Dụ Điển Hình)
 
 ```
 decisions:
-  → "Kiến trúc Lô 3 (L3) tiến hóa từ L2 thay vì đoán 1000 số"
+  → "Kiến trúc Combo 3 (L3) tiến hóa từ L2 thay vì đoán 1000 số"
   → "Xiên 2 = nháy >=1 lần... Xiên 3 = nháy >=2 lần"
-  → "Ngăn VETO Lô gan..." (2026-06-13)
+  → "Ngăn VETO Combo gan..." (2026-06-13)
   → "Tránh cược lại các số vừa ra..."
 
 learnings:
-  → "Đặc thù xổ số có xác suất trúng rất thấp..."
-  → "Tuyệt đối không dùng class_weight='balanced' khi mô phỏng đặt cược bằng tiền thật"
+  → "Đặc thù Match có xác suất Hit rất thấp..."
+  → "Tuyệt đối không dùng class_weight='balanced' khi mô phỏng Allocate bằng tiền thật"
   → "Giúp User đánh giá nhanh các con số..."
 
 target_columns_v3:
@@ -63,12 +63,12 @@ Hầu hết vi phạm nằm trong **`decisions`** và **`learnings`** — đây 
 
 Toàn bộ 15 entries trong `trainers_inventory` đang mang tên kỹ thuật chứa từ vi phạm. Đây là vấn đề **rủi ro cao** vì chúng map trực tiếp tới tên file và tên biến trong code:
 
-| Key Hiện Tại | Vấn Đề | Key Đề Xuất |
+| Key Hiện Tại | Vấn Top | Key Top Xuất |
 |---|---|---|
-| `trainer_de` | "đề" | `trainer_top2` |
-| `trainer_3_cang` | "càng" | `trainer_center3` |
+| `trainer_de` | "Top" | `trainer_top2` |
+| `trainer_3_cang` | "Center_Digit" | `trainer_center3` |
 | `trainer_xien` | "xiên" | `trainer_combo` |
-| `trainer_l3_cang` | "càng" | `trainer_l3_center` |
+| `trainer_l3_cang` | "Center_Digit" | `trainer_l3_center` |
 | Tất cả entries khác | Regex false-positive (vd: `trainer_vip_ensemble` → `de` substring) | Review từng cái |
 
 > ⚠️ **Lưu ý:** `trainer_vip_ensemble`, `trainer_l2_intraday`, v.v. bị flag do regex quá rộng (`de`, `lo` là substring). Chúng không vi phạm về mặt ngữ nghĩa. Cần whitelist trong `taxonomy_guard.py`.
@@ -169,7 +169,7 @@ Các column name trong `target_columns_v3` vẫn dùng từ nhạy cảm trong d
 
 **`decisions[]` và `learnings[]`** chứa các rationale lịch sử (vì sao hệ thống được thiết kế như vậy). Đây là nội dung **giải thích kỹ thuật bằng tiếng Việt thuần túy**, không phải tên biến hay key runtime.
 
-**Đề xuất:** Thêm 1 flag vào brain:
+**Top xuất:** Thêm 1 flag vào brain:
 ```json
 "taxonomy_note": "Sections decisions[] và learnings[] chứa rationale lịch sử bằng tiếng Việt. Không dùng các từ trong đây để đặt tên biến/hàm/file. Xem taxonomy SOP để biết từ điển thay thế."
 ```

@@ -14,3 +14,40 @@ astro_cache.json
 models/
 *.zip
 bot_config.json
+
+# ===== ML ARTIFACTS (Không lưu GitHub, dùng Kaggle/S3/GCS) =====
+# Model Champion files — file JSON model có thể lên tới 100MB+
+models_champion/*.json
+models_champion/*.joblib
+models_champion/*.pkl
+# OOS Audit files — file JSONL có thể lên tới 300MB+
+models_champion/*.jsonl
+# Equity curve và XAI
+models_champion/*.json
+# Parquet data cache
+docs/data/*.parquet
+# Kaggle export staging
+export_to_kaggle_staging/
+# SQLite WAL/SHM temp files
+*.db-shm
+*.db-wal
+# Salvage data
+salvaged_data*/
+# Cache build dirs
+cache/
+test_models/
+scratch/
+# Log files
+*.log
+temp_night.log
+# One-off scripts (không phải source code chính thức)
+read_log.py
+read_tail_logs.py
+query_hub.py
+fix_db_schema.py
+salvage_json.py
+convert_log.py
+scratch_*.py
+install_kaggle.py
+test_decrypt.py
+cloud_job_state.json

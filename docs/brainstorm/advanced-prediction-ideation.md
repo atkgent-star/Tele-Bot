@@ -47,7 +47,7 @@ MiroFish sử dụng LLM, Zep Cloud, và OASIS để tạo ra một xã hội c�
 
 ### Ý tưởng 1.7: Phỏng Vấn Trực Tiếp (InterviewAgents)
 - **Nguồn cảm hứng:** Hệ thống gọi API để phỏng vấn trực tiếp Agent đang chạy trong giả lập.
-- **Áp dụng:** Bổ sung Tool `InterviewAgent` cho LLM Referee (Ý tưởng 1.2). Khi Referee phân vân giữa 2 số 89 và 12, nó sẽ trực tiếp "Phỏng vấn" Agent Ngày Hôm Nay (Ý tưởng 1.5): *"Này Ngày Giáp Tý, mô hình thống kê đang đề xuất số 89, bạn nghĩ sao?"*. Agent sẽ trả lời bằng "Linh hồn" năng lượng của nó. Đây gọi là kỹ thuật **Inverse Roleplay** trong thiết kế Prompt.
+- **Áp dụng:** Bổ sung Tool `InterviewAgent` cho LLM Referee (Ý tưởng 1.2). Khi Referee phân vân giữa 2 số 89 và 12, nó sẽ trực tiếp "Phỏng vấn" Agent Ngày Hôm Nay (Ý tưởng 1.5): *"Này Ngày Giáp Tý, mô hình thống kê đang Top xuất số 89, bạn nghĩ sao?"*. Agent sẽ trả lời bằng "Linh hồn" năng lượng của nó. Đây gọi là kỹ thuật **Inverse Roleplay** trong thiết kế Prompt.
 
 ---
 
@@ -100,7 +100,7 @@ Dưới đây là việc ghim các ý tưởng trên vào **Kiến trúc Dinh So
 Nhóm này tập trung ứng dụng **MiroFish** vào Dinh So, biến nó thành một hệ thống **LLM-XGBoost Hybrid**.
 - **Oasis Profile Generator (1.5) + ReACT LLM Referee (1.2):** 
   - **Phân tích:** Hiện tại Mô hình M2 (VLTK Cá nhân hóa) đang feed dữ liệu dưới dạng số liệu tĩnh (Features array). Việc này có thể khiến XGBoost bỏ lỡ sự tương tác phức tạp của Ngũ hành. 
-  - **Phương án:** XGBoost M1 vẫn lo phần Thống kê. Nhưng ở Tầng Meta-Learner (Module 4) thay vì dùng Logistic Regression cứng nhắc, ta có thể cài một Agent LLM đóng vai trò Trọng tài. Nó nhận 10 số đề xuất từ M1, sau đó gọi "Agent Đại diện Ngày Hôm Nay" (đã được nạp Can chi/Tử vi) để "phỏng vấn" và loại đi những con số mang ngũ hành xung khắc cực đoan.
+  - **Phương án:** XGBoost M1 vẫn lo phần Thống kê. Nhưng ở Tầng Meta-Learner (Module 4) thay vì dùng Logistic Regression cứng nhắc, ta có thể cài một Agent LLM đóng vai trò Trọng tài. Nó nhận 10 số Top xuất từ M1, sau đó gọi "Agent Đại diện Ngày Hôm Nay" (đã được nạp Can chi/Tử vi) để "phỏng vấn" và loại đi những con số mang ngũ hành xung khắc cực đoan.
 - **LLM Tự Động Cấu Hình (1.6):** LLM phân tích K-Line hàng ngày để linh hoạt đẩy trọng số M1 (Thống kê) lên lúc bình thường, và đẩy M2 (VLTK) lên khi thị trường nhiễu loạn. Đây là giải pháp hoàn hảo thay thế cho Regression tĩnh ở Module 4.
 
 ### Nhóm C: Dài Hạn - Thay Đổi Hạ Tầng Cốt Lõi (R&D)

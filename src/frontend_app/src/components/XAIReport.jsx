@@ -4,7 +4,7 @@ import { BrainCircuit, Info } from 'lucide-react';
 export default function XAIReport({ features }) {
   const defaultFeatures = [
     { name: 'Khoảng cách Gan', weight: 45 },
-    { name: 'Nhịp loto rơi', weight: 25 },
+    { name: 'Tần suất chuỗi lặp', weight: 25 },
     { name: 'Tần suất 30 ngày', weight: 15 },
     { name: 'Chu kỳ ngũ hành', weight: 10 },
     { name: 'Khác', weight: 5 },
@@ -42,7 +42,7 @@ export default function XAIReport({ features }) {
       <div className="mt-4 p-3 bg-blue-500/10 border border-blue-500/20 rounded-lg flex gap-2">
         <Info size={16} className="text-blue-400 shrink-0 mt-0.5" />
         <p className="text-xs text-blue-200/70">
-          Agent ưu tiên các con số có độ trễ Gan lớn hơn 15 ngày kết hợp nhịp rơi ngắn hạn.
+          Agent ưu tiên các con số có độ trễ Gan lớn hơn 15 ngày kết hợp nhịp chu kỳ ngắn hạn.
         </p>
       </div>
     </div>

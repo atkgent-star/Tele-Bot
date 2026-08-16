@@ -14,7 +14,7 @@ refs:
 
 > [!IMPORTANT]
 > **ADR-002 Resolution Required** — PB yêu cầu làm rõ stream trước khi code.  
-> Hội đồng phân tích và đề xuất giải pháp bên dưới.  
+> Hội đồng phân tích và Top xuất giải pháp bên dưới.  
 > Cần Product Owner xác nhận phần "ADR-002 Decision" trước khi implement.
 
 ---
@@ -46,7 +46,7 @@ ADR-002 nói rằng Match3 và Top3 (3-chữ số) là tập số quá thưa (sp
 một tầng Macro — tỷ lệ dương (positive rate) quá thấp, thêm tầng Macro chỉ tích lũy sai
 số dự báo (error propagation) mà không giảm uncertainty.
 
-**Quyết định Hội đồng đề xuất** (cần xác nhận):
+**Quyết định Hội đồng Top xuất** (cần xác nhận):
 
 | Stream | Áp dụng Hierarchical? | Lý do |
 |---|---|---|

@@ -1,58 +1,206 @@
 {
-  "date": "2026-07-11",
+  "date": "2026-08-15",
   "champions": [
     {
       "rank": 1,
-      "name": "MB_m1_top3_win_-19077",
+      "name": "m2_match2_win_629_a451b73",
       "region": "MB",
-      "win_rate": 0,
-      "net_pnl": -19077,
-      "max_drawdown": 0,
+      "win_rate": 0.0,
+      "net_pnl": 629.0,
+      "max_drawdown": 0.0,
+      "kelly_fraction": 0.016803500352083,
+      "threshold_pct": 99,
       "numbers": [
-        0,
-        14,
-        57
+        30,
+        31,
+        32,
+        33,
+        34,
+        35
       ],
       "probas": [
-        0.4862,
-        0.4747,
-        0.4716
+        0.5497,
+        0.5497,
+        0.5497,
+        0.5497,
+        0.5497,
+        0.5497
       ]
     },
     {
       "rank": 2,
-      "name": "MB_m2_top3_win_-19077",
+      "name": "m3_match2_win_629_a451b73",
       "region": "MB",
-      "win_rate": 0,
-      "net_pnl": -19077,
-      "max_drawdown": 0,
+      "win_rate": 0.0,
+      "net_pnl": 629.0,
+      "max_drawdown": 0.0,
+      "kelly_fraction": 0.016803500352083,
+      "threshold_pct": 99,
       "numbers": [
-        0,
-        14,
-        57
+        30,
+        31,
+        32,
+        33,
+        34,
+        35
       ],
       "probas": [
-        0.4862,
-        0.4747,
-        0.4716
+        0.5497,
+        0.5497,
+        0.5497,
+        0.5497,
+        0.5497,
+        0.5497
       ]
     },
     {
       "rank": 3,
-      "name": "MB_m3_top3_win_-19077",
+      "name": "m1_combo2_win_337_6605ecfa11e7",
       "region": "MB",
-      "win_rate": 0,
-      "net_pnl": -19077,
-      "max_drawdown": 0,
+      "win_rate": 24.31,
+      "net_pnl": 337.0,
+      "max_drawdown": 0.0,
+      "kelly_fraction": 0.02999530799554062,
+      "threshold_pct": 99,
       "numbers": [
-        0,
-        14,
-        57
+        71
       ],
       "probas": [
-        0.4862,
-        0.4747,
-        0.4716
+        0.7872
+      ]
+    },
+    {
+      "rank": 4,
+      "name": "m3_top2_win_102",
+      "region": "MB",
+      "win_rate": 1.47,
+      "net_pnl": 102.0,
+      "max_drawdown": 0.0,
+      "kelly_fraction": 0.05,
+      "threshold_pct": 97,
+      "numbers": [
+        36,
+        72,
+        18
+      ],
+      "probas": [
+        0.8042,
+        0.7165,
+        0.7141
+      ]
+    },
+    {
+      "rank": 5,
+      "name": "m1_top3_win_0_3cd1899",
+      "region": "MB",
+      "win_rate": 0.0,
+      "net_pnl": 0.0,
+      "max_drawdown": 0.0,
+      "kelly_fraction": 0.01001461987920158,
+      "threshold_pct": 99,
+      "numbers": [
+        98
+      ],
+      "probas": [
+        0.5069
+      ]
+    },
+    {
+      "rank": 6,
+      "name": "m2_top3_win_0_3cd1899",
+      "region": "MB",
+      "win_rate": 0.0,
+      "net_pnl": 0.0,
+      "max_drawdown": 0.0,
+      "kelly_fraction": 0.01001461987920158,
+      "threshold_pct": 99,
+      "numbers": [
+        98
+      ],
+      "probas": [
+        0.5069
+      ]
+    },
+    {
+      "rank": 7,
+      "name": "m3_top3_win_0_3cd1899",
+      "region": "MB",
+      "win_rate": 0.0,
+      "net_pnl": 0.0,
+      "max_drawdown": 0.0,
+      "kelly_fraction": 0.01001461987920158,
+      "threshold_pct": 99,
+      "numbers": [
+        98
+      ],
+      "probas": [
+        0.5069
+      ]
+    },
+    {
+      "rank": 8,
+      "name": "m1_top2_win_-248",
+      "region": "MB",
+      "win_rate": 1.32,
+      "net_pnl": -248.0,
+      "max_drawdown": 0.0,
+      "kelly_fraction": 0.05,
+      "threshold_pct": 97,
+      "numbers": [
+        54,
+        63,
+        18
+      ],
+      "probas": [
+        0.8314,
+        0.8032,
+        0.7756
+      ]
+    },
+    {
+      "rank": 9,
+      "name": "m2_top2_win_-528",
+      "region": "MB",
+      "win_rate": 1.2,
+      "net_pnl": -528.0,
+      "max_drawdown": 0.0,
+      "kelly_fraction": 0.05,
+      "threshold_pct": 97,
+      "numbers": [
+        17,
+        89,
+        44
+      ],
+      "probas": [
+        0.7241,
+        0.7089,
+        0.6355
+      ]
+    },
+    {
+      "rank": 10,
+      "name": "m1_top2_win_-1775_ef0297d",
+      "region": "MB",
+      "win_rate": 0.0,
+      "net_pnl": -1775.0,
+      "max_drawdown": 0.0,
+      "kelly_fraction": 0.09310871319500302,
+      "threshold_pct": 93,
+      "numbers": [
+        85,
+        36,
+        62,
+        17,
+        45,
+        9
+      ],
+      "probas": [
+        0.5088,
+        0.5079,
+        0.5075,
+        0.5075,
+        0.5075,
+        0.5072
       ]
     }
   ]

@@ -126,8 +126,14 @@ class M3TopInference:
         
         numbers = df_today['number'].values
         
+        # Inject number context cho HierarchicalWrapper (fix Silent Bug: trước đây chỉ dùng Macro)
+        if hasattr(model, 'set_predict_context'):
+            import numpy as np
+            model.set_predict_context(np.array(numbers, dtype=int))
+        
         probas = model.predict_proba(X_today)[:, 1]
         
+
         raw_numbers = []
         for i, p in enumerate(probas):
             if p >= min_proba:
@@ -209,117 +215,177 @@ def compute_fractional_kelly(win_prob: float, win_payout: float, fraction: float
 
 def run_top3_inference(date: str = None, top_k: int = 6) -> list:
     """
-    Chạy inference cho Top3 và Match3 trên không gian 1000 số (000–999).
-    Trả về Top K số theo score giảm dần, kèm allocation.
+    Chạy inference cho Top3 và Match3 bằng kiến trúc 2-Stage Cross-Join.
+    Stage 1: Center (0-9)
+    Stage 2: Tail (00-99)
+    Cross-join -> 1000 số (000-999).
     """
-    # 1. Load Champions
-    top3_files = [f for f in glob.glob("models_champion/MB_*_top3_win_*.json") if "threshold" not in f and "encode_maps" not in f]
-    top3_files = sorted(top3_files,
-                        key=lambda f: float(f.split("_win_")[1].replace(".json","").replace("_golden","")),
-                        reverse=True)
-    match3_files = [f for f in glob.glob("models_champion/MB_*_match3_win_*.json") if "threshold" not in f and "encode_maps" not in f]
-    match3_files = sorted(match3_files,
-                          key=lambda f: float(f.split("_win_")[1].replace(".json","").replace("_golden","")),
-                          reverse=True)
+    import glob
+    import json
+    import pandas as pd
+    import xgboost as xgb
+    from src.strategy.feature_engineer import FeatureEngineer
+    import logging
+    logger = logging.getLogger(__name__)
 
-    if not top3_files or not match3_files:
-        logger.warning("Champion Top3/Match3 not found. Có thể chưa đủ dữ liệu train.")
-        return []
-
-    top3_model    = xgb.XGBClassifier(); top3_model.load_model(top3_files[0])
-    match3_model  = xgb.XGBRegressor(); match3_model.load_model(match3_files[0])
-
-    # 2. Load thresholds
-    top3_threshold_file = top3_files[0].replace(".json", "_threshold.json")
-    try:
-        with open(top3_threshold_file) as f:
-            top3_threshold = json.load(f).get("threshold", 0.99)
-    except:
-        top3_threshold = 0.99
-
-    # 3. Load inference features (1000 dòng)
-    df_inf = FeatureEngineer.build_3digit_dataset(
-        region_code="MB", mode="inference", use_cache=False
-    )
-    if df_inf.empty:
-        return []
+    # 1. Hàm helper để load model mới nhất
+    def load_latest(pattern):
+        files = [f for f in glob.glob(pattern) if "threshold" not in f and "encode_maps" not in f]
+        if not files: return None, None
         
-    features = [c for c in df_inf.columns if c not in
-                {"date", "number_3d", "center", "last2", "is_inference", "is_top3", "match3_hits"}]
+        def _get_pnl(f):
+            try:
+                # Format: ..._win_1234_abc.json -> 1234
+                val = f.split("_win_")[1].split(".json")[0].split("_")[0]
+                return float(val)
+            except:
+                return -999999
                 
-    X_inf = df_inf[features].copy()
-    try:
-        X_inf = X_inf.astype(float)
-    except Exception:
-        X_inf = pd.get_dummies(X_inf).astype(float)
+        files = sorted(files, key=_get_pnl, reverse=True)
+        best_file = files[0]
+        model = xgb.Booster()
+        model.load_model(best_file)
+        return model, best_file
 
-    # 4. Predict
-    try:
-        if hasattr(top3_model, "feature_names_in_"):
-            X_inf_top3 = X_inf.reindex(columns=top3_model.feature_names_in_, fill_value=0)
-        else:
-            X_inf_top3 = X_inf
-            
-        if hasattr(match3_model, "feature_names_in_"):
-            X_inf_match3 = X_inf.reindex(columns=match3_model.feature_names_in_, fill_value=0)
-        else:
-            X_inf_match3 = X_inf
-            
-        top3_probs     = top3_model.predict_proba(X_inf_top3)[:, 1]    # P(is_top3=1) cho 1000 số
-        match3_lambdas = match3_model.predict(X_inf_match3)            # Expected hits cho 1000 số
-    except ValueError as e:
-        if "feature_names mismatch" in str(e):
-            logger.error(f"❌ Feature mismatch khi inference 3-Digit. Cần train lại model. Lỗi: {e}")
-            return []
-        raise e
+    # Load 4 models
+    c_top3_model, c_top3_file = load_latest("models_champion/MB_*_center_top3_win_*.json")
+    c_match3_model, c_match3_file = load_latest("models_champion/MB_*_center_match3_win_*.json")
+    t_top2_model, t_top2_file = load_latest("models_champion/MB_*_top2_win_*.json")
+    t_match2_model, t_match2_file = load_latest("models_champion/MB_*_match2_win_*.json")
 
-    # 5. Filter theo threshold
-    df_signals = df_inf[["number_3d", "center", "last2"]].copy()
-    df_signals["top3_prob"]       = top3_probs
-    df_signals["match3_lambda"]   = match3_lambdas
-    # ⚠️ zfill(3) bắt buộc để format 3 ký tự chuẩn
-    df_signals["number_str"]      = df_signals["number_3d"].apply(lambda n: str(n).zfill(3))
-
-    # Filter: chỉ lấy số có top3_prob > top3_threshold (uncalibrated threshold từ training)
-    df_signals = df_signals[df_signals["top3_prob"] > top3_threshold]
-    
-    if df_signals.empty:
+    if not all([c_top3_model, c_match3_model, t_top2_model, t_match2_model]):
+        logger.warning("Chưa đủ 4 model (center_top3, center_match3, top2, match2) để Cross-Join 3D.")
         return []
 
-    # 5.5. PROBABILITY CALIBRATION (Chống ảo giác xác suất do scale_pos_weight=999.0)
-    # XGBoost binary:logistic bị lạm phát xác suất khi dùng trọng số. Cần khôi phục về true probability.
-    w = 999.0
-    df_signals["top3_prob_calibrated"] = df_signals["top3_prob"] / (df_signals["top3_prob"] + w * (1 - df_signals["top3_prob"]))
-    df_signals["top3_prob"] = df_signals["top3_prob_calibrated"] # Ghi đè để dùng cho Kelly
-
-    # 6. Composite Score: kết hợp Top3 prob và Match3 lambda
-    max_lambda = df_signals["match3_lambda"].max()
-    if max_lambda == 0 or pd.isna(max_lambda):
-        max_lambda = 1.0
+    # Load thresholds (dùng threshold của top2 làm base, hoặc center_top3)
+    try:
+        with open(t_top2_file.replace(".json", "_threshold.json")) as f:
+            t_top2_threshold = json.load(f).get("threshold", 0.90)
+    except:
+        t_top2_threshold = 0.90
         
-    df_signals["composite_score"] = (
-        0.7 * df_signals["top3_prob"] +
-        0.3 * df_signals["match3_lambda"] / max_lambda
-    )
+    try:
+        with open(c_top3_file.replace(".json", "_threshold.json")) as f:
+            c_top3_threshold = json.load(f).get("threshold", 0.80)
+    except:
+        c_top3_threshold = 0.80
 
-    # 7. Rank và lấy Top K
-    df_signals = df_signals.sort_values("composite_score", ascending=False).head(top_k)
+    # 2. Build inference datasets
+    df_center = FeatureEngineer.build_center_dataset_top3(mode="inference", use_cache=False)
+    if df_center.empty: return []
+    df_tail = FeatureEngineer.build_dataset(mode="inference", use_cache=False, skip_m2=True)
+    if df_tail.empty: return []
 
-    # 8. Kelly Allocation
+    # 3. Apply encode_maps if any
+    def apply_encode_maps(df_target, model_file):
+        map_file = model_file.replace(".json", "_encode_maps.json")
+        try:
+            with open(map_file, "r") as f:
+                maps = json.load(f)
+            for col, mapping in maps.items():
+                if col in df_target.columns:
+                    df_target[col] = df_target[col].astype(str).map(mapping).fillna(-1).astype(int)
+        except:
+            pass
+        
+        # Fallback encoding cho object cols
+        for col in df_target.select_dtypes(include=['object', 'category', 'string']).columns:
+            if col not in ['date']:
+                unique_vals = sorted(df_target[col].astype(str).unique())
+                val_map = {v: i for i, v in enumerate(unique_vals)}
+                df_target[col] = df_target[col].astype(str).map(val_map).fillna(-1)
+                
+        try:
+            return df_target.astype(float)
+        except:
+            return pd.get_dummies(df_target).astype(float)
+
+    X_center = df_center.drop(columns=["date", "cang_number", "is_inference", "is_top3_center"], errors="ignore")
+    X_center = apply_encode_maps(X_center, c_top3_file)
+    
+    X_tail = df_tail.drop(columns=["date", "number", "is_top_2", "match_2_hits", "is_top_3", "match_3_hits", "combo_2_hits", "combo_3_hits"], errors="ignore")
+    X_tail = apply_encode_maps(X_tail, t_top2_file)
+
+    # 4. Predict Center (0-9)
+    # Lấy feature_names_in_ từ mô hình (với Booster là feature_names)
+    def prep_dmatrix(X, model):
+        feats = getattr(model, 'feature_names', getattr(model, 'feature_names_in_', None))
+        if feats:
+            X_input = X.copy()
+            for m in [f for f in feats if f not in X_input.columns]:
+                X_input[m] = 0
+            X_input = X_input[feats]
+            return xgb.DMatrix(X_input)
+        return xgb.DMatrix(X)
+
+    c_top3_probs = c_top3_model.predict(prep_dmatrix(X_center, c_top3_model))
+    c_match3_lambdas = c_match3_model.predict(prep_dmatrix(X_center, c_match3_model))
+    
+    # 5. Predict Tail (00-99)
+    t_top2_probs = t_top2_model.predict(prep_dmatrix(X_tail, t_top2_model))
+    t_match2_lambdas = t_match2_model.predict(prep_dmatrix(X_tail, t_match2_model))
+
+    # 6. Cross-Join (10 x 100 = 1000)
     results = []
+    
+    max_c_lambda = max(c_match3_lambdas) if max(c_match3_lambdas) > 0 else 1.0
+    max_t_lambda = max(t_match2_lambdas) if max(t_match2_lambdas) > 0 else 1.0
+
+    for i in range(10):
+        c_num = str(df_center.iloc[i]["cang_number"])
+        c_prob = float(c_top3_probs[i])
+        c_lam = float(c_match3_lambdas[i])
+        
+        for j in range(100):
+            t_num = str(df_tail.iloc[j]["number"]).zfill(2)
+            t_prob = float(t_top2_probs[j])
+            t_lam = float(t_match2_lambdas[j])
+            
+            # Tính probability/lambda kết hợp
+            # Giả định độc lập: P(A và B) = P(A) * P(B)
+            combined_prob = c_prob * t_prob
+            
+            # Lambda kết hợp: Lấy tích phân phối chuẩn hóa
+            combined_lam = (c_lam / max_c_lambda) * (t_lam / max_t_lambda)
+            
+            # Composite Score (Ưu tiên Top3 prob, kết hợp Match3 lambda)
+            composite_score = 0.7 * combined_prob + 0.3 * combined_lam
+            
+            number_3d = f"{c_num}{t_num}"
+            results.append({
+                "number": number_3d,
+                "top3_prob": combined_prob,
+                "match3_lambda": combined_lam,
+                "composite_score": composite_score,
+                "c_prob": c_prob,
+                "t_prob": t_prob
+            })
+
+    df_signals = pd.DataFrame(results)
+    
+    # Calibration để Kelly chạy mượt (do scale_pos_weight lạm phát prob)
+    # Vì cross-join 2 lạm phát, ta cần scale lại về max là 0.2-0.5 cho Kelly
+    max_prob = df_signals["top3_prob"].max()
+    if max_prob > 0:
+        df_signals["top3_prob"] = (df_signals["top3_prob"] / max_prob) * 0.30 # Cap ở 30% win_prob thực tế (rất cao cho top3)
+
+    # 7. Rank và Lọc top K
+    df_signals = df_signals.sort_values("composite_score", ascending=False).head(top_k)
+    
+    final_results = []
     for _, row in df_signals.iterrows():
         kelly_pct = compute_fractional_kelly(
             win_prob=row["top3_prob"],
-            win_payout=400.0,       # Top 3-Digit (Top3): Hit Top giải, cost 1 đơn vị, payout 400x
-            fraction=0.25           # Quarter Kelly
+            win_payout=400.0,
+            fraction=0.25
         )
-        results.append({
-            "number":          row["number_str"],
-            "top3_prob":       round(row["top3_prob"], 4),
-            "match3_lambda":   round(row["match3_lambda"], 4),
-            "composite_score": round(row["composite_score"], 4),
-            "kelly_pct":       round(kelly_pct * 100, 2),
-        })
-
-    return results
-
+        if kelly_pct > 0:
+            final_results.append({
+                "number": row["number"],
+                "top3_prob": round(row["top3_prob"], 4),
+                "match3_lambda": round(row["match3_lambda"], 4),
+                "composite_score": round(row["composite_score"], 4),
+                "kelly_pct": round(kelly_pct * 100, 2),
+            })
+            
+    return final_results

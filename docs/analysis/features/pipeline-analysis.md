@@ -34,11 +34,11 @@ Lý do là ở kiến trúc hiện tại, các mô hình Core (M1, M2, M3) nặn
 
 Vì vậy, `run_full_pipeline` (chỉ chạy lúc 02:00 sáng Thứ 7) được thiết kế để "mặc định rằng M1-M3 đã được train ở nền", và nó chỉ tập trung train lớp vỏ ngoài cùng là **M4 (Meta-Learner)**.
 
-## 3. Đề Xuất Sửa Đổi Theo Đúng Ý Tưởng Của Bạn
+## 3. Top Xuất Sửa Đổi Theo Đúng Ý Tưởng Của Bạn
 
 Khi bạn yêu cầu: *"Cài đặt giờ để hệ thống auto thực hiện từ train => ra kết quả, dashboard, overview.... bắt đầu từ 19h55"*, thì ý tưởng thiết kế tốt nhất là **gom tất cả vào một mối duy nhất** để đảm bảo tính đồng bộ tuyệt đối mỗi tối.
 
-### Kế Hoạch Sửa Đổi Đề Xuất (Implementation Plan):
+### Kế Hoạch Sửa Đổi Top Xuất (Implementation Plan):
 
 1. **Bổ sung Nightly Maintenance vào Full Luồng:**
    - Thêm một bước kích hoạt `src/mlops/nightly_maintenance.py` (Huấn luyện M1-M3) chèn vào giữa bước số (3) và (4) trong `orchestrator.py`.

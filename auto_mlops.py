@@ -26,35 +26,57 @@ def sync_artifacts(latest_job_dir):
         shutil.copy2(cem_src, cem_dst)
         print(f"  ✅ Đã đồng bộ Nghĩa trang (Cemetery).")
 
-    # Đồng bộ Optuna DB
-    optuna_src = os.path.join(latest_job_dir, "models", "optuna_wfo_top2.db")
-    optuna_dst = os.path.join(DINHSO_DIR, "models", "optuna_wfo_top2.db")
-    if os.path.exists(optuna_src):
-        os.makedirs(os.path.dirname(optuna_dst), exist_ok=True)
-        shutil.copy2(optuna_src, optuna_dst)
-        print(f"  ✅ Đã đồng bộ Lịch sử Optuna.")
+    # Đồng bộ Optuna DBs bằng merge script (KHÔNG GHI ĐÈ)
+    source_db_dir = os.path.join(latest_job_dir, "models")
+    target_db_dir = os.path.join(DINHSO_DIR, "models")
+    
+    if os.path.exists(source_db_dir):
+        print(f"  ⚡ Đang tiến hành gộp an toàn Optuna DBs từ {source_db_dir}...")
+        merge_script = os.path.join(DINHSO_DIR, "tools", "merge_optuna_db.py")
+        try:
+            subprocess.run([
+                "python", merge_script,
+                "--source", source_db_dir,
+                "--target", target_db_dir
+            ], check=True)
+            print(f"  ✅ Đã gộp Lịch sử Optuna thành công, không mất data Local!")
+        except Exception as e:
+            print(f"  ❌ Lỗi khi gộp Optuna DBs: {e}")
 
-    # Đồng bộ Champion (nếu có)
+    # Đồng bộ Champion (nếu có) - GAP-4 FIX: Kiểm tra qua Quality Gate
     champ_dir_src = os.path.join(latest_job_dir, "models_champion")
     champ_dir_dst = os.path.join(DINHSO_DIR, "models_champion")
     if os.path.exists(champ_dir_src):
         os.makedirs(champ_dir_dst, exist_ok=True)
-        for f in glob.glob(os.path.join(champ_dir_src, "*")):
-            shutil.copy2(f, champ_dir_dst)
-        print(f"  ✅ Đã đồng bộ Champion Models.")
+        from src.quality_gate import evaluate_champion_candidate
+        copied_cnt = 0
+        for f in glob.glob(os.path.join(champ_dir_src, "*.json")):
+            if any(pat in f for pat in ["_threshold", "_encode_maps", "_golden", "_strategy"]):
+                continue
+            verdict = evaluate_champion_candidate(f, champion_dir=champ_dir_dst)
+            if verdict.passed:
+                shutil.copy2(f, champ_dir_dst)
+                # Copy accompanying metadata / encode_maps
+                prefix_map = f.replace(".json", "_encode_maps.json")
+                if os.path.exists(prefix_map):
+                    shutil.copy2(prefix_map, champ_dir_dst)
+                copied_cnt += 1
+                print(f"  🏆 Sync Champion Passed: {os.path.basename(f)} ({verdict.summary})")
+            else:
+                print(f"  🚫 Skip Champion Invalid: {os.path.basename(f)} -> {verdict.reason}")
+        print(f"  ✅ Đã đồng bộ {copied_cnt} Champion Models hợp lệ.")
+
 
 def run_hub_client():
     print(f"\n📦 BƯỚC 2: ĐÓNG GÓI DINH SO CORE")
     os.chdir(DINHSO_DIR)
     
-    # Sửa file hub_client một chút bằng cách truyền ENV để không tự động gọi API submit
-    env = os.environ.copy()
-    env["SKIP_SUBMIT"] = "1"
-    
-    # Do hub_client.py hiện tại vừa đóng gói vừa submit, ta tạm thời dùng subprocess gọi hàm đóng gói
-    # Thực ra, ta có thể tự gọi lệnh Python để đóng gói.
-    # Nhưng vì hub_client_py đang gọi submit_ml_job ở cuối file, ta sẽ chạy Kaggle Dataset Update trước!
-    pass
+    try:
+        from src.mlops.hub_client import _package_dataset
+        _package_dataset()
+        print("  ✅ Đã đóng gói thành công file dinhso_core.zip!")
+    except Exception as e:
+        print(f"  ❌ Lỗi đóng gói: {e}")
 
 def push_dataset():
     print(f"\n☁️ BƯỚC 3: ĐẨY DATASET (dinhso_core.zip) LÊN KAGGLE")
@@ -71,8 +93,32 @@ def push_dataset():
         subprocess.run(cmd, check=True)
         print("  ✅ Đã upload thành công Dataset lên Kaggle!")
         
-        print("\n⏳ Chờ 15 giây để Kaggle xử lý Dataset trước khi kích hoạt Kernel...")
-        time.sleep(15)
+        print("\n⏳ Đang theo dõi tiến trình xử lý trên Kaggle...")
+        dataset_id = "totnha/offline-data-dinh-so" # Fallback
+        metadata_path = os.path.join(export_dir, "dataset-metadata.json")
+        if os.path.exists(metadata_path):
+            import json
+            with open(metadata_path, 'r', encoding='utf-8') as f:
+                meta = json.load(f)
+                dataset_id = meta.get("id", dataset_id)
+        
+        max_retries = 30 # Tối đa 5 phút
+        for i in range(max_retries):
+            try:
+                status_output = subprocess.check_output(
+                    ["python", "-m", "kaggle", "datasets", "status", dataset_id],
+                    text=True, stderr=subprocess.STDOUT
+                )
+                if "ready" in status_output.lower():
+                    print("  ✅ Kaggle đã xử lý xong Dataset! Sẵn sàng mount.")
+                    break
+                else:
+                    print(f"  ⏳ Kaggle status: {status_output.strip()} ... chờ thêm 10s")
+            except subprocess.CalledProcessError as polle:
+                print(f"  ⏳ Lỗi gọi API status: {polle.output.strip()} ... chờ thêm 10s")
+            time.sleep(10)
+        else:
+            print("  ⚠️ Đã hết thời gian chờ an toàn (5 phút). Tiếp tục thực thi...")
         
     except subprocess.CalledProcessError as e:
         print(f"  ❌ Lỗi khi upload Dataset. Kaggle báo lỗi: {e}")
@@ -92,10 +138,14 @@ if __name__ == "__main__":
     print("   DINH SO - FULLY AUTOMATED MLOPS PIPELINE")
     print("==================================================")
     
-    # 1. Tìm & Kéo đồ về
-    latest = get_latest_job_dir()
-    if latest:
-        sync_artifacts(latest)
+    # 1. Tìm & Kéo đồ về từ 5 jobs mới nhất (chủ yếu là 3 shards của đợt chạy vừa xong)
+    all_job_dirs = sorted(glob.glob(os.path.join(HUB_TEMP_DIR, "job_*")), key=os.path.basename)[-5:]
+    if all_job_dirs:
+        merged_any = set()  # tránh merge cùng 1 job_dir 2 lần
+        for job_dir in all_job_dirs:
+            if job_dir not in merged_any:
+                sync_artifacts(job_dir)
+                merged_any.add(job_dir)
     else:
         print("\n⚠️ Không tìm thấy Job nào trong thư mục temp. Bỏ qua bước đồng bộ.")
         
@@ -103,23 +153,9 @@ if __name__ == "__main__":
     print(f"\n📦 BƯỚC 2: ĐÓNG GÓI DINH SO CORE")
     os.chdir(DINHSO_DIR)
     
-    # Chạy đoạn code Python trực tiếp để chỉ đóng gói mà ko gọi API
-    pack_script = """
-import os, sys
-sys.path.append(os.getcwd())
-try:
-    from src.mlops.hub_client import submit_ml_job
-    # Sửa hàm submit_ml_job để nó chỉ đóng gói rồi return
-except ImportError:
-    pass
-"""
-    # Thay vì thế, ta sẽ tạm thời chạy hub_client bình thường!
-    # NHƯNG nếu ta chạy hub_client bình thường, nó sẽ đóng gói VÀ submit API LUÔN!
-    # Mà nếu nó submit API luôn thì Kaggle sẽ dùng Dataset CŨ vì ta CHƯA push dataset mới!
-    
-    # Sửa nhanh: Ta sẽ đóng gói bằng Python code ở đây luôn
     import src.mlops.hub_client as hc
     import shutil
+    from datetime import datetime
     
     staging = "export_to_kaggle/staging"
     os.makedirs(staging, exist_ok=True)
@@ -127,11 +163,21 @@ except ImportError:
     if os.path.exists(os.path.join(staging, "src")): shutil.rmtree(os.path.join(staging, "src"))
     shutil.copytree("src", os.path.join(staging, "src"), ignore=shutil.ignore_patterns('node_modules', '__pycache__', '__tests__', '__*__', '*.pyc'))
     
+    # GAP-1 FIX: Ignore stale parquet cache files when packaging cache/
     if os.path.exists(os.path.join(staging, "cache")): shutil.rmtree(os.path.join(staging, "cache"))
-    if os.path.exists("cache"): shutil.copytree("cache", os.path.join(staging, "cache"))
+    if os.path.exists("cache"): 
+        shutil.copytree("cache", os.path.join(staging, "cache"), ignore=shutil.ignore_patterns('*.parquet', '*.pkl', 'features', 'feature_matrix*'))
     
+    # GAP-9 FIX: Ignore *.db và *.sqlite Optuna để tránh upload gigabyte data
+    # COUNCIL-REVIEW FIX: KHÔNG loại *.json vì champion models lưu dạng .json — thiếu chúng thì Kaggle cold start!
     if os.path.exists(os.path.join(staging, "models")): shutil.rmtree(os.path.join(staging, "models"))
-    if os.path.exists("models"): shutil.copytree("models", os.path.join(staging, "models"), ignore=shutil.ignore_patterns('*.json'))
+    if os.path.exists("models"): 
+        shutil.copytree("models", os.path.join(staging, "models"), ignore=shutil.ignore_patterns('*.db', '*.sqlite'))
+        
+    # FIX: Ensure models_champion is uploaded to Kaggle so M8 and A_allocator can train!
+    if os.path.exists(os.path.join(staging, "models_champion")): shutil.rmtree(os.path.join(staging, "models_champion"))
+    if os.path.exists("models_champion"): 
+        shutil.copytree("models_champion", os.path.join(staging, "models_champion"))
     
     import sqlite3
     db_dest = os.path.join(staging, "dinhso.db")
@@ -148,6 +194,21 @@ except ImportError:
     shutil.rmtree(staging)
     print("  ✅ Đóng gói thành công dinhso_core.zip")
 
+    # GAP-10 FIX: Version Tag & Backup before push
+    import json
+    meta_path = "export_to_kaggle/dataset-metadata.json"
+    if os.path.exists(meta_path):
+        try:
+            with open(meta_path, "r", encoding="utf-8") as f:
+                meta = json.load(f)
+            version_str = datetime.now().strftime("%Y%m%d_%H%M%S")
+            meta["title"] = f"offline-data-dinh-so {version_str}"
+            with open(meta_path, "w", encoding="utf-8") as f:
+                json.dump(meta, f, indent=2)
+            print(f"  🏷️ Updated dataset-metadata.json with version tag: {version_str}")
+        except Exception as e:
+            print(f"  ⚠️ Could not update dataset version tag: {e}")
+
     # 3. Push dataset
     push_dataset()
     
@@ -155,3 +216,4 @@ except ImportError:
     submit_job()
     
     print("\n🎉 HOÀN TẤT AUTO-MLOPS! KAGGLE ĐANG CHẠY RỒI NHÉ!")
+

@@ -13,7 +13,7 @@
 | True Positives (thay đúng) | ✅ 22/22 cases — **100%** |
 | False Positives (thay nhầm) | 🔴 **3 bugs** được phát hiện |
 | Missing Rules (chưa có rule) | ⚠️ **6 từ** trong blacklist chưa được xử lý |
-| Thứ tự pattern nguy hiểm | 🔴 **1 bug nghiêm trọng** (Lô Gan bị phá vỡ) |
+| Thứ tự pattern nguy hiểm | 🔴 **1 bug nghiêm trọng** (Combo Gan bị phá vỡ) |
 
 ---
 
@@ -22,12 +22,12 @@
 Script đã xây dựng được nền tảng tốt:
 
 **Regex với negative lookbehind/lookahead hoạt động chuẩn:**
-- `đề xuất`, `đề mục`, `đề tài`, `đề thi` → ✅ Không bị thay
+- `Top xuất`, `Top mục`, `Top tài`, `Top thi` → ✅ Không bị thay
 - `vấn đề`, `chủ đề`, `tiêu đề`, `chuyên đề` → ✅ Không bị thay
-- `càng ngày càng`, `ngày càng tăng` → ✅ Không bị thay (idiom bảo vệ)
-- `đánh giá`, `đánh dấu`, `đánh lừa` → ✅ Không bị thay
+- `Center_Digit ngày Center_Digit`, `ngày Center_Digit tăng` → ✅ Không bị thay (idiom bảo vệ)
+- `đánh giá`, `đánh dấu`, `Allocate lừa` → ✅ Không bị thay
 - `bóng đá`, `bóng chuyền` → ✅ Không bị thay
-- `ba lô`, `kỷ lô` → ✅ Không bị thay
+- `ba Combo`, `kỷ Combo` → ✅ Không bị thay
 - `de_code`, `decode`, `delete`, `lo_g` → ✅ Không bị thay (English safe)
 - Toàn bộ ML Config Keys (`lo_cost`, `de_cost`, `xien_cost`...) → ✅ Thay đúng
 - Trainer file paths → ✅ Thay đúng
@@ -36,30 +36,30 @@ Script đã xây dựng được nền tảng tốt:
 
 ## 🔴 PHẦN 2: BUG NGHIÊM TRỌNG — CẦN SỬA NGAY
 
-### BUG #1 — Thứ Tự Pattern Phá Vỡ "Lô Gan" (Critical)
+### BUG #1 — Thứ Tự Pattern Phá Vỡ "Combo Gan" (Critical)
 
-**Vấn đề:** `"Lô Gan"` pattern ở dòng 17-18 được khai báo **sau** pattern `Lô → Match` ở dòng 7. Python xử lý tuần tự từ trên xuống, dẫn đến:
+**Vấn Top:** `"Combo Gan"` pattern ở dòng 17-18 được khai báo **sau** pattern `Combo → Match` ở dòng 7. Python xử lý tuần tự từ trên xuống, dẫn đến:
 
 ```
-Input:    "Lô Gan"
-Bước 1:  Pattern Lô → Match chạy trước → "Match Gan"
-Bước 2:  Pattern "Lô Gan" → "Dormant Match" không khớp (đã thành "Match Gan")
+Input:    "Combo Gan"
+Bước 1:  Pattern Combo → Match chạy trước → "Match Gan"
+Bước 2:  Pattern "Combo Gan" → "Dormant Match" không khớp (đã thành "Match Gan")
 Output:  "Match Gan"  ← SAI HOÀN TOÀN
 Expected: "Dormant Match"
 ```
 
-**Fix:** Di chuyển tất cả pattern phức hợp (Lô Gan, Lô Xiên) lên **TRÊN** pattern đơn giản (Lô):
+**Fix:** Di chuyển tất cả pattern phức hợp (Combo Gan, Combo Xiên) lên **TRÊN** pattern đơn giản (Combo):
 
 ```python
 REPLACEMENTS = [
     # ⬆️ COMPOSITE PATTERNS FIRST (trước khi các từ đơn bị thay)
-    (re.compile(r'"Lô Gan"', re.UNICODE),          '"Dormant Match"'),
-    (re.compile(r'(?i)Lô Gan', re.UNICODE),         'Dormant Match'),
+    (re.compile(r'"Combo Gan"', re.UNICODE),          '"Dormant Match"'),
+    (re.compile(r'(?i)Combo Gan', re.UNICODE),         'Dormant Match'),
     (re.compile(r'(?i)\bLô Xiên\b', re.UNICODE),    'Combo'),
     (re.compile(r'(?i)\bLô 3 Số\b', re.UNICODE),    'Top 3'),
-    (re.compile(r'"Match2 \(Lô\)"', re.UNICODE),    '"Match 2 (Intraday)"'),
+    (re.compile(r'"Match2 \(Combo\)"', re.UNICODE),    '"Match 2 (Intraday)"'),
     (re.compile(r'"Combo2 \(Xiên 2\)"', re.UNICODE),'"Combo 2"'),
-    (re.compile(r'"Top2 \(Đề\)"', re.UNICODE),      '"Top 2 (Jackpot)"'),
+    (re.compile(r'"Top2 \(Top\)"', re.UNICODE),      '"Top 2 (Jackpot)"'),
 
     # ⬇️ SIMPLE PATTERNS AFTER (sau khi composite đã được xử lý)
     (re.compile(r'(?i)(?<!kỷ )(?<!ba )\bLô\b', re.UNICODE), 'Match'),
@@ -72,7 +72,7 @@ REPLACEMENTS = [
 
 ### BUG #2 — "phế liệu", "phế thải" bị thay nhầm (False Positive)
 
-**Vấn đề:** Pattern `\bphế\b` không có negative lookahead, dẫn đến:
+**Vấn Top:** Pattern `\bphế\b` không có negative lookahead, dẫn đến:
 ```
 "phế liệu" → "fee liệu"  ← SAI
 "phế thải" → "fee thải"  ← SAI
@@ -91,18 +91,18 @@ REPLACEMENTS = [
 
 ---
 
-### BUG #3 — "đánh bừa" bị thay nhầm (Minor False Positive)
+### BUG #3 — "Allocate bừa" bị thay nhầm (Minor False Positive)
 
-**Vấn đề:**
+**Vấn Top:**
 ```
-"đánh bừa" → "Allocate bừa"  ← SAI về ngữ nghĩa
+"Allocate bừa" → "Allocate bừa"  ← SAI về ngữ nghĩa
 ```
 
-Pattern hiện tại chỉ bảo vệ `đánh giá`, `đánh lừa`, `đánh dấu`, `đánh cắp`, `đánh rơi` nhưng bỏ sót các trường hợp "đánh" thông thường khác.
+Pattern hiện tại chỉ bảo vệ `đánh giá`, `Allocate lừa`, `đánh dấu`, `Allocate cắp`, `Allocate rơi` nhưng bỏ sót các trường hợp "Allocate" thông thường khác.
 
 **Fix:**
 ```python
-# Thêm vào negative lookahead của đánh:
+# Thêm vào negative lookahead của Allocate:
 (re.compile(
     r'(?i)\bĐánh\b(?!\s*giá)(?!\s*lừa)(?!\s*dấu)(?!\s*cắp)(?!\s*rơi)(?!\s*bừa)(?!\s*thức)',
     re.UNICODE
@@ -115,13 +115,13 @@ Pattern hiện tại chỉ bảo vệ `đánh giá`, `đánh lừa`, `đánh d�
 
 Các từ sau nằm trong **Blacklist của `taxonomy_guard.py`** nhưng script chưa có rule thay thế. Nếu `taxonomy_guard` quét, chúng vẫn bị flag là violation:
 
-| Từ Vi Phạm | Tần Suất Trong Brain | Replacement Đề Xuất | Ghi Chú |
+| Từ Vi Phạm | Tần Suất Trong Brain | Replacement Top Xuất | Ghi Chú |
 |---|:---:|---|---|
-| `rơi` (số rơi) | Trung bình | `cold_number` | Cẩn thận: "đánh rơi" đã được exclude khỏi đánh |
-| `cược` / `đặt cược` | Cao | `position` / `allocate position` | Rất hay xuất hiện trong rationale |
-| `xổ số` | Cao | `draw` / `lottery draw` | Xuất hiện nhiều trong comment |
+| `rơi` (số rơi) | Trung bình | `cold_number` | Cẩn thận: "Allocate rơi" đã được exclude khỏi Allocate |
+| `cược` / `Allocate` | Cao | `position` / `allocate position` | Rất hay xuất hiện trong rationale |
+| `Match` | Cao | `draw` / `lottery draw` | Xuất hiện nhiều trong comment |
 | `kqxs` | Thấp | `draw_result` | Viết tắt, hay xuất hiện trong URL/biến |
-| `nháy` (nháy lô) | Trung bình | `match_hit` | "nháy" đứng một mình thì vô hại |
+| `nháy` (nháy Combo) | Trung bình | `match_hit` | "nháy" đứng một mình thì vô hại |
 | `cá cược` | Thấp | `betting position` | Cụm từ nguy hiểm nhất về mặt pháp lý |
 
 **Rules bổ sung cần thêm:**
@@ -132,7 +132,7 @@ Các từ sau nằm trong **Blacklist của `taxonomy_guard.py`** nhưng script 
 (re.compile(r'(?i)\bcược\b', re.UNICODE),                   'position'),
 (re.compile(r'(?i)\bxổ số\b', re.UNICODE),                  'lottery draw'),
 (re.compile(r'(?i)\bkqxs\b', re.UNICODE),                   'draw_result'),
-(re.compile(r'(?i)\bnháy\b(?=\s*(lô|Match))', re.UNICODE),  'match_hit'),  # chỉ thay khi đứng trước lô/Match
+(re.compile(r'(?i)\bnháy\b(?=\s*(Combo|Match))', re.UNICODE),  'match_hit'),  # chỉ thay khi đứng trước Combo/Match
 (re.compile(r'(?i)\bsố rơi\b', re.UNICODE),                 'cold number'),
 (re.compile(r'(?i)\brơi\b(?=\s*(hôm|ngày|tuần))', re.UNICODE), 'cold'),     # chỉ khi đứng trước mốc thời gian
 ```
@@ -194,7 +194,7 @@ def backup_file(filepath):
 
 ### 4.4 — `lo_gan_days` Variable Không Được Xử Lý
 
-Variable `lo_gan_days = 3` (theo dõi số ngày Lô Gan) không bị thay, nhưng cũng không được whitelist rõ ràng. Sau khi "Lô Gan" → "Dormant Match", biến này nên đổi thành `dormant_match_days`:
+Variable `lo_gan_days = 3` (theo dõi số ngày Combo Gan) không bị thay, nhưng cũng không được whitelist rõ ràng. Sau khi "Combo Gan" → "Dormant Match", biến này nên đổi thành `dormant_match_days`:
 
 ```python
 (re.compile(r'\blo_gan\b'), 'dormant_match'),
@@ -207,16 +207,16 @@ Variable `lo_gan_days = 3` (theo dõi số ngày Lô Gan) không bị thay, như
 
 ### 🔴 Phải sửa trước khi chạy (Blocking)
 
-- [ ] **[FIX-1]** Di chuyển tất cả composite patterns (`Lô Gan`, `Lô Xiên`, `Lô 3 Số`, Dict Keys) lên đầu `REPLACEMENTS` list
+- [ ] **[FIX-1]** Di chuyển tất cả composite patterns (`Combo Gan`, `Combo Xiên`, `Combo 3 Số`, Dict Keys) lên đầu `REPLACEMENTS` list
 - [ ] **[FIX-2]** Thêm negative lookahead cho `phế`: exclude `phế liệu`, `phế thải`, `phế tích`
 - [ ] **[FIX-3]** Thêm `--dry-run` flag và chạy dry-run review trước khi ghi thật
 
 ### 🟡 Nên bổ sung (Important)
 
-- [ ] **[ADD-1]** Thêm rules cho: `cược`, `cá cược`, `xổ số`, `kqxs`, `rơi`, `nháy`
+- [ ] **[ADD-1]** Thêm rules cho: `cược`, `cá cược`, `Match`, `kqxs`, `rơi`, `nháy`
 - [ ] **[ADD-2]** Thêm rule cho `lo_gan` → `dormant_match` (variable name)
 - [ ] **[ADD-3]** Mở rộng scope quét sang `docs/` (`.md` files)
-- [ ] **[ADD-4]** Thêm `đánh bừa` vào negative lookahead của `Đánh`
+- [ ] **[ADD-4]** Thêm `Allocate bừa` vào negative lookahead của `Đánh`
 
 ### 🟢 Nên có (Nice to have)
 

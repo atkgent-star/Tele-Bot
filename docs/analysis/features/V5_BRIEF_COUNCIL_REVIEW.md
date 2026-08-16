@@ -49,7 +49,7 @@ Trước khi phản biện, cần ghi nhận brief này **trưởng thành hơn 
 > *"Quyết định: Unified 3-Digit Ranker (1000 dòng/ngày)... Lý do chọn Unified thay vì 2-Stage Center+Match2: (1) Học được correlation... 2-Stage phải nhân xác suất độc lập (giả định independence — không chính xác)."*
 
 ```
-Vấn đề toán học gốc rễ KHÔNG được Epic 3 giải quyết:
+Vấn Top toán học gốc rễ KHÔNG được Epic 3 giải quyết:
 
 P(Số cuối cùng) = P(Cụm Macro) × P(Số | Cụm Macro)
 
@@ -76,7 +76,7 @@ mà KHÔNG giải thích tại sao vấn đề independence không còn áp dụ
 **Trích Epic 11:**
 > *"Xóa bỏ 'Dumb Reporter' hiện tại. Xây dựng Tầng Ops Report... Tầng CIO Report..."*
 
-**Vấn đề:** "Dumb Reporter" (`report_mlops_v2_top10.py` phiên bản READ_ONLY_AUDIT_LOG) vừa được thiết kế trong WFO Sprint v2.0 với mục đích **duy nhất**: không bao giờ gọi `model.predict()` để tránh Target Leakage tái phát (P1 trong Sprint WFO — bug đã gây ảo giác PnL +364 triệu VND).
+**Vấn Top:** "Dumb Reporter" (`report_mlops_v2_top10.py` phiên bản READ_ONLY_AUDIT_LOG) vừa được thiết kế trong WFO Sprint v2.0 với mục đích **duy nhất**: không bao giờ gọi `model.predict()` để tránh Target Leakage tái phát (P1 trong Sprint WFO — bug đã gây ảo giác PnL +364 triệu VND).
 
 Nếu Epic 11 "xóa bỏ Dumb Reporter" mà không làm rõ 3-Tier Report vẫn tuân thủ nguyên tắc `READ_ONLY_AUDIT_LOG`, có nguy cơ **tái phát chính xác lỗi đã sửa**.
 
@@ -89,14 +89,14 @@ Nếu Epic 11 "xóa bỏ Dumb Reporter" mà không làm rõ 3-Tier Report vẫn 
 
 ## 🔴 PHẦN 4: VẤN ĐỀ METRICS — KHÔNG CÓ BASELINE, KHÔNG THỂ VERIFY
 
-| Metric Đề Xuất | Vấn Đề |
+| Metric Top Xuất | Vấn Top |
 |---|---|
 | Win Rate **+15%** | Từ mức nào? Không có brief/report nào trước đó đo Win Rate hiện tại của hệ thống làm baseline. |
 | Sharpe Ratio **+0.2** | Sharpe hiện tại của hệ thống chưa từng được tính và công bố ở bất kỳ tài liệu nào trong lịch sử dự án. |
 | Max Drawdown **-30%** | Baseline Max DD = ? Không có con số gốc để so sánh %. |
 | Brier Calibration Loss **< 0.05** | ✅ Đây là target hợp lý duy nhất — có chuẩn ngành rõ ràng, không cần baseline riêng. |
 
-**Vấn đề gốc rễ:** Đặt target cải thiện % mà không có baseline là **không thể đo lường thành công hay thất bại**. Đây là red flag cổ điển trong Product Management — target trở thành khẩu hiệu thay vì cam kết có thể kiểm chứng.
+**Vấn Top gốc rễ:** Đặt target cải thiện % mà không có baseline là **không thể đo lường thành công hay thất bại**. Đây là red flag cổ điển trong Product Management — target trở thành khẩu hiệu thay vì cam kết có thể kiểm chứng.
 
 **Khuyến nghị bắt buộc:**
 ```
@@ -117,7 +117,7 @@ Trước khi bắt đầu bất kỳ Epic nào (kể cả Epic 1):
 **Trích Epic 2 & 5:**
 > *"Nếu Model Quant báo 90% Win nhưng Model Huyền học báo 5%, hệ thống sẽ kích hoạt Risk Gate... Đưa các tín hiệu mâu thuẫn vào một 'Tòa án AI'."*
 
-**Vấn đề nghiêm trọng:** Thiết kế này ngầm giả định **Model Quant (XGBoost trên feature thống kê) và Model Huyền học (Bát tự, phong thủy...) có epistemic weight ngang nhau** — cả hai đều là "chuyên gia" đáng được lắng nghe khi tính Divergence.
+**Vấn Top nghiêm trọng:** Thiết kế này ngầm giả định **Model Quant (XGBoost trên feature thống kê) và Model Huyền học (Bát tự, phong thủy...) có epistemic weight ngang nhau** — cả hai đều là "chuyên gia" đáng được lắng nghe khi tính Divergence.
 
 ```
 Câu hỏi chưa được trả lời trong bất kỳ tài liệu nào của dự án:
@@ -141,7 +141,7 @@ sẽ LÀM GIẢM chất lượng quyết định cuối cùng, không phải tă
 
 ## 🟡 PHẦN 6: REFERENCE MODELS — ANALOGY BỊ THỔI PHỒNG
 
-| Mô Hình Tham Chiếu | Vấn Đề Với Analogy |
+| Mô Hình Tham Chiếu | Vấn Top Với Analogy |
 |---|---|
 | **Two-Sigma / DE Shaw** | Trade trên markets có thông tin kinh tế thực (earnings, macro data, orderflow). lottery draw nếu là random thật thì không có "alpha source" tương đương — CMA-ES sẽ tối ưu trên noise. |
 | **Renaissance Medallion** | Vận hành trên hàng petabyte dữ liệu đa nguồn (equity, options, alternative data). Ở đây chỉ có 1 con số/ngày × 10 năm ≈ 3650 điểm dữ liệu — chênh lệch quy mô hàng triệu lần. |
@@ -187,7 +187,7 @@ Samples-to-dimension ratio: 365/7 ≈ 52:1
 **Trích Epic 9:**
 > *"Signal Amplifier: Tự động khuếch đại Kelly (×1.5) nếu cùng 1 con số được >= 3 luồng (VD: Match2, Top2, M3) đồng thuận."*
 
-**Vấn đề:** Match2, Top2, M3 đều được tính từ **cùng một bộ giải lottery draw** (draw_result 1 ngày). Nếu 3 luồng "đồng thuận" về cùng 1 số, đây **không nhất thiết là 3 nguồn thông tin độc lập** — chúng có thể chỉ đang phản ánh cùng 1 pattern cơ bản (VD: cùng dựa trên tần suất/Gan của 2 số cuối).
+**Vấn Top:** Match2, Top2, M3 đều được tính từ **cùng một bộ giải lottery draw** (draw_result 1 ngày). Nếu 3 luồng "đồng thuận" về cùng 1 số, đây **không nhất thiết là 3 nguồn thông tin độc lập** — chúng có thể chỉ đang phản ánh cùng 1 pattern cơ bản (VD: cùng dựa trên tần suất/Gan của 2 số cuối).
 
 ```
 Markowitz Portfolio Theory (được brief trích dẫn ở mục 7) chính xác dạy điều ngược lại:
@@ -204,7 +204,7 @@ Nhân Kelly ×1.5 trong trường hợp này = tăng rủi ro tập trung (conce
 **Khuyến nghị:**
 - [ ] TRƯỚC khi implement Signal Amplifier: Tính ma trận correlation thực tế giữa Match2/Top2/M3 predictions trên OOS data.
 - [ ] Nếu correlation > 0.5 → KHÔNG amplify tuyến tính. Dùng công thức điều chỉnh theo correlation: `amplify_factor = 1 + (n_agree - 1) × (1 - avg_correlation)`.
-- [ ] Đây chính là phần việc mà "Multi-Asset Kelly" (cũng trong Epic 9) đã đề cập đúng hướng — cần đảm bảo Signal Amplifier và Multi-Asset Kelly **nhất quán với nhau**, không phải 2 cơ chế độc lập mâu thuẫn.
+- [ ] Đây chính là phần việc mà "Multi-Asset Kelly" (cũng trong Epic 9) đã Top cập đúng hướng — cần đảm bảo Signal Amplifier và Multi-Asset Kelly **nhất quán với nhau**, không phải 2 cơ chế độc lập mâu thuẫn.
 
 ---
 
@@ -213,7 +213,7 @@ Nhân Kelly ×1.5 trong trường hợp này = tăng rủi ro tập trung (conce
 **Trích Risk Table:**
 > *"CIO Agent ra chỉ thị sai... Mitigation: Human-in-the-loop trong 30 ngày đầu."*
 
-**Vấn đề:** Sau 30 ngày, cơ chế bảo vệ này biến mất hoàn toàn. Với một hệ thống điều khiển **vốn thật, khách hàng VIP thật** (theo context dự án), việc để CIO Agent tự động ra quyết định RETRAIN/BENCH/TUNE/AMPLIFY vĩnh viễn không có giám sát là rủi ro vận hành nghiêm trọng, đặc biệt khi:
+**Vấn Top:** Sau 30 ngày, cơ chế bảo vệ này biến mất hoàn toàn. Với một hệ thống điều khiển **vốn thật, khách hàng VIP thật** (theo context dự án), việc để CIO Agent tự động ra quyết định RETRAIN/BENCH/TUNE/AMPLIFY vĩnh viễn không có giám sát là rủi ro vận hành nghiêm trọng, đặc biệt khi:
 
 1. Epic 10 tự nhận "Feedback Loop tự sửa sai và tiến hóa logic ra quyết định" — nghĩa là **logic ra quyết định của CIO cũng thay đổi theo thời gian**, không cố định để audit.
 2. Không có ngưỡng nào định nghĩa "chỉ thị sai đến mức nào thì cần con người can thiệp lại".
@@ -234,7 +234,7 @@ Nhân Kelly ×1.5 trong trường hợp này = tăng rủi ro tập trung (conce
 **Trích Mục 4:**
 > *"Zero Hallucination Validation: Các quyết định của Debate Swarm phải được Pydantic Model validate 100%, không bị lỗi parse JSON."*
 
-**Vấn đề:** Đây là **category error**. Pydantic validation chỉ đảm bảo **JSON Schema đúng cấu trúc** (đúng field, đúng type) — hoàn toàn không liên quan đến việc **nội dung giải thích (XAI) có đúng sự thật hay không**.
+**Vấn Top:** Đây là **category error**. Pydantic validation chỉ đảm bảo **JSON Schema đúng cấu trúc** (đúng field, đúng type) — hoàn toàn không liên quan đến việc **nội dung giải thích (XAI) có đúng sự thật hay không**.
 
 ```
 Ví dụ minh họa:
@@ -253,11 +253,11 @@ Ví dụ minh họa:
 
 ## 📋 PHẦN 11: MA TRẬN ƯU TIÊN ĐỀ XUẤT LẠI
 
-**Vấn đề hiện tại:** 9/11 Epic đều gắn nhãn P0 — không có phân biệt ưu tiên thực chất, khiến brief mất khả năng định hướng execution.
+**Vấn Top hiện tại:** 9/11 Epic đều gắn nhãn P0 — không có phân biệt ưu tiên thực chất, khiến brief mất khả năng định hướng execution.
 
-### Đề xuất tái phân loại theo nguyên tắc "Validate trước khi Build":
+### Top xuất tái phân loại theo nguyên tắc "Validate trước khi Build":
 
-| Epic | Ưu tiên đề xuất | Lý do |
+| Epic | Ưu tiên Top xuất | Lý do |
 |---|:---:|---|
 | **[MỚI] Epic 0: Predictability Validation** | 🔴 P0 — Bắt buộc trước tất cả | Chi-squared uniformity test + Baseline Metrics Scorecard. Nếu fail → toàn bộ Epic 2-10 vô nghĩa. |
 | Epic 1: Agentic Core (Pydantic Graph) | 🟠 P1 | Infra tốt nhưng không tạo alpha trực tiếp — có thể làm song song, không chặn Epic khác |

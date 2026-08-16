@@ -3,15 +3,31 @@ import { Play, Square, Settings2, Database, Brain, Send, CheckSquare, XSquare } 
 import { triggerScrape, triggerTrain, triggerInference, getPipelineStatus, stopPipeline, getAutoTrainConfig, saveAutoTrainConfig } from '../services/api';
 
 const initialStreams = [
+  // M1
   { id: 'm1_match2',  name: 'M1 Thống Kê (Match 2)',     status: 'idle', payout: 'All' },
+  { id: 'm1_match3',  name: 'M1 Thống Kê (Match 3)',     status: 'idle', payout: 'All' },
   { id: 'm1_top2',    name: 'M1 Thống Kê (Top 2)',       status: 'idle', payout: 'All' },
+  { id: 'm1_top3',    name: 'M1 Thống Kê (Top 3)',       status: 'idle', payout: 'All' },
+  { id: 'm1_combo2',  name: 'M1 Thống Kê (Combo 2)',     status: 'idle', payout: 'All' },
+  { id: 'm1_combo3',  name: 'M1 Thống Kê (Combo 3)',     status: 'idle', payout: 'All' },
+  // M2
   { id: 'm2_match2',  name: 'M2 VLTK Cá nhân (Match 2)', status: 'idle', payout: 'All' },
+  { id: 'm2_match3',  name: 'M2 VLTK Cá nhân (Match 3)', status: 'idle', payout: 'All' },
   { id: 'm2_top2',    name: 'M2 VLTK Cá nhân (Top 2)',   status: 'idle', payout: 'All' },
-  { id: 'm3_match2',  name: 'M3 Autoregressive (Match)', status: 'idle', payout: 'All' },
-  { id: 'm3_top2',    name: 'M3 Autoregressive (Top)',   status: 'idle', payout: 'All' },
+  { id: 'm2_top3',    name: 'M2 VLTK Cá nhân (Top 3)',   status: 'idle', payout: 'All' },
+  { id: 'm2_combo2',  name: 'M2 VLTK Cá nhân (Combo 2)', status: 'idle', payout: 'All' },
+  { id: 'm2_combo3',  name: 'M2 VLTK Cá nhân (Combo 3)', status: 'idle', payout: 'All' },
+  // M3
+  { id: 'm3_match2',  name: 'M3 Autoregressive (Match 2)', status: 'idle', payout: 'All' },
+  { id: 'm3_match3',  name: 'M3 Autoregressive (Match 3)', status: 'idle', payout: 'All' },
+  { id: 'm3_top2',    name: 'M3 Autoregressive (Top 2)',   status: 'idle', payout: 'All' },
+  { id: 'm3_top3',    name: 'M3 Autoregressive (Top 3)',   status: 'idle', payout: 'All' },
+  { id: 'm3_combo2',  name: 'M3 Autoregressive (Combo 2)', status: 'idle', payout: 'All' },
+  { id: 'm3_combo3',  name: 'M3 Autoregressive (Combo 3)', status: 'idle', payout: 'All' },
+  // Meta
+  { id: 'm8_consensus', name: 'M8 Consensus (Consensus Router)', status: 'idle', payout: 'All' },
+  { id: 'a_allocator', name: 'A_Allocator (Kelly)',      status: 'idle', payout: 'All' },
   { id: 'vip_ensemble',name: 'VIP Ensemble V2',          status: 'idle', payout: 'All' },
-  { id: 'l2_intraday', name: 'Legacy L2 Intraday',        status: 'idle', payout: 'All' },
-  { id: 'l2_khung3',   name: 'Legacy L2 Khung 3',         status: 'idle', payout: 'All' },
 ];
 
 export default function StreamManager() {
@@ -25,8 +41,8 @@ export default function StreamManager() {
   const [mlTrials] = useState(300);
   const [holdoutRatio] = useState(15);
   
-  const [startHour, setStartHour] = useState(0);
-  const [endHour, setEndHour] = useState(4);
+  const [startHour, setStartHour] = useState(3);
+  const [endHour, setEndHour] = useState(7);
   const [autoTrainStreams, setAutoTrainStreams] = useState([]);
 
   useEffect(() => {
@@ -53,8 +69,9 @@ export default function StreamManager() {
       try {
         const res = await getAutoTrainConfig();
         if (res.data) {
-          setStartHour(res.data.start_hour || 0);
-          setEndHour(res.data.end_hour || 4);
+          const full = res.data.full_train || {};
+          setStartHour(full.start_hour ?? res.data.start_hour ?? 3);
+          setEndHour(full.end_hour ?? res.data.end_hour ?? 7);
           setAutoTrainStreams(res.data.models || []);
         }
       } catch(err) {
@@ -79,9 +96,14 @@ export default function StreamManager() {
 
   const handleSaveAutoTrainConfig = async () => {
     try {
+      const existing = await getAutoTrainConfig().then(r => r.data).catch(() => ({}));
       const res = await saveAutoTrainConfig({
-        start_hour: startHour,
-        end_hour: endHour,
+        ...existing,
+        full_train: {
+          ...(existing.full_train || {}),
+          start_hour: startHour,
+          end_hour: endHour,
+        },
         models: autoTrainStreams
       });
       alert(res.data.message || 'Đã lưu cấu hình Auto Train Scheduler');

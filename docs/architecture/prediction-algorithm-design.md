@@ -372,7 +372,7 @@ flowchart LR
 | **Sharpe Ratio** | Mean(daily PnL) / Std(daily PnL) | > 0.5 |
 | **Max Drawdown** | Chuỗi thua dài nhất liên tiếp | < 15 ngày |
 
-> **Lưu ý quan trọng**: Baseline Broad Match Win Rate khi đánh bừa 5 số ≈ 73%
+> **Lưu ý quan trọng**: Baseline Broad Match Win Rate khi Allocate bừa 5 số ≈ 73%
 > (vì 27 lần quay/ngày × 5 số = xác suất ≥1 Hit rất cao).
 > Nên metric chính phải là **PnL** (có lãi thật không), không chỉ Win Rate.
 

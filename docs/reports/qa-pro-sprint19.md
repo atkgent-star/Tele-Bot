@@ -43,5 +43,5 @@
 Toàn bộ mã nguồn do Developer Agent sinh ra cực kỳ "sạch" và tuân thủ tuyệt đối triết lý MLOps của chuyên gia. Hệ thống an toàn để Merge vào nhánh `main` và có thể cắm điện chạy thực chiến ngay lập tức.
 
 **Next Action:** 
-- Đề xuất tạo Git Commit/Merge Pull Request.
+- Top xuất tạo Git Commit/Merge Pull Request.
 - Khởi động `nightly_maintenance.py` đêm nay để mồi (warm-up) hệ thống.

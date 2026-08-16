@@ -529,6 +529,66 @@ def post_train_inference_job(send_telegram: bool = True):
     except Exception as e:
         logger.error(f"❌ [INFERENCE_JOB] Lỗi trong chuỗi Inference: {e}", exc_info=True)
 
+
+def cloud_polling_job():
+    """
+    [SHARD-AWARE POLLING] Chạy mỗi 5 phút bằng AsyncIOScheduler.
+    Hỏi thăm Hub về trạng thái của TẤT CẢ shards đang PENDING/RUNNING.
+    Nếu có shard nào COMPLETED → tự động download_and_promote ngay.
+    Bảo vệ: bỏ qua shard đã terminal hoặc Hub không có job này.
+    """
+    state = _load_cloud_state()
+    shards_map: dict = state.get("shards", {})
+
+    # Graceful fallback: state cũ chỉ có last_job_id
+    if not shards_map and state.get("last_job_id"):
+        shards_map = {state["last_job_id"]: state.get("status", "UNKNOWN")}
+
+    terminal_states = {"COMPLETED", "FAILED", "DEAD_LETTER", "REJECTED", "CANCELLED"}
+    active_shards = {sid: st for sid, st in shards_map.items() if st not in terminal_states}
+
+    if not active_shards:
+        return  # Tất cả đã xong, không cần poll
+
+    try:
+        from src.mlops.hub_client import HUB_URL, API_KEY, download_and_promote
+        import requests as _req
+        import threading
+        headers = {"Authorization": f"Bearer {API_KEY}"}
+        changed = False
+
+        for shard_id, current_status in active_shards.items():
+            try:
+                resp = _req.get(f"{HUB_URL}/api/v1/jobs/{shard_id}/status", headers=headers, timeout=8)
+                if resp.status_code == 404:
+                    logger.warning(f"[POLL] Shard {shard_id} không tìm thấy trên Hub (404). Bỏ qua.")
+                    continue
+                resp.raise_for_status()
+                hub_status = resp.json().get("status", "UNKNOWN")
+
+                if hub_status != current_status:
+                    logger.info(f"[POLL] Shard {shard_id}: {current_status} → {hub_status}")
+                    shards_map[shard_id] = hub_status
+                    changed = True
+
+                    if hub_status == "COMPLETED":
+                        logger.info(f"[POLL] 🎉 Shard {shard_id} COMPLETED — trigger download_and_promote ngay!")
+                        threading.Thread(target=download_and_promote, args=(shard_id,), daemon=True).start()
+
+            except Exception as poll_err:
+                logger.warning(f"[POLL] Lỗi khi poll shard {shard_id}: {poll_err}")
+
+        if changed:
+            remaining_active = [st for st in shards_map.values() if st not in terminal_states]
+            aggregate = "RUNNING" if remaining_active else "COMPLETED"
+            state["shards"] = shards_map
+            state["status"] = aggregate
+            _save_cloud_state(state)
+
+    except Exception as e:
+        logger.warning(f"[POLL] Lỗi tổng thể trong cloud_polling_job: {e}")
+
+
 # --- QUẢN LÝ TELEGRAM BOT TASKS ---
 bot_polling_task = None
 bot_broadcast_task = None
@@ -589,7 +649,9 @@ async def lifespan(app: FastAPI):
         scheduled_daily_job,
         CronTrigger(hour=18, minute=40),
         id='daily_ingestion_and_inference_1',
-        replace_existing=True
+        replace_existing=True,
+        misfire_grace_time=43200,  # FIX: Cho phép chạy bù tối đa 12h nếu máy đang ngủ (sleep/hibernate)
+        coalesce=True              # FIX: Gộp nhiều lần lỡ lịch thành 1 lần chạy duy nhất, tránh chạy trùng
     )
     
     # 1b. 20:00 hàng ngày: Chạy dự phòng (Nếu 18:40 web lag chưa lên số)
@@ -597,7 +659,9 @@ async def lifespan(app: FastAPI):
         scheduled_daily_job,
         CronTrigger(hour=20, minute=0),
         id='daily_ingestion_and_inference_2',
-        replace_existing=True
+        replace_existing=True,
+        misfire_grace_time=43200,  # FIX: Cho phép chạy bù tối đa 12h nếu máy đang ngủ
+        coalesce=True              # FIX: Gộp nhiều lần lỡ lịch thành 1 lần chạy duy nhất
     )
     
 
@@ -607,10 +671,23 @@ async def lifespan(app: FastAPI):
         master_dispatcher_job,
         CronTrigger(minute='*'),
         id='master_dispatcher_autotrain',
-        replace_existing=True
+        replace_existing=True,
+        misfire_grace_time=120,  # FIX: Cho phép ký mà trước 2 phút để event loop không bị drop khi trainer ngốn CPU
+        coalesce=True            # FIX: Gộp nhiều lần lỡ lịch thành 1 lần chạy duy nhất tránh trigger chồng
     )
 
-    # 4. Post-Train Auto Inference: Đã chuyển sang Dynamic Trigger bên trong master_dispatcher_job
+    # 4. Cloud Shard Polling - Chạy mỗi 5 phút để phát hiện shard COMPLETED
+    # Đây là lưới an toàn khi Webhook bị miss hoặc Hub chia nhiều shard
+    scheduler.add_job(
+        cloud_polling_job,
+        CronTrigger(minute='*/5'),
+        id='cloud_shard_polling',
+        replace_existing=True,
+        misfire_grace_time=120,
+        coalesce=True
+    )
+
+    # 5. Post-Train Auto Inference: Đã chuyển sang Dynamic Trigger bên trong master_dispatcher_job
     # (Fix bug CronTrigger bị đóng cứng khi Uvicorn khởi động)
 
     scheduler.start()
@@ -622,6 +699,8 @@ async def lifespan(app: FastAPI):
                 config = json.load(f)
                 token = config.get("TELEGRAM_BOT_TOKENS")
                 if token:
+                    from src.utils.crypto_utils import decrypt_value
+                    token = decrypt_value(token)
                     start_bot_tasks(token)
     except Exception as e:
         logger.error(f"Không thể đọc cấu hình bot: {e}")
@@ -649,19 +728,28 @@ app = FastAPI(title="DestinyQuant Evolution API", lifespan=lifespan)
 
 # --- VLTK META-LEARNER API ---
 @app.get("/api/vltk/signals")
-def get_vltk_signals():
-    """Lấy dự báo VLTK hôm nay từ 5 Engine Huyền học + Điểm Confidence của Trọng tài AI"""
+def get_vltk_signals(date: Optional[str] = None):
+    """Lấy dự báo VLTK hôm nay từ 5 Engine Huyền học + Điểm Confidence của Trọng tài AI + Consensus Top Shortlist"""
+    from collections import defaultdict
     db = SessionLocal()
     try:
-        # Lấy kỳ quay gần nhất làm T-1 Seed
-        last_draw = db.query(DailyDraw).order_by(DailyDraw.date.desc()).first()
-        if not last_draw or not last_draw.special_prize:
-            return {"success": False, "message": "Chưa có dữ liệu kỳ quay trước để gieo quẻ."}
+        # Lấy kỳ quay làm T-1 Seed
+        if date:
+            target_draw = db.query(DailyDraw).filter(DailyDraw.date <= date).order_by(DailyDraw.date.desc()).first()
+        else:
+            target_draw = db.query(DailyDraw).order_by(DailyDraw.date.desc()).first()
             
-        seed_5d = last_draw.special_prize
+        if not target_draw or not target_draw.special_prize:
+            return {"success": False, "message": "Chưa có dữ liệu kỳ quay để gieo quẻ."}
+            
+        seed_5d = target_draw.special_prize
+        try:
+            draw_date_dt = datetime.strptime(target_draw.date, "%Y-%m-%d") if target_draw.date else datetime.now()
+        except Exception:
+            draw_date_dt = datetime.now()
         
         # Gọi Meta-Learner sinh tín hiệu và chấm điểm (Inference)
-        predictions = vltk_learner.predict_today(seed_5d, datetime.now())
+        predictions = vltk_learner.predict_today(seed_5d, draw_date_dt)
         
         # Đánh giá tín hiệu khuyên dùng (Action)
         for p in predictions:
@@ -675,11 +763,51 @@ def get_vltk_signals():
         # Sắp xếp danh sách theo độ tự tin giảm dần
         predictions = sorted(predictions, key=lambda x: x["confidence"], reverse=True)
         
+        # Thuật toán Đồng Thuận Tức Thời (Consensus Shortlist Aggregation)
+        number_scores = defaultdict(float)
+        number_votes = defaultdict(list)
+        engine_weights = {"NUM": 1.0, "WX": 1.2, "MH": 1.1, "IC": 0.9, "LS": 1.15}
+        
+        for p in predictions:
+            engine = p.get("engine", "")
+            conf = p.get("confidence", 50.0) / 100.0
+            w = engine_weights.get(engine, 1.0) * conf
+            sigs = p.get("signals", {})
+            if isinstance(sigs, dict):
+                nums = list(sigs.keys())
+            elif isinstance(sigs, list):
+                nums = [str(x) for x in sigs]
+            else:
+                nums = str(sigs).split(",")
+                
+            for n in nums:
+                clean_n = str(n).strip().zfill(2)
+                if clean_n and clean_n != "Chưa có số" and len(clean_n) == 2:
+                    number_scores[clean_n] += w
+                    if engine not in number_votes[clean_n]:
+                        number_votes[clean_n].append(engine)
+                        
+        consensus_list = []
+        total_engines = len(predictions) if predictions else 5
+        for num, score in number_scores.items():
+            engines_voted = number_votes[num]
+            conf_pct = min((len(engines_voted) / float(total_engines)) * 100.0, 100.0)
+            consensus_list.append({
+                "number": num,
+                "score": round(score, 2),
+                "votes": len(engines_voted),
+                "voted_by": engines_voted,
+                "confidence": round(conf_pct, 1)
+            })
+            
+        consensus_list.sort(key=lambda x: (x["votes"], x["score"]), reverse=True)
+        
         return {
             "success": True,
-            "seed_date": last_draw.date,
+            "seed_date": target_draw.date,
             "seed_special": seed_5d,
-            "data": predictions
+            "data": predictions,
+            "consensus_top": consensus_list[:10]
         }
     except Exception as e:
         logger.error(f"Lỗi khi load VLTK Signals: {e}")
@@ -748,7 +876,9 @@ def update_schedule(settings: ScheduleSettings):
                 scheduled_daily_job,
                 CronTrigger(hour=hour, minute=minute),
                 id='daily_ingestion_and_inference_1',
-                replace_existing=True
+                replace_existing=True,
+                misfire_grace_time=43200,  # FIX: Cho phép chạy bù tối đa 12h nếu máy đang ngủ
+                coalesce=True              # FIX: Gộp nhiều lần lỡ lịch thành 1 lần chạy duy nhất
             )
         
         logger.info(f"✅ Đã cập nhật lịch Full Pipeline sang {hour:02d}:{minute:02d}. Silent Train: {settings.silent_train_all_day}")
@@ -820,8 +950,14 @@ def get_bot_config():
         try:
             with open("bot_config.json", "r", encoding="utf-8") as f:
                 data = json.load(f)
-                logger.info(f"👉 Returning data: {data}")
-                return data
+                logger.info("👉 Returning encrypted bot config data.")
+                from src.utils.crypto_utils import decrypt_value
+                token = data.get("TELEGRAM_BOT_TOKENS", "")
+                chat_ids = data.get("TELEGRAM_CHAT_IDS", [])
+                return {
+                    "TELEGRAM_BOT_TOKENS": decrypt_value(token),
+                    "TELEGRAM_CHAT_IDS": [decrypt_value(cid) for cid in chat_ids]
+                }
         except Exception as e:
             logger.error(f"Error reading bot_config.json: {e}")
             return {}
@@ -831,12 +967,16 @@ def get_bot_config():
 @app.post("/api/bot/config")
 async def save_bot_config(req: BotConfigRequest):
     token = req.token
+    from src.utils.crypto_utils import encrypt_value
+    enc_token = encrypt_value(token)
+    enc_chat_ids = [encrypt_value(cid) for cid in req.chat_ids]
+    
     # Lưu token vào config json
     try:
         with open("bot_config.json", "w", encoding="utf-8") as f:
             json.dump({
-                "TELEGRAM_BOT_TOKENS": token,
-                "TELEGRAM_CHAT_IDS": req.chat_ids
+                "TELEGRAM_BOT_TOKENS": enc_token,
+                "TELEGRAM_CHAT_IDS": enc_chat_ids
             }, f)
         
         # Dừng bot cũ và chạy lại với token mới
@@ -1027,9 +1167,9 @@ class TrainRequest(BaseModel):
     holdout_ratio: float = 0.15
 
 class CloudTrainRequest(BaseModel):
-    n_trials: int = 500
-    timeout_seconds: int = None
-    selected_models: list = None
+    n_trials: Optional[int] = 500
+    timeout_seconds: Optional[int] = None
+    selected_models: Optional[list] = None
 
 import json
 import os
@@ -1052,73 +1192,248 @@ def _save_cloud_state(state: dict):
 def trigger_cloud_train(request: CloudTrainRequest, background_tasks: BackgroundTasks):
     """Bắn lệnh chạy nguyên Pipeline lên Cloud GPU Hub (bao gồm sync Kaggle Dataset)"""
     state = _load_cloud_state()
-    terminal_states = {"COMPLETED", "FAILED", "DEAD_LETTER"}
+    terminal_states = {"COMPLETED", "FAILED", "DEAD_LETTER", "REJECTED", "CANCELLED"}
 
     # Guard: Chặn nếu job trước chưa xong (trạng thái != terminal)
-    if state.get("status") not in terminal_states and state.get("last_job_id") is not None:
+    # Kiểm tra shards_map (shard-aware) hoặc fallback sang last_job_id
+    shards_map = state.get("shards", {})
+    has_active = any(st not in terminal_states for st in shards_map.values()) if shards_map else (
+        state.get("status") not in terminal_states and state.get("last_job_id") is not None
+    )
+    if has_active:
         return {"success": False, "message": "Có Job đang chạy trên Cloud, không thể gửi thêm!"}
 
     from src.mlops.hub_client import submit_ml_job
     try:
-        logger.info(f"☁️ Đang bắn lệnh Train lên Cloud GPU Hub (n_trials={request.n_trials})...")
-        job_id = submit_ml_job(n_trials=request.n_trials, timeout_seconds=request.timeout_seconds, selected_models=request.selected_models)
-        logger.info(f"✅ Gửi Cloud thành công! Job ID: {job_id}")
-        
-        _save_cloud_state({"last_job_id": job_id, "status": "PENDING", "error": None})
-        
-        return {"success": True, "message": "☁️ Đã bắn lệnh huấn luyện lên Cloud GPU Hub!", "job_id": job_id}
+        logger.info(f"☁️ Đang bắn lệnh Train lên Cloud GPU Hub (n_trials={request.n_trials}, timeout_seconds={request.timeout_seconds})...")
+        result      = submit_ml_job(n_trials=request.n_trials, timeout_seconds=request.timeout_seconds, selected_models=request.selected_models)
+        shards      = result.get("shards", [result.get("job_id")])
+        master_id   = result.get("master_job_id", result.get("job_id"))
+        first_shard = result.get("job_id")
+        logger.info(f"✅ Gửi Cloud thành công! Master: {master_id} | {len(shards)} shard(s)")
+
+        # Shard-aware state: lưu toàn bộ đội hình để không bỏ sót shard nào
+        _save_cloud_state({
+            "last_job_id":  first_shard,           # backward-compat với UI cũ
+            "master_job_id": master_id,
+            "shards": {sid: "PENDING" for sid in shards},
+            "status": "PENDING",
+            "error": None
+        })
+
+        return {"success": True, "message": f"☁️ Đã bắn lệnh huấn luyện lên Cloud GPU Hub! ({len(shards)} shard)", "job_id": first_shard, "shards": shards}
     except Exception as e:
         logger.error(f"❌ Lỗi khi gửi Cloud: {e}")
         return {"success": False, "message": f"Lỗi khi gửi Cloud: {e}"}
 
+# cloud_polling_job() — đã di chuyển lên trước lifespan để tránh NameError khi scheduler đăng ký
+
 _cloud_status_cache = {"last_fetch": 0, "data": None}
+
+
 
 @app.get("/api/pipeline/cloud_status")
 def get_cloud_status():
     import time
     state = _load_cloud_state()
-    job_id = state.get("last_job_id")
-    
-    if not job_id:
-        return {"job_id": None, "status": "NOT_FOUND", "error": None}
-        
-    terminal_states = {"COMPLETED", "FAILED", "DEAD_LETTER"}
-    if state.get("status") in terminal_states:
-        return state
-        
-    # NFR-P02: Cache 5 giây để chống spam Hub khi mở nhiều tab
+    shards_map: dict = state.get("shards", {})
+
+    # Graceful fallback: state cũ chỉ có last_job_id
+    if not shards_map and state.get("last_job_id"):
+        shards_map = {state["last_job_id"]: state.get("status", "UNKNOWN")}
+
+    if not shards_map:
+        return {"job_id": None, "status": "NOT_FOUND", "error": None, "shards": {}}
+
+    terminal_states = {"COMPLETED", "FAILED", "DEAD_LETTER", "REJECTED", "CANCELLED"}
+
+    # Tổng hợp aggregate status
+    statuses = list(shards_map.values())
+    if all(s in terminal_states for s in statuses):
+        # Tất cả terminal: trả về luôn khỏi gọi Hub
+        agg = "COMPLETED" if any(s == "COMPLETED" for s in statuses) else statuses[0]
+        return {
+            "job_id": state.get("last_job_id"),
+            "master_job_id": state.get("master_job_id"),
+            "status": agg,
+            "shards": shards_map,
+            "error": state.get("error")
+        }
+
+    # NFR-P02: Cache 5 giây chống spam khi mở nhiều tab
     now = time.time()
+    cache_key = state.get("master_job_id", state.get("last_job_id"))
     if _cloud_status_cache["data"] and (now - _cloud_status_cache["last_fetch"] < 5):
-        # Trả về cache nếu job_id khớp
-        if _cloud_status_cache["data"].get("job_id") == job_id:
+        if _cloud_status_cache["data"].get("master_job_id") == cache_key:
             return _cloud_status_cache["data"]
-        
-    from src.mlops.hub_client import HUB_URL, API_KEY
-    import requests
-    headers = {"Authorization": f"Bearer {API_KEY}"}
-    url = f"{HUB_URL}/api/v1/jobs/{job_id}/status"
-    
+
+    # Real-time poll: chỉ poll các shard active (không gọi Hub cho các shard đã xong)
     try:
-        resp = requests.get(url, headers=headers, timeout=5)
-        if resp.status_code == 200:
-            hub_status = resp.json()
-            new_status = hub_status.get("status", "UNKNOWN")
-            error = hub_status.get("error", None)
-            
-            if new_status != state.get("status"):
-                state["status"] = new_status
-                state["error"] = error
-                _save_cloud_state(state)
-            
-            # Cập nhật cache
-            result = {"job_id": job_id, "status": new_status, "error": error}
-            _cloud_status_cache["last_fetch"] = now
-            _cloud_status_cache["data"] = result
-            return result
+        from src.mlops.hub_client import HUB_URL, API_KEY, download_and_promote
+        import requests as _req
+        import threading
+        headers = {"Authorization": f"Bearer {API_KEY}"}
+        changed = False
+
+        for shard_id, current_status in list(shards_map.items()):
+            if current_status in terminal_states:
+                continue
+            try:
+                resp = _req.get(f"{HUB_URL}/api/v1/jobs/{shard_id}/status", headers=headers, timeout=5)
+                if resp.status_code != 200:
+                    continue
+                hub_status = resp.json().get("status", current_status)
+                if hub_status != current_status:
+                    shards_map[shard_id] = hub_status
+                    changed = True
+                    if hub_status == "COMPLETED":
+                        threading.Thread(target=download_and_promote, args=(shard_id,), daemon=True).start()
+            except Exception:
+                pass
+
+        if changed:
+            remaining_active = [st for st in shards_map.values() if st not in terminal_states]
+            agg_status = "RUNNING" if remaining_active else "COMPLETED"
+            state["shards"] = shards_map
+            state["status"] = agg_status
+            _save_cloud_state(state)
+
     except Exception as e:
-        logger.warning(f"⚠️ Lỗi polling Hub: {e}")
+        logger.warning(f"⚠️ Lỗi polling Hub (cloud_status): {e}")
+
+    remaining_active = [st for st in shards_map.values() if st not in terminal_states]
+    agg_final = "RUNNING" if remaining_active else "COMPLETED"
+    result = {
+        "job_id": state.get("last_job_id"),
+        "master_job_id": state.get("master_job_id"),
+        "status": agg_final,
+        "shards": shards_map,
+        "error": state.get("error")
+    }
+    _cloud_status_cache["last_fetch"] = now
+    _cloud_status_cache["data"] = result
+    return result
+
+
+from fastapi import Request
+import hmac
+import hashlib
+
+@app.post("/api/dinhso/training-callback")
+async def training_callback(request: Request):
+    """
+    Webhook receiver cho Cloud GPU Hub (Fix G46)
+    Xác thực chữ ký HMAC-SHA256 và cập nhật trạng thái Job.
+    """
+    payload_bytes = await request.body()
+    signature_header = request.headers.get("X-Hub-Signature-256")
+    
+    if not signature_header:
+        raise HTTPException(status_code=400, detail="Missing X-Hub-Signature-256")
         
-    return state
+    from src.mlops.hub_client import WEBHOOK_SECRET
+    
+    # Tính toán chữ ký HMAC-SHA256
+    expected_hmac = hmac.new(
+        key=WEBHOOK_SECRET.encode("utf-8"),
+        msg=payload_bytes,
+        digestmod=hashlib.sha256
+    ).hexdigest()
+    
+    expected_signature = f"sha256={expected_hmac}"
+    
+    if not hmac.compare_digest(signature_header, expected_signature):
+        logger.error("❌ Webhook signature mismatch!")
+        raise HTTPException(status_code=403, detail="Invalid signature")
+        
+    try:
+        import json
+        data = json.loads(payload_bytes.decode('utf-8'))
+        job_id = data.get("job_id")
+        status = data.get("status")
+        
+        logger.info(f"🔔 Nhận Webhook từ Hub cho Shard {job_id}: {status}")
+
+        state = _load_cloud_state()
+        shards_map: dict = state.get("shards", {})
+
+        # Shard-aware: cập nhật đúng shard tương ứng (không cần match last_job_id)
+        if job_id in shards_map:
+            shards_map[job_id] = status
+            state["shards"] = shards_map
+            # Aggregate: nếu còn shard active → RUNNING; tất cả terminal → COMPLETED
+            terminal_states = {"COMPLETED", "FAILED", "DEAD_LETTER", "REJECTED", "CANCELLED"}
+            remaining = [st for st in shards_map.values() if st not in terminal_states]
+            state["status"] = "RUNNING" if remaining else "COMPLETED"
+        elif state.get("last_job_id") == job_id:
+            # Fallback cho state cũ (trước khi có shards_map)
+            state["status"] = status
+        else:
+            logger.warning(f"[WEBHOOK] Nhận webhook cho shard không biết: {job_id}. Bỏ qua.")
+            return {"status": "ok"}
+
+        _save_cloud_state(state)
+
+        # Tự động tải artifact nếu shard này hoàn tất hoặc bị REJECTED (có thể có partial)
+        if status in ("COMPLETED", "REJECTED"):
+            from src.mlops.hub_client import download_and_promote
+            import threading
+
+            def _background_download():
+                try:
+                    artifact_dir = download_and_promote(job_id)
+                    logger.info(f"🚀 [Cloud] Đã process artifact từ {artifact_dir}")
+                    if status == "COMPLETED":
+                        try:
+                            from src.notifications.telegram_notifier import send_telegram_message
+                            send_telegram_message(
+                                f"✅ *Cloud Train Hoàn Tất!*\n"
+                                f"Job ID: `{job_id}`\n"
+                                f"Model mới đã được promote vào `models_champion/`"
+                            )
+                        except Exception:
+                            pass
+                except Exception as e:
+                    logger.error(f"❌ [Cloud] Lỗi khi tải/promote artifact từ Hub: {e}")
+                    try:
+                        from src.notifications.telegram_notifier import send_telegram_message
+                        send_telegram_message(
+                            f"❌ *Lỗi đồng bộ Artifact!*\n"
+                            f"Job: `{job_id}`\n"
+                            f"Lỗi: {str(e)[:200]}"
+                        )
+                    except Exception:
+                        pass
+
+            threading.Thread(target=_background_download, daemon=True).start()
+
+        elif status in ("FAILED", "DEAD_LETTER"):
+            logger.error(f"❌ Hub báo Job {job_id} thất bại với status={status}")
+            try:
+                from src.notifications.telegram_notifier import send_telegram_message
+                send_telegram_message(
+                    f"❌ *Cloud Train Thất Bại!*\n"
+                    f"Job: `{job_id}`\n"
+                    f"Status: `{status}`"
+                )
+            except Exception:
+                pass
+
+        return {"status": "ok"}
+    except Exception as e:
+        logger.error(f"Lỗi xử lý webhook: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+def _merge_optuna_from_partial(job_id: str, job_dir: str):
+    """Gộp Optuna DB từ partial job về local models/."""
+    merge_script = os.path.join(os.path.dirname(__file__), "..", "tools", "merge_optuna_db.py")
+    source = os.path.join(job_dir, "models")
+    target = os.path.abspath("models")
+    if os.path.exists(source) and os.path.exists(merge_script):
+        import subprocess, sys
+        subprocess.run([sys.executable, merge_script, "--source", source, "--target", target], check=False)
+        logger.info(f"[PARTIAL SYNC] Đã gộp Optuna DB từ job {job_id}")
 
 
 @app.get("/api/pipeline/status")
@@ -1221,22 +1536,29 @@ def get_daily_grades(date: Optional[str] = None):
                         preds.extend([str(n) for n in alloc.get("numbers", [])])
                 else:
                     preds = [str(x) for x in raw] if isinstance(raw, list) else [str(raw)]
-            except:
+            except Exception:
                 preds = [str(s.predicted_numbers)]
                 
             region = s.region or "MB"
             model_name = s.model_name.lower()
-            # Giữ đồng bộ với grading_engine.py (bao gồm m4_meta)
-            is_lo = any(k in model_name for k in ["match_2", "match2", "ensemble", "lo2", "khung3", "intraday", "m4_meta"])
             
-            if is_lo:
-                actuals = get_actual_lo_results(db, s.date, region)
+            # Phân loại stream theo 4 flag đồng bộ với grading_engine.py
+            is_match3 = any(k in model_name for k in ["match_3", "match3"])
+            is_match2 = any(k in model_name for k in ["match_2", "match2", "ensemble", "lo2", "khung3", "intraday", "m4_meta", "a_allocator"])
+            is_top3   = any(k in model_name for k in ["top_3", "top3", "3cang", "3_cang", "l3_cang"])
+            
+            if is_match3:
+                actuals = get_actual_lo_results(db, s.date, region, digits=3)
+            elif is_match2:
+                actuals = get_actual_lo_results(db, s.date, region, digits=2)
+            elif is_top3:
+                actuals = get_actual_results(db, s.date, region, digits=3)
             else:
-                actuals = get_actual_results(db, s.date, region)
+                actuals = get_actual_results(db, s.date, region, digits=2)
                 
             hits = [p for p in preds if p in actuals]
             unique_hits = list(dict.fromkeys(hits))  # Dedup, giữ thứ tự (Deduplicate, preserve order)
-            actual_str = ", ".join(actuals[:10]) + ("..." if len(actuals)>10 else "") if actuals else "Chưa có draw_result"
+            actual_str = ", ".join(actuals[:10]) + ("..." if len(actuals)>10 else "") if actuals else "Chưa có kết quả"
             
             result.append({
                 "id": s.id,
@@ -1310,7 +1632,7 @@ def get_latest_predictions():
             try:
                 nums = json.loads(s.predicted_numbers) if s.predicted_numbers else []
                 if nums and isinstance(nums, list) and isinstance(nums[0], dict) and 'numbers' in nums[0]: nums = nums[0]['numbers']
-            except:
+            except Exception:
                 nums = []
                 
             result.append({
@@ -1340,7 +1662,7 @@ def get_leaderboard():
             
             # Bridge the gap: Frontend expects a flat 'champions' list with 'rank'
             champions_flat = []
-            if "champions" in data and isinstance(data["champions"], list):
+            if "champions" in data and isinstance(data["champions"], list) and len(data["champions"]) > 0:
                 champions_flat.extend(data["champions"])
             elif "champions_by_stream" in data:
                 for stream, champs in data["champions_by_stream"].items():
@@ -1357,23 +1679,32 @@ def get_leaderboard():
                 for i, champ in enumerate(champions_flat):
                     champ["rank"] = i + 1
                     model_name_full = champ.get("name", "")
-                    # Tách lấy prefix (vd: m1_combo3 từ MB_m1_combo3_win_260202)
                     parts = model_name_full.split("_")
-                    if len(parts) >= 3 and parts[0] in ["MB", "MT", "MN"]:
-                        model_prefix = f"{parts[1]}_{parts[2]}"
+                    if "vip_ensemble" in model_name_full.lower():
+                        candidates_db = ["m1_match2", "xgb_vip_ensemble", "vip_ensemble"]
+                    elif "m2_combo2" in model_name_full.lower():
+                        candidates_db = ["m2_combo2", "cb2_m2", "combo2_m2"]
+                    elif "m1_combo2" in model_name_full.lower():
+                        candidates_db = ["m1_combo2", "cb2_meta", "combo2"]
+                    elif "m2_combo3" in model_name_full.lower():
+                        candidates_db = ["m2_combo3", "cb3_m2", "combo3_m2"]
+                    elif "m1_combo3" in model_name_full.lower():
+                        candidates_db = ["m1_combo3", "cb3_meta", "combo3"]
+                    elif "combo2" in model_name_full.lower() or "cb2" in model_name_full.lower():
+                        candidates_db = ["m2_combo2", "m1_combo2", "cb2_meta", "combo2"]
+                    elif "combo3" in model_name_full.lower() or "cb3" in model_name_full.lower():
+                        candidates_db = ["m2_combo3", "m1_combo3", "cb3_meta", "combo3"]
+                    elif len(parts) >= 3 and parts[0] in ["MB", "MT", "MN"]:
+                        candidates_db = [f"{parts[1]}_{parts[2]}", f"{parts[0]}_{parts[1]}_{parts[2]}", model_name_full]
                     elif len(parts) >= 2:
-                        model_prefix = f"{parts[0]}_{parts[1]}"
+                        candidates_db = [f"{parts[0]}_{parts[1]}", model_name_full]
                     else:
-                        model_prefix = model_name_full
-                        
-                    # Ánh xạ tên model combo với tên lưu trong DB (Map combo models to DB names)
-                    db_model_name = model_prefix
-                    if "combo2" in model_prefix: db_model_name = "cb2_meta"
-                    elif "combo3" in model_prefix: db_model_name = "cb3_meta"
+                        candidates_db = [model_name_full]
+
                         
                     # Tìm tín hiệu PENDING mới nhất của model này
                     pending_signal = db.query(ModelSignal).filter(
-                        ModelSignal.model_name == db_model_name,
+                        ModelSignal.model_name.in_(candidates_db),
                         ModelSignal.status == "PENDING"
                     ).order_by(ModelSignal.date.desc()).first()
                     
@@ -1391,7 +1722,7 @@ def get_leaderboard():
                                 champ["numbers"] = [str(n).zfill(2) for n in preds.keys()]
                             else:
                                 champ["numbers"] = []
-                        except:
+                        except Exception:
                             champ["numbers"] = []
                     else:
                         champ["numbers"] = [] # Không có signal pending
@@ -1595,10 +1926,10 @@ def get_system_stats():
             except Exception:
                 pass
 
-        # Tổng PnL MB thực tế từ DB
+        # Tổng Net PnL MB thực tế từ DB (tất cả các lệnh đã thanh toán)
         pnl_result = db.query(func.sum(ModelSignal.actual_pnl)).filter(
             ModelSignal.region == "MB",
-            ModelSignal.status == "WIN"
+            ModelSignal.status != "PENDING"
         ).scalar() or 0
         total_pnl_mb = int(pnl_result)
 
@@ -1636,13 +1967,47 @@ def trigger_grading(req: GradingTriggerRequest, background_tasks: BackgroundTask
 from fastapi import Request
 from fastapi.responses import StreamingResponse
 
+@app.get("/api/confidence-status")
+def get_confidence_status():
+    """
+    [SPRINT 47 TASK 5] Lấy trạng thái Confidence Gate hôm nay và bảng P_abs của CIO Advisor.
+    """
+    import os, json
+    today_status_file = "cache/today_confidence_status.json"
+    cio_cache_file = "cache/cio_confidence_thresholds.json"
+    
+    today_status = {}
+    if os.path.exists(today_status_file):
+        try:
+            with open(today_status_file, "r", encoding="utf-8") as f:
+                today_status = json.load(f)
+        except Exception as e:
+            logger.warning(f"Lỗi đọc {today_status_file}: {e}")
+            
+    cio_advisor = {}
+    if os.path.exists(cio_cache_file):
+        try:
+            with open(cio_cache_file, "r", encoding="utf-8") as f:
+                cio_advisor = json.load(f)
+        except Exception as e:
+            logger.warning(f"Lỗi đọc {cio_cache_file}: {e}")
+            
+    return {
+        "status": "success",
+        "today_gate_status": today_status,
+        "cio_advisor_thresholds": cio_advisor,
+        "active_models_count": sum(1 for v in today_status.values() if v.get("status") == "ACTIVE"),
+        "pass_models_count": sum(1 for v in today_status.values() if v.get("status") == "PASS"),
+    }
+
 @app.get("/api/stream/dashboard")
 async def stream_dashboard(request: Request):
     """
-    SSE Endpoint (Server-Sent Events) for real-time dashboard updates (Gap 14).
+    SSE Endpoint (Server-Sent Events) for real-time dashboard updates (Gap 14 + Sprint 47 Task 5).
     """
     import json
     import asyncio
+    import os
     from datetime import datetime
     
     async def event_generator():
@@ -1650,113 +2015,24 @@ async def stream_dashboard(request: Request):
             if await request.is_disconnected():
                 break
             
-            # TODO: Trong tương lai có thể gửi full payload thay vì heartbeat
+            today_status = {}
+            today_status_file = "cache/today_confidence_status.json"
+            if os.path.exists(today_status_file):
+                try:
+                    with open(today_status_file, "r", encoding="utf-8") as f:
+                        today_status = json.load(f)
+                except Exception:
+                    pass
+
             payload = {
                 "timestamp": datetime.now().isoformat(), 
-                "event": "refresh_signal"
+                "event": "refresh_signal",
+                "confidence_gate": today_status
             }
             yield f"data: {json.dumps(payload)}\n\n"
-            await asyncio.sleep(300) # 300 giây ping 1 lần (5 phút)
+            await asyncio.sleep(30) # 30s SSE ping
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
-
-from fastapi import Request, Header, HTTPException, BackgroundTasks
-import hmac
-import hashlib
-
-WEBHOOK_SECRET = os.getenv("CGH_WEBHOOK_SECRET", "my_super_secret")
-
-@app.post("/api/dinhso/training-callback")
-async def receive_hub_result(request: Request, background_tasks: BackgroundTasks, x_hub_signature_256: str = Header(None)):
-    body = await request.body()
-    
-    if not x_hub_signature_256:
-        raise HTTPException(status_code=400, detail="Missing signature")
-        
-    expected_hash = "sha256=" + hmac.new(WEBHOOK_SECRET.encode(), body, hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(x_hub_signature_256, expected_hash):
-        logger.warning("Chữ ký giả mạo từ Webhook!")
-        raise HTTPException(status_code=403, detail="Chữ ký giả mạo! Hacker cút ra!")
-        
-    try:
-        import json
-        payload = json.loads(body)
-        job_id = payload.get("job_id")
-        status = payload.get("status")
-        error = payload.get("error")
-        
-        # Cập nhật state nội bộ
-        state = _load_cloud_state()
-        if state.get("last_job_id") == job_id:
-            state["status"] = status
-            state["error"] = error
-            _save_cloud_state(state)
-        
-        if status == "COMPLETED":
-            logger.info(f"🎉 Model {job_id} đã train xong trên Hub. Đang đẩy vào Background Queue để tải về...")
-
-            def background_download():
-                try:
-                    from src.mlops.hub_client import download_and_promote
-                    artifact_dir = download_and_promote(job_id)
-                    logger.info(f"🚀 [Cloud] Đã promote model từ {artifact_dir} vào models_champion/")
-                    # Gửi Telegram thông báo thành công
-                    try:
-                        from src.notifications.telegram_notifier import send_telegram_message
-                        send_telegram_message(
-                            f"✅ *Cloud Train Hoàn Tất!*\n"
-                            f"Job ID: `{job_id}`\n"
-                            f"Model mới đã được promote vào `models_champion/`\n"
-                            f"Hệ thống sẵn sàng Predict Live!"
-                        )
-                    except Exception:
-                        pass  # Telegram lỗi không làm hỏng luồng chính
-                except Exception as e:
-                    logger.error(f"❌ [Cloud] Lỗi khi tải/promote model từ Hub: {e}")
-                    try:
-                        from src.notifications.telegram_notifier import send_telegram_message
-                        send_telegram_message(f"❌ *Cloud Train Lỗi!*\nJob: `{job_id}`\nLỗi: {str(e)[:200]}")
-                    except Exception:
-                        pass
-
-            # Đưa việc tải/promote vào Background Task để KHÔNG block Event Loop của FastAPI
-            background_tasks.add_task(background_download)
-
-        elif status in ("FAILED", "DEAD_LETTER"):
-            logger.error(f"❌ Hub báo Job {job_id} thất bại với status={status}")
-            try:
-                from src.notifications.telegram_notifier import send_telegram_message
-                send_telegram_message(f"❌ *Cloud Train Thất Bại!*\nJob: `{job_id}`\nStatus: `{status}`")
-            except Exception:
-                pass
-            
-        return {"status": "ok", "message": "Webhook received, processing in background."}
-    except Exception as e:
-        logger.error(f"Lỗi xử lý Webhook: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
-
-# ============================================================
-# [GAP 5] Cloud Job Status Polling Endpoint
-# ============================================================
-_cloud_job_state: dict = {}  # Lưu job_id mới nhất để UI polling
-
-@app.get("/api/pipeline/cloud_status")
-def get_cloud_job_status():
-    """Trả về trạng thái Job Cloud mới nhất từ Hub."""
-    job_id = _cloud_job_state.get("last_job_id")
-    if not job_id:
-        return {"status": "idle", "job_id": None, "message": "Chưa có job nào được bắn lên Cloud."}
-    try:
-        import requests as _req
-        headers = {"Authorization": f"Bearer {os.getenv('CGH_API_KEY', 'hub_secure_token_xxx')}"}
-        hub_url = os.getenv("CGH_HUB_URL", "http://127.0.0.1:8090")
-        resp = _req.get(f"{hub_url}/api/v1/jobs/{job_id}/status", headers=headers, timeout=5)
-        if resp.status_code == 200:
-            data = resp.json()
-            return {"job_id": job_id, "status": data.get("status"), "source": "hub_live"}
-        return {"job_id": job_id, "status": "UNKNOWN", "source": "hub_error", "detail": resp.text}
-    except Exception as e:
-        return {"job_id": job_id, "status": "HUB_UNREACHABLE", "error": str(e)}
 
 # Mount Frontend (Static Files)
 app.mount("/bot-setup", StaticFiles(directory="src/frontend_app/dist", html=True), name="frontend")

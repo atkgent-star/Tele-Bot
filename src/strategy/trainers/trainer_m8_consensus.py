@@ -110,6 +110,9 @@ class TrainerM8Consensus(BaseStreamTrainer):
         y_train: pd.DataFrame,
         X_val: pd.DataFrame,
         y_val: pd.DataFrame,
+        loop_id: int = 0,
+        sample_weight_train=None,
+        **kwargs
     ) -> MultiOutputClassifier:
         """
         Train MultiOutputClassifier với XGBoost base.
@@ -383,6 +386,12 @@ class TrainerM8Consensus(BaseStreamTrainer):
                 return _BoosterWrapper(booster)
             model_loader_fn = default_loader
 
+        from src.config.m8_constants import M8_LEADERBOARD_PATH
+        if not os.path.exists(M8_LEADERBOARD_PATH):
+            print(f"[SKIP] M8 requires Stage-1 holdout cache at {M8_LEADERBOARD_PATH}. Exiting gracefully.")
+            import sys
+            sys.exit(0)
+
         checkpoint_path = M8_MODEL_PATH
 
         if os.path.exists(checkpoint_path):
@@ -412,5 +421,13 @@ class TrainerM8Consensus(BaseStreamTrainer):
         
         return True
 if __name__ == '__main__':
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--module", type=str, default="m8", help="Module variant (ignored, for runner compatibility)")
+    parser.add_argument("--loops", type=int, default=1)
+    parser.add_argument("--budget", type=float, default=0)
+    args = parser.parse_args()
+
     trainer = TrainerM8Consensus()
-    trainer.run_infinite_loop(loops=1)
+    trainer.run_infinite_loop(loops=args.loops)
+

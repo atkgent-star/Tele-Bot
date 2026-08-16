@@ -26,13 +26,13 @@ Dựa trên dữ liệu thực nghiệm thu thập từ **111 Champion Models** 
 | **Số lượng position (Bets)**| 20 | 432 | 98 | — | Đảm bảo ý nghĩa thống kê của chiến lược. |
 
 ### 1.2. Phát Hiện #1: Nút Thắt Cổ Chai Win Rate (Win Rate Bottleneck)
-*   **Vấn đề:** Tiêu chuẩn Champion ban đầu đặt ra mục tiêu Win Rate (WR) > 35% cho luồng Match 2 số (`match_2`). Tuy nhiên, dữ liệu thực tế cho thấy **chỉ có 1/111 model (0.9%) đạt ngưỡng này**. Win Rate trung bình thực tế chỉ là **23.1%**.
+*   **Vấn Top:** Tiêu chuẩn Champion ban đầu đặt ra mục tiêu Win Rate (WR) > 35% cho luồng Match 2 số (`match_2`). Tuy nhiên, dữ liệu thực tế cho thấy **chỉ có 1/111 model (0.9%) đạt ngưỡng này**. Win Rate trung bình thực tế chỉ là **23.1%**.
 *   **Giải thích Toán học:** Tần suất xuất hiện tự nhiên của một con số trong bảng draw_result miền Bắc là khoảng 23.76%. Với tỷ lệ trả thưởng (Odds) rất hấp dẫn từ các nhà cái trực tuyến (ví dụ: 1 ăn 99 hoặc 23 ăn 80, tương đương odds $\approx 3.48x$), hệ thống **không cần WR > 35% để có lãi**. 
 *   **Kết luận:** Chỉ cần một model có WR duy trì ở mức **20% - 25%** nhưng có khả năng chọn lọc trận (selective betting) tốt và quản trị drawdown tốt là đã mang lại PnL dương cực kỳ mạnh mẽ. Việc ép WR > 35% sẽ dẫn đến việc loại bỏ oan các model chất lượng cao hoặc ép Optuna rơi vào bẫy Overfitting để đạt WR ảo.
 
 ### 1.3. Phát Hiện #2: Thiên Kiến Chọn Lọc & Hiện Tượng Overfitting Hệ Thống
-*   **Vấn đề 1: Tương quan yếu giữa Test PnL và Holdout PnL.** Hệ số tương quan Pearson đạt **$r = 0.2538$** (rất yếu). Điều này có nghĩa là model có lợi nhuận cao nhất trên tập Test **hoàn toàn không đảm bảo** sẽ có lợi nhuận cao trên tập Holdout (dữ liệu mù hoàn toàn mới).
-*   **Vấn đề 2: 60% Models bị sụt giảm > 50% hiệu suất.** Khi chuyển dịch từ dữ liệu Test sang tập Holdout, có tới 67/111 models bị suy giảm nghiêm trọng về PnL và Win Rate.
+*   **Vấn Top 1: Tương quan yếu giữa Test PnL và Holdout PnL.** Hệ số tương quan Pearson đạt **$r = 0.2538$** (rất yếu). Điều này có nghĩa là model có lợi nhuận cao nhất trên tập Test **hoàn toàn không đảm bảo** sẽ có lợi nhuận cao trên tập Holdout (dữ liệu mù hoàn toàn mới).
+*   **Vấn Top 2: 60% Models bị sụt giảm > 50% hiệu suất.** Khi chuyển dịch từ dữ liệu Test sang tập Holdout, có tới 67/111 models bị suy giảm nghiêm trọng về PnL và Win Rate.
 *   **Nguyên nhân:** 
     1.  *Selection Bias (Thiên kiến chọn lọc):* Quá trình huấn luyện sinh ra hàng nghìn models. Khi đánh giá chỉ bằng một tập Test/Val tĩnh, Optuna sẽ chọn ra những model "may mắn" khớp với biến động của tập Test đó (Look-ahead bias hoặc Test Leakage gián tiếp).
     2.  *Dữ liệu mỏng:* Tập dữ liệu 5 năm hiện tại chưa đủ bao quát các chu kỳ biến đổi của Vận Khí Huyền học và các mẫu thống kê sâu.
@@ -64,7 +64,7 @@ Trong quá trình huấn luyện hàng nghìn cây XGBoost qua hàng trăm nghì
 *   **Giải pháp vận hành:** Kích hoạt script `cleanup_models.py` hàng tuần để dọn dẹp thư mục `/models/`, chỉ archive các metadata DNA siêu nhẹ (~500 bytes/model) của các model bị loại bỏ và giữ lại duy nhất các Champion thật sự trong `/models_champion/`.
 
 ### 2.3. Quản Lý Concurrency Tránh Lock Database (SQLite Concurrency)
-*   **Vấn đề:** Do sử dụng SQLite (`dinhso.db` dung lượng ~326 MB), việc chạy song song ghi dữ liệu (Scraper cào draw_result hoặc ghi tín hiệu) cùng lúc với các lệnh đọc từ nhiều luồng ML khác dễ dẫn đến lỗi nghiêm trọng `database is locked`.
+*   **Vấn Top:** Do sử dụng SQLite (`dinhso.db` dung lượng ~326 MB), việc chạy song song ghi dữ liệu (Scraper cào draw_result hoặc ghi tín hiệu) cùng lúc với các lệnh đọc từ nhiều luồng ML khác dễ dẫn đến lỗi nghiêm trọng `database is locked`.
 *   **Giải pháp:** 
     *   Bật chế độ **Write-Ahead Logging (WAL)** cho SQLite để hỗ trợ đồng thời nhiều tác vụ đọc và một tác vụ ghi (1 Writer - Many Readers).
     *   Sequencing các background job trong `orchestrator.py` để đảm bảo cào dữ liệu xong xuôi mới bắt đầu huấn luyện và dự đoán, triệt tiêu hoàn toàn xung đột ghi đè dữ liệu.
@@ -73,7 +73,7 @@ Trong quá trình huấn luyện hàng nghìn cây XGBoost qua hàng trăm nghì
 
 ## 3. BẢN ĐỒ TIẾN TRÌNH & ĐỀ XUẤT CẢI TIẾN (ROADMAP TO EVOLUTION ENGINE V2)
 
-Để đưa hệ thống **Định Số (DestinyQuant)** lên một tầm cao mới về cả hiệu năng lẫn độ chính xác, dưới đây là kế hoạch hành động 4 giai đoạn đề xuất:
+Để đưa hệ thống **Định Số (DestinyQuant)** lên một tầm cao mới về cả hiệu năng lẫn độ chính xác, dưới đây là kế hoạch hành động 4 giai đoạn Top xuất:
 
 ```mermaid
 graph TD

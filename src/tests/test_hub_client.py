@@ -9,9 +9,12 @@ from unittest.mock import patch, mock_open, MagicMock
 
 # Đảm bảo đường dẫn import
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
+os.environ.setdefault("CGH_API_KEY", "mock_key_for_test")
+os.environ.setdefault("CGH_WEBHOOK_SECRET", "mock_secret_for_test")
 
 from src.dinhso_engine import app
 from src.mlops.hub_client import submit_ml_job, download_best_model, WEBHOOK_SECRET
+
 
 client = TestClient(app)
 

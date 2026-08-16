@@ -15,6 +15,6 @@
 3. **Không có CPU governance** — training có thể chiếm 100% CPU
 4. **4 scheduler triggers/ngày gọi cùng 1 hàm** run_full_pipeline → lãng phí compute
 
-## Đề Xuất: 4 Phase Lean + CPU Governor + Adaptive Time Slicing
+## Top Xuất: 4 Phase Lean + CPU Governor + Adaptive Time Slicing
 
 > Chi tiết đầy đủ: Xem artifact `lean-sop-analysis.md` trong conversation hiện tại.

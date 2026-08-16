@@ -1,4 +1,4 @@
-# Sprint 19 — Phân Tích Chuyên Sâu & Đề Xuất Cải Tiến Toàn Diện
+# Sprint 19 — Phân Tích Chuyên Sâu & Top Xuất Cải Tiến Toàn Diện
 *Hội đồng chuyên gia: ML Engineer · MLOps Architect · Quantitative Analyst*
 *Phiên bản: 1.0 — Đánh giá Sprint 19 VLTK MLOps Auto-Rolling Pipeline*
 
@@ -6,14 +6,14 @@
 
 ## Mục lục
 
-1. [Tổng quan đánh giá](#1-tổng-quan-đánh-giá)
+1. [Tổng quan đánh giá](#1-tổng-quan-Allocate-giá)
 2. [Điểm mạnh của Plan hiện tại](#2-điểm-mạnh)
 3. [Câu hỏi 1 — Portfolio Allocator & PnL tối đa](#3-câu-hỏi-1--portfolio-allocator)
 4. [Câu hỏi 2 — Meta-Evolution Module (Ensemble of Ensembles)](#4-câu-hỏi-2--meta-evolution-module)
 5. [Câu hỏi 3 — Data Split 5+5 năm & Hard-Block Partition](#5-câu-hỏi-3--data-split-55-năm)
 6. [Câu hỏi 4 — Trí nhớ, tránh chạy lại & Báo cáo kết quả](#6-câu-hỏi-4--trí-nhớ-và-báo-cáo)
 7. [3 Lỗ hổng Blocking từ phân tích kiến trúc](#7-3-lỗ-hổng-blocking)
-8. [Kiến trúc tổng thể đề xuất (v2.0)](#8-kiến-trúc-tổng-thể-v20)
+8. [Kiến trúc tổng thể Top xuất (v2.0)](#8-kiến-trúc-tổng-thể-v20)
 9. [Thứ tự thực hiện Sprint 19](#9-thứ-tự-thực-hiện)
 10. [Code snippets tham khảo](#10-code-snippets)
 
@@ -27,7 +27,7 @@ Tuy nhiên, qua 4 câu hỏi kiểm tra, hội đồng xác định **4 khoảng
 
 | # | Khoảng trống | Mức độ | Trạng thái trong Plan |
 |---|---|---|---|
-| 1 | Portfolio Allocator chưa có feedback loop | Quan trọng | Đề cập nhưng thiếu cơ chế cụ thể |
+| 1 | Portfolio Allocator chưa có feedback loop | Quan trọng | Top cập nhưng thiếu cơ chế cụ thể |
 | 2 | Meta-Evolution Module (học từ 3 module) | Chiến lược | Chưa có |
 | 3 | Hard-Block 5 năm thực hành ở code level | Blocking | Chưa có |
 | 4 | Caching kết quả, tránh retrain, Báo cáo | MLOps | Chưa có |
@@ -48,23 +48,23 @@ Tuy nhiên, qua 4 câu hỏi kiểm tra, hội đồng xác định **4 khoảng
 
 ### Đánh giá
 
-Plan đề cập `module1_allocator.py` với EV + Fractional Kelly. Tuy nhiên **còn thiếu 3 thành phần quan trọng**:
+Plan Top cập `module1_allocator.py` với EV + Fractional Kelly. Tuy nhiên **còn thiếu 3 thành phần quan trọng**:
 
 **a) Feedback Loop — Cập nhật trọng số sau mỗi ngày thực tế**
 
-Sau khi Allocator phân bổ vốn và có kết quả thực tế (trúng/trật), trọng số của từng nhánh phải được điều chỉnh. Plan hiện tại im lặng về điều này.
+Sau khi Allocator phân bổ vốn và có kết quả thực tế (Hit/trật), trọng số của từng nhánh phải được điều chỉnh. Plan hiện tại im lặng về điều này.
 
-Đề xuất: Thêm cơ chế `rolling_weight_updater` — sau mỗi ngày, tính lại `recent_roi_7d` cho từng nhánh và điều chỉnh hệ số multiplier trong Kelly.
+Top xuất: Thêm cơ chế `rolling_weight_updater` — sau mỗi ngày, tính lại `recent_roi_7d` cho từng nhánh và điều chỉnh hệ số multiplier trong Kelly.
 
 **b) Correlation Penalty giữa các nhánh**
 
-Nếu Match 2 và Top 2 cùng trúng hoặc cùng trật một lúc (tương quan cao), việc đặt cả hai là tăng rủi ro chứ không phải đa dạng hóa. Allocator cần tính ma trận tương quan lịch sử và penalize các nhánh có correlation > 0.7.
+Nếu Match 2 và Top 2 cùng Hit hoặc cùng trật một lúc (tương quan cao), việc đặt cả hai là tăng rủi ro chứ không phải đa dạng hóa. Allocator cần tính ma trận tương quan lịch sử và penalize các nhánh có correlation > 0.7.
 
 **c) Hard Cap và Drawdown Protection**
 
 Kelly thuần không có giới hạn drawdown. Cần thêm: nếu tổng thua liên tiếp >= N ngày, tự động giảm stake xuống mức tối thiểu cho đến khi có tín hiệu phục hồi.
 
-### Cấu trúc đề xuất cho `module1_allocator.py`
+### Cấu trúc Top xuất cho `module1_allocator.py`
 
 ```python
 class PortfolioAllocator:
@@ -111,7 +111,7 @@ class PortfolioAllocator:
 
 Ý tưởng "ML tiến hóa sinh ra module mới học từ 3 module kia" là kiến trúc **Stacked Generalization (Stacking)** — một kỹ thuật Ensemble Learning tiêu chuẩn. Hoàn toàn khả thi và phù hợp với bài toán này.
 
-### Kiến trúc đề xuất: Module 4 — Meta-Evolution Learner
+### Kiến trúc Top xuất: Module 4 — Meta-Evolution Learner
 
 ```
 Module 1 (thuần túy)     → 6 probas → ┐
@@ -155,7 +155,7 @@ Ngoài 18 xác suất từ 3 module, bơm thêm:
 
 | Feature | Mô tả | Ý nghĩa |
 |---|---|---|
-| `m1_win_streak_7d` | Số ngày trúng liên tiếp gần nhất của Module 1 | Module đang "nóng" |
+| `m1_win_streak_7d` | Số ngày Hit liên tiếp gần nhất của Module 1 | Module đang "nóng" |
 | `m2_drawdown_14d` | Drawdown tích lũy 14 ngày của Module 2 | Module đang "lạnh" |
 | `module_agreement` | Số module cùng chỉ cùng 1 hướng | Tín hiệu đồng thuận |
 | `best_module_30d` | Module có ROI cao nhất 30 ngày gần nhất | Bối cảnh thị trường |
@@ -166,7 +166,7 @@ Ngoài 18 xác suất từ 3 module, bơm thêm:
 
 ### Đánh giá
 
-Plan đề cập việc dùng 5 năm random để backtest và 5 năm còn lại để "chạy thực tế". Tuy nhiên **chưa có cơ chế hard-block ở code level** — chỉ là quy ước bằng lời. Điều này nguy hiểm vì:
+Plan Top cập việc dùng 5 năm random để backtest và 5 năm còn lại để "chạy thực tế". Tuy nhiên **chưa có cơ chế hard-block ở code level** — chỉ là quy ước bằng lời. Điều này nguy hiểm vì:
 
 - Khi debug, dễ vô tình in ra toàn bộ DataFrame bao gồm cả partition thực hành.
 - Rolling features tính trên toàn bộ df sẽ vô tình dùng data từ 5 năm bị khóa.
@@ -174,7 +174,7 @@ Plan đề cập việc dùng 5 năm random để backtest và 5 năm còn lại
 
 ### Thiết kế Hard-Block Partition
 
-**Cấu trúc file đề xuất:**
+**Cấu trúc file Top xuất:**
 
 ```
 data/
@@ -275,11 +275,11 @@ def random_block_split(df: pd.DataFrame,
 
 ### Đánh giá
 
-Plan hiện tại hoàn toàn chưa đề cập 3 mảng này. Đây là gap MLOps lớn nhất còn lại.
+Plan hiện tại hoàn toàn chưa Top cập 3 mảng này. Đây là gap MLOps lớn nhất còn lại.
 
 ### 6.1 — Trí nhớ Pipeline (Caching & Incremental)
 
-**Vấn đề:** Mỗi lần chạy `backtest_portfolio.py`, toàn bộ Feature Engineering và train đều chạy lại từ đầu — tốn hàng giờ trên SER8.
+**Vấn Top:** Mỗi lần chạy `backtest_portfolio.py`, toàn bộ Feature Engineering và train đều chạy lại từ đầu — tốn hàng giờ trên SER8.
 
 **Giải pháp: Feature Cache + Incremental Training**
 
@@ -365,7 +365,7 @@ def run_backtest_cached(mode: str, seed: int, date_range: tuple) -> dict:
 
 ### 6.3 — Báo cáo kết quả chuẩn hóa
 
-Đề xuất một Report Schema thống nhất cho mọi lần chạy — đủ để so sánh giữa các Sprint.
+Top xuất một Report Schema thống nhất cho mọi lần chạy — đủ để so sánh giữa các Sprint.
 
 **`BacktestReport` schema:**
 
@@ -432,7 +432,7 @@ class BacktestReport:
 
 ### ① Temporal Leakage trong Feature Engineering
 
-**Vấn đề:** `df.rolling(30).mean()` tính từ đầu đến cuối DataFrame, sau đó mới split train/holdout. Với cách này, dòng ngày t=100 trong DataFrame đã chứa thông tin từ t=101..130 nếu DataFrame được sort ngược.
+**Vấn Top:** `df.rolling(30).mean()` tính từ đầu đến cuối DataFrame, sau đó mới split train/holdout. Với cách này, dòng ngày t=100 trong DataFrame đã chứa thông tin từ t=101..130 nếu DataFrame được sort ngược.
 
 **Giải pháp bắt buộc — thêm `shift(1)` vào mọi rolling feature:**
 
@@ -467,7 +467,7 @@ def test_no_temporal_leakage(df_features: pd.DataFrame):
 
 ### ② Multi-output XGBoost — Chiến lược rõ ràng
 
-6 nhánh có tần suất trúng rất khác nhau (Match 2 ~45% vs Combo 3 ~3%). Phải train 6 XGBoost độc lập với `scale_pos_weight` riêng:
+6 nhánh có tần suất Hit rất khác nhau (Match 2 ~45% vs Combo 3 ~3%). Phải train 6 XGBoost độc lập với `scale_pos_weight` riêng:
 
 ```python
 STREAM_CONFIGS = {

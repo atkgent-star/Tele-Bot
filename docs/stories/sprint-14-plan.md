@@ -94,13 +94,13 @@ tags: [plan, sprint-14, tasks]
 | **C.4** | Tạo Phase 3 (Breed) — Tích hợp Breeder vào Orchestrator | `evolution_orchestrator.py` | C.3 | 1 ngày |
 | **C.5** | Tạo Phase 4 (Deploy) — Cập nhật Production Roster | `evolution_orchestrator.py` | C.4 | 0.5 ngày |
 | **C.6** | Tích hợp APScheduler — Chu kỳ configurable (weekly/monthly) | Sửa `dinhso_engine.py` | C.5 | 0.5 ngày |
-| **C.7** | Adaptive Criteria — Đề xuất ngưỡng ranking mới sau mỗi N cycles (FR-05) | `evolution_orchestrator.py` | C.1 | 0.5 ngày |
+| **C.7** | Adaptive Criteria — Top xuất ngưỡng ranking mới sau mỗi N cycles (FR-05) | `evolution_orchestrator.py` | C.1 | 0.5 ngày |
 
 **Deliverables Phase C:**
 - [ ] `evolution_orchestrator.py` chạy 5 phases end-to-end (Evaluate → Select → Breed → Validate → Deploy)
 - [ ] `dna_breeder.py` sinh được model mới từ DNA parents
 - [ ] APScheduler tích hợp, frequency đọc từ `config/evolution_settings.json`
-- [ ] Sau 4 cycles, hệ thống đề xuất ngưỡng ranking mới
+- [ ] Sau 4 cycles, hệ thống Top xuất ngưỡng ranking mới
 
 ---
 

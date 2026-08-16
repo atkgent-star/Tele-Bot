@@ -8,7 +8,7 @@
 
 ## 🔍 ĐIỂM KHÁC BIỆT v3.0 SO VỚI v2.0 & v1.0
 
-| # | Vấn đề | Xử lý trong v3.0 (Merged) |
+| # | Vấn Top | Xử lý trong v3.0 (Merged) |
 |---|---|---|
 | BUG-1 | `val_end` vượt cutoff ở fold 5 | `val_end = min(computed, cutoff)` |
 | BUG-2 | `X_val_dummy` undefined → early stopping vô nghĩa | Inner val = 10% cuối Train block |

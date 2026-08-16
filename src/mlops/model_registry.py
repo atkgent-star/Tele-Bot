@@ -121,33 +121,41 @@ class ModelRegistry:
         import glob as _glob
         import xgboost as _xgb
 
-        # 1. Tìm champion JSON mới nhất theo module + stream (ví dụ: *_m1_match2_win_*.json)
+        # 1. Tìm champion mới nhất theo module + stream (hỗ trợ cả .json native và .pkl Hierarchical)
         patterns = [
             f"models_champion/*_{module}_{stream}_win_*.json",
             f"models_champion/*{module}*{stream}*win*.json",
+            f"models_champion/*_{module}_{stream}_win_*.pkl",
+            f"models_champion/*{module}*{stream}*win*.pkl",
         ]
-        json_files = []
+        champion_files = []
         for pattern in patterns:
-            json_files.extend(_glob.glob(pattern))
+            champion_files.extend(_glob.glob(pattern))
 
-        if json_files:
-            # Loại bỏ file threshold (chỉ chứa metadata, không phải model XGBoost)
-            json_files = [f for f in json_files if "_threshold" not in f]
-        if json_files:
+        if champion_files:
+            # Loại bỏ metadata files và macro_only fallback
+            champion_files = [f for f in champion_files if "_threshold" not in f and "macro_only" not in f]
+            
+        if champion_files:
             # Chọn file có PnL cao nhất từ tên file
             def _pnl(f):
                 try:
-                    return int(f.split("_win_")[-1].split(".json")[0].split("_")[0])
+                    return int(f.split("_win_")[-1].split(".")[0].split("_")[0])
                 except:
                     return -1
-            best_json = max(json_files, key=_pnl)
+            best_file = max(champion_files, key=_pnl)
             try:
-                model = _xgb.Booster()
-                model.load_model(best_json)
-                logger.info(f"[ModelRegistry] Loaded champion: {os.path.basename(best_json)}")
+                if best_file.endswith(".pkl"):
+                    from src.strategy.trainers.hierarchical_trainer import HierarchicalWrapper
+                    model = HierarchicalWrapper.load_bundle(best_file)
+                    logger.info(f"[ModelRegistry] Loaded champion PKL bundle: {os.path.basename(best_file)}")
+                else:
+                    model = _xgb.Booster()
+                    model.load_model(best_file)
+                    logger.info(f"[ModelRegistry] Loaded champion JSON: {os.path.basename(best_file)}")
                 return model
             except Exception as e:
-                logger.warning(f"[ModelRegistry] Cannot load champion JSON ({best_json}): {e}")
+                logger.warning(f"[ModelRegistry] Cannot load champion ({best_file}): {e}")
 
         # 2. Fallback về ubj mới (HF-1)
         latest_ubj = CACHE_DIR / f"{module}_{stream}_latest.ubj"

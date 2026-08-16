@@ -28,7 +28,7 @@ Dưới vai trò PO/BA, tôi đã rà soát toàn bộ Codebase vừa được i
 **100% Yêu Cầu Được Hoàn Thành Không Có Sai Lệch (Zero Deviations).**
 Hệ thống **M8 Top-K Consensus** đã hoàn toàn Compliance với PRD và tài liệu vá lỗi kiến trúc (Claude review). Codebase sạch, tuân thủ đúng luật **Không Xả Rác** (Temp files nằm trong `cache/`), và luật **Bảo vệ File Master** (Tuân thủ BaseStreamTrainer).
 
-## 💡 Đề Xuất Tiếp Theo (Next Steps)
+## 💡 Top Xuất Tiếp Theo (Next Steps)
 Hệ thống hiện tại đã "Code-Ready" và "Test-Ready". Để chính thức đưa vào Production, hành động tiếp theo anh nên làm là:
 
 1. **Chạy Integration Test:** 

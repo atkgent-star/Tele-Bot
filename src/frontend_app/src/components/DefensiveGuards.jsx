@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
-import { Activity, Zap, ShieldAlert, RefreshCw, Loader2 } from 'lucide-react';
-import { getSystemDefenses } from '../services/api';
+import { Activity, Zap, ShieldAlert, RefreshCw, Loader2, RotateCcw } from 'lucide-react';
+import { getSystemDefenses, resetB3Defense } from '../services/api';
 
 // Widget card chung cho từng Defender
-function DefenderCard({ icon, label, statusText, statusColor, detail, badge }) {
+function DefenderCard({ icon, label, statusText, statusColor, detail, badge, action }) {
   return (
     <div className="bg-[#1a1a1f] border border-[#2e2e36] rounded-xl p-5 flex flex-col gap-3">
       <div className="flex items-center justify-between">
@@ -25,6 +25,9 @@ function DefenderCard({ icon, label, statusText, statusColor, detail, badge }) {
       {detail && (
         <div className="text-xs text-gray-500 border-t border-[#2e2e36] pt-3">{detail}</div>
       )}
+      {action && (
+        <div className="pt-2">{action}</div>
+      )}
     </div>
   );
 }
@@ -32,6 +35,7 @@ function DefenderCard({ icon, label, statusText, statusColor, detail, badge }) {
 export default function DefensiveGuards() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [resetting, setResetting] = useState(false);
   const [lastUpdated, setLastUpdated] = useState(null);
 
   const fetchData = async () => {
@@ -46,6 +50,20 @@ export default function DefensiveGuards() {
       console.error('[DefensiveGuards] Lỗi:', err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleResetB3 = async () => {
+    if (!window.confirm("Bạn có chắc chắn muốn Reset B3 Circuit Breaker để mở khóa hệ thống?")) return;
+    try {
+      setResetting(true);
+      const res = await resetB3Defense();
+      alert(res.data?.message || "Đã reset B3 Circuit Breaker thành công.");
+      await fetchData();
+    } catch (err) {
+      alert("Lỗi khi reset B3: " + (err.response?.data?.detail || err.message));
+    } finally {
+      setResetting(false);
     }
   };
 
@@ -94,14 +112,26 @@ export default function DefensiveGuards() {
             Bộ ba phòng thủ: B1 Regime Radar · B2 Calibrator · B3 Circuit Breaker
           </p>
         </div>
-        <button
-          onClick={fetchData}
-          disabled={loading}
-          className="flex items-center gap-2 text-xs text-gray-400 hover:text-gray-200 bg-[#1a1a1f] border border-[#2e2e36] px-3 py-1.5 rounded-lg transition-colors"
-        >
-          <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
-          {lastUpdated ? `Lúc ${lastUpdated}` : 'Đang tải...'}
-        </button>
+        <div className="flex items-center gap-2">
+          {!b3Safe && (
+            <button
+              onClick={handleResetB3}
+              disabled={resetting}
+              className="flex items-center gap-1.5 text-xs text-red-300 hover:text-white bg-red-500/20 hover:bg-red-500/30 border border-red-500/40 px-3 py-1.5 rounded-lg transition-colors font-bold"
+            >
+              <RotateCcw size={13} className={resetting ? 'animate-spin' : ''} />
+              Reset B3 Lockdown
+            </button>
+          )}
+          <button
+            onClick={fetchData}
+            disabled={loading}
+            className="flex items-center gap-2 text-xs text-gray-400 hover:text-gray-200 bg-[#1a1a1f] border border-[#2e2e36] px-3 py-1.5 rounded-lg transition-colors"
+          >
+            <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
+            {lastUpdated ? `Lúc ${lastUpdated}` : 'Tải'}
+          </button>
+        </div>
       </div>
 
       {loading && !data ? (
@@ -150,6 +180,15 @@ export default function DefensiveGuards() {
                 color: b3Safe ? 'bg-purple-500/20 text-purple-300' : 'bg-red-500/20 text-red-300'
               }}
               detail={`Chuỗi thua: ${b3.lose_streak ?? 0} ngày · Ngưỡng kích hoạt: ${((b3.threshold ?? 0.15) * 100).toFixed(0)}%`}
+              action={!b3Safe ? (
+                <button
+                  onClick={handleResetB3}
+                  disabled={resetting}
+                  className="w-full mt-2 text-xs font-bold text-red-300 bg-red-500/20 hover:bg-red-500/30 border border-red-500/40 py-1.5 rounded-lg transition-colors flex items-center justify-center gap-1"
+                >
+                  <RotateCcw size={12} /> Mở Khóa Khẩn Cấp B3
+                </button>
+              ) : null}
             />
           </div>
 

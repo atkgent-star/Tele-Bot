@@ -9,7 +9,7 @@
 1. **Không tự sáng tác hằng số.** Mọi K, threshold, budget đều định nghĩa trong file này.
 2. **Thứ tự file tạo là cứng:** `m8_consensus_engineer.py` → `trainer_m8_consensus.py` → patch `ml_inference_runner.py`.
 3. **Không sửa file hiện có** trước khi backup.
-4. **Mỗi task có DoD.** Chỉ đánh `[x]` khi DoD pass hoàn toàn.
+4. **Mỗi task có DoD.** Chỉ Allocate `[x]` khi DoD pass hoàn toàn.
 5. **Gặp lỗi không rõ → dừng, ghi log, báo cáo.**
 
 ---

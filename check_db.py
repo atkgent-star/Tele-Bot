@@ -1,27 +1,10 @@
-import sqlite3, os, glob
+from src.data.database import SessionLocal, ModelSignal
+from datetime import datetime
 
-print("=== DB TABLES ===")
-conn = sqlite3.connect('dinhso.db')
-cur = conn.cursor()
-cur.execute("SELECT name FROM sqlite_master WHERE type='table'")
-tables = [r[0] for r in cur.fetchall()]
-print(tables)
-
-for t in tables:
-    cur.execute(f"SELECT COUNT(*) FROM {t}")
-    print(f"  {t}: {cur.fetchone()[0]} rows")
-
-print("\n=== PARQUET FILES ===")
-parquet_files = glob.glob("**/*.parquet", recursive=True)
-print(f"Total parquet files: {len(parquet_files)}")
-for f in sorted(parquet_files)[:5]:
-    size = os.path.getsize(f)
-    print(f"  {f} ({size:,} bytes)")
-
-print("\n=== CACHE DIR ===")
-for root, dirs, files in os.walk("cache"):
-    for f in files:
-        fpath = os.path.join(root, f)
-        print(f"  {fpath} ({os.path.getsize(fpath):,} bytes)")
-
-conn.close()
+db = SessionLocal()
+today = datetime.now().strftime('%Y-%m-%d')
+signals = db.query(ModelSignal).filter(ModelSignal.date == today).all()
+print("=== KET QUA SO BO ===")
+for s in signals:
+    if 'match2' in s.model_name or 'top2' in s.model_name or 'alloc' in s.model_name:
+        print(f"{s.model_name}: {s.predicted_numbers}")

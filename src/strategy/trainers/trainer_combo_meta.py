@@ -58,13 +58,20 @@ class ComboMetaTrainer(BaseStreamTrainer):
 
         best_holdout_pnl = float('-inf')
         
-        # Áp dụng WFOSplitter thay vì Random Choice
-        from src.strategy.wfo_splitter import WFOSplitter
-        splitter = WFOSplitter(n_folds=5, val_window_days=365, gap_days=16, min_train_days=180)
-        folds = list(splitter.split(df_full))
+        # Áp dụng CombinatorialPurgedBlockSplitter thay vì Sequential WFO
+        try:
+            from src.strategy.cpcv_block_splitter import CombinatorialPurgedBlockSplitter, CPCV_SPLIT_SEED
+            splitter = CombinatorialPurgedBlockSplitter(n_folds=5, group_size_blocks=10, purge_days=7, vault_days=180, seed=CPCV_SPLIT_SEED)
+            folds = list(splitter.split(df_full))
+            logger.info("🧬 [COMBO_META] Đã kích hoạt CombinatorialPurgedBlockSplitter 10 năm thành công!")
+        except Exception as e:
+            logger.warning(f"⚠️ [COMBO_META] Fallback sang WFOSplitter do lỗi: {e}")
+            from src.strategy.wfo_splitter import WFOSplitter
+            splitter = WFOSplitter(n_folds=5, val_window_days=365, gap_days=16, min_train_days=180)
+            folds = list(splitter.split(df_full))
         
         if not folds:
-            logger.warning("Dữ liệu không đủ để tạo Walk-Forward Folds.")
+            logger.warning("Dữ liệu không đủ để tạo Cross-Validation Folds.")
             return
 
         for i, fold in enumerate(folds):
@@ -189,6 +196,7 @@ if __name__ == "__main__":
     parser.add_argument("--loops", type=int, default=1)
     parser.add_argument("--module", type=str, default="m1")
     parser.add_argument("--stream", type=str, default="cb2")
+    parser.add_argument("--budget", type=float, default=0, help="Time budget (giay)")
     args = parser.parse_args()
     
     trainer = ComboMetaTrainer(module_name=args.module, stream_name=args.stream)

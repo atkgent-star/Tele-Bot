@@ -39,20 +39,20 @@ Hệ thống hiện tại **ĐÃ SẴN SÀNG 50%** (Phần vỏ UI đã chuẩn 
 
 ---
 
-## 5. Đề Xuất Kiến Trúc & Tính Năng Nâng Cao (Advanced Recommendations)
+## 5. Top Xuất Kiến Trúc & Tính Năng Nâng Cao (Advanced Recommendations)
 
-Ngoài 6 Gap cấp bách cần giải quyết, để hệ thống DestinyQuant đạt tiêu chuẩn **Enterprise Trading/Quant Control Center**, chúng tôi đề xuất bổ sung 3 điểm tối ưu hóa sau:
+Ngoài 6 Gap cấp bách cần giải quyết, để hệ thống DestinyQuant đạt tiêu chuẩn **Enterprise Trading/Quant Control Center**, chúng tôi Top xuất bổ sung 3 điểm tối ưu hóa sau:
 
-### Đề xuất 1: Cấu hình Reverse Proxy trên Vite (Đã thực hiện)
-- **Vấn đề**: Việc gọi trực tiếp `http://localhost:8888` từ browser chạy cổng `5174` sẽ gây ra lỗi CORS. Khi deploy thật, cấu hình cũng sẽ bị phân mảnh.
+### Top xuất 1: Cấu hình Reverse Proxy trên Vite (Đã thực hiện)
+- **Vấn Top**: Việc gọi trực tiếp `http://localhost:8888` từ browser chạy cổng `5174` sẽ gây ra lỗi CORS. Khi deploy thật, cấu hình cũng sẽ bị phân mảnh.
 - **Giải pháp**: Đã cấu hình bộ **Reverse Proxy** động trong `vite.config.js`. Khi gọi `/api/...` hoặc `/ws/...` ở frontend, Vite sẽ tự động định tuyến ngầm tới FastAPI `8888`. Điều này triệt tiêu hoàn toàn lỗi CORS và đồng nhất đường dẫn API.
 
-### Đề xuất 2: Nâng cấp Model Management (Leaderboard Actions)
-- **Vấn đề**: Leaderboard hiện tại mới dừng ở mức "Xem". Nếu phát hiện một Model Champion có dấu hiệu drawdown hoặc suy giảm hiệu suất đột ngột, Admin không thể can thiệp.
+### Top xuất 2: Nâng cấp Model Management (Leaderboard Actions)
+- **Vấn Top**: Leaderboard hiện tại mới dừng ở mức "Xem". Nếu phát hiện một Model Champion có dấu hiệu drawdown hoặc suy giảm hiệu suất đột ngột, Admin không thể can thiệp.
 - **Giải pháp**: Thêm nút **"Deploy to Production"** hoặc **"Archive Model (Đóng băng)"** ngay bên cạnh mỗi Model ID trên bảng xếp hạng. Nút này sẽ tương tác với một API backend để đổi trạng thái kích hoạt của file `.pkl` model trong thư mục `models_champion/`.
 
-### Đề xuất 3: Cơ chế Chống Nghẽn UI Khi Logs Dồn Dập (WebSocket Buffering)
-- **Vấn đề**: Khi AI chạy training hoặc cào số 10 năm (`days=3650`), hệ thống bắn ra hàng ngàn dòng log/giây. Nếu React re-render liên tục cho mỗi dòng log mới, trình duyệt sẽ bị **treo (freeze UI)**.
+### Top xuất 3: Cơ chế Chống Nghẽn UI Khi Logs Dồn Dập (WebSocket Buffering)
+- **Vấn Top**: Khi AI chạy training hoặc cào số 10 năm (`days=3650`), hệ thống bắn ra hàng ngàn dòng log/giây. Nếu React re-render liên tục cho mỗi dòng log mới, trình duyệt sẽ bị **treo (freeze UI)**.
 - **Giải pháp**: Thiết lập một cơ chế **Log Buffer** ở React. Gom các dòng log vào một hàng đợi tạm thời và chỉ re-render cập nhật màn hình Terminal ảo sau mỗi `300ms`, đồng thời giới hạn hiển thị tối đa `500 dòng` log gần nhất để bảo vệ RAM.
 
 ---

@@ -33,8 +33,10 @@ def get_payout_config(region: str, bookmaker: str = "offline") -> dict:
         "MB": {
             "match2_cost": 23000, "match2_payout": 80000,
             "match3_cost": 23000, "match3_payout": 400000,
+            "center_match3_cost": 23000, "center_match3_payout": 400000,
             "top2_cost": 1000, "top2_payout": 70000,
             "top3_cost": 1000, "top3_payout": 400000,
+            "center_top3_cost": 1000, "center_top3_payout": 400000,
             "xien2_cost": 1.0, "xien2_payout": 15.0,
             "xien3_cost": 1.0, "xien3_payout": 50.0,
             "combo2_cost": 1.0, "combo2_payout": 15.0,
@@ -43,8 +45,10 @@ def get_payout_config(region: str, bookmaker: str = "offline") -> dict:
         "MT": {
             "match2_cost": 18000, "match2_payout": 80000,
             "match3_cost": 18000, "match3_payout": 400000,
+            "center_match3_cost": 18000, "center_match3_payout": 400000,
             "top2_cost": 1000, "top2_payout": 70000,
             "top3_cost": 1000, "top3_payout": 400000,
+            "center_top3_cost": 1000, "center_top3_payout": 400000,
             "xien2_cost": 1.0, "xien2_payout": 15.0,
             "xien3_cost": 1.0, "xien3_payout": 50.0,
             "combo2_cost": 1.0, "combo2_payout": 15.0,
@@ -53,8 +57,10 @@ def get_payout_config(region: str, bookmaker: str = "offline") -> dict:
         "MN": {
             "match2_cost": 16000, "match2_payout": 80000,
             "match3_cost": 16000, "match3_payout": 400000,
+            "center_match3_cost": 16000, "center_match3_payout": 400000,
             "top2_cost": 1000, "top2_payout": 70000,
             "top3_cost": 1000, "top3_payout": 400000,
+            "center_top3_cost": 1000, "center_top3_payout": 400000,
             "xien2_cost": 1.0, "xien2_payout": 15.0,
             "xien3_cost": 1.0, "xien3_payout": 50.0,
             "combo2_cost": 1.0, "combo2_payout": 15.0,

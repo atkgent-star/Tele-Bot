@@ -53,6 +53,35 @@ class Module1Allocator:
         return final_multiplier
 
 
+def _get_active_champion_kelly(stream_name: str) -> float:
+    """
+    Đọc kelly_fraction từ _threshold.json của champion đang active (PnL cao nhất).
+    Fallback về 0.10 (10%) nếu không tìm thấy.
+    """
+    import glob, json
+    files = glob.glob(f"models_champion/*{stream_name}*_threshold.json")
+    if not files:
+        return 0.10
+
+    def _extract_pnl(path: str) -> int:
+        try:
+            part = path.split("_win_")[-1]
+            return int(part.split("_")[0].split(".")[0])
+        except Exception:
+            return -999_999_999
+
+    best_file = max(files, key=_extract_pnl)
+    try:
+        with open(best_file, "r", encoding="utf-8") as f:
+            th_data = json.load(f)
+        # Hỗ trợ lấy kelly_fraction trực tiếp hoặc từ best_gene
+        kelly = float(th_data.get("kelly_fraction", th_data.get("best_gene", {}).get("kelly_fraction", 0.10)))
+        return max(0.01, min(0.30, kelly))
+    except Exception as e:
+        logger.warning(f"Lỗi đọc kelly_fraction từ {best_file}: {e}, fallback=0.10")
+        return 0.10
+
+
 def run_kelly_allocation(proba_dict: dict) -> tuple:
     """
     Facade cho Module1Allocator — được gọi từ ml_inference_runner và post_train_inference_job.
@@ -78,7 +107,7 @@ def run_kelly_allocation(proba_dict: dict) -> tuple:
                 continue
 
             multiplier = allocator.calculate_final_kelly_multiplier(p_m1, p_m2, p_m3, stream)
-            base_kelly = 0.15  # 15% Kelly mặc định
+            base_kelly = _get_active_champion_kelly(stream)  # [REFAC] Đọc chuẩn xác từ Gene Champion
             final_kelly = base_kelly * multiplier
             kelly_allocations[stream] = round(final_kelly, 4)
 
@@ -90,3 +119,4 @@ def run_kelly_allocation(proba_dict: dict) -> tuple:
     except Exception as e:
         logger.warning(f"run_kelly_allocation lỗi (bỏ qua, không ảnh hưởng inference): {e}")
         return None, None
+

@@ -4,6 +4,8 @@ import logging
 
 logger = logging.getLogger(__name__)
 
+from src.mlops.champion_smoke_test import smoke_test_champion
+
 class Verdict:
     def __init__(self, passed: bool, reason: str, summary: str):
         self.passed = passed
@@ -12,13 +14,18 @@ class Verdict:
 
 def evaluate_champion_candidate(candidate_path: str, champion_dir: str = "models_champion") -> Verdict:
     """
-    Quality Gate đơn giản: So sánh PnL (từ tên file) của candidate với champion hiện tại.
+    Quality Gate: Kiểm tra smoke test + PnL của candidate với champion hiện tại.
     candidate_path: Tên file dạng MB_m1_match2_win_1500000.json
     """
     fname = os.path.basename(candidate_path)
     
     if "win_" not in fname:
         return Verdict(False, "Filename không chứa PnL (win_)", "Invalid format")
+
+    # 1. Run Champion Smoke Test
+    smoke_passed, smoke_reason = smoke_test_champion(candidate_path)
+    if not smoke_passed:
+        return Verdict(False, f"Smoke test failed: {smoke_reason}", "Smoke test error")
         
     try:
         # Ví dụ: MB_m1_match2_win_1500000.json -> lấy 1500000
@@ -47,4 +54,5 @@ def evaluate_champion_candidate(candidate_path: str, champion_dir: str = "models
         return Verdict(True, "", f"PnL {candidate_pnl:,} > Current Best {best_current_pnl:,}")
     else:
         return Verdict(False, f"PnL {candidate_pnl:,} <= Current Best {best_current_pnl:,}", "Not improvement")
+
 

@@ -4,8 +4,41 @@ import json
 import logging
 import shutil
 from pathlib import Path
+import os
 
 logger = logging.getLogger(__name__)
+
+try:
+    import polars as pl
+    HAS_POLARS = True
+except ImportError:
+    HAS_POLARS = False
+    logger.info("Polars library not found. Falling back to Pandas for Parquet cache operations. Install with `pip install polars pyarrow` for 3x-10x speedup.")
+
+def read_parquet_fast(filepath: str) -> pd.DataFrame:
+    """Đọc file Parquet nhanh bằng Polars backend (nếu có) rồi trả về Pandas DataFrame."""
+    if not os.path.exists(filepath):
+        raise FileNotFoundError(f"File not found: {filepath}")
+        
+    if HAS_POLARS:
+        try:
+            return pl.read_parquet(filepath).to_pandas()
+        except Exception as e:
+            logger.warning(f"Polars read_parquet failed for {filepath}, falling back to pandas: {e}")
+            
+    return pd.read_parquet(filepath)
+
+def write_parquet_fast(df: pd.DataFrame, filepath: str, compression: str = "zstd"):
+    """Ghi file Parquet nhanh bằng Polars backend."""
+    os.makedirs(os.path.dirname(os.path.abspath(filepath)), exist_ok=True)
+    if HAS_POLARS:
+        try:
+            pl.from_pandas(df).write_parquet(filepath, compression=compression)
+            return
+        except Exception as e:
+            logger.warning(f"Polars write_parquet failed for {filepath}, falling back to pandas: {e}")
+            
+    df.to_parquet(filepath, compression=compression)
 
 CACHE_DIR = Path("cache/features")
 SCHEMA_VERSION = "v2.5_wfo"  # Cập nhật khi thêm features mới hoặc thay đổi kiến trúc WFO
@@ -53,7 +86,7 @@ class FeatureCacheManager:
         
         if file_path.exists():
             logger.info(f"⚡ [CACHE HIT] Đang nạp Feature Matrix từ: {file_path.name}")
-            return pd.read_parquet(file_path)
+            return read_parquet_fast(str(file_path))
             
         return None
 
@@ -70,8 +103,8 @@ class FeatureCacheManager:
         if 'year' not in df.columns and 'date' in df.columns:
             df['year'] = pd.to_datetime(df['date']).dt.year.astype('int16')
             
-        # Thêm thư mục exist_ok=True và dùng pyarrow lưu partition
-        df.to_parquet(file_path, index=False, engine='pyarrow')
+        # Thêm thư mục exist_ok=True và dùng polars/pyarrow lưu partition
+        write_parquet_fast(df, str(file_path), compression="zstd")
         logger.info(f"💾 Đã lưu Partitioned Cache Matrix vào: {file_path.name}")
         
         # Update registry

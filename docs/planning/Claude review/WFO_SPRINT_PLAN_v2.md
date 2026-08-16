@@ -8,7 +8,7 @@
 
 ## 🔍 ĐIỂM KHÁC BIỆT v2.5 SO VỚI v1.0 & v2.0
 
-| # | Vấn đề trong phiên bản cũ | Xử lý trong v2.5 (Hợp nhất) |
+| # | Vấn Top trong phiên bản cũ | Xử lý trong v2.5 (Hợp nhất) |
 |---|---|---|
 | BUG-1 | `val_end` vượt cutoff ở fold 5 — 16 ngày bị cấm bị rò rỉ vào val | `val_end = min(computed, cutoff)` |
 | BUG-2 | `X_val_dummy` undefined → early stopping vô nghĩa | Inner val = 10% cuối Train block |

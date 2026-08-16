@@ -1,7 +1,7 @@
 ---
 title: Repo Insights & ML Improvement Plan
 version: 1.0.0
-objective: Học hỏi từ các repository quant nguồn mở (Freqtrade, Nautilus, ML4T) để đề xuất cải tiến cho hệ thống Machine Learning của Dinh So.
+objective: Học hỏi từ các repository quant nguồn mở (Freqtrade, Nautilus, ML4T) để Top xuất cải tiến cho hệ thống Machine Learning của Dinh So.
 ---
 
 # Kế Hoạch Cải Tiến ML Học Hỏi Từ Các Repository Quant Nguồn Mở (Repo Insights)
@@ -11,7 +11,7 @@ objective: Học hỏi từ các repository quant nguồn mở (Freqtrade, Nauti
 
 ---
 
-## 1. Các Ý Tưởng Học Hỏi & Đề Xuất Áp Dụng
+## 1. Các Ý Tưởng Học Hỏi & Top Xuất Áp Dụng
 
 Dưới đây là các kỹ thuật thực chiến từ các repository nguồn mở hàng đầu có thể trực tiếp giải quyết các vấn đề hiện tại của Dinh So:
 
@@ -28,7 +28,7 @@ Dưới đây là các kỹ thuật thực chiến từ các repository nguồn 
     2.  **Parquet Streamlining**: Chuyển đổi cấu trúc Feature Matrix của toàn bộ 24 mô hình sang dạng tệp nén Parquet phân mảnh theo ngày/tháng để load On-demand, tránh nạp ma trận khổng lồ vào RAM.
 
 ### c) ML4T & De Prado (Advances in Financial ML): Xử lý Imbalance & Leakage
-*   **Kỹ thuật gốc**: De Prado đề xuất cơ chế **Sample Weighting** dựa trên độ hiếm/tính duy nhất (Uniqueness) của nhãn và phương pháp **Purged/K-Fold Cross-Validation** để loại bỏ rò rỉ dữ liệu giữa tập Train và Test khi nhãn có tính liên tục (overlap).
+*   **Kỹ thuật gốc**: De Prado Top xuất cơ chế **Sample Weighting** dựa trên độ hiếm/tính duy nhất (Uniqueness) của nhãn và phương pháp **Purged/K-Fold Cross-Validation** để loại bỏ rò rỉ dữ liệu giữa tập Train và Test khi nhãn có tính liên tục (overlap).
 *   **Ứng dụng vào Dinh So**:
     1.  **Sample Weighting theo Gan (Uniqueness)**: Gán trọng số lớn hơn cho các ngày có số nổ "khó đoán" (Gan cao) và giảm trọng số cho các ngày số nổ lặp đi lặp lại để mô hình học cách bắt các điểm đột phá (Breakout).
     2.  **Đồng bộ hóa Purged Cross-Validation**: Áp dụng cơ chế `PurgedTimeSeriesSplit` (hiện tại mới có ở `M3_top`) cho toàn bộ 24 mô hình cơ sở để đảm bảo tập Test hoàn toàn cô lập với tập Train.
@@ -53,7 +53,7 @@ graph LR
 *   **Mục tiêu**: Chống Overfitting và giải quyết hiện tượng mất cân bằng nhãn nặng (Class Imbalance).
 *   **Hành động**:
     *   Tích hợp `PurgedTimeSeriesSplit` vào lớp cha `BaseStreamTrainer`.
-    *   Chuyển cấu hình `eval_metric` mặc định sang `aucpr` đối với các mô hình dự báo mục tiêu Đề (Top 2/3) và Combo.
+    *   Chuyển cấu hình `eval_metric` mặc định sang `aucpr` đối với các mô hình dự báo mục tiêu đề (Top 2/3) và Combo.
 
 ### Giai đoạn 3: Triển khai Dynamic Threshold & Volatility Gate
 *   **Mục tiêu**: Tự động hóa việc điều chỉnh phân bổ vốn dựa trên độ rủi ro ngắn hạn của hệ thống.

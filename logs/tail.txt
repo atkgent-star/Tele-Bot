@@ -1,30 +1,40 @@
-2026-07-12 19:30:04,546 [INFO] 
-[ALLOCATOR WFO] Fold 1/3: Train 2018-06-26→2018-12-23
-2026-07-12 19:30:05,752 [INFO] 
-[ALLOCATOR WFO] Fold 2/3: Train 2018-06-26→2022-07-27
-2026-07-12 19:30:06,931 [INFO] 
-[ALLOCATOR WFO] Fold 3/3: Train 2018-06-26→2026-02-28
-2026-07-12 19:30:08,258 [INFO] 
-🚀 === ALLOCATOR WFO COMPLETION ===
-2026-07-12 19:30:08,258 [INFO] Tổng OOS PnL (Multi-Agent Capital Allocation): -9,998.096d
-2026-07-12 19:30:08,258 [INFO] Max OOS Drawdown: 100.0% (Gene Limit: 42.1%)
-2026-07-12 19:30:08,258 [INFO] Max Lose Streak: 384
-2026-07-12 19:30:08,258 [ERROR] ❌ [OUTER GATE FAILED] OOS Drawdown (100.0%) vượt ngưỡng an toàn của Gene (42.1%). Tử hình Champion!
-
-==================================================
-BẮT ĐẦU MODEL: a_allocator LÚC 2026-07-12 19:31:00.040095
-==================================================
-2026-07-12 19:31:01,189 [INFO] A_Allocator: Bắt đầu build Feature Matrix từ 8 năm OOS Audit (M1, M2, M3)...
-2026-07-12 19:31:04,598 [INFO] ✅ Hoàn thành build Feature Matrix: 108600 rows, từ 2018-06-26 đến 2026-06-12
-2026-07-12 19:31:04,661 [INFO] 
-[ALLOCATOR WFO] Fold 1/3: Train 2018-06-26→2018-12-23
-2026-07-12 19:31:05,882 [INFO] 
-[ALLOCATOR WFO] Fold 2/3: Train 2018-06-26→2022-07-27
-2026-07-12 19:31:07,089 [INFO] 
-[ALLOCATOR WFO] Fold 3/3: Train 2018-06-26→2026-02-28
-2026-07-12 19:31:08,459 [INFO] 
-🚀 === ALLOCATOR WFO COMPLETION ===
-2026-07-12 19:31:08,459 [INFO] Tổng OOS PnL (Multi-Agent Capital Allocation): -9,998.096d
-2026-07-12 19:31:08,459 [INFO] Max OOS Drawdown: 100.0% (Gene Limit: 42.1%)
-2026-07-12 19:31:08,459 [INFO] Max Lose Streak: 384
-2026-07-12 19:31:08,459 [ERROR] ❌ [OUTER GATE FAILED] OOS Drawdown (100.0%) vượt ngưỡng an toàn của Gene (42.1%). Tử hình Champion!
+2026-07-19 05:33:46,952 [INFO] --- Training Stage 2 (Micro) for Group 0 ---
+2026-07-19 05:33:46,987 [INFO] 🚀 Bắt đầu train nhánh [m1_match2]...
+2026-07-19 05:33:46,987 [INFO] ⚖️ Scale Pos Weight = 3.20 (Pos: 23438, Neg: 75012)
+2026-07-19 05:33:46,987 [INFO] 🧠 Warm Start: Tiếp tục học từ Memory trước đó (Checkpoint)!
+2026-07-19 05:33:47,411 [INFO] ✅ Đã train xong [match2]. Train PR-AUC = 0.2529 | Validation PR-AUC = 0.2451
+2026-07-19 05:33:47,411 [INFO] --- Training Stage 2 (Micro) for Group 1 ---
+2026-07-19 05:33:47,462 [INFO] 🚀 Bắt đầu train nhánh [m1_match2]...
+2026-07-19 05:33:47,462 [INFO] ⚖️ Scale Pos Weight = 3.18 (Pos: 23550, Neg: 74900)
+2026-07-19 05:33:47,462 [INFO] 🧠 Warm Start: Tiếp tục học từ Memory trước đó (Checkpoint)!
+2026-07-19 05:33:47,854 [INFO] ✅ Đã train xong [match2]. Train PR-AUC = 0.2526 | Validation PR-AUC = 0.2434
+2026-07-19 05:35:46,919 [INFO] [WFO] Fold 2 cleanup done. RAM freed.
+2026-07-19 05:35:46,919 [INFO] 
+[WFO] Fold 3/3: Train 2016-06-10→2025-06-16 (323500 rows) | Val 2025-07-02→2026-07-02 (36200 rows)
+2026-07-19 05:36:04,533 [INFO]   [Resume] Fold 3: Chạy thêm tối đa 1000 trials (Đã có 32985)...
+2026-07-19 05:47:01,665 [INFO]   Best gene: {'max_depth': 4, 'lr': 0.013583079051253895, 'sub': 0.717029559628434, 'col': 0.8884225554359721, 'lambda': 0.9494353575472302, 'thr_pct': 61, 'kelly_fraction': 0.010465185778317648, 'max_dd_limit': 0.5903143283507938, 'max_l_streak_limit': 20, 'daily_penalty': 1000.8011192128655, 'dd_penalty_mult': 4.7217165414478695} | Inner PnL: -1233854
+2026-07-19 05:47:02,624 [INFO] 🚀 Bắt đầu train HIERARCHICAL nhánh [m1_match2]...
+2026-07-19 05:47:02,683 [INFO] --- Generating Macro Labels ---
+2026-07-19 05:47:09,035 [INFO] --- Training Stage 1 (Macro/Global) ---
+2026-07-19 05:47:09,035 [INFO] 🚀 Bắt đầu train nhánh [m1_match2]...
+2026-07-19 05:47:09,036 [INFO] ⚖️ Scale Pos Weight = 0.83 (Pos: 176700.0, Neg: 146800.0)
+2026-07-19 05:47:09,036 [INFO] 🧠 Warm Start: Tiếp tục học từ Memory trước đó (Checkpoint)!
+2026-07-19 05:47:13,505 [INFO] ✅ Đã train xong [match2]. Train PR-AUC = 0.7978 | Validation PR-AUC = 0.5940
+2026-07-19 05:47:13,513 [INFO] --- Training Stage 2 (Micro) for Group 0 ---
+2026-07-19 05:47:13,574 [INFO] 🚀 Bắt đầu train nhánh [m1_match2]...
+2026-07-19 05:47:13,574 [INFO] ⚖️ Scale Pos Weight = 3.21 (Pos: 38458, Neg: 123292)
+2026-07-19 05:47:13,574 [INFO] 🧠 Warm Start: Tiếp tục học từ Memory trước đó (Checkpoint)!
+2026-07-19 05:47:14,348 [INFO] ✅ Đã train xong [match2]. Train PR-AUC = 0.2498 | Validation PR-AUC = 0.2432
+2026-07-19 05:47:14,348 [INFO] --- Training Stage 2 (Micro) for Group 1 ---
+2026-07-19 05:47:14,422 [INFO] 🚀 Bắt đầu train nhánh [m1_match2]...
+2026-07-19 05:47:14,422 [INFO] ⚖️ Scale Pos Weight = 3.19 (Pos: 38618, Neg: 123132)
+2026-07-19 05:47:14,422 [INFO] 🧠 Warm Start: Tiếp tục học từ Memory trước đó (Checkpoint)!
+2026-07-19 05:47:16,970 [INFO] ✅ Đã train xong [match2]. Train PR-AUC = 0.2522 | Validation PR-AUC = 0.2405
+2026-07-19 05:49:16,583 [INFO] [WFO] Fold 3 cleanup done. RAM freed.
+2026-07-19 05:49:16,641 [INFO] 
+🚀 === WFO COMPLETION ===
+2026-07-19 05:49:16,641 [INFO] Tổng OOS PnL (True Blind Test): -72,968d
+2026-07-19 05:49:16,641 [INFO] Max OOS Drawdown: 67.3% (Gene Limit: 59.0%)
+2026-07-19 05:49:16,641 [INFO] Max Lose Streak: 18 (Gene Limit: 20)
+2026-07-19 05:49:16,641 [ERROR] ❌ [OUTER GATE FAILED] outer_gate_drawdown! DD: 67.3%/59.0%, Streak: 18/20. Tử hình Champion!
+2026-07-19 05:49:16,649 [INFO] ⚰️  Gene đã được lưu vào Nghĩa trang: cache/evolution_cemetery.jsonl

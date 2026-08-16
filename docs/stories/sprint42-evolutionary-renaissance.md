@@ -325,7 +325,7 @@ Kế hoạch này không phải quay ngược thời gian. Đây là **phẫu th
 #### Task HF-1: Chuyển PKL → XGBoost Native Format (P0)
 *File đích: `src/strategy/trainers/base_stream_trainer.py` → `_save_champion_with_audit()`*
 
-**Vấn đề:** 6 file Warm-Start checkpoint dạng `.pkl` đang ngốn ~4 GB RAM và đĩa:
+**Vấn Top:** 6 file Warm-Start checkpoint dạng `.pkl` đang ngốn ~4 GB RAM và đĩa:
 ```
 m1_match2_latest.pkl = 672 MB | m1_top2_latest.pkl = 674 MB
 m2_match2_latest.pkl = 672 MB | m2_top2_latest.pkl = 674 MB

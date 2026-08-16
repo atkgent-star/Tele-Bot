@@ -3,7 +3,7 @@
 ## Metadata
 - **Mục tiêu**: Khắc phục triệt để tình trạng nghẽn CPU 100% và tràn RAM (OOM) do các tiến trình huấn luyện AI chạy ngầm.
 - **Tác giả**: Antigravity AI
-- **Trạng thái**: Kế hoạch đề xuất (Chờ duyệt)
+- **Trạng thái**: Kế hoạch Top xuất (Chờ duyệt)
 - **Tài liệu liên quan**:
   - [sprint-20-background-services-plan.md](file:///e:/GrowMindset/Dinh%20so/docs/stories/sprint-20-background-services-plan.md)
   - [.brain](file:///e:/GrowMindset/Dinh%20so/.brain)

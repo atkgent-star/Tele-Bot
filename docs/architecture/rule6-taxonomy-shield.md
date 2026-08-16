@@ -4,14 +4,14 @@
 
 ## 1. Zero Tolerance Dictionary
 AI Agent và toàn bộ Developers bị **CẤM TUYỆT ĐỐI** sử dụng các từ khóa sau trong mọi cấp độ dự án (Tên file, Biến, Class, Hàm, Comment, Tài liệu, Commit Message, API Response, Telegram Message):
-- Lô, Số Lô → Chuyển thành: `Match` (hoặc `Match 2`, `Match 3`)
-- Đề, Số Đề → Chuyển thành: `Top` (hoặc `Top 2`, `Top 3` / Jackpot)
-- Xiên, Lô Xiên → Chuyển thành: `Combo` (hoặc `Combo 2`, `Combo 3`)
-- Càng, Lô Càng, Đề Càng → Chuyển thành: `Center Digit`
-- Lô Gan, Nhịp Gan → Chuyển thành: `Dormant Match` (Nhịp Dormant)
+- Combo, Số Combo → Chuyển thành: `Match` (hoặc `Match 2`, `Match 3`)
+- Top, Số Top → Chuyển thành: `Top` (hoặc `Top 2`, `Top 3` / Jackpot)
+- Xiên, Combo Xiên → Chuyển thành: `Combo` (hoặc `Combo 2`, `Combo 3`)
+- Center_Digit, Combo Center_Digit, Top Center_Digit → Chuyển thành: `Center Digit`
+- Combo Gan, Nhịp Gan → Chuyển thành: `Dormant Match` (Nhịp Dormant)
 - Phế, Tiền Phế → Chuyển thành: `Fee`
-- Trúng, Trúng Đề → Chuyển thành: `Hit`, `Win`
-- Đánh, Đánh Lô → Chuyển thành: `Allocate`, `Position`
+- Trúng, Trúng Top → Chuyển thành: `Hit`, `Win`
+- Đánh, Đánh Combo → Chuyển thành: `Allocate`, `Position`
 - Bệt, Rơi → Chuyển thành: `Repeat`, `Drop`
 
 ## 2. Fail-Fast Compliance Protocol

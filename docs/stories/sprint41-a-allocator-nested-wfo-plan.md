@@ -16,9 +16,9 @@ author: "ABI Framework"
 
 ---
 
-## 1. Vấn Đề Kiến Trúc Hiện Tại (Sprint 40.5 để lại)
+## 1. Vấn Top Kiến Trúc Hiện Tại (Sprint 40.5 để lại)
 
-| Vấn đề | Chi tiết |
+| Vấn Top | Chi tiết |
 |--------|---------|
 | **Survivorship Bias** | Chỉ đọc OOS audit của champion đã thắng → thế giới lạc quan giả tạo |
 | **Temporal Leakage** | Union nhiều champion file → phủ kín timeline → A_Allocator đã "biết" kết quả Holdout trước |
@@ -53,7 +53,7 @@ author: "ABI Framework"
 | Quyết định | Range | Cơ chế học |
 |-----------|-------|------------|
 | **Chọn bao nhiêu số** | **1 → 30 số/ngày** | `threshold_pct` được Optuna tự tìm |
-| **Chọn số nào** | Pool từ tất cả số M1+M2+M3 đề xuất | XGBoost predict P(win) cho từng (number, stream) |
+| **Chọn số nào** | Pool từ tất cả số M1+M2+M3 Top xuất | XGBoost predict P(win) cho từng (number, stream) |
 | **Match2 hay Top2 hay cả hai** | Joint decision | Feature space 2 stream, học cross-stream correlation |
 | **Đặt bao nhiêu tiền mỗi số** | Fractional Kelly | `kelly_fraction` là hyperparameter Optuna |
 
@@ -98,7 +98,7 @@ Layer 2 (A_Allocator):
   # 6 derived features (tự tính, không rò rỉ tương lai)
   "consensus_match2":  0.73,      # avg của 3 module match2
   "consensus_top2":    0.45,      # avg của 3 module top2
-  "agreement_score":   2,         # số model cùng đề xuất số này
+  "agreement_score":   2,         # số model cùng Top xuất số này
   "max_proba":         0.82,      # conviction cao nhất
   "ev_match2":         0.34,      # EV = p*80 - (1-p)*23 (normalized)
   "ev_top2":          -0.21,      # EV = p*700 - (1-p)*10 (normalized)

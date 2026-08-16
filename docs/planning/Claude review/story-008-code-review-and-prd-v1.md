@@ -49,7 +49,7 @@ Guide v1.2.0 nói: *"Admin sẽ audit mã nguồn, tải lên hệ thống Hub d
 
 Với 1 người vận hành (KL vừa là DS dev vừa là CGH admin) rủi ro "kẻ xấu" là thấp, nhưng rủi ro **tự làm hỏng chính mình** thì rất thật: sửa notebook có bug, quên test, chạy `submit_ml_job()` → bug đó lập tức thành template sống trên Hub, ảnh hưởng luôn cả job đang chạy dở hoặc job của tương lai — không còn "phanh" nào giữa "sửa code" và "code chạy thật trên cloud".
 
-**Fix đề xuất:**
+**Fix Top xuất:**
 ```python
 def _sync_template_to_cgh(template_id: str = "xgboost_optuna_wfo_v1"):
     """Đẩy notebook vào hàng chờ review, KHÔNG ghi thẳng vào templates/ đang live."""
@@ -75,7 +75,7 @@ for root, _, files in os.walk(artifact_job_dir):
 
 Đây là bug nghiêm trọng nhất tìm được: hàm này copy **bất kỳ** file `.json`/`.ubj` nào (trừ tên chứa "artifact") thẳng vào `models_champion/` — không hash-verify, không so AUC/Sharpe với champion hiện tại, không gọi lại Quality Gate mà pipeline local đang dùng (nhắc lại: chính KL từng debug case Quality Gate reject toàn bộ champion vì lỗi Kelly compounding — nghĩa là Quality Gate local rất nghiêm ngặt và có lý do để nghiêm ngặt). Model train trên Cloud đang **lách qua** toàn bộ cơ chế đó chỉ vì đi qua đường Hub.
 
-**Fix đề xuất:** tái sử dụng đúng logic Quality Gate hiện có, không viết lại:
+**Fix Top xuất:** tái sử dụng đúng logic Quality Gate hiện có, không viết lại:
 ```python
 def download_and_promote(job_id: str) -> str:
     artifact_dir = _download_and_extract(job_id)   # tách riêng phần tải/giải nén, giữ nguyên
@@ -136,17 +136,17 @@ Code hiện tại **chỉ hoạt động đúng khi DS và CGH chạy chung 1 m�
 
 Guide v1.2.0 lại document tổng quát như hỗ trợ triển khai từ xa (`http://<HUB_IP>:8090`, biến `<YOUR_IP>` cho webhook). Đây là 2 kỳ vọng khác nhau về deployment.
 
-**Quyết định đề xuất (Phase 1): chốt rõ ràng "same-machine only".** Ghi thẳng vào đầu Guide: *"Phiên bản 1.2.0 hiện chỉ hỗ trợ DS và CGH chạy chung 1 máy (dùng chung filesystem). Hỗ trợ multi-machine sẽ cần thêm multipart upload cho dataset + template — nằm ở backlog Phase 2, chưa làm."* Việc này không tốn công sửa gì, chỉ cần **nói đúng sự thật** trong tài liệu để tránh ai đó (kể cả tương lai chính KL) mang CGH ra máy khác rồi debug nhầm hướng.
+**Quyết định Top xuất (Phase 1): chốt rõ ràng "same-machine only".** Ghi thẳng vào đầu Guide: *"Phiên bản 1.2.0 hiện chỉ hỗ trợ DS và CGH chạy chung 1 máy (dùng chung filesystem). Hỗ trợ multi-machine sẽ cần thêm multipart upload cho dataset + template — nằm ở backlog Phase 2, chưa làm."* Việc này không tốn công sửa gì, chỉ cần **nói đúng sự thật** trong tài liệu để tránh ai đó (kể cả tương lai chính KL) mang CGH ra máy khác rồi debug nhầm hướng.
 
 ### G26 — SDK `sync_dataset()` mâu thuẫn với code thật
 
 `client.sync_dataset(...)` trong Guide yêu cầu DS có `KAGGLE_USERNAME`/`KAGGLE_KEY` và tự đẩy dataset lên Kaggle — đi ngược hoàn toàn nguyên tắc trong code thật ("DS KHÔNG cần Kaggle credential — Kaggle là việc của CGH"). Kèm ghi chú *"Offline Mode - qua mặt lỗi 401 của Kaggle API"* — cụm "qua mặt lỗi 401" nghe như một workaround tạm cho lỗi auth chưa rõ nguyên nhân gốc, không nên đưa vào tài liệu hướng dẫn chính thức khi chưa hiểu rõ vì sao lỗi 401 xảy ra.
 
-**Đề xuất:** xoá hẳn "Cách 1: `cgh_sdk.py`" khỏi Guide cho tới khi `cgh_sdk.py` thực sự được viết khớp với code `_submit_job`/`local_dataset_path` đã có (tức SDK chỉ nên wrap đúng luồng: package ZIP → POST `local_dataset_path` → Hub tự lo Kaggle). Nếu lỗi 401 vẫn đang xảy ra ở đâu đó, cần điều tra riêng (có thể là `kaggle.json` hết hạn, hoặc gọi nhầm API khi chưa cùng máy) trước khi viết hướng dẫn dựa trên 1 workaround chưa hiểu rõ.
+**Top xuất:** xoá hẳn "Cách 1: `cgh_sdk.py`" khỏi Guide cho tới khi `cgh_sdk.py` thực sự được viết khớp với code `_submit_job`/`local_dataset_path` đã có (tức SDK chỉ nên wrap đúng luồng: package ZIP → POST `local_dataset_path` → Hub tự lo Kaggle). Nếu lỗi 401 vẫn đang xảy ra ở đâu đó, cần điều tra riêng (có thể là `kaggle.json` hết hạn, hoặc gọi nhầm API khi chưa cùng máy) trước khi viết hướng dẫn dựa trên 1 workaround chưa hiểu rõ.
 
 ### G23 + G24 — Auto-Sharding: cần quyết định rõ, không chỉ "cảnh báo cân nhắc" nữa
 
-Ở round review trước (G19), hội đồng mới chỉ *cảnh báo* rủi ro dùng nhiều tài khoản Kaggle. Guide v1.2.0 giờ đã biến nó thành **tính năng chính thức** (chia job thành 3 phần, chạy song song trên nhiều account). Hội đồng đề nghị dừng lại quyết định dứt khoát ở 1 trong 2 hướng, thay vì để nó tự lớn dần thành kiến trúc mặc định:
+Ở round review trước (G19), hội đồng mới chỉ *cảnh báo* rủi ro dùng nhiều tài khoản Kaggle. Guide v1.2.0 giờ đã biến nó thành **tính năng chính thức** (chia job thành 3 phần, chạy song song trên nhiều account). Hội đồng Top nghị dừng lại quyết định dứt khoát ở 1 trong 2 hướng, thay vì để nó tự lớn dần thành kiến trúc mặc định:
 
 - **Hướng A (an toàn hơn, khuyến nghị):** bỏ chạy song song nhiều account. Nếu cần xử lý job lớn (`n_trials` cao / `timeout` dài), chia theo **thời gian** (chạy tuần tự, mỗi account 1 phần, nối tiếp nhau khi account trước hết quota) thay vì chạy đồng thời. Chậm hơn nhưng không đụng tới vùng xám ToS.
 - **Hướng B (giữ song song, chấp nhận rủi ro có kiểm soát):** nếu vẫn muốn giữ auto-sharding song song, tối thiểu phải: (1) tự viết rõ trong tài liệu nội bộ đây là quyết định có cân nhắc rủi ro, không phải mặc định vô tình; (2) giới hạn số account dùng song song ở mức nhỏ (2, không phải 3) để giảm bề mặt; (3) tự theo dõi nếu có account nào bị Kaggle cảnh cáo/khoá để dừng ngay pattern này.

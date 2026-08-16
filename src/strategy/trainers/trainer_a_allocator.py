@@ -466,8 +466,15 @@ class AllocatorTrainer(BaseStreamTrainer):
             return
 
         schema_hash = hashlib.md5(str(df_full.columns.tolist()).encode()).hexdigest()
-        splitter = WFOSplitter(n_folds=5, val_window_days=90, gap_days=7, min_train_days=180)
-        folds = list(splitter.split(df_full))
+        try:
+            from src.strategy.cpcv_block_splitter import CombinatorialPurgedBlockSplitter, CPCV_SPLIT_SEED
+            splitter = CombinatorialPurgedBlockSplitter(n_folds=5, group_size_blocks=10, purge_days=7, vault_days=180, seed=CPCV_SPLIT_SEED)
+            folds = list(splitter.split(df_full))
+            logger.info("🧬 [A_ALLOCATOR] Đã kích hoạt CombinatorialPurgedBlockSplitter 10 năm thành công!")
+        except Exception as e:
+            logger.warning(f"⚠️ [A_ALLOCATOR] Fallback sang WFOSplitter do lỗi: {e}")
+            splitter = WFOSplitter(n_folds=5, val_window_days=90, gap_days=7, min_train_days=180)
+            folds = list(splitter.split(df_full))
         if not folds:
             return
 
@@ -725,6 +732,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--loops", type=int, default=1)
     parser.add_argument("--budget", type=float, default=0)
+    parser.add_argument("--stream", type=str, default="unified", nargs="?", help="Stream name (e.g. match2, top2, unified)")
     args = parser.parse_args()
     
     trainer = AllocatorTrainer(stream_name="unified")

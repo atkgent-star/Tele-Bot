@@ -43,6 +43,7 @@ Khi user KHÔNG dùng slash command, AI phân loại intent rồi route:
 | "làm game", "Unity", "Unreal", "Godot" | `/abi build game [engine]` | (Unity/Unreal/Godot Personas) |
 | "save context" | `/save-brain` | — |
 | "optimize", "chậm quá" | `/optimize` | `cm-quality-gate` |
+| "phân tích ml", "kết quả train", "champion" | `/ml-analyze` | `cm-deep-search` |
 
 ### Routing Priority:
 1. Slash command (`/implement`, vv.) → Chạy trực tiếp (ưu tiên cao nhất)

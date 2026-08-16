@@ -1,8 +1,23 @@
+import sys
+import io
 import os
 import json
 import logging
 import urllib.request
 import ssl
+
+os.environ['PYTHONIOENCODING'] = 'utf-8'
+try:
+    if hasattr(sys.stdout, 'reconfigure'):
+        sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    else:
+        sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
+    if hasattr(sys.stderr, 'reconfigure'):
+        sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+    else:
+        sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8', errors='replace')
+except Exception:
+    pass
 
 logger = logging.getLogger("Telegram-Notifier")
 
@@ -13,15 +28,20 @@ def get_telegram_config():
     project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     config_path = os.path.join(project_root, "bot_config.json")
     
+    from src.utils.crypto_utils import decrypt_value
+    
     if os.path.exists(config_path):
         try:
             with open(config_path, "r", encoding="utf-8") as f:
                 config = json.load(f)
-                if not token:
-                    token = config.get("TELEGRAM_BOT_TOKENS", token)
-                if not chat_id:
-                    chat_ids = config.get("TELEGRAM_CHAT_IDS", [])
-                    chat_id = chat_ids[0] if isinstance(chat_ids, list) and chat_ids else config.get("TELEGRAM_CHAT_ID", chat_id)
+                json_token = config.get("TELEGRAM_BOT_TOKENS")
+                if json_token:
+                    token = decrypt_value(json_token)
+                
+                chat_ids = config.get("TELEGRAM_CHAT_IDS", [])
+                json_chat_id = chat_ids[0] if isinstance(chat_ids, list) and chat_ids else config.get("TELEGRAM_CHAT_ID")
+                if json_chat_id:
+                    chat_id = decrypt_value(json_chat_id)
         except Exception:
             pass
     return token, chat_id

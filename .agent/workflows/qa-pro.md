@@ -37,7 +37,10 @@ Nó được thiết kế để hoạt động dựa trên engine **ABI QA** (qa
    - `Layer 3`: **Validation** (Bắt buộc đồng bộ key i18n, quét lỗi vỡ thẻ HTML, schema strictness).
    - `Layer 4`: **Test Execution** (Chạy Unit/Integration/E2E test).
    - `Layer 5`: **Quality Metrics** (Linting, complexity, test coverage threshold).
-   - `Layer 6`: **Alignment Check [NEW]** (Đối chiếu chéo mã nguồn vừa implement với PRD/Plan/PD. Phát hiện Gap/Xung đột nghiệp vụ, missing Acceptance Criteria).
+  - `Layer 6`: **Alignment Check (Architecture vs Code)** - Tích hợp toàn bộ sức mạnh của `/review`:
+     - Đối chiếu chéo mã nguồn vừa implement với PRD/Plan/Story.
+     - Checklist: Acceptance Criteria, Data Schema, Security Guardrails.
+     - Phát hiện Gap (Gap/Xung đột nghiệp vụ, missing Acceptance Criteria) và đề xuất lệnh `replace_file_content` vá ngay lập tức.
 
 4. **Chấm Điểm & Output**
    - Tính điểm: Nếu bất kỳ Layer nào trong 6 Layer trên (đặc biệt là Security & Alignment) fail -> “QA FAILED” lập tức chặn merge.

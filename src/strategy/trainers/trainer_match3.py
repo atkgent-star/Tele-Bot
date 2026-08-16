@@ -42,7 +42,7 @@ class TrainerMatch3(BaseStreamTrainer):
         y = df[target_col].astype(float)   # Count: 0, 1, 2, 3... KHÔNG clip
         return X, y
 
-    def train(self, X_train, y_train, X_val, y_val, loop_id: int = 0) -> Dict:
+    def train(self, X_train, y_train, X_val, y_val, loop_id: int = 0, sample_weight_train=None, **kwargs) -> Dict:
         """
         Override bắt buộc: Dùng XGBRegressor + Poisson objective.
         Base class dùng XGBClassifier → ValueError với objective Poisson.

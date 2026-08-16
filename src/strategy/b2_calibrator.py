@@ -37,7 +37,7 @@ class B2_Calibrator:
         """
         [GAP 1 & 3 FIXED] Học từ lịch sử 30 ngày qua Isotonic Regression.
         """
-        print("⚖️ B2 Calibrator: Đang thu thập dữ liệu lịch sử (30 days)...")
+        print(" B2 Calibrator: Đang thu thập dữ liệu lịch sử (30 days)...")
         db = SessionLocal()
         try:
             cutoff_date = (datetime.now() - timedelta(days=self.lookback_days)).strftime('%Y-%m-%d')
@@ -93,7 +93,7 @@ class B2_Calibrator:
         Nhận vào proba_dict chứa xác suất thô từ M1, M2, M3.
         Sử dụng Isotonic Regression (nếu có) hoặc Fallback về Platt Scaling.
         """
-        print("⚖️ B2 Calibrator: Đang nắn chỉnh xác suất (Un-weighting)...")
+        print(" B2 Calibrator: Đang nắn chỉnh xác suất (Un-weighting)...")
         calibrated_dict = {}
         
         for model_key, preds in proba_dict.items():
@@ -110,7 +110,11 @@ class B2_Calibrator:
                     if p <= 1.0:
                         if model_key in self.calibrators:
                             # Dùng Isotonic Regression
-                            calibrated_preds[num] = float(self.calibrators[model_key].predict([p])[0])
+                            # [BUG FIX]: Isotonic Regression với 30 days data tạo ra các bậc thang phẳng (flat steps),
+                            # khiến hàng chục số có cùng xác suất -> A_Allocator bốc bừa theo thứ tự [32, 33, 34].
+                            # Fix: Cộng thêm một epsilon rất nhỏ từ p gốc để giữ lại độ phân giải ranking (Tie-breaker)
+                            base_calib = float(self.calibrators[model_key].predict([p])[0])
+                            calibrated_preds[num] = min(1.0, base_calib + (p * 1e-4))
                         else:
                             # Fallback
                             calibrated_preds[num] = self._unweight_probability(p, w)

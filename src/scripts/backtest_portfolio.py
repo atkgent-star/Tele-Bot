@@ -42,7 +42,7 @@ def evaluate_portfolio_wins(portfolio, actual_prizes, special_prize):
                 reward = bet_amount * 10 # Combo 2 ăn 10
                 total_reward += reward
                 hit_details.append(f"Combo {num}: +{round(reward/1000, 1)}k")
-     def run_portfolio_backtest(target_threshold=None):
+def run_portfolio_backtest(target_threshold=None):
     db: Session = SessionLocal()
     try:
         # Load Simulated User

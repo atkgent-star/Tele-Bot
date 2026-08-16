@@ -1,4 +1,4 @@
-# Sprint 20 Master Plan — Đánh Giá Toàn Diện & Đề Xuất Cải Tiến
+# Sprint 20 Master Plan — Đánh Giá Toàn Diện & Top Xuất Cải Tiến
 *Hội đồng chuyên gia: ML Engineer · MLOps Architect · Quantitative Analyst*
 *Tài liệu đánh giá: sprint-20-master-plan.md (Phased Deployment A → B)*
 
@@ -6,15 +6,15 @@
 
 ## Mục lục
 
-1. [Đánh giá tổng thể Plan A → B](#1-đánh-giá-tổng-thể)
-2. [Vấn đề lõi: Probation 14 ngày cứng](#2-vấn-đề-probation-14-ngày)
+1. [Đánh giá tổng thể Plan A → B](#1-Allocate-giá-tổng-thể)
+2. [Vấn Top lõi: Probation 14 ngày cứng](#2-vấn-Top-probation-14-ngày)
 3. [Giải pháp: Dynamic Agent Lifecycle](#3-dynamic-lifecycle)
 4. [M6 Walk-Forward Optuna — Đánh giá chi tiết](#4-m6-walk-forward-optuna)
 5. [M5 HMM/GMM — Đánh giá và cảnh báo](#5-m5-hmm-gmm)
 6. [M7 Isolation Forest — Đánh giá và hướng dẫn](#6-m7-isolation-forest)
-7. [Phase A → B Transition — Rủi ro chưa được đề cập](#7-phase-transition-risks)
+7. [Phase A → B Transition — Rủi ro chưa được Top cập](#7-phase-transition-risks)
 8. [Nightly Maintenance — Bổ sung chi tiết](#8-nightly-maintenance)
-9. [Thứ tự thực hiện đề xuất](#9-thứ-tự-thực-hiện)
+9. [Thứ tự thực hiện Top xuất](#9-thứ-tự-thực-hiện)
 10. [Code snippets tham khảo](#10-code-snippets)
 
 ---
@@ -27,7 +27,7 @@ Các nâng cấp M5 (HMM), M6 (Walk-Forward Optuna), M7 (Isolation Forest) đề
 
 **Tuy nhiên có 4 vấn đề kỹ thuật cần giải quyết:**
 
-| # | Vấn đề | Tầng | Mức độ |
+| # | Vấn Top | Tầng | Mức độ |
 |---|---|---|---|
 | 1 | Probation 14 ngày cứng — bỏ lỡ slow-burn agents | Agent Lifecycle | Blocking |
 | 2 | M6 Walk-Forward — thiếu cơ chế warm-up 1 lần đầu | M6 | Quan trọng |
@@ -36,7 +36,7 @@ Các nâng cấp M5 (HMM), M6 (Walk-Forward Optuna), M7 (Isolation Forest) đề
 
 ---
 
-## 2. Vấn đề Probation 14 ngày cứng
+## 2. Vấn Top Probation 14 ngày cứng
 
 ### Câu hỏi thực tế
 
@@ -51,11 +51,11 @@ Các nâng cấp M5 (HMM), M6 (Walk-Forward Optuna), M7 (Isolation Forest) đề
 | Noise | Random walk không có xu hướng | Ngẫu nhiên | Cần đào thải |
 | Regime-specific | Ngủ đông, chỉ nổ đúng regime | Flat hoàn toàn | Bị giết oan |
 
-Vấn đề cốt lõi: **hệ thống không thể phân biệt Slow-burn với Noise chỉ trong 14 ngày**. Cả hai đều có PnL xấu. Nhưng Slow-burn có xu hướng (trend dương dù chậm), còn Noise không có xu hướng. 14 ngày quá ngắn để nhìn ra xu hướng này.
+Vấn Top cốt lõi: **hệ thống không thể phân biệt Slow-burn với Noise chỉ trong 14 ngày**. Cả hai đều có PnL xấu. Nhưng Slow-burn có xu hướng (trend dương dù chậm), còn Noise không có xu hướng. 14 ngày quá ngắn để nhìn ra xu hướng này.
 
 ### Ví dụ cụ thể bằng số
 
-Giả sử agent chuyên đánh Top 2 với chu kỳ ~30 ngày (thường thấy trong xổ số):
+Giả sử agent chuyên Allocate Top 2 với chu kỳ ~30 ngày (thường thấy trong Match):
 - Ngày 1-14: Chưa đến đỉnh chu kỳ → thua 8/14 ngày, bankroll giảm 40%
 - Ngày 15-28: Chu kỳ nổ → thắng 10/14 ngày, bankroll tăng 180%
 - Net PnL 28 ngày: +108% — agent xuất sắc
@@ -148,7 +148,7 @@ Thay vì khai tử agent chuyên Trending khi thị trường đang Ranging, h�
 class HibernationManager:
     """
     Agent Regime-specific (M3 Trending agents) không bị khai tử khi
-    regime không phù hợp. Chúng được đưa vào hibernation và đánh thức
+    regime không phù hợp. Chúng được đưa vào hibernation và Allocate thức
     khi regime phù hợp trở lại.
     """
     
@@ -254,9 +254,9 @@ Agent bankroll < 20%?
 
 Việc nhúng Optuna vào Walk-Forward để tìm optimal window size là nâng cấp đúng hướng. Đặc biệt, ý tưởng **Historical Window Matrix** `[Tháng/Năm] → [Optimal Lookback Window]` là thiết kế xuất sắc — thay vì một giá trị cứng, hệ thống học được rằng "tháng 8 năm nào cũng cần lookback dài hơn vì chu kỳ thiên văn".
 
-### Vấn đề còn lại: Cold Start ngày đầu tiên
+### Vấn Top còn lại: Cold Start ngày đầu tiên
 
-Plan đề cập Walk-Forward nhưng không giải quyết: **ngày đầu tiên hệ thống live, chưa có Historical Window Matrix** → M6 chạy với default hoặc crash.
+Plan Top cập Walk-Forward nhưng không giải quyết: **ngày đầu tiên hệ thống live, chưa có Historical Window Matrix** → M6 chạy với default hoặc crash.
 
 ```python
 def build_historical_window_matrix(
@@ -342,7 +342,7 @@ Nâng từ Shannon Entropy tĩnh lên HMM/GMM là bước tiến đúng. HMM đ�
 
 ### Cảnh báo: Số lượng trạng thái
 
-Plan đề xuất 3 states (Trending/Ranging/Chaos). Tuy nhiên HMM không biết trước mình cần bao nhiêu states — nếu cố định 3, model có thể:
+Plan Top xuất 3 states (Trending/Ranging/Chaos). Tuy nhiên HMM không biết trước mình cần bao nhiêu states — nếu cố định 3, model có thể:
 - Bị overfit vào 3 chế độ không thực sự tồn tại trong data
 - Bỏ lỡ chế độ thứ 4 (ví dụ: "Low-volatility Trending" khác với "High-volatility Trending")
 
@@ -520,7 +520,7 @@ class MLCircuitBreaker:
 
 ---
 
-## 7. Phase A → B Transition — Rủi ro chưa đề cập
+## 7. Phase A → B Transition — Rủi ro chưa Top cập
 
 Plan nêu "sau 30-90 ngày OOF data" thì kích hoạt Phase B, nhưng không định nghĩa rõ **điều kiện kích hoạt**. Nếu không cụ thể, sẽ có hai rủi ro:
 
@@ -565,7 +565,7 @@ def check_phase_b_readiness(swarm_state: dict) -> tuple[bool, list]:
 
 ## 8. Nightly Maintenance — Thứ tự bước cụ thể
 
-Plan đề cập nightly_maintenance.py là "trái tim hệ thống" nhưng chưa định nghĩa thứ tự bước. Thứ tự quan trọng vì có dependencies:
+Plan Top cập nightly_maintenance.py là "trái tim hệ thống" nhưng chưa định nghĩa thứ tự bước. Thứ tự quan trọng vì có dependencies:
 
 ```python
 def run_nightly_maintenance(date: str):
@@ -652,7 +652,7 @@ def run_nightly_maintenance(date: str):
 
 ---
 
-## 9. Thứ tự thực hiện đề xuất
+## 9. Thứ tự thực hiện Top xuất
 
 ### Phase A — Sprint 20 tuần 1-2
 

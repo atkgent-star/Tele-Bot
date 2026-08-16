@@ -53,21 +53,24 @@ def main():
     # PHASE 4: Đẩy vào Module1Allocator để tính Kelly
     kelly_allocations, drawdown_warnings = run_kelly_allocation(proba_dict)
         
-    # PHASE 4.4: B2 Calibrator (Nắn chỉnh xác suất)
-    from src.strategy.b2_calibrator import B2_Calibrator
-    b2 = B2_Calibrator()
-    b2.fit()
-    proba_dict = b2.calibrate(proba_dict)
+    try:
+        # PHASE 4.4: B2 Calibrator (Nắn chỉnh xác suất)
+        from src.strategy.b2_calibrator import B2_Calibrator
+        b2 = B2_Calibrator()
+        b2.fit()
+        proba_dict = b2.calibrate(proba_dict)
         
-    # PHASE 4.5: A Allocator (Thay thế M4)
-    proba_dict = run_allocator(proba_dict)
+        # PHASE 4.5: A Allocator (Thay thế M4)
+        proba_dict = run_allocator(proba_dict)
+    except Exception as e:
+        import traceback
+        print("EXCEPTION IN B2 OR ALLOCATOR:", e)
+        traceback.print_exc()
+
     
     # PHASE 5: Lưu vào DB (Lưu M1/M2/M3 trước)
     save_all_signals_to_db(proba_dict, m3_allocation, infer_date)
     
-    # PHASE 6: Gửi Telegram (Gửi trước khi chạy Combo/M8 để phòng ngừa crash OOM)
-    send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_allocations, drawdown_warnings)
-
     # PHASE 4.6: Combo Meta-Learner (Layer 2)
     try:
         combo_results = run_combo_meta_inference(infer_date)
@@ -77,6 +80,9 @@ def main():
 
     # PHASE 4.8: M8 Top-K Consensus
     m8_results = run_m8_phase(df_infer, day_data_numbers, infer_date)
+    
+    # PHASE 6: Gửi Telegram (Gửi sau khi đã chạy xong toàn bộ M8/Combo để hiển thị đủ)
+    send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_allocations, drawdown_warnings)
     
     # Auto-trigger grading
     print("\n💯 Đang tự động chấm điểm cho các ngày có kết quả mới...")

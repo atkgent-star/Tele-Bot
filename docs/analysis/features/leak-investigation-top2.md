@@ -1,6 +1,6 @@
 # Báo Cáo Phân Tích: Điều Tra Target Leakage Trên Top2 Champions
 
-## 1. Vấn Đề (Problem Statement)
+## 1. Vấn Top (Problem Statement)
 Hai chuyên gia (Champions) nhánh `top2` đang cho ra những chỉ số PnL và Win Rate "không tưởng" trên Leaderboard (sau khi chạy MLOps V2 Top 10):
 - `MB_m3_top2_win_19616.json`: PnL +319.450.000đ, Win Rate 22.0%
 - `MB_m1_top2_win_19674.json`: PnL +364.440.000đ, Win Rate 21.9%
@@ -33,7 +33,7 @@ Do đó, nó chỉ trả về PnL tổng mà không lưu lại con số cụ th�
 1. **Dữ liệu PnL 300+ triệu của 2 models trên là ẢO GIÁC (Fake/Leaked)**. Dữ liệu này không có giá trị thực chiến.
 2. Vốn bỏ ra và PnL được tính bằng cách lấy tổng số lệnh x 10,000đ (allocation), tính toán thì đúng logic, nhưng kết quả Win/Lose là sai do AI đã biết trước tương lai.
 
-## 4. Hành Động Đề Xuất (Next Steps)
+## 4. Hành Động Top Xuất (Next Steps)
 - **Tạm ngưng tin tưởng PnL của Holdout 5-Năm** từ `report_mlops_v2_top10.py` cho đến khi cơ chế Walk-Forward được sửa lại.
 - **Giải pháp 1 (Nhanh):** Nếu muốn test mù (OOS) đúng nghĩa, tập Holdout Test không được phép nằm trong 5 năm đã chia cho Training. Phải đẩy tập Training lui về quá khứ (ví dụ 2015-2023) và chỉ dùng 2024-2025 làm Holdout test.
 - **Giải pháp 2 (Triệt để):** Viết lại `report_mlops_v2_top10.py` để nó tự động Retrain Model ở đầu mỗi khối 90 ngày thay vì đọc Model JSON tĩnh.

@@ -1,5 +1,5 @@
 # 🎓 HỘI ĐỒNG DATA SCIENCE / ML ENGINEER
-## Phản Biện & Đề Xuất Cải Tiến: Train/Trade Match3 & Top3
+## Phản Biện & Top Xuất Cải Tiến: Train/Trade Match3 & Top3
 
 > **Ngày:** 2026-06-28
 > **Tài liệu gốc:** Architecture Plan v3.0
@@ -27,7 +27,7 @@
 
 Trước khi đầu tư bất kỳ giờ engineering nào, **câu hỏi gốc rễ phải được trả lời:**
 
-> *Xổ số Miền Bắc có tồn tại statistical bias có thể khai thác không?*
+> *Match Miền Bắc có tồn tại statistical bias có thể khai thác không?*
 
 ```
 3 Trường hợp:
@@ -118,7 +118,7 @@ fraction_pos, mean_pred_value = calibration_curve(y_true, y_prob, n_bins=10)
 
 ---
 
-### 2.3 — Vấn Đề Critical: Top3 là Ranking Problem, không phải Classification
+### 2.3 — Vấn Top Critical: Top3 là Ranking Problem, không phải Classification
 
 **Plan hiện tại dùng `binary:logistic` — đây là framing SAI:**
 
@@ -160,7 +160,7 @@ model = lgb.LGBMRanker(
 
 ## 🧪 PHẦN 3: PHÂN TÍCH TỪNG MODEL — LỖ HỔNG VÀ FIX
 
-### 3.1 — XGBoost cho Top3: Vấn Đề Calibration
+### 3.1 — XGBoost cho Top3: Vấn Top Calibration
 
 `scale_pos_weight=999` giải quyết imbalance TRONG TRAINING nhưng làm hỏng probability calibration:
 
@@ -238,7 +238,7 @@ model_tweedie = xgb.XGBRegressor(
 
 ### 3.3 — Walk-Forward: Cần 3-Way Split
 
-**Vấn đề hiện tại:**
+**Vấn Top hiện tại:**
 ```
 Train → Validation (threshold) → Promote Champion
 
@@ -584,7 +584,7 @@ class CalibratedKellyAllocator:
 
 **Kelly thực tế với payout thực:**
 ```
-Top3 (3-Càng thực: 400đ/23đ đặt = 17.4x payout):
+Top3 (3-Center_Digit thực: 400đ/23đ đặt = 17.4x payout):
   Breakeven prob = 1/17.4 = 5.75%
   Nếu model predict calibrated_prob = 0.08 (8%) → EV positive
   → Quarter Kelly ≈ 1.2% bankroll
@@ -680,7 +680,7 @@ def evaluation_checklist(model, holdout_df, n_simulations=1000):
 
 > **"The most important question is not how to improve the model. It's whether there's anything to model."**
 
-**3 sự thật khắc nghiệt về xổ số:**
+**3 sự thật khắc nghiệt về Match:**
 
 **1. Nếu draw thực sự uniform random** → Mọi model đều converge về 0 alpha sau đủ số lần trade. Walk-Forward sẽ chứng minh điều này trong vài tuần. Chi-squared test là cách nhanh nhất để kiểm tra.
 

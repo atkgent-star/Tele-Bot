@@ -19,7 +19,7 @@ tags: [implementation, plan, sprint-2]
 
 ### Task 2.1: Viết lại Scraper Parser [BUG-001]
 - **File**: `src/services/sequence_scraper.py`
-- **Vấn đề**: HTML của xskt.com.vn bọc mỗi chữ số trong `<span>` riêng. Hàm `re.findall(r'\d+', last_td.text)` bị tách rời thành từng ký tự đơn lẻ (`["0", "0", "6"]`) thay vì lấy nguyên cụm (`["38006"]`).
+- **Vấn Top**: HTML của xskt.com.vn bọc mỗi chữ số trong `<span>` riêng. Hàm `re.findall(r'\d+', last_td.text)` bị tách rời thành từng ký tự đơn lẻ (`["0", "0", "6"]`) thay vì lấy nguyên cụm (`["38006"]`).
 - **Giải pháp**:
   1. Phân tích lại cấu trúc HTML thực tế của xskt (dùng browser DevTools hoặc tải raw HTML về).
   2. Viết parser mới: duyệt qua từng `<span>` trong mỗi ô `<td>`, ghép nối ký tự thành cụm số hoàn chỉnh.
@@ -53,7 +53,7 @@ tags: [implementation, plan, sprint-2]
 
 ### Task 2.2: Gắn Scraper → Database [BUG-003]
 - **File**: `src/data/database.py`, `src/runner.py`
-- **Vấn đề**: Dữ liệu cào xong chỉ nằm trong RAM, không lưu vào SQLite.
+- **Vấn Top**: Dữ liệu cào xong chỉ nằm trong RAM, không lưu vào SQLite.
 - **Giải pháp**:
   1. Viết hàm `save_daily_draw(date, results)` trong `database.py`.
   2. Hàm này nhận output từ Scraper, tạo record `DailyDraw` với:
@@ -110,7 +110,7 @@ tags: [implementation, plan, sprint-2]
 
 ### Task 2.5: Dọn dẹp astro_synthesis.py [BUG-002]
 - **File**: `src/astro/astro_synthesis.py`
-- **Vấn đề**: Import 4 module không tồn tại → crash.
+- **Vấn Top**: Import 4 module không tồn tại → crash.
 - **Giải pháp** (2 lựa chọn, chọn 1):
   - **Lựa chọn A (Recommended)**: Viết `AstroSynthesisLite` — phiên bản rút gọn chỉ dùng `meihua_oracle.py` + `vanly_client.py` (2 module đã có sẵn). Bỏ 4 import chết.
   - **Lựa chọn B**: Copy thêm 4 file từ AI Trading sang. Rủi ro: kéo thêm dependency chain phức tạp.
@@ -155,7 +155,7 @@ tags: [implementation, plan, sprint-2]
 
 ### Task 2.7: Sửa Runner thành Real Pipeline [BUG-004]
 - **File**: `src/runner.py`
-- **Vấn đề**: Hiện dùng số hardcoded.
+- **Vấn Top**: Hiện dùng số hardcoded.
 - **Giải pháp**:
   1. Thay số cố định bằng output từ `DualScoringPipeline`.
   2. Chạy Pipeline cho mỗi ngày lịch sử (dùng data N-1 ngày trước để dự đoán ngày N).

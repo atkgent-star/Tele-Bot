@@ -16,7 +16,7 @@
 
 **File:** `src/strategy/trainers/base_stream_trainer.py`, dòng 94
 
-**Vấn đề:** Hàm `prepare_data()` gọi `pd.get_dummies(X)` lên toàn bộ feature matrix trước mỗi lần train. Các cột Huyền học (`bazi_day_stem`, `qimen_duty_star`, Can Chi, Tử Vi...) là categorical string. Khi qua `get_dummies`, mỗi giá trị duy nhất trở thành 1 cột binary riêng. Với dữ liệu 10 năm và hàng chục loại Can Chi, ma trận cột phình lên **10x-30x** kích thước gốc, dễ dàng chiếm 8-35GB RAM.
+**Vấn Top:** Hàm `prepare_data()` gọi `pd.get_dummies(X)` lên toàn bộ feature matrix trước mỗi lần train. Các cột Huyền học (`bazi_day_stem`, `qimen_duty_star`, Can Chi, Tử Vi...) là categorical string. Khi qua `get_dummies`, mỗi giá trị duy nhất trở thành 1 cột binary riêng. Với dữ liệu 10 năm và hàng chục loại Can Chi, ma trận cột phình lên **10x-30x** kích thước gốc, dễ dàng chiếm 8-35GB RAM.
 
 **Evidence:**
 ```python
@@ -32,7 +32,7 @@ X = pd.get_dummies(X).astype(float)
 
 **File:** `src/strategy/trainers/base_stream_trainer.py`, dòng 143-147
 
-**Vấn đề:** Logic tính `safe_n_jobs`:
+**Vấn Top:** Logic tính `safe_n_jobs`:
 ```python
 cpu_cores = os.cpu_count() or 4
 safe_n_jobs = max(1, min(4, cpu_cores // 3))
@@ -47,7 +47,7 @@ Trên máy 6-8 core, `safe_n_jobs = 2`. Nhưng XGBoost C++ core (OpenMP) còn sp
 
 **File:** `src/strategy/trainers/base_stream_trainer.py`, dòng 566, 601-621
 
-**Vấn đề:** Mỗi fold tạo 1 `study = optuna.create_study(storage="sqlite:///...")`. Optuna giữ toàn bộ trial history trong RAM (SQLAlchemy session cache). Sau 5 folds với 50 trials/fold = 250 XGBoost objects đang ngồi trong RAM, không bao giờ được giải phóng trong suốt vòng lặp.
+**Vấn Top:** Mỗi fold tạo 1 `study = optuna.create_study(storage="sqlite:///...")`. Optuna giữ toàn bộ trial history trong RAM (SQLAlchemy session cache). Sau 5 folds với 50 trials/fold = 250 XGBoost objects đang ngồi trong RAM, không bao giờ được giải phóng trong suốt vòng lặp.
 
 **Fix:** Gọi `del study` + `gc.collect()` cuối mỗi fold. Thêm `optuna.storages._CachedStorage._cache.clear()` để flush SQLAlchemy session cache.
 
@@ -57,7 +57,7 @@ Trên máy 6-8 core, `safe_n_jobs = 2`. Nhưng XGBoost C++ core (OpenMP) còn sp
 
 **File:** `src/strategy/trainers/base_stream_trainer.py`, toàn vòng lặp `for fold in folds`
 
-**Vấn đề:** Sau mỗi fold, các biến lớn như `X_tr`, `y_tr`, `X_inner_val`, `df_train`, `df_val` không được `del` + `gc.collect()`. Python GC không kịp thu hồi các mảng NumPy lớn nếu vẫn còn reference nào đó trỏ tới chúng.
+**Vấn Top:** Sau mỗi fold, các biến lớn như `X_tr`, `y_tr`, `X_inner_val`, `df_train`, `df_val` không được `del` + `gc.collect()`. Python GC không kịp thu hồi các mảng NumPy lớn nếu vẫn còn reference nào đó trỏ tới chúng.
 
 **Fix:** Thêm explicit cleanup block cuối mỗi fold iteration.
 
@@ -211,7 +211,7 @@ logger.info(f"[WFO] Fold {fold.fold_id} cleanup done. RAM freed.")
 **File:** `src/strategy/trainers/base_stream_trainer.py`, `_save_champion_with_audit()` và `predict_proba()`
 **Effort:** M (1-2 giờ)
 
-**Vấn đề:** Sau khi chuyển sang Label Encoding, nếu không lưu mapping dict, Inference sẽ tạo ra mapping khác với Training → sai hoàn toàn kết quả dự báo.
+**Vấn Top:** Sau khi chuyển sang Label Encoding, nếu không lưu mapping dict, Inference sẽ tạo ra mapping khác với Training → sai hoàn toàn kết quả dự báo.
 
 **Giải pháp:**
 
@@ -387,7 +387,7 @@ _force_kill_process_tree(p, label=model_id)
 
 **File:** `src/dinhso_engine.py`, Round-Robin dispatcher
 
-**Vấn đề:** Nếu một trainer subprocess bị treo vĩnh viễn (ví dụ: XGBoost deadlock trên Windows do OpenMP + Python GIL conflict), `p.poll()` trả về `None` mãi mãi. Round-Robin sẽ đợi đúng `TIME_PER_MODEL_MINUTES` rồi terminate. **Nhưng nếu terminate cũng treo** (vì process đang bị lock), orchestrator bị block tại `p.terminate()` và toàn bộ scheduler dừng lại.
+**Vấn Top:** Nếu một trainer subprocess bị treo vĩnh viễn (ví dụ: XGBoost deadlock trên Windows do OpenMP + Python GIL conflict), `p.poll()` trả về `None` mãi mãi. Round-Robin sẽ đợi đúng `TIME_PER_MODEL_MINUTES` rồi terminate. **Nhưng nếu terminate cũng treo** (vì process đang bị lock), orchestrator bị block tại `p.terminate()` và toàn bộ scheduler dừng lại.
 
 **Fix — Task ZB-2:** Thêm `wait()` timeout sau khi terminate:
 
@@ -453,7 +453,7 @@ RUNNING_PROCESSES[:] = [p for p in RUNNING_PROCESSES if _is_process_alive(p)]
 
 **File:** `src/strategy/trainers/base_stream_trainer.py`, `train()` dòng 175-178
 
-**Vấn đề hiện tại:** Code đang train cứng `n_estimators=200` cây cho mọi model, kể cả những model đạt điểm tối ưu ở cây thứ 80. Lãng phí 120 cây vô ích.
+**Vấn Top hiện tại:** Code đang train cứng `n_estimators=200` cây cho mọi model, kể cả những model đạt điểm tối ưu ở cây thứ 80. Lãng phí 120 cây vô ích.
 
 **Fix:**
 
@@ -514,7 +514,7 @@ logger.info(f"  [Optuna] Fold {fold.fold_id}: {len(study.trials)} trials in {_fo
 - Lần chạy tiếp theo, `load_if_exists=True` load lại toàn bộ trials cũ
 - Chỉ chạy thêm số trials còn thiếu: `trials_to_run = MAX - existing_trials`
 
-**Vấn đề thực tế:** Logic `trials_to_run = _MAX_OPTUNA_TRIALS - existing_trials` đã có ở dòng 608, nhưng không có cơ chế **expire study cũ** khi data thay đổi (thêm tuần dữ liệu mới). Optuna sẽ học trên landscape cũ.
+**Vấn Top thực tế:** Logic `trials_to_run = _MAX_OPTUNA_TRIALS - existing_trials` đã có ở dòng 608, nhưng không có cơ chế **expire study cũ** khi data thay đổi (thêm tuần dữ liệu mới). Optuna sẽ học trên landscape cũ.
 
 **Fix — Thêm expiry check dựa trên ngày data:**
 
@@ -546,7 +546,7 @@ with open(_age_marker, "w") as f:
 
 **File:** `src/strategy/trainers/base_stream_trainer.py`, `prepare_data()` sau Label Encoding
 
-**Vấn đề:** Feature matrix hiện tại có thể chứa **hàng trăm cột** sau khi join đầy đủ M1+M2+M3 features. Nhiều cột thống kê gần-tương-quan (near-collinear) không đóng góp thêm signal nhưng vẫn tốn RAM.
+**Vấn Top:** Feature matrix hiện tại có thể chứa **hàng trăm cột** sau khi join đầy đủ M1+M2+M3 features. Nhiều cột thống kê gần-tương-quan (near-collinear) không đóng góp thêm signal nhưng vẫn tốn RAM.
 
 **Fix — Loại bỏ cột có variance = 0 hoặc nearly-zero:**
 
@@ -578,7 +578,7 @@ except Exception as _vt_err:
 
 **File:** `src/strategy/trainers/base_stream_trainer.py`, dòng 696-719 (Final retrain)
 
-**Vấn đề:** Sau khi WFO tìm được `best_gene`, hệ thống retrain trên 100% data với `n_estimators=200` cứng. Nếu các fold cho thấy `best_iteration` trung bình là 65, train thêm 135 cây là lãng phí và có thể overfit trên data production.
+**Vấn Top:** Sau khi WFO tìm được `best_gene`, hệ thống retrain trên 100% data với `n_estimators=200` cứng. Nếu các fold cho thấy `best_iteration` trung bình là 65, train thêm 135 cây là lãng phí và có thể overfit trên data production.
 
 **Fix — Dùng median `best_iteration` từ các fold:**
 
@@ -623,7 +623,7 @@ else:
 
 ---
 
-### 9.2 Lộ Trình Thực Hiện Đề Xuất (2 ngày)
+### 9.2 Lộ Trình Thực Hiện Top Xuất (2 ngày)
 
 ```
 📅 Ngày 1 (2-3 giờ):

@@ -41,7 +41,7 @@
 
 ---
 
-## 📈 Đề Xuất Cải Thiện (Actionable Recommendations)
+## 📈 Top Xuất Cải Thiện (Actionable Recommendations)
 
 ### Mức Độ Ưu Tiên P1 (High Priority - Sprint Tới)
 1. **Refactor `ml_inference_runner.py`:** Tách các Phase 1, 2, 3, 4, 5, 6 thành các module riêng biệt trong thư mục `src/pipeline/` để dễ bảo trì và unit test.

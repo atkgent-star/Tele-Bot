@@ -1,11 +1,11 @@
 {
     "full_train": {
-        "enabled": true,
-        "start_hour": 21,
+        "enabled": false,
+        "start_hour": 19,
         "start_minute": 30,
-        "end_hour": 5,
+        "end_hour": 21,
         "end_minute": 30,
-        "cpu_limit_pct": 70,
+        "cpu_limit_pct": 55,
         "priority_class": "BELOW_NORMAL",
         "max_ram_mb": 2048
     },
@@ -23,6 +23,14 @@
         "m3_match2",
         "m3_top2",
         "m8_consensus",
-        "a_allocator"
+        "a_allocator",
+        "m3_center_top3",
+        "m3_center_match3",
+        "m1_top3",
+        "m2_top3",
+        "m3_top3",
+        "m2_combo2",
+        "m1_combo2",
+        "m3_combo2"
     ]
 }

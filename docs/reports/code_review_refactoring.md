@@ -39,7 +39,7 @@ Mặc dù Code Refactoring đúng, nhưng khi chạy thực tế (Dry Run) thì 
 
 ---
 
-## 3. Đề Xuất Plan Khắc Phục Lập Tức (Hotfix Plan)
+## 3. Top Xuất Plan Khắc Phục Lập Tức (Hotfix Plan)
 
 1. **Vá Database (Bug 1 & GAP 2):**
    - Chạy lệnh `ALTER TABLE table_model_signals ADD COLUMN tag VARCHAR(100) DEFAULT '';` vào SQLite `dinhso.db` để sửa lỗi `OperationalError`.

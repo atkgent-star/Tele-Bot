@@ -107,7 +107,7 @@ number_probas = {int(num): float(prob)
 
 `day_data_numbers = df_infer[df_infer['date'] == infer_date]['number'].values`
 
-**Vấn đề:** `day_data_X_m8` được slice từ `X_m8` theo **positional index của df_infer**, còn `day_data_numbers` được lấy từ `df_infer` gốc theo **boolean mask**. Nếu `df_infer` có index không liên tục (đã bị reset hay merge), hai mảng sẽ có thứ tự **khác nhau** → zip sai → số và xác suất bị hoán đổi nhau.
+**Vấn Top:** `day_data_X_m8` được slice từ `X_m8` theo **positional index của df_infer**, còn `day_data_numbers` được lấy từ `df_infer` gốc theo **boolean mask**. Nếu `df_infer` có index không liên tục (đã bị reset hay merge), hai mảng sẽ có thứ tự **khác nhau** → zip sai → số và xác suất bị hoán đổi nhau.
 
 **Fix:** Đảm bảo reset_index hoặc dùng cùng một boolean mask:
 ```python
@@ -128,7 +128,7 @@ for col in required_targets:
         raise ValueError(...)
 ```
 
-**Vấn đề:** Khi được gọi trong inference (`run_m8_phase`), `df_infer` được tạo bởi `FeatureEngineer.build_dataset(mode="inference")`. Với mode inference, cột `match_2_hits` và `is_top_2` có thể **là NaN hoặc không tồn tại** vì đó là label của ngày hôm nay chưa có kết quả.
+**Vấn Top:** Khi được gọi trong inference (`run_m8_phase`), `df_infer` được tạo bởi `FeatureEngineer.build_dataset(mode="inference")`. Với mode inference, cột `match_2_hits` và `is_top_2` có thể **là NaN hoặc không tồn tại** vì đó là label của ngày hôm nay chưa có kết quả.
 
 Kết quả: `ValueError` crash ngay khi inference, dù train đã thành công.
 

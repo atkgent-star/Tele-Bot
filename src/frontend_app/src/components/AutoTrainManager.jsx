@@ -28,12 +28,12 @@ const ALL_MODELS = [
   { id: 'a_allocator', label: 'A Allocator', tier: 2, default: true },
   // Tier 3 — Legacy (mặc định OFF)
   { id: 'vip_ensemble', label: 'VIP Ensemble', tier: 3, default: false },
-  { id: 'de',           label: 'DE (Đề)',      tier: 3, default: false },
-  { id: 'xien',         label: 'Xiên',         tier: 3, default: false },
-  { id: 'l2_khung3',    label: 'L2 Khung-3',   tier: 3, default: false },
-  { id: 'l2_intraday',  label: 'L2 Intraday',  tier: 3, default: false },
-  { id: 'l3_cang',      label: 'L3 Càng',      tier: 3, default: false },
-  { id: '3_cang',       label: '3 Càng',       tier: 3, default: false },
+  { id: 'de',           label: 'Top 2 (Legacy)', tier: 3, default: false },
+  { id: 'xien',         label: 'Combo (Legacy)', tier: 3, default: false },
+  { id: 'l2_khung3',    label: 'Match 2 Khung-3', tier: 3, default: false },
+  { id: 'l2_intraday',  label: 'Match 2 Intraday', tier: 3, default: false },
+  { id: 'l3_cang',      label: 'Match 3 Digit', tier: 3, default: false },
+  { id: '3_cang',       label: 'Top 3 Digit', tier: 3, default: false },
 ];
 
 const TIER_LABELS = { 1: 'Core ML (M1·M2·M3)', 2: 'Meta Layer', 3: 'Legacy (Optional)' };
@@ -86,7 +86,7 @@ export default function AutoTrainManager() {
   const [timePerModel, setTimePerModel] = useState(null);
 
   // Cloud Train State
-  const [cloudConfig, setCloudConfig] = useState({ n_trials: 500, hours: '' });
+  const [cloudConfig, setCloudConfig] = useState({ n_trials: '', hours: '' });
   const [cloudStatus, setCloudStatus] = useState(null);
   const [isCloudLoading, setIsCloudLoading] = useState(false);
 
@@ -103,7 +103,7 @@ export default function AutoTrainManager() {
     };
     fetchStatus();
     intervalId = setInterval(() => {
-      if (!cloudStatus || !["COMPLETED", "FAILED", "DEAD_LETTER", "NOT_FOUND"].includes(cloudStatus.status)) {
+      if (!cloudStatus || !["COMPLETED", "FAILED", "DEAD_LETTER", "NOT_FOUND", "REJECTED"].includes(cloudStatus.status)) {
         fetchStatus();
       }
     }, 10000);
@@ -212,20 +212,26 @@ export default function AutoTrainManager() {
       setStatus('❌ Vui lòng chọn ít nhất 1 model hợp lệ (Tier 1 hoặc Tier 2) để train trên Cloud. Nhóm Legacy không được hỗ trợ.');
       return;
     }
-    const n_trials = parseInt(cloudConfig.n_trials);
-    const hours = parseFloat(cloudConfig.hours);
+    const n_trials = cloudConfig.n_trials === '' ? null : parseInt(cloudConfig.n_trials);
+    const hours = cloudConfig.hours === '' ? null : parseFloat(cloudConfig.hours);
     
-    if (isNaN(n_trials) || n_trials <= 0) {
-      setStatus('❌ Số vòng Optuna (n_trials) phải > 0');
+    if (n_trials !== null && (isNaN(n_trials) || n_trials <= 0)) {
+      setStatus('❌ Số vòng Optuna (n_trials) nếu nhập phải > 0');
       return;
     }
     
+    if (hours !== null && (isNaN(hours) || hours <= 0)) {
+      setStatus('❌ Số giờ tối đa nếu nhập phải > 0');
+      return;
+    }
+
+    if (n_trials === null && hours === null) {
+      setStatus('❌ Vui lòng nhập Số vòng Optuna HOẶC Số giờ tối đa');
+      return;
+    }
+
     let timeout_seconds = null;
-    if (cloudConfig.hours !== '') {
-      if (isNaN(hours) || hours <= 0) {
-        setStatus('❌ Số giờ tối đa phải > 0');
-        return;
-      }
+    if (hours !== null) {
       timeout_seconds = Math.floor(hours * 3600);
     }
 
@@ -270,8 +276,16 @@ export default function AutoTrainManager() {
             <Brain className="text-purple-400" size={20} />
           </div>
           <div>
-            <h3 className="font-semibold text-gray-100">AutoTrain Manager</h3>
-            <p className="text-xs text-gray-400">Lean Ops v3.0 — CPU Governor + Adaptive Scheduling</p>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h3 className="font-semibold text-gray-100">AutoTrain Manager</h3>
+              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-500/20 text-purple-300 border border-purple-500/40">
+                10Y CPCV (12 Groups / 7d Purge)
+              </span>
+              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                Two-Tier Gate (0.80 Strictness)
+              </span>
+            </div>
+            <p className="text-xs text-gray-400">Lean Ops v3.0 — Combinatorial Purged Cross-Validation & The Vault 180d Holdout</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -482,6 +496,7 @@ export default function AutoTrainManager() {
                       if (s === 'COMPLETED') return 'ĐÃ HOÀN TẤT (COMPLETED)';
                       if (s === 'FAILED') return 'LỖI (FAILED)';
                       if (s === 'DEAD_LETTER') return 'CẦN KIỂM TRA THỦ CÔNG (DEAD_LETTER)';
+                      if (s === 'REJECTED') return 'BỊ TỪ CHỐI BỞI OUTER GATE (REJECTED)';
                       return s;
                     })()}
                   </div>
@@ -489,10 +504,20 @@ export default function AutoTrainManager() {
                     <div className="text-xs text-red-400 mt-1 line-clamp-2" title={cloudStatus.error}>Lỗi: {cloudStatus.error}</div>
                   )}
                 </div>
-                {cloudStatus && !["COMPLETED", "FAILED", "DEAD_LETTER", "NOT_FOUND"].includes(cloudStatus.status) && (
+                {cloudStatus && !["COMPLETED", "FAILED", "DEAD_LETTER", "NOT_FOUND", "REJECTED"].includes(cloudStatus.status) && (
                   <RefreshCw size={16} className="text-blue-400 animate-spin" />
                 )}
               </div>
+
+              {/* Push to Cloud Button */}
+              <button
+                onClick={handleCloudTrain}
+                disabled={isCloudLoading}
+                className="w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white py-2.5 rounded-xl font-medium text-sm transition-colors mt-2"
+              >
+                {isCloudLoading ? <RefreshCw size={14} className="animate-spin" /> : <CloudLightning size={14} />}
+                {isCloudLoading ? 'Đang gửi lệnh...' : 'Push To Cloud GPU'}
+              </button>
             </div>
           </div>
 

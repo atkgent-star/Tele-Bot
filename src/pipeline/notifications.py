@@ -1,6 +1,20 @@
 import sys
+import io
 import os
 import subprocess
+
+os.environ['PYTHONIOENCODING'] = 'utf-8'
+try:
+    if hasattr(sys.stdout, 'reconfigure'):
+        sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    else:
+        sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
+    if hasattr(sys.stderr, 'reconfigure'):
+        sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+    else:
+        sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8', errors='replace')
+except Exception:
+    pass
 
 def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_allocations=None, drawdown_warnings=None):
     """Gửi Telegram Report"""
@@ -9,13 +23,71 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
         from src.notifications.telegram_notifier import send_telegram_alert
         print("[DEBUG] Đã import xong send_telegram_alert")
         
+        # BUG FIX: Truy vấn trực tiếp từ Database để lấy chính xác mảng số đã được lọc qua `threshold_pct` (thay vì hardcode [:4])
+        from src.data.database import SessionLocal, ModelSignal
+        import json
+        db = SessionLocal()
+        
         m1_match2_nums = []
-        if "m1_match2" in proba_dict and proba_dict["m1_match2"]:
-            m1_match2_nums = [f"{n:02d}" for n, p in sorted(proba_dict["m1_match2"].items(), key=lambda x: x[1], reverse=True)[:4]]
-            
+        m2_match2_nums = []
+        m3_match2_nums = []
         m1_top2_nums = []
-        if "m1_top2" in proba_dict and proba_dict["m1_top2"]:
-            m1_top2_nums = [f"{n:02d}" for n, p in sorted(proba_dict["m1_top2"].items(), key=lambda x: x[1], reverse=True)[:4]]
+        m2_top2_nums = []
+        m3_top2_nums = []
+        m1_top3_nums = []
+        m1_match3_nums = []
+        m1_cb2_pairs = []
+        m2_cb2_pairs = []
+        allocator_nums = []
+        m8_consensus_nums = []
+        
+        # Đếm số lượng Swarm Champions đang active (có PnL dương)
+        import glob as _glob
+        import itertools
+        swarm_files = _glob.glob(os.path.join("models_champion", "*_threshold.json"))
+        swarm_active = 0
+        swarm_total = len(swarm_files)
+        for sf in swarm_files:
+            try:
+                with open(sf, "r", encoding="utf-8") as f:
+                    if json.load(f).get("oos_pnl", -1) > 0:
+                        swarm_active += 1
+            except: pass
+        
+        try:
+            signals = db.query(ModelSignal).filter_by(date=infer_date, status="PENDING").all()
+            for s in signals:
+                try:
+                    nums = json.loads(s.predicted_numbers)
+                    if isinstance(nums, list) and len(nums) > 0 and isinstance(nums[0], dict) and 'numbers' in nums[0]:
+                        nums = nums[0]['numbers']
+                    elif isinstance(nums, dict):
+                        nums = list(nums.keys())
+                    
+                    is_3d = ("top3" in s.model_name or "match3" in s.model_name)
+                    nums_str = [str(n).zfill(3 if is_3d else 2) for n in nums]
+
+                    
+                    if s.model_name == "m1_match2": m1_match2_nums = nums_str
+                    elif s.model_name == "m2_match2": m2_match2_nums = nums_str
+                    elif s.model_name == "m3_match2": m3_match2_nums = nums_str
+                    elif s.model_name == "m1_top2": m1_top2_nums = nums_str
+                    elif s.model_name == "m2_top2": m2_top2_nums = nums_str
+                    elif s.model_name == "m3_top2": m3_top2_nums = nums_str
+                    elif s.model_name == "m1_top3": m1_top3_nums = nums_str[:6]
+                    elif s.model_name == "m1_match3": m1_match3_nums = nums_str[:6]
+                    elif s.model_name == "a_allocator": allocator_nums = nums_str
+                    elif s.model_name == "m8_consensus": m8_consensus_nums = nums_str
+                    elif s.model_name == "m2_combo2" or "m2_combo2" in s.model_name:
+                        if len(nums_str) >= 2:
+                            m2_cb2_pairs = [f"[{p[0]}-{p[1]}]" for p in itertools.combinations(nums_str[:5], 2)]
+                    elif s.model_name == "m1_combo2" or "m1_combo2" in s.model_name:
+                        if len(nums_str) >= 2:
+                            m1_cb2_pairs = [f"[{p[0]}-{p[1]}]" for p in itertools.combinations(nums_str[:5], 2)]
+                except Exception as ex:
+                    print(f"Lỗi parse signal {s.model_name}: {ex}")
+        finally:
+            db.close()
             
         m3_nums = []
         if m3_allocation and isinstance(m3_allocation, dict):
@@ -27,10 +99,6 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
                 if "numbers" in alloc:
                     m3_nums.extend([str(n) for n in alloc["numbers"]])
                     
-        allocator_nums = []
-        if "a_allocator" in proba_dict and proba_dict["a_allocator"]:
-            allocator_nums = [f"{n:02d}" for n, p in sorted(proba_dict["a_allocator"].items(), key=lambda x: x[1], reverse=True)[:4]]
-            
         top_consensus = allocator_nums[0] if allocator_nums else (m1_match2_nums[0] if m1_match2_nums else "N/A")
         top_conf = 0.0
         if "a_allocator" in proba_dict and proba_dict["a_allocator"]:
@@ -56,16 +124,44 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
         else:
             drawdown_text = "An toàn (0.0%)"
             
+        cb2_display = "N/A"
+        if m2_cb2_pairs:
+            cb2_display = f"\n   • M2 Top 4 VIP (Lãi Kép): {', '.join(m2_cb2_pairs[:4])}"
+            cb2_display += f"\n   • M2 Full 10 Cặp: {', '.join(m2_cb2_pairs)}"
+            if m1_cb2_pairs:
+                cb2_display += f"\n   • M1 Top 4 VIP (Lãi Kép): {', '.join(m1_cb2_pairs[:4])}"
+                cb2_display += f"\n   • M1 Full 10 Cặp: {', '.join(m1_cb2_pairs)}"
+        elif m1_cb2_pairs:
+            cb2_display = f"\n   • M1 Top 4 VIP (Lãi Kép): {', '.join(m1_cb2_pairs[:4])}"
+            cb2_display += f"\n   • M1 Full 10 Cặp: {', '.join(m1_cb2_pairs)}"
+
         report = f"""📊 DESTINY-QUANT DAILY REPORT
 ━━━━━━━━━━━━━━━━━━━━━━━━
 📅 Ngày: {infer_date}
-🎯 Top Pick (M4 Consensus): {top_consensus} ({top_conf:.1f}%)
+🎯 Top Pick (A_Allocator): {top_consensus} ({top_conf:.1f}%)
 💰 Kelly Sizing: {kelly_text}
 ⚠️ Drawdown: {drawdown_text}
 ━━━━━━━━━━━━━━━━━━━━━━━━
-📈 M1 Match2: {', '.join(m1_match2_nums) if m1_match2_nums else 'N/A'}
-📈 M1 Top2:   {', '.join(m1_top2_nums) if m1_top2_nums else 'N/A'}
-📈 M3 OnFly:  {', '.join(m3_nums) if m3_nums else 'N/A'}"""
+🐝 Swarm Active: {swarm_active}/{swarm_total} Champions
+
+🔥 COMBO 2 (PAIR TRADING):{cb2_display}
+
+📈 MATCH 2 (2D DENSITY):
+   • M1: {', '.join(m1_match2_nums) if m1_match2_nums else 'N/A'}
+   • M2: {', '.join(m2_match2_nums) if m2_match2_nums else 'N/A'}
+   • M3: {', '.join(m3_match2_nums) if m3_match2_nums else 'N/A'}
+
+💎 TOP 2 (TAIL 2D):
+   • M1: {', '.join(m1_top2_nums) if m1_top2_nums else 'N/A'}
+   • M2: {', '.join(m2_top2_nums) if m2_top2_nums else 'N/A'}
+   • M3: {', '.join(m3_top2_nums) if m3_top2_nums else 'N/A'}
+
+🎲 TOP 3 (3D POOL):
+   • M1: {', '.join(m1_top3_nums) if m1_top3_nums else 'N/A'}"""
+
+
+
+
         
         print("[DEBUG] Đã build xong report text. Bắt đầu gọi send_telegram_alert() qua Subprocess...")
         sys.stdout.flush()

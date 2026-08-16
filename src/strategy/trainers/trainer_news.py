@@ -166,6 +166,7 @@ if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser()
     parser.add_argument("--loops", type=int, default=300)
+    parser.add_argument("--budget", type=float, default=0, help="Time budget (giay)")
     args = parser.parse_args()
     
     trainer = TrainerNews()

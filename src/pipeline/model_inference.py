@@ -2,9 +2,12 @@ import os
 import json
 import glob
 import pickle
+import logging
 import xgboost as xgb
 import pandas as pd
 import numpy as np
+
+logger = logging.getLogger(__name__)
 
 from src.mlops.model_registry import ModelRegistry
 from src.strategy.m8_consensus_engineer import build_consensus_matrix, get_champions
@@ -14,21 +17,19 @@ from src.data.database import SessionLocal, ModelSignal
 
 def load_champion_by_filename(filename: str):
     """
-    Load model XGBoost từ tên file đầy đủ trong thư mục models_champion/.
-    Đây là API chuẩn dùng cho M8 consensus loader — tránh mọi string manipulation
-    sai dẫn đến không tìm thấy file.
-    
-    Args:
-        filename: Tên file đầy đủ, ví dụ 'MB_m2_match2_win_362050.json'
-    Returns:
-        xgb.Booster nếu tìm thấy, None nếu không tìm thấy.
+    Load model XGBoost hoặc HierarchicalWrapper từ tên file đầy đủ trong thư mục models_champion/.
     """
     path = os.path.join("models_champion", filename)
     if os.path.exists(path):
         try:
-            model = xgb.Booster()
-            model.load_model(path)
-            print(f"[LOAD] Champion loaded: {filename}")
+            if filename.endswith(".pkl"):
+                from src.strategy.trainers.hierarchical_trainer import HierarchicalWrapper
+                model = HierarchicalWrapper.load_bundle(path)
+                print(f"[LOAD] Champion loaded (PKL bundle): {filename}")
+            else:
+                model = xgb.Booster()
+                model.load_model(path)
+                print(f"[LOAD] Champion loaded (JSON): {filename}")
             return model
         except Exception as e:
             print(f"[ERROR] Cannot load {filename}: {e}")
@@ -67,11 +68,12 @@ def load_best_model(prefix):
 
     # Fallback: glob search by prefix pattern
     files = glob.glob(f"models_champion/*{prefix}*.json")
-    # Exclude _threshold.json files
-    files = [f for f in files if "_threshold" not in f]
+    # Exclude non-model json files (_threshold, _encode_maps, _golden, _strategy, _pnl_report)
+    exclude_patterns = ["_threshold", "_encode_maps", "_golden", "_strategy", "_pnl_report"]
+    files = [f for f in files if not any(pat in f for pat in exclude_patterns)]
     if not files:
         files = glob.glob(f"models/*{prefix}*.json")
-        files = [f for f in files if "_threshold" not in f]
+        files = [f for f in files if not any(pat in f for pat in exclude_patterns)]
         if not files:
             return None
     
@@ -126,10 +128,98 @@ def adapt_dmatrix_for_model(X: pd.DataFrame, model) -> xgb.DMatrix:
     X_final = pd.concat(final_cols, axis=1)
     return xgb.DMatrix(X_final)
 
+def resolve_p_abs(model_key: str, best_champion_file: str = None) -> tuple[float, str]:
+    """
+    Xác định P_abs theo thứ tự ưu tiên 4 tầng (Sprint 47 v2.0):
+    1. CIO Override qua env var (can thiệp tay, ưu tiên tuyệt đối): CIO_P_ABS_{MODEL_KEY}
+    2. CIO Advisor cache (cache/cio_confidence_thresholds.json) — nguồn CHÍNH
+    3. _threshold.json p10 (fallback nếu CIO Advisor chưa chạy hoặc file thiếu stream này)
+    4. 0.0 — fallback cuối cùng nếu không có bất kỳ nguồn nào
+
+    Trả về (p_abs, source) để log rõ ràng nguồn nào đang được dùng.
+    """
+    import os, json, glob
+
+    # 1. Env override (vd: CIO_P_ABS_M1_MATCH2=0.40)
+    clean_key = model_key.upper().replace('-', '_')
+    env_key = f"CIO_P_ABS_{clean_key}"
+    env_override = os.environ.get(env_key)
+    if env_override:
+        try:
+            return float(env_override), "env_override"
+        except ValueError:
+            pass
+
+    # 2. CIO Advisor cache (cache/cio_confidence_thresholds.json)
+    cio_cache_path = "cache/cio_confidence_thresholds.json"
+    if os.path.exists(cio_cache_path):
+        try:
+            with open(cio_cache_path, "r", encoding="utf-8") as f:
+                cio_data = json.load(f)
+            if model_key in cio_data and "p_abs" in cio_data[model_key]:
+                return float(cio_data[model_key]["p_abs"]), "cio_advisor"
+        except Exception as e:
+            logger.warning(f"[CONFIDENCE-GATE] Lỗi đọc cio_confidence_thresholds.json: {e}")
+
+    # 3. _threshold.json fallback
+    if best_champion_file and os.path.exists(best_champion_file.replace(".json", "_threshold.json").replace(".pkl", "_threshold.json")):
+        th_path = best_champion_file.replace(".json", "_threshold.json").replace(".pkl", "_threshold.json")
+        try:
+            with open(th_path, "r", encoding="utf-8") as f:
+                th_data = json.load(f)
+            if "p_abs_oos_p10" in th_data:
+                return float(th_data["p_abs_oos_p10"]), "threshold_json_p10_fallback"
+        except Exception as e:
+            logger.warning(f"[CONFIDENCE-GATE] Lỗi đọc {th_path}: {e}")
+    else:
+        module_name = "m3" if "m3_" in model_key else ("m2" if "m2_" in model_key else "m1")
+        stream_name = model_key.replace(f"{module_name}_", "")
+        patterns = [
+            f"models_champion/*_{module_name}_{stream_name}_win_*_threshold.json",
+            f"models_champion/*{module_name}*{stream_name}*win*_threshold.json",
+            f"models_champion/*{model_key}*_threshold.json"
+        ]
+        th_files = []
+        for pat in patterns:
+            th_files.extend(glob.glob(pat))
+        if th_files:
+            def _pnl(f):
+                try: return int(f.split("_win_")[-1].split("_threshold")[0].split("_")[0])
+                except: return -999999
+            best_th = max(th_files, key=_pnl)
+            try:
+                with open(best_th, "r", encoding="utf-8") as f:
+                    th_data = json.load(f)
+                if "p_abs_oos_p10" in th_data:
+                    return float(th_data["p_abs_oos_p10"]), "threshold_json_p10_fallback"
+            except Exception as e:
+                logger.warning(f"[CONFIDENCE-GATE] Lỗi đọc {best_th}: {e}")
+
+    return 0.0, "no_source_found"
+
+def _save_today_gate_status(model_key: str, status_record: dict):
+    """Lưu vết trạng thái gate hôm nay phục vụ Dashboard SSE (Task S47-5)"""
+    import os, json
+    cache_file = "cache/today_confidence_status.json"
+    os.makedirs("cache", exist_ok=True)
+    all_status = {}
+    if os.path.exists(cache_file):
+        try:
+            with open(cache_file, "r", encoding="utf-8") as f:
+                all_status = json.load(f)
+        except Exception:
+            all_status = {}
+    all_status[model_key] = status_record
+    try:
+        with open(cache_file, "w", encoding="utf-8") as f:
+            json.dump(all_status, f, indent=2, ensure_ascii=False)
+    except Exception as e:
+        logger.warning(f"[CONFIDENCE-GATE] Không thể ghi today_confidence_status.json: {e}")
+
 def load_m1_m2_models():
     """Load các mô hình M1, M2 từ Registry"""
     registry = ModelRegistry()
-    STREAMS = ["match2", "match3", "top2", "top3"] # combo2/3 handled separately
+    STREAMS = ["match2", "match3", "top2", "top3", "combo2"]
     MODULES = ["m1", "m2", "m3"]
     
     loaded_models = {}
@@ -163,15 +253,61 @@ def run_m3_on_the_fly():
     return m3_allocation
 
 def run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_3d=None, day_data_numbers_3d=None):
-    """Suy luận M1, M2"""
+    """Suy luận M1, M2 kết hợp Confidence Gate (P_abs)"""
     proba_dict = {}
     print("\n⚡ Đang chạy Suy luận M1+M2...")
     for model_key, model in loaded_models.items():
         try:
             is_3d = ("top3" in model_key or "match3" in model_key) and day_data_X_3d is not None and day_data_numbers_3d is not None
-            current_X = day_data_X_3d if is_3d else day_data_X
+            current_X = day_data_X_3d.copy() if is_3d else day_data_X.copy()
             current_numbers = day_data_numbers_3d if is_3d else day_data_numbers
             
+            # --- Áp dụng Label Encoding cho model mới ---
+            import glob, json
+            encode_maps = None
+            module_name = "m3" if "m3_" in model_key else ("m2" if "m2_" in model_key else "m1")
+            stream_name = model_key.replace(f"{module_name}_", "")
+            
+            patterns = [
+                f"models_champion/*_{module_name}_{stream_name}_win_*_encode_maps.json",
+                f"models_champion/*{module_name}*{stream_name}*win*_encode_maps.json",
+            ]
+            map_files = []
+            for pattern in patterns:
+                map_files.extend(glob.glob(pattern))
+                
+            if map_files:
+                def _pnl(f):
+                    try: return int(f.split("_win_")[-1].split("_encode_maps")[0].split("_")[0])
+                    except: return -999999
+                best_map_file = max(map_files, key=_pnl)
+                try:
+                    with open(best_map_file, "r", encoding="utf-8") as f:
+                        encode_maps = json.load(f)
+                except Exception as e:
+                    print(f"Lỗi đọc {best_map_file}: {e}")
+                    
+            if encode_maps:
+                for col, mapping in encode_maps.items():
+                    if col in current_X.columns:
+                        current_X[col] = current_X[col].astype(str).map(mapping).fillna(-1).astype(int)
+            
+            # Universal fallback: encode mọi cột object/string còn lại (bazi, qimen, v.v.)
+            # bằng Label Encoding on-the-fly để XGBoost không nhận string, kèm Warning
+            unmapped_cols = current_X.select_dtypes(include=['object', 'category']).columns.tolist()
+            if unmapped_cols:
+                logger.warning(f"[ENCODE_MAPS WARNING] Model {model_key} thiếu encode_maps cho các cột: {unmapped_cols}. Đang dùng fallback encoding.")
+                for col in unmapped_cols:
+                    unique_vals = sorted(current_X[col].astype(str).unique())
+                    val_map = {v: i for i, v in enumerate(unique_vals)}
+                    current_X[col] = current_X[col].astype(str).map(val_map).fillna(-1)
+            
+            try:
+                current_X = current_X.astype(float)
+            except Exception:
+                current_X = pd.get_dummies(current_X).astype(float)
+
+            preds = None
             if hasattr(model, 'predict_proba'):
                 feats = getattr(model, "feature_names_in_", None)
                 X_input = current_X.copy()
@@ -180,8 +316,13 @@ def run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_
                     for m in missing:
                         X_input[m] = 0
                     X_input = X_input[list(feats)]
+                
+                # BUG GAP FIX: Inject context cho HierarchicalWrapper
+                if hasattr(model, 'set_predict_context'):
+                    model.set_predict_context(np.array(current_numbers, dtype=int))
+                    
                 preds = model.predict_proba(X_input)[:, 1]
-                proba_dict[model_key] = {num: float(p) for num, p in zip(current_numbers, preds)}
+
             elif hasattr(model, 'predict') and not str(type(model)).find("Booster") != -1 and not hasattr(model, 'feature_names'):
                 feats = getattr(model, "feature_names_in_", None)
                 X_input = current_X.copy()
@@ -191,35 +332,131 @@ def run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_
                         X_input[m] = 0
                     X_input = X_input[list(feats)]
                 preds = model.predict(X_input)
-                proba_dict[model_key] = {num: float(p) for num, p in zip(current_numbers, preds)}
             else:
                 dmatrix = adapt_dmatrix_for_model(current_X, model)
                 if dmatrix:
                     preds = model.predict(dmatrix)
-                    proba_dict[model_key] = {num: float(p) for num, p in zip(current_numbers, preds)}
+
+            if preds is not None:
+                # --- [SPRINT 47 TASK 3] Áp dụng Confidence Gate (P_abs) ---
+                p_abs, p_abs_source = resolve_p_abs(model_key)
+                if p_abs_source == "no_source_found":
+                    logger.warning(
+                        f"[CONFIDENCE-GATE] {model_key}: Không tìm thấy nguồn P_abs nào "
+                        f"(env/CIO/threshold.json). Đang chạy KHÔNG LỌC."
+                    )
+                else:
+                    logger.info(f"[CONFIDENCE-GATE] {model_key}: P_abs={p_abs:.4f} (nguồn: {p_abs_source})")
+
+                max_p = float(np.max(preds)) if len(preds) > 0 else 0.0
+                num_above_pabs = sum(1 for p in preds if float(p) >= p_abs)
+
+                # Ghi vết trạng thái gate hôm nay (Task S47-5)
+                gate_status_record = {
+                    "model_key": model_key,
+                    "p_max": round(max_p, 4),
+                    "p_abs": round(p_abs, 4),
+                    "source": p_abs_source,
+                    "status": "PASS" if (p_abs > 0 and num_above_pabs == 0) else "ACTIVE",
+                    "num_qualified": num_above_pabs,
+                    "updated_at": str(pd.Timestamp.now())
+                }
+                _save_today_gate_status(model_key, gate_status_record)
+
+                if p_abs > 0 and num_above_pabs == 0:
+                    logger.warning(f"[CONFIDENCE-GATE] {model_key}: P_max={max_p:.4f} < P_abs={p_abs:.4f}. Agent PASS (không đủ tự tin, đứng ngoài).")
+                    proba_dict[model_key] = {}
+                else:
+                    proba_dict[model_key] = {
+                        num: float(p) for num, p in zip(current_numbers, preds) 
+                        if float(p) >= p_abs or p_abs == 0.0
+                    }
         except Exception as e:
             print(f"⚠️ Lỗi suy luận {model_key}: {e}")
     return proba_dict
 
 def run_allocator(proba_dict):
-    """Chạy suy luận A_Allocator (Vanguard)"""
+    """Chạy suy luận A_Allocator (Vanguard WFO MultiOutputRegressor hoặc Legacy)"""
     print("\n🔮 Đang chạy A_Allocator Inference...")
     a_proba = None
-    a_pkl = "cache/models/a_allocator.pkl"
-    if os.path.exists(a_pkl):
+    wfo_joblib = "cache/models/a_allocator_wfo.joblib"
+    champ_joblib = "models_champion/MB_allocator_match2_champion.joblib"
+    legacy_pkl = "cache/models/a_allocator.pkl"
+    
+    # 1. Ưu tiên WFO Champion MultiOutputRegressor (Pipeline B Mới)
+    active_joblib = wfo_joblib if os.path.exists(wfo_joblib) else (champ_joblib if os.path.exists(champ_joblib) else None)
+    
+    if active_joblib:
+        try:
+            import joblib, numpy as np, pandas as pd
+            allocator_model = joblib.load(active_joblib)
+            
+            p_m1 = proba_dict.get("m1_match2", {})
+            p_m2 = proba_dict.get("m2_match2", {})
+            p_m3 = proba_dict.get("m3_match2", {})
+            p_t1 = proba_dict.get("m1_top2", {})
+            p_t2 = proba_dict.get("m2_top2", {})
+            p_t3 = proba_dict.get("m3_top2", {})
+            
+            all_numbers = sorted(list(set(p_m1.keys()) | set(p_m2.keys()) | set(p_m3.keys())))
+            if all_numbers:
+                from datetime import datetime
+                dow = datetime.now().weekday()
+                
+                rows = []
+                for num in all_numbers:
+                    m1_m = p_m1.get(num, 0.0)
+                    m2_m = p_m2.get(num, 0.0)
+                    m3_m = p_m3.get(num, 0.0)
+                    m1_t = p_t1.get(num, 0.0)
+                    m2_t = p_t2.get(num, 0.0)
+                    m3_t = p_t3.get(num, 0.0)
+                    
+                    cons_m = (m1_m + m2_m + m3_m) / 3.0
+                    cons_t = (m1_t + m2_t + m3_t) / 3.0
+                    agree = int(m1_m > 0.5) + int(m2_m > 0.5) + int(m3_m > 0.5) + int(m1_t > 0.5) + int(m2_t > 0.5) + int(m3_t > 0.5)
+                    max_p = max(m1_m, m2_m, m3_m, m1_t, m2_t, m3_t)
+                    ev_m = (cons_m * 80 - (1 - cons_m) * 23) / 100.0
+                    ev_t = (cons_t * 700 - (1 - cons_t) * 10) / 700.0
+                    
+                    rows.append({
+                        "m1_match2_proba": m1_m, "m2_match2_proba": m2_m, "m3_match2_proba": m3_m,
+                        "m1_top2_proba": m1_t,   "m2_top2_proba": m2_t,   "m3_top2_proba": m3_t,
+                        "consensus_match2": cons_m, "consensus_top2": cons_t, "agreement_score": agree,
+                        "max_proba": max_p, "ev_match2": ev_m, "ev_top2": ev_t, "day_of_week": dow
+                    })
+                
+                df_infer = pd.DataFrame(rows)
+                preds = allocator_model.predict(df_infer)
+                
+                scores = {}
+                for idx, num in enumerate(all_numbers):
+                    pos_pnls = np.maximum(0, preds[idx])
+                    total_exp = float(np.sum(pos_pnls))
+                    scores[num] = total_exp
+                    
+                sorted_scores = dict(sorted(scores.items(), key=lambda x: x[1], reverse=True))
+                a_proba = sorted_scores
+                print(f"✅ WFO Champion Allocator loaded ({os.path.basename(active_joblib)}): Top pick = {list(a_proba.keys())[:3]}")
+        except Exception as e:
+            print(f"⚠️ WFO Champion Allocator infer thất bại ({e}), fallback sang Legacy...")
+            
+    # 2. Fallback sang Legacy A_Allocator pkl
+    if not a_proba and os.path.exists(legacy_pkl):
         try:
             from src.strategy.a_allocator import A_Allocator
             import joblib
-            allocator = joblib.load(a_pkl)
+            allocator = joblib.load(legacy_pkl)
             p_m1 = proba_dict.get("m1_match2", {})
             p_m2 = proba_dict.get("m2_match2", {})
             p_m3 = proba_dict.get("m3_match2", {})
             a_proba = allocator.allocate_capital("match2", p_m1, p_m2, p_m3)
-            print(f"✅ Allocator loaded: Top pick = {list(a_proba.keys())[:3] if a_proba else 'N/A'}")
+            print(f"✅ Legacy Allocator loaded: Top pick = {list(a_proba.keys())[:3] if a_proba else 'N/A'}")
         except Exception as e:
-            print(f"Allocator load thất bại: {e}")
-    else:
-        print("⚠️ Allocator chưa được train (cache/models/a_allocator.pkl không tồn tại) — fallback m1_match2")
+            print(f"Legacy Allocator load thất bại: {e}")
+            
+    if not a_proba:
+        print("⚠️ Allocator chưa được train hoặc không có score — fallback m1_match2")
         a_proba = proba_dict.get("m1_match2", {})
 
     if a_proba:
@@ -241,10 +478,15 @@ def run_m8_phase(df_infer, day_data_numbers, infer_date):
             
             def _m8_load_model(name):
                 # name = tên file đầy đủ từ get_champions(), ví dụ: 'MB_m2_match2_win_362050.json'
-                # Dùng load_champion_by_filename() để load trực tiếp, không cắt xén tên.
+                # Hoặc .pkl nếu là HierarchicalWrapper
                 booster = load_champion_by_filename(name)
                 if booster is None:
                     return None
+                    
+                # NẾU đã là HierarchicalWrapper (có predict_proba) -> trả về thẳng, không bọc!
+                if hasattr(booster, 'predict_proba'):
+                    return booster
+                    
                 class BoosterWrapper:
                     def __init__(self, b):
                         self._b = b
@@ -317,18 +559,18 @@ def run_m8_phase(df_infer, day_data_numbers, infer_date):
 
 def run_combo_meta_inference(infer_date: str) -> list:
     """Chạy suy luận cho Combo Meta-Learner (CB2, CB3)."""
-    print(f"\n🔮 Đang chạy Combo Meta-Learner Inference cho ngày {infer_date}...")
+    print(f"\n[COMBO] Running Combo Meta-Learner Inference for date {infer_date}...")
     import glob, json, joblib, xgboost as xgb
     from src.strategy.combo_score_exporter import ComboScoreExporter
     from src.strategy.combo_feature_engineer import ComboFeatureEngineer
     
     # 1. Update L1 Scores cho ngày hôm nay
     try:
-        print("  - Chạy ComboScoreExporter để lấy L1 Scores...")
+        print("  - Running ComboScoreExporter for L1 Scores...")
         exporter = ComboScoreExporter()
         scores_df = exporter.export_historical_scores()
     except Exception as e:
-        print(f"❌ ComboScoreExporter lỗi: {e}")
+        print(f"[ERROR] ComboScoreExporter error: {e}")
         return []
         
     # 2 & 3. Xây dựng feature và Inference cho từng module
@@ -336,21 +578,21 @@ def run_combo_meta_inference(infer_date: str) -> list:
     modules = ["m1", "m2", "m3"]
     for module in modules:
         try:
-            print(f"  - Xây dựng ma trận tổ hợp (ComboFeatureEngineer) cho {module}...")
+            print(f"  - Building ComboFeatureEngineer matrix for {module}...")
             cfe = ComboFeatureEngineer()
             cb2_df = cfe.build_cb2_dataset(module_name=module)
             day_cb2 = cb2_df[cb2_df["date"] == infer_date].copy() if not cb2_df.empty else pd.DataFrame()
         except Exception as e:
-            print(f"❌ Lỗi build_cb2_dataset cho {module}: {e}")
+            print(f"[ERROR] build_cb2_dataset for {module}: {e}")
             continue
             
         if day_cb2.empty:
-            print(f"⚠️ Không có data CB2 cho {module} ngày hôm nay.")
+            print(f"[WARN] No CB2 data for {module} on date {infer_date}.")
             continue
             
         files = glob.glob(f"models_champion/*_{module}_combo2_win_*.json")
         if not files:
-            print(f"⚠️ Chưa có model {module}_combo2")
+            print(f"[WARN] No champion model for {module}_combo2")
             continue
             
         def get_pnl(f):
@@ -363,19 +605,47 @@ def run_combo_meta_inference(infer_date: str) -> list:
         try:
             meta_model = xgb.Booster()
             meta_model.load_model(best_file)
-            print(f"✅ Đã nạp CB2 Meta Champion ({module}): {os.path.basename(best_file)}")
+            print(f"[OK] CB2 Meta Champion loaded ({module}): {os.path.basename(best_file)}")
             
-            with open(strategy_file, "r") as f:
+            with open(strategy_file, "r", encoding="utf-8") as f:
                 strategy = json.load(f)
                 
             top_k = strategy.get("top_k", 2)
+            # SPRINT 49: Dynamic Multi-Stream Sizing Controller
+            try:
+                from src.strategy.dynamic_sizing_controller import DynamicSizingController
+                from src.strategy.feature_builders.market_regime_builder import MarketRegimeVectorBuilder
+
+                regime_vec = {}
+                try:
+                    regime_builder = MarketRegimeVectorBuilder()
+                    if "scores_df" in locals() and scores_df is not None and not scores_df.empty:
+                        regime_vec = regime_builder.compute_regime_features(scores_df, current_date=infer_date)
+                except Exception as reg_err:
+                    logger.debug(f"Live regime vector computation fallback: {reg_err}")
+
+                sizing_ctrl = DynamicSizingController()
+                sizing_decision = sizing_ctrl.calculate_sizing(
+                    stream_name=f"{module}_combo2",
+                    regime_vector=regime_vec,
+                    confidence=float(strategy.get("confidence", 0.5)),
+                    gene=strategy
+                )
+                if sizing_decision["action"] == "PASS":
+                    top_k = 0
+                else:
+                    top_k = sizing_decision.get("k_recommended", top_k)
+            except Exception as e:
+                logger.warning(f"Dynamic sizing controller fallback for {module}_combo2: {e}")
+
+
             features = strategy.get("features", [])
             
             X_infer = day_cb2[features]
             preds = meta_model.predict(xgb.DMatrix(X_infer))
             day_cb2["meta_score"] = preds
             
-            top_k_df = day_cb2.sort_values(by="meta_score", ascending=False).head(top_k)
+            top_k_df = day_cb2.sort_values(by="meta_score", ascending=False).head(top_k) if top_k > 0 else pd.DataFrame()
             
             db_cb = SessionLocal()
             try:
@@ -405,14 +675,14 @@ def run_combo_meta_inference(infer_date: str) -> list:
                         "joint_proba": score
                     })
                 db_cb.commit()
-                print(f"✅ Đã chốt {len(top_k_df)} vé Combo 2 từ {module.upper()}.")
+                print(f"[OK] Saved {len(top_k_df)} Combo 2 tickets for {module.upper()}.")
             except Exception as e:
                 db_cb.rollback()
-                print(f"❌ Lỗi lưu CB2 DB ({module}): {e}")
+                print(f"[ERROR] Failed to save CB2 DB ({module}): {e}")
             finally:
                 db_cb.close()
                 
         except Exception as e:
-            print(f"❌ Lỗi suy luận CB2 Meta ({module}): {e}")
+            print(f"[ERROR] CB2 Meta inference error ({module}): {e}")
             
     return combo_results

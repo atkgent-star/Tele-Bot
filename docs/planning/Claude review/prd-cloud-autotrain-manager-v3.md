@@ -37,7 +37,7 @@ REQ-F-009 hiện viết: *"Backend `/api/pipeline/cloud_status` MUST aggregate A
 1. Nếu cuối cùng chọn Hướng A (bỏ sharding), toàn bộ REQ-F-009 trở nên thừa — code Frontend/Backend sẽ có logic aggregate không bao giờ dùng tới.
 2. Nếu chọn Hướng B, việc aggregate (so metric giữa các shard, chọn kết quả tốt nhất) **nên làm 1 lần ở Hub**, không nên bắt từng project con (Dinh SO, V5 Pipeline, và các project tương lai) tự cài lại đúng logic này — đây chính là điều "plug-and-play" muốn tránh: mỗi client phải tự hiểu chi tiết vận hành nội bộ của Hub.
 
-**Đề xuất sửa REQ-F-009:**
+**Top xuất sửa REQ-F-009:**
 > **REQ-F-009 (sửa lại):** `GET /api/pipeline/cloud_status` chỉ cần forward nguyên trạng thái mà Hub trả về cho `job_id` (Hub chịu trách nhiệm tự aggregate nội bộ nếu có sharding, và luôn trả về đúng 1 trạng thái logic duy nhất cho 1 `job_id` cha). DS-Backend **không cần biết** khái niệm sharding có tồn tại hay không.
 
 → Cần quyết định Hướng A/B ở phía Hub trước khi việc này được coi là "đã xong" cho Frontend — nhưng vì Frontend chỉ forward status thôi, **Frontend có thể code song song không cần chờ**, chỉ cần Backend/Hub tuân thủ đúng hợp đồng "1 job_id → 1 status logic".

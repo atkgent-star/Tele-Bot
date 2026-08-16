@@ -22,14 +22,14 @@ Rà soát sự toàn vẹn của mã nguồn sau quá trình thực thi khẩn c
 ### Medium Priority (P2)
 1. **Dead Code (Unused React Component)**
    - File: `src/frontend_app/src/App.jsx:8`
-   - Vấn đề: Import `import AllocatorWidget from './components/AllocatorWidget';` nhưng component này KHÔNG ĐƯỢC RENDER ở bất kỳ đâu trong `renderContent()` switch case.
+   - Vấn Top: Import `import AllocatorWidget from './components/AllocatorWidget';` nhưng component này KHÔNG ĐƯỢC RENDER ở bất kỳ đâu trong `renderContent()` switch case.
    - Hậu quả: Dư thừa bundle size, và người dùng không có cách nào xem UI của Allocator Oracle trên giao diện web.
    - Giải pháp: Thêm 1 tab (route) tên là "Vanguard Oracle" vào `navItems` và switch case của `App.jsx`, hoặc nhúng `<AllocatorWidget />` vào tab Overview.
 
 ### Tình trạng đã khắc phục trong lúc Audit (Auto-Fixed)
 1. **Backend - Frontend State Mismatch (Critical Bug Fixed)**
    - File: `src/dinhso_engine.py` vs `src/frontend_app/src/components/DefensiveGuards.jsx`
-   - Vấn đề phát hiện: Mặc dù giao diện (Frontend) đã được refactor để đọc biến `b1`, `b2`, `b3`, nhưng API `/api/system/defenses` của Backend vẫn đang return dictionary cũ `m5`, `m6`, `m7`. Điều này chắc chắn sẽ gây lỗi màn hình trắng hoặc treo Loading.
+   - Vấn Top phát hiện: Mặc dù giao diện (Frontend) đã được refactor để đọc biến `b1`, `b2`, `b3`, nhưng API `/api/system/defenses` của Backend vẫn đang return dictionary cũ `m5`, `m6`, `m7`. Điều này chắc chắn sẽ gây lỗi màn hình trắng hoặc treo Loading.
    - Trạng thái: **ĐÃ FIX NGAY LẬP TỨC**. Backend hiện tại đã được cấu hình trả về chính xác keys `b1`, `b2`, `b3`.
 
 ---
@@ -53,7 +53,7 @@ Rà soát sự toàn vẹn của mã nguồn sau quá trình thực thi khẩn c
 ## 🎯 Action Plan (Next Steps)
 
 **Immediate Actions (P2):**
-- [ ] Bổ sung route hiển thị cho `<AllocatorWidget />` trên Frontend. Đề xuất: Thêm thẻ điều hướng riêng có ID `allocator` hoặc gộp vào `Overview.jsx`.
+- [ ] Bổ sung route hiển thị cho `<AllocatorWidget />` trên Frontend. Top xuất: Thêm thẻ điều hướng riêng có ID `allocator` hoặc gộp vào `Overview.jsx`.
 
 **Tiếp Tục Lộ Trình Plan (Sprint 39):**
 - Đã sẵn sàng 100% để xây dựng **B1 Regime Radar (HMM)**. Kiến trúc phòng vệ Frontend (`b1`, `b2`, `b3`) đã được dọn sẵn.

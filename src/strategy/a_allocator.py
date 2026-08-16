@@ -96,7 +96,12 @@ class A_Allocator:
             
             # Predict the probability of WIN (class 1)
             X_infer = np.array([[v1, v2, v3]])
-            final_probas[num] = float(allocator_model.predict_proba(X_infer)[0, 1])
+            
+            # [BUG FIX]: XGBoost tạo ra các bước nhảy phẳng (flat predictions). 
+            # Cộng thêm một epsilon rất nhỏ (v1+v2+v3) * 1e-4 để làm Tie-Breaker, 
+            # đảm bảo các con số có xác suất gốc cao hơn sẽ được rank cao hơn nếu bị rớt chung vào 1 Leaf Node.
+            base_prob = float(allocator_model.predict_proba(X_infer)[0, 1])
+            final_probas[num] = base_prob + (v1 + v2 + v3) * 1e-5
             
         # Lọc ra top 3 số có xác suất cao nhất
         top_nums = sorted(final_probas.items(), key=lambda x: x[1], reverse=True)[:3]

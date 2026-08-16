@@ -16,7 +16,7 @@
    - Tối ưu hóa render React với `useMemo`, chống memory-leak hiệu quả.
 
 3. **Taxonomy & Legal Scrubbing**:
-   - Đã áp dụng `deep_scrub.py` dọn dẹp toàn bộ các thuật ngữ nhạy cảm (như Lô, Đề, Trúng, Đánh...) và đưa Codebase đạt 100% Legal Scrubbed.
+   - Đã áp dụng `deep_scrub.py` dọn dẹp toàn bộ các thuật ngữ nhạy cảm (như Combo, Center_Digit, Hit, Allocate...) và đưa Codebase đạt 100% Legal Scrubbed.
    - Pass hoàn toàn Taxonomy Guard `Exit Code 0`.
 
 ## 🛠️ Cải tiến kỹ thuật (Tech Debt & Refactoring)

@@ -26,20 +26,20 @@
 
 2. **Thiếu Error Boundary trong Vòng lặp Optuna (Memory Leak risk)**
    - File: `src/strategy/trainers/trainer_*.py`
-   - Vấn đề: Nếu Optuna chạy quá nhiều loop vô hạn (do XGBoost ngốn RAM), hệ thống có thể bị Out-of-Memory (OOM) trên VPS cấu hình thấp.
+   - Vấn Top: Nếu Optuna chạy quá nhiều loop vô hạn (do XGBoost ngốn RAM), hệ thống có thể bị Out-of-Memory (OOM) trên VPS cấu hình thấp.
    - Fix: Nên bổ sung cờ `gc.collect()` vào cuối mỗi vòng lặp `while True` hoặc sau mỗi study của Optuna.
    - Priority: P1
 
 ### Medium Priority (P2)
 3. **Chưa có cơ chế Retry API (Network Failures)**
    - File: `src/scripts/astro_aggregator.py` (Dự kiến)
-   - Vấn đề: Khi cào dữ liệu Vanly API hoặc XSMB, nếu mạng rớt, toàn bộ pipeline ngày hôm đó sẽ bị khuyết data.
+   - Vấn Top: Khi cào dữ liệu Vanly API hoặc XSMB, nếu mạng rớt, toàn bộ pipeline ngày hôm đó sẽ bị khuyết data.
    - Fix: Bổ sung thư viện `tenacity` (@retry) vào các request HTTP.
    - Priority: P2
 
 4. **Trọng số Hardcoded trong Bảng Odds (Tỷ lệ position)**
    - File: `src/strategy/meta_optimizer.py:20`
-   - Vấn đề: Bảng `odds_table` đang được code cứng. Nhà cái có thể thay đổi fee theo thời gian.
+   - Vấn Top: Bảng `odds_table` đang được code cứng. Nhà cái có thể thay đổi fee theo thời gian.
    - Fix: Nên chuyển bảng Odds này ra file cấu hình `.env` hoặc bảng `app_configs` trong Database.
    - Priority: P2
 

@@ -15,7 +15,7 @@ version: v2.1 — ML/AI Engineer Review (2026-06-28)
 
 ## PHÂN TÍCH HIỆN TRẠNG (Gap Analysis)
 
-| Thành phần | Trạng thái hiện tại | Vấn đề |
+| Thành phần | Trạng thái hiện tại | Vấn Top |
 |---|---|---|
 | `trainer_center_digit.py` (`TrainerL3Cang`) | ✅ Đã tồn tại | ❌ Không kế thừa `BaseStreamTrainer`, dùng split thủ công 60/20/20, không có Walk-Forward, không lưu theo chuẩn `models_champion/`. |
 | `trainer_match3.py` (`Match3Trainer`) | ✅ Đã tồn tại | ❌ Dùng `build_dataset()` (100 dòng/ngày, map về 2 số cuối) làm data source → Train-Serve Skew. |

@@ -34,8 +34,11 @@ export const getLatestPredictions = () => api.get('/predictions/latest');
 
 export const getLeaderboard = () => api.get('/leaderboard');
 export const getSystemDefenses = () => api.get('/system/defenses');
+export const resetB3Defense = () => api.post('/defenses/b3/reset');
 export const getSystemStats = () => api.get('/system/stats');
 export const getAllocatorStatus = () => api.get('/allocator/status');
 export const getAgentsLifecycle = () => api.get('/agents/lifecycle');
+export const getConfidenceStatus = () => api.get('/confidence-status');
+export const getVltkSignals = (date) => api.get('/vltk/signals', { params: { date } });
 
 export default api;

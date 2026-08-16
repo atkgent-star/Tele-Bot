@@ -19,7 +19,7 @@ Sau khi đọc kỹ 2 tài liệu Polymarket và NautilusTrader, **phần lớn 
 
 **Lấy từ:** Polymarket `polymarket/cli/main.py` — `cmd_process_historical` — pattern `state.json`
 
-**Vấn đề hiện tại:** Walk-Forward Backtest chạy 50-100 Experts × 6 windows có thể mất vài giờ. Nếu crash giữa chừng (RAM, timeout), phải chạy lại từ đầu.
+**Vấn Top hiện tại:** Walk-Forward Backtest chạy 50-100 Experts × 6 windows có thể mất vài giờ. Nếu crash giữa chừng (RAM, timeout), phải chạy lại từ đầu.
 
 **Giải pháp:**
 ```python
@@ -130,7 +130,7 @@ final_score = (0.5 * xgb_prob) + (0.3 * consensus_normalized) + (0.2 * expert_ke
 
 **Lấy từ:** NautilusTrader Mục 6.2 — Bayesian Optimization
 
-**Vấn đề hiện tại:** Plan Top 2 cập Optuna nhưng chưa có chi tiết walk-forward integration.
+**Vấn Top hiện tại:** Plan Top 2 cập Optuna nhưng chưa có chi tiết walk-forward integration.
 
 **Thuật toán TPE (Tree-structured Parzen Estimator):**
 - Không quét cạn kiệt như GridSearch (rùa bò)
@@ -173,7 +173,7 @@ study.optimize(objective_match2, n_trials=100)
 
 **Lấy từ:** Polymarket Mục 7 — `iter_batches(batch_size=500000)` kỹ thuật
 
-**Vấn đề tiềm ẩn:** M2 data có 293,235 records × tất cả các ngày × join với draw_result → có thể OOM nếu dùng Pandas thông thường.
+**Vấn Top tiềm ẩn:** M2 data có 293,235 records × tất cả các ngày × join với draw_result → có thể OOM nếu dùng Pandas thông thường.
 
 ```python
 # Trong matrix_cross_reference.py — thay vì load cả file:

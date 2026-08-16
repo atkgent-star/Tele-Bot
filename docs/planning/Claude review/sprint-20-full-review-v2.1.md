@@ -1,4 +1,4 @@
-# Sprint 20 — Review Toàn Diện & Đề Xuất Cải Tiến
+# Sprint 20 — Review Toàn Diện & Top Xuất Cải Tiến
 *Hội đồng chuyên gia: ML Engineer · MLOps Architect · Quantitative Analyst · Data Engineer*
 *Tài liệu đánh giá: sprint-20-workflow.md v2 (7 Module Architecture)*
 
@@ -6,7 +6,7 @@
 
 ## Mục lục
 
-1. [Đánh giá tổng thể](#1-đánh-giá-tổng-thể)
+1. [Đánh giá tổng thể](#1-Allocate-giá-tổng-thể)
 2. [Scorecard mức độ hoàn thiện](#2-scorecard)
 3. [Gap 1 — Regime Multiplier chưa tích hợp vào M4](#3-gap-1)
 4. [Gap 2 — Stream-level Diversity chưa được đo](#4-gap-2)
@@ -16,14 +16,14 @@
 8. [Cải tiến ① — Diversity Injection Quota](#8-cải-tiến-1)
 9. [Cải tiến ② — Confidence Decay chống Zombie Elo](#9-cải-tiến-2)
 10. [Cải tiến ③ — Regime-Aware Kelly](#10-cải-tiến-3)
-11. [Thứ tự thực hiện đề xuất](#11-thứ-tự-thực-hiện)
+11. [Thứ tự thực hiện Top xuất](#11-thứ-tự-thực-hiện)
 12. [Kiến trúc tổng thể v2.1 (sau cải tiến)](#12-kiến-trúc-v21)
 
 ---
 
 ## 1. Đánh giá tổng thể
 
-Sprint 20 workflow v2 đã hấp thụ đầy đủ phản hồi từ Sprint 19 và các đề xuất M5/M6/M7. Đây là một plan solid với nền tảng vững chắc:
+Sprint 20 workflow v2 đã hấp thụ đầy đủ phản hồi từ Sprint 19 và các Top xuất M5/M6/M7. Đây là một plan solid với nền tảng vững chắc:
 
 **Những gì đã đúng và đầy đủ:**
 - OOF Stacking cho M4 với `TimeSeriesSplit` — đúng, không leakage
@@ -62,7 +62,7 @@ Sprint 20 workflow v2 đã hấp thụ đầy đủ phản hồi từ Sprint 19 
 
 ## 3. Gap 1 — Regime Multiplier chưa tích hợp vào M4 (Blocking)
 
-### Vấn đề
+### Vấn Top
 
 Plan mô tả M5 "cấp hệ số khuếch đại cho từng Module" nhưng không định nghĩa **cơ chế tích hợp** vào M4. M4 hiện nhận 18 OOF probas raw — nếu `regime_multiplier` được nhân SAU khi M4 ra quyết định thì M4 đã học từ tín hiệu chưa được scale, ra quyết định sai ngay cả khi M5 đang hoạt động đúng.
 
@@ -120,9 +120,9 @@ Khi retrain M4 (rolling window 90 ngày), phải dùng historical regime labels 
 
 ## 4. Gap 2 — Stream-level Diversity chưa được đo (Quan trọng)
 
-### Vấn đề
+### Vấn Top
 
-PRUDEX có trục `Diversity (0.10)` nhưng chưa định nghĩa cách đo. Nếu 80 agents M1 cùng đề xuất số 47 vì cùng học luật "Gan 30 ngày", M4 sẽ bị overconfident vào 47 dù thực chất chỉ có 1 luận điểm được lặp lại 80 lần — đây là vấn đề **pseudo-diversity**.
+PRUDEX có trục `Diversity (0.10)` nhưng chưa định nghĩa cách đo. Nếu 80 agents M1 cùng Top xuất số 47 vì cùng học luật "Gan 30 ngày", M4 sẽ bị overconfident vào 47 dù thực chất chỉ có 1 luận điểm được lặp lại 80 lần — đây là vấn đề **pseudo-diversity**.
 
 ### Giải pháp — Jensen-Shannon Divergence
 
@@ -172,7 +172,7 @@ def compute_diversity_score(agent: AgentProfile,
 
 ## 5. Gap 3 — M6 Cold Start (Quan trọng)
 
-### Vấn đề
+### Vấn Top
 
 M6 cần 90 ngày rolling window để tính KB accuracy. Ngày đầu tiên hệ thống chạy, không có 90 ngày lịch sử → toàn bộ KB weights = 1.0 (neutral). Trong suốt 90 ngày đầu M2 chạy với KBs không được calibrate — đây là rủi ro lớn cho giai đoạn launch.
 
@@ -221,9 +221,9 @@ Sau khi prewarm, in ra danh sách các KBs có weight < 0.3 — đây là ứng 
 
 ## 6. Gap 4 — Stake Audit Log (Quan trọng)
 
-### Vấn đề
+### Vấn Top
 
-Plan có Telegram notification nhưng không có **immutable audit log** cho mỗi lệnh đặt cược. Thiếu log này không thể: debug khi PnL thực tế khác backtest, tính Kelly chính xác theo bankroll thực tế, xác minh Circuit Breaker hoạt động đúng.
+Plan có Telegram notification nhưng không có **immutable audit log** cho mỗi lệnh Allocate. Thiếu log này không thể: debug khi PnL thực tế khác backtest, tính Kelly chính xác theo bankroll thực tế, xác minh Circuit Breaker hoạt động đúng.
 
 ### Schema và Implementation
 
@@ -233,7 +233,7 @@ class StakeAuditRecord:
     # Identity
     record_id: str              # UUID duy nhất cho mỗi lệnh
     timestamp: str              # ISO format với timezone
-    session_date: str           # Ngày xổ số (YYYY-MM-DD)
+    session_date: str           # Ngày Match (YYYY-MM-DD)
 
     # Decision context
     stream: str                 # "match2" | "top2" | ...
@@ -292,7 +292,7 @@ def fill_outcome(record_id: str, won: bool, pnl: float,
 
 ## 7. Gap 5 — Agent Lineage Tracking (Cần bổ sung)
 
-### Vấn đề
+### Vấn Top
 
 Plan mô tả "Tree chart theo dõi Lineage lai ghép Gen" trong Dashboard nhưng không có data structure để lưu. Khi F1 được sinh ra, nếu không lưu `parent_a_id` và `parent_b_id`, không thể: vẽ phả hệ, phân tích xem crossover có hiệu quả không, hay xác định dòng gen nào đang thống trị.
 
@@ -362,7 +362,7 @@ class LineageRegistry:
 
 ## 8. Cải tiến ① — Diversity Injection Quota
 
-### Vấn đề
+### Vấn Top
 
 Khi Optuna sinh agents mới, không có ràng buộc về diversity. Kết quả là phần lớn agents hội tụ về cùng chiến lược — thường là "Gan cực đại" vì dễ win ngắn hạn. Hệ thống trở nên giòn: khi quy luật Gan không còn hiệu quả, toàn bộ stream sụp đổ cùng lúc.
 
@@ -421,7 +421,7 @@ def generate_with_diversity_quota(stream: str,
 
 ## 9. Cải tiến ② — Confidence Decay chống Zombie Elo
 
-### Vấn đề
+### Vấn Top
 
 Agent có thể có Elo cao từ 3 tháng trước nhưng gần đây không được kích hoạt do regime không phù hợp. Khi regime đổi và agent được kích hoạt trở lại, Elo cũ không còn phản ánh năng lực hiện tại — tạo ra "Zombie Elo" có trọng số cao không xứng đáng trong M4.
 
@@ -471,7 +471,7 @@ def nightly_apply_decay(all_agents: list, today: str):
 
 ## 10. Cải tiến ③ — Regime-Aware Kelly
 
-### Vấn đề
+### Vấn Top
 
 Kelly fraction cố định ở 1/4 bất kể regime. Nhưng trong Ranging (ổn định nhất), model đang hiệu quả nhất — có thể tăng lên 1/3. Trong Chaos thì giảm mạnh xuống 1/8. Regime-Aware Kelly là cách để tự động tối ưu risk-reward theo điều kiện thị trường.
 

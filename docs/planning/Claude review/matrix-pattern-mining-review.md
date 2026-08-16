@@ -13,9 +13,9 @@
 4. [Lỗ hổng 2 — OOF Stacking bị bỏ qua (Blocking)](#4-lỗ-hổng-2--oof-stacking)
 5. [Lỗ hổng 3 — Survival Bias và Holdout chưa tách biệt](#5-lỗ-hổng-3--survival-bias)
 6. [Lỗ hổng 4 — Multiple Testing Problem](#6-lỗ-hổng-4--multiple-testing)
-7. [Bổ sung đề xuất: Cross-Target Correlation Guard](#7-bổ-sung-cross-target-correlation)
-8. [Bổ sung đề xuất: Kelly Portfolio-level Normalization](#8-kelly-portfolio-normalization)
-9. [Thứ tự thực hiện đề xuất](#9-thứ-tự-thực-hiện)
+7. [Bổ sung Top xuất: Cross-Target Correlation Guard](#7-bổ-sung-cross-target-correlation)
+8. [Bổ sung Top xuất: Kelly Portfolio-level Normalization](#8-kelly-portfolio-normalization)
+9. [Thứ tự thực hiện Top xuất](#9-thứ-tự-thực-hiện)
 10. [Checklist trước khi chạy Phase 1](#10-checklist)
 
 ---
@@ -32,7 +32,7 @@
 | Combo grading | **Sai logic — cần sửa trước khi chạy** |
 | OOF Stacking Phase 4 | **Thiếu — gây Level-1 Leakage** |
 | Holdout isolation | Chưa đủ cứng |
-| Multiple testing | Chưa đề cập |
+| Multiple testing | Chưa Top cập |
 
 **Kết luận:** Sửa 2 lỗ blocking trước khi chạy Phase 1. Sau khi sửa, plan đủ vững để triển khai.
 
@@ -42,7 +42,7 @@
 
 ### Grading logic cho từng Target
 
-Phân biệt `de_2d = kqxs['DB'][-2:]` cho Top2 vs `all_lo = extract_all_2d(kqxs)` cho Match2 phản ánh chính xác quy tắc xổ số:
+Phân biệt `de_2d = kqxs['DB'][-2:]` cho Top2 vs `all_lo = extract_all_2d(kqxs)` cho Match2 phản ánh chính xác quy tắc Match:
 
 ```python
 # Đúng — Top2 chỉ là 2 số cuối Giải ĐB
@@ -87,7 +87,7 @@ Công thức `f* = (p * b - q) / b` và Half-Kelly là tiêu chuẩn quant. Tier
 
 ## 3. Lỗ hổng 1 — Logic Combo tính sai (Blocking)
 
-### Vấn đề
+### Vấn Top
 
 Pseudo-code hiện tại:
 
@@ -104,7 +104,7 @@ combo4_count = C(len(lo_hits), 4)
 
 ```
 Basket = [03, 15, 27, 48, 63, 81, 99, 12, 36, 74]  (10 số)
-KQXS hôm đó: 4 số trúng lô = [03, 48, 12, 36]
+Match hôm đó: 4 số Hit Combo = [03, 48, 12, 36]
 
 Cách tính sai (plan hiện tại):
   combo2_count = C(4,2) = 6  ← "6 xiên 2 thắng"
@@ -120,7 +120,7 @@ Thực tế nếu chỉ đặt 1 cặp ngẫu nhiên:
   EV mỗi lệnh = 0.133 × 10đ - 1đ = +0.33đ  ← Dương nhưng ít
 ```
 
-Kết quả: `combo2_count` trong bảng grading hiện tại không nói lên điều gì nếu không gắn với **chiến lược đặt cược cụ thể**.
+Kết quả: `combo2_count` trong bảng grading hiện tại không nói lên điều gì nếu không gắn với **chiến lược Allocate cụ thể**.
 
 ### Giải pháp — Chọn và code cứng một approach trước Phase 1
 
@@ -188,7 +188,7 @@ def grade_combo_approach_c(basket: list, basket_scores: dict,
 
 ## 4. Lỗ hổng 2 — OOF Stacking bị bỏ qua (Blocking)
 
-### Vấn đề
+### Vấn Top
 
 Phase 4 dùng Expert signals làm features:
 
@@ -253,7 +253,7 @@ Expert được chọn (Phase 2) phải dùng **chỉ tập [2016-2023]**, khôn
 
 ## 5. Lỗ hổng 3 — Survival Bias và Holdout chưa đủ cứng
 
-### Vấn đề
+### Vấn Top
 
 Phase 2.4 "Composite Backtest trên toàn bộ 10 năm" để đo Drawdown và Sharpe là circular evaluation — Expert đã được chọn DỰA TRÊN 10 năm đó, sau đó lại đo trên 10 năm đó.
 
@@ -306,7 +306,7 @@ Thay vì chỉ dùng `PnL > 0 ở ≥ 4/6 windows` làm filter, thêm permutatio
 def permutation_test_expert(expert: Expert, dates: list,
                              n_permutations: int = 1000) -> float:
     """
-    Xáo trộn ngẫu nhiên kết quả KQXS → đo PnL Expert trên data ngẫu nhiên.
+    Xáo trộn ngẫu nhiên kết quả Match → đo PnL Expert trên data ngẫu nhiên.
     Nếu PnL thực > 95th percentile của phân phối random → Expert có edge thực sự.
     """
     real_pnl = expert.backtest_pnl(dates)
@@ -328,7 +328,7 @@ def permutation_test_expert(expert: Expert, dates: list,
 
 ## 6. Lỗ hổng 4 — Multiple Testing Problem
 
-### Vấn đề
+### Vấn Top
 
 Plan tự động sinh 50-200 Expert Configs, mỗi Expert test trên 6 Targets:
 - **50 Experts × 6 Targets = 300 tests** (tối thiểu)
@@ -378,7 +378,7 @@ def filter_experts_fdr(expert_results: list,
     return passed
 ```
 
-**Thứ tự filter đề xuất:**
+**Thứ tự filter Top xuất:**
 
 ```
 1. Walk-Forward Survival (4/6 PnL > 0)
@@ -392,11 +392,11 @@ Chỉ expert pass cả 3 filter mới được đưa vào Phase 3-4
 
 ---
 
-## 7. Bổ sung đề xuất — Cross-Target Correlation Guard
+## 7. Bổ sung Top xuất — Cross-Target Correlation Guard
 
-### Vấn đề chưa đề cập
+### Vấn Top chưa Top cập
 
-Top2 và Top3 có mối quan hệ structurally nested: mọi Top3 hit đều là Top2 hit (nếu 3 số cuối ĐB trúng thì 2 số cuối cũng trúng). Nếu cùng một Expert vừa có feature `hit_top2` vừa có `hit_top3`, các features này sẽ bị highly correlated → gây multicollinearity trong XGBoost.
+Top2 và Top3 có mối quan hệ structurally nested: mọi Top3 hit đều là Top2 hit (nếu 3 số cuối ĐB Hit thì 2 số cuối cũng Hit). Nếu cùng một Expert vừa có feature `hit_top2` vừa có `hit_top3`, các features này sẽ bị highly correlated → gây multicollinearity trong XGBoost.
 
 ### Giải pháp
 
@@ -431,7 +431,7 @@ expert_results_df['hit_top3_exclusive'] = (
 
 ## 8. Kelly Portfolio-level Normalization
 
-### Vấn đề
+### Vấn Top
 
 Plan tính Kelly cho từng Expert độc lập. Nếu có 20 Expert cùng hoạt động, mỗi Expert Kelly = 9% bankroll → tổng stake = 180% vốn. Trong thực tế không thể đặt 180% bankroll.
 
@@ -480,7 +480,7 @@ def compute_portfolio_kelly(experts: list,
 
 ---
 
-## 9. Thứ tự thực hiện đề xuất
+## 9. Thứ tự thực hiện Top xuất
 
 ### Trước khi chạy Phase 1 (blocking fixes)
 

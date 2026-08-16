@@ -17,22 +17,22 @@
 ### High Priority (P1)
 1. **ClickHouse Infrastructure Disconnected (Performance Risk)**
    - File: `src/data/clickhouse_adapter.py`
-   - Vấn đề: Môi trường local liên tục bắn lỗi `[WinError 10061] No connection could be made`. Hệ thống đang fallback an toàn về Parquet, nhưng trong Production lượng dữ liệu lớn sẽ gây thắt cổ chai I/O.
+   - Vấn Top: Môi trường local liên tục bắn lỗi `[WinError 10061] No connection could be made`. Hệ thống đang fallback an toàn về Parquet, nhưng trong Production lượng dữ liệu lớn sẽ gây thắt cổ chai I/O.
    - Hướng giải quyết: Yêu cầu chạy `docker-compose -f docker/docker-compose.clickhouse.yml up -d` để khởi tạo database trước khi chạy tính toán.
 
 2. **God Object Anti-Pattern (Maintainability)**
    - File: `src/strategy/trainers/base_stream_trainer.py`
-   - Vấn đề: File vượt quá 650 dòng code, ôm đồm quá nhiều logic từ Data Prep, Feature Selection, WFO Split, Model Training, đến OOS Audit Logging.
+   - Vấn Top: File vượt quá 650 dòng code, ôm đồm quá nhiều logic từ Data Prep, Feature Selection, WFO Split, Model Training, đến OOS Audit Logging.
    - Hướng giải quyết: Cần tách riêng WFO Loop Orchestrator và Audit Logger ra các service độc lập.
 
 ### Medium Priority (P2)
 3. **Mất Context Module Path (DevOps/DX)**
    - File: Các script trong `src/scripts/`
-   - Vấn đề: Chạy trực tiếp `python src/scripts/...` gây lỗi `ModuleNotFoundError`.
+   - Vấn Top: Chạy trực tiếp `python src/scripts/...` gây lỗi `ModuleNotFoundError`.
    - Hướng giải quyết: Bổ sung file bash/powershell script (VD: `run.ps1`) để tự động bọc lệnh với cờ `python -m` hoặc gán `PYTHONPATH`.
 
 4. **WFO Timeout Risk**
-   - Vấn đề: Quá trình train CMA-ES kết hợp Hierarchical có thể kéo dài > 45 phút trên CPU yếu.
+   - Vấn Top: Quá trình train CMA-ES kết hợp Hierarchical có thể kéo dài > 45 phút trên CPU yếu.
    - Hướng giải quyết: Bổ sung cơ chế lưu Checkpoint động (Resume capability) cho Optuna.
 
 ---

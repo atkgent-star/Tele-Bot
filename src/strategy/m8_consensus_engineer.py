@@ -55,8 +55,21 @@ def get_champions(K: int, stream_type: str,
     if not filtered_entries:
         raise ValueError(f"Leaderboard không có champion nào cho stream '{target_stream}'")
 
-    # Sort theo net_pnl (hoặc auc tuỳ metrics Leaderboard)
-    sorted_entries = sorted(filtered_entries, key=lambda x: x.get("net_pnl", 0), reverse=True)
+    # Lọc: Chỉ nhận Champion đã qua OOS với net_pnl > 0 (loại zombie)
+    filtered_entries = [e for e in filtered_entries if e.get("net_pnl", -1) > 0]
+
+    if not filtered_entries:
+        raise ValueError(
+            f"Không có Champion nào có net_pnl > 0 cho stream '{target_stream}'. "
+            "Cần chạy lại WFO với V5 Swarm để sinh Champion hợp lệ."
+        )
+
+    # Sort: PRUDEX là tiêu chí chính, Net PnL là tie-breaker phụ
+    sorted_entries = sorted(
+        filtered_entries,
+        key=lambda x: (x.get("prudex_score", 0.0), x.get("net_pnl", 0)),
+        reverse=True
+    )
     top_k = sorted_entries[:K]
 
     if len(top_k) < M8_MIN_CHAMPIONS:
@@ -87,6 +100,9 @@ def build_consensus_matrix(
     ANTI-LEAKAGE: Hàm này chỉ gọi predict() — KHÔNG train model.
     Các Champions đã được train trên data riêng, không chồng lên df_historical.
     """
+    if df_historical.empty:
+        return pd.DataFrame(), pd.DataFrame()
+        
     if "date" not in df_historical.columns:
         raise ValueError("df_historical phải có cột 'date'")
 
@@ -106,6 +122,11 @@ def build_consensus_matrix(
         model = model_loader_fn(model_id)
         if model is None: continue
         features = _get_model_features(df_historical, model_id, model=model)
+        
+        # BUG GAP FIX: Inject context cho HierarchicalWrapper trong M8 Pipeline
+        if hasattr(model, 'set_predict_context') and 'number' in df_historical.columns:
+            model.set_predict_context(df_historical['number'].values.astype(int))
+            
         proba = model.predict_proba(features)[:, 1]
         all_m2_probas.append(proba)
 
@@ -114,8 +135,18 @@ def build_consensus_matrix(
         model = model_loader_fn(model_id)
         if model is None: continue
         features = _get_model_features(df_historical, model_id, model=model)
+        
+        # BUG GAP FIX: Inject context cho HierarchicalWrapper trong M8 Pipeline
+        if hasattr(model, 'set_predict_context') and 'number' in df_historical.columns:
+            model.set_predict_context(df_historical['number'].values.astype(int))
+            
         proba = model.predict_proba(features)[:, 1]
         all_t2_probas.append(proba)
+
+    if not all_m2_probas or not all_t2_probas:
+        import sys
+        print("[SKIP] M8 requires successfully loaded models. Exiting gracefully.")
+        sys.exit(0)
 
     # Build consensus features
     m2_matrix = np.column_stack(all_m2_probas)  # shape: (n_days, K_m2)

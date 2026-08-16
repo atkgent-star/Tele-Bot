@@ -15,13 +15,13 @@
 
 **⚠️ Rủi ro & Cảnh báo:**
 1. **Overfitting Multi-Dimensional (Rủi ro lớn nhất!):** Với 7 luồng tín hiệu + 5 Avatar Bát tự + 10 loại Vận Lý feature, không gian tham số (Parameter Space) sẽ bùng nổ Tổ hợp. Optuna sẽ dễ dàng tìm ra một bộ tham số "hoàn hảo" trên Backtest nhưng thực tế lại thảm hại.
-   - **Giải pháp đề xuất:** Bắt buộc mọi luồng mới phải vượt qua **Walk-Forward Validation** (Không phải chỉ Train/Val/Test cố định). Chia dữ liệu thành 12 kỳ cuốn chiếu (Monthly Walk-Forward), chỉ chấp nhận model nào lãi ít nhất 8/12 kỳ.
+   - **Giải pháp Top xuất:** Bắt buộc mọi luồng mới phải vượt qua **Walk-Forward Validation** (Không phải chỉ Train/Val/Test cố định). Chia dữ liệu thành 12 kỳ cuốn chiếu (Monthly Walk-Forward), chỉ chấp nhận model nào lãi ít nhất 8/12 kỳ.
 
 2. **Tầng 5 (Avatar Bát Tự) chưa định nghĩa rõ nhóm Dụng Thần.** Dụng Thần không đơn giản chỉ là "Khuyết Hỏa hay Khuyết Thủy". Nó phụ thuộc vào Nguyệt Lệnh (Tháng sinh), Thân Vượng/Nhược, và Cách Cục. Nếu ánh xạ sai Dụng Thần, toàn bộ Tầng 5 sẽ là Noise (Nhiễu) chứ không phải Signal. 
-   - **Giải pháp đề xuất:** Ở giai đoạn MVP, nên đơn giản hóa thành **5 nhóm Avatar** theo Ngũ Hành thiếu (Khuyết Kim / Khuyết Mộc / Khuyết Thủy / Khuyết Hỏa / Khuyết Thổ) thay vì tính Dụng Thần phức tạp. Sau đó, để Optuna tự quyết định xem phân nhóm nào mang lại Edge thực sự.
+   - **Giải pháp Top xuất:** Ở giai đoạn MVP, nên đơn giản hóa thành **5 nhóm Avatar** theo Ngũ Hành thiếu (Khuyết Kim / Khuyết Mộc / Khuyết Thủy / Khuyết Hỏa / Khuyết Thổ) thay vì tính Dụng Thần phức tạp. Sau đó, để Optuna tự quyết định xem phân nhóm nào mang lại Edge thực sự.
 
 3. **Trainer Sự Kiện (News) có tính khách quan yếu.** "Sổ mơ" và "Bắt số sự kiện" là hành vi tâm lý đám đông, rất khó lượng hóa và cực kỳ dễ Overfit. Không có cơ sở Toán học.
-   - **Giải pháp đề xuất:** Coi luồng News là "Tín hiệu Phụ" (Auxiliary Signal) với trọng số thấp. Chỉ tăng trọng số nếu Backtest 2 năm chứng minh nó có Positive Edge khi kết hợp với luồng chính.
+   - **Giải pháp Top xuất:** Coi luồng News là "Tín hiệu Phụ" (Auxiliary Signal) với trọng số thấp. Chỉ tăng trọng số nếu Backtest 2 năm chứng minh nó có Positive Edge khi kết hợp với luồng chính.
 
 ---
 

@@ -242,7 +242,22 @@ class UserVLTKSignal3D(Base):
 
 
 # Tạo connection (Dùng SQLite cục bộ siêu tốc độ)
-engine = create_engine('sqlite:///dinhso.db', connect_args={"check_same_thread": False})
+# FIX HIGH: Thêm timeout=30.0 để tránh "database is locked" khi concurrent access
+engine = create_engine(
+    'sqlite:///dinhso.db',
+    connect_args={"check_same_thread": False, "timeout": 30.0},
+    pool_timeout=30
+)
+
+# FIX HIGH: Bật WAL mode + busy_timeout để tăng hiệu năng đọc/ghi đồng thời (Concurrent Read/Write)
+# WAL cho phép nhiều reader song song với 1 writer mà không bị lock lẫn nhau
+from sqlalchemy import event as _sa_event
+
+@_sa_event.listens_for(engine, "connect")
+def _set_sqlite_wal_mode(dbapi_conn, connection_record):
+    dbapi_conn.execute("PRAGMA journal_mode=WAL")        # Write-Ahead Logging: cho phép đọc/ghi đồng thời
+    dbapi_conn.execute("PRAGMA busy_timeout=30000")       # 30s busy timeout (ms) thay vì mặc định 5s
+    dbapi_conn.execute("PRAGMA synchronous=NORMAL")       # Cân bằng an toàn và hiệu suất
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 def init_db():

@@ -20,18 +20,18 @@ class DynamicAntiSniper:
         if not os.path.exists(os.path.dirname(self.state_file)):
             os.makedirs(os.path.dirname(self.state_file), exist_ok=True)
         if not os.path.exists(self.state_file):
-            with open(self.state_file, "w") as f:
+            with open(self.state_file, "w", encoding="utf-8") as f:
                 json.dump({}, f)
                 
     def load_state(self):
-        with open(self.state_file, "r") as f:
+        with open(self.state_file, "r", encoding="utf-8") as f:
             try:
                 return json.load(f)
             except json.JSONDecodeError:
                 return {}
 
     def save_state(self, state: dict):
-        with open(self.state_file, "w") as f:
+        with open(self.state_file, "w", encoding="utf-8") as f:
             json.dump(state, f, indent=4)
             
     def update_model_result(self, model_name: str, result: str):

@@ -9,7 +9,7 @@ Khai thác "Trí tuệ đám đông" (Wisdom of the Crowd) từ các mô hình x
 ## Problem Statement
 - Các model đơn lẻ tuy có PnL dương nhưng vẫn có độ nhiễu và đôi khi Allocate dàn trải (nhiều lệnh).
 - Backtest trước đó chứng minh việc "Nhồi Volume" (Allocate gấp thếp) khi có sự Đồng thuận (Consensus) đem lại PnL +3000 đến +4000 Units.
-- **Vấn đề:** Cần một quy trình tự động hóa (ML Pipeline) để liên tục chọn ra Top K chuyên gia, gom số trùng của họ lại và quyết định có nên Allocate hay không (và Allocate bao nhiêu tiền).
+- **Vấn Top:** Cần một quy trình tự động hóa (ML Pipeline) để liên tục chọn ra Top K chuyên gia, gom số trùng của họ lại và quyết định có nên Allocate hay không (và Allocate bao nhiêu tiền).
 
 ## Core Features (Prioritized)
 

@@ -26,6 +26,12 @@ class GlobalGene(BaseModel):
     use_feat_7d: bool = Field(default=True, description="Whether to include 7d rolling features")
     use_feat_30d: bool = Field(default=True, description="Whether to include 30d rolling features")
 
+    # Tier-D: Sprint 49 Dynamic Sizing & Regime Vectors
+    top_k_pairs: int = Field(default=2, ge=1, le=10, description="Base top-K pairs for Combo streams")
+    alpha_w1: float = Field(default=0.5, ge=0.0, le=2.0, description="Wasserstein sensitivity for dynamic sizing")
+    beta_entropy: float = Field(default=0.5, ge=0.0, le=2.0, description="Entropy sensitivity for dynamic sizing")
+    selective_gate_threshold: float = Field(default=0.30, ge=0.05, le=0.60, description="Confidence threshold to pass selective gate")
+
     @classmethod
     def default(cls) -> "GlobalGene":
         """Returns the fallback hardcoded gene if no champion exists."""

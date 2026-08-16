@@ -24,7 +24,7 @@ Bản `v5-agentic-upgrade-brief-v5_1.md` (upload) chứa **3 phát biểu loại
 
 > *"Chi-squared test chỉ chứng minh phân phối biên là đều (marginal uniformity), KHÔNG chứng minh sự vắng mặt của xác suất có điều kiện (conditional probability)."*
 
-**Đây là nhận xét đúng.** Test Chi-squared/Ljung-Box mà Epic 0 v1 đề xuất chỉ là kiểm định **marginal** (không điều kiện) — thực sự không đủ mạnh để loại trừ khả năng có **conditional dependency** (VD: "số X hay ra sau khi feature Y đạt ngưỡng Z"), và ML hoàn toàn có khả năng khai thác loại pattern này nếu nó tồn tại.
+**Đây là nhận xét đúng.** Test Chi-squared/Ljung-Box mà Epic 0 v1 Top xuất chỉ là kiểm định **marginal** (không điều kiện) — thực sự không đủ mạnh để loại trừ khả năng có **conditional dependency** (VD: "số X hay ra sau khi feature Y đạt ngưỡng Z"), và ML hoàn toàn có khả năng khai thác loại pattern này nếu nó tồn tại.
 
 **Nhưng phản ứng đúng với "test A yếu" là nâng cấp lên test mạnh hơn — không phải bỏ luôn việc kiểm định:**
 
@@ -65,7 +65,7 @@ Giữ nguyên 4 nguyên tắc V5.1, bổ sung nguyên tắc thứ 5:
 
 ## 3. EPIC 0 v2 — Predictability Validation (Nâng Cấp Từ Marginal → Conditional)
 
-### 3.1 — Vấn Đề Với Epic 0 v1
+### 3.1 — Vấn Top Với Epic 0 v1
 
 Epic 0 v1 chỉ chạy 2 test **marginal/unconditional**:
 - Chi-squared uniformity test (phân phối biên có đều không)

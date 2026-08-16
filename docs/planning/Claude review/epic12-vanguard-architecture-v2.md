@@ -8,13 +8,13 @@
 ## Mục lục
 
 1. [Verdict hội đồng](#1-verdict-hội-đồng)
-2. [Vấn đề 1 — Thứ tự Sprint gây retrain lãng phí (Blocking chiến lược)](#2-vấn-đề-1)
-3. [Vấn đề 2 — Xóa model cũ trước khi có model mới (Blocking vận hành)](#3-vấn-đề-2)
-4. [Vấn đề 3 — OOF Stacking chưa được nêu rõ trong Sprint 36](#4-vấn-đề-3)
-5. [Vấn đề 4 — Circuit Breaker không có cơ chế reset](#5-vấn-đề-4)
-6. [Vấn đề 5 — Rename "M4→A" nguy hiểm nếu search/replace ngây thơ](#6-vấn-đề-5)
-7. [Vấn đề 6 — Regex grading_engine phá vỡ dữ liệu lịch sử](#7-vấn-đề-6)
-8. [Vấn đề 7 — B1 output lưu ở đâu chưa nhất quán](#8-vấn-đề-7)
+2. [Vấn Top 1 — Thứ tự Sprint gây retrain lãng phí (Blocking chiến lược)](#2-vấn-Top-1)
+3. [Vấn Top 2 — Xóa model cũ trước khi có model mới (Blocking vận hành)](#3-vấn-Top-2)
+4. [Vấn Top 3 — OOF Stacking chưa được nêu rõ trong Sprint 36](#4-vấn-Top-3)
+5. [Vấn Top 4 — Circuit Breaker không có cơ chế reset](#5-vấn-Top-4)
+6. [Vấn Top 5 — Rename "M4→A" nguy hiểm nếu search/replace ngây thơ](#6-vấn-Top-5)
+7. [Vấn Top 6 — Regex grading_engine phá vỡ dữ liệu lịch sử](#7-vấn-Top-6)
+8. [Vấn Top 7 — B1 output lưu ở đâu chưa nhất quán](#8-vấn-Top-7)
 9. [Lộ trình Sprint đã sửa (v2.0)](#9-lộ-trình-sprint-v20)
 10. [Definition of Done cho từng Sprint](#10-definition-of-done)
 11. [Checklist Doc Ops đã sửa](#11-checklist-doc-ops)
@@ -25,7 +25,7 @@
 
 Plan gốc có Blast Radius Analysis rất tốt — phân vùng Đỏ/Vàng/Xanh/An toàn là cách tiếp cận đúng chuẩn cho một cuộc tái cấu trúc lớn. Tuy nhiên có **2 vấn đề blocking** cần sửa trước khi bắt đầu Sprint 36, và **5 vấn đề quan trọng** cần vá trong quá trình thực hiện 4 sprint con.
 
-| # | Vấn đề | Mức độ |
+| # | Vấn Top | Mức độ |
 |---|---|---|
 | 1 | Thứ tự Sprint khiến A phải retrain 2-3 lần, chạy production với raw proba trong 3 sprint | Blocking chiến lược |
 | 2 | Xóa `.pkl` cũ trước khi có model mới — mất Allocator hoàn toàn nếu build fail | Blocking vận hành |
@@ -37,7 +37,7 @@ Plan gốc có Blast Radius Analysis rất tốt — phân vùng Đỏ/Vàng/Xan
 
 ---
 
-## 2. Vấn đề 1 — Thứ tự Sprint gây retrain lãng phí (Blocking chiến lược)
+## 2. Vấn Top 1 — Thứ tự Sprint gây retrain lãng phí (Blocking chiến lược)
 
 ### Phân tích
 
@@ -77,7 +77,7 @@ def get_a_version_warning() -> str:
     return ""
 ```
 
-**DoD Vấn đề 1:**
+**DoD Vấn Top 1:**
 - [ ] Sprint 36 được đổi tên phản ánh đúng bản chất "Emergency Patch — Interim"
 - [ ] `A_VERSION` constant tồn tại trong `a_allocator.py`, log warning mỗi lần chạy nếu là interim
 - [ ] Sprint 38.5 được thêm vào roadmap với DoD riêng (xem Section 9)
@@ -85,7 +85,7 @@ def get_a_version_warning() -> str:
 
 ---
 
-## 3. Vấn đề 2 — Xóa model cũ trước khi có model mới (Blocking vận hành)
+## 3. Vấn Top 2 — Xóa model cũ trước khi có model mới (Blocking vận hành)
 
 ### Phân tích
 
@@ -109,14 +109,14 @@ mv cache/models/m4_meta_evolution.pkl \
 5. Deploy A v1, giữ archive của M4 cũ tối thiểu 30 ngày để rollback nếu cần
 ```
 
-**DoD Vấn đề 2:**
+**DoD Vấn Top 2:**
 - [ ] File cũ được archive với timestamp, không bị xóa vĩnh viễn
 - [ ] Refactor các file gọi (`ml_inference_runner.py` v.v.) chỉ thực hiện SAU KHI A v1 pass quality gate
 - [ ] Có script rollback: `scripts/rollback_to_m4.sh` phục hồi từ archive nếu A v1 gặp sự cố nghiêm trọng trong 7 ngày đầu
 
 ---
 
-## 4. Vấn đề 3 — OOF Stacking chưa được nêu rõ trong Sprint 36
+## 4. Vấn Top 3 — OOF Stacking chưa được nêu rõ trong Sprint 36
 
 ### Phân tích
 
@@ -163,14 +163,14 @@ def train_a_allocator(X_train, y_train):
     return a_model
 ```
 
-**DoD Vấn đề 3:**
+**DoD Vấn Top 3:**
 - [ ] `build_oof_meta_features()` tồn tại và được gọi trước `a_model.fit()`
 - [ ] Test: features dùng để train A KHÔNG được tạo từ M1/M2/M3 đã fit trên toàn bộ tập train
 - [ ] Bổ sung dòng này vào bước 3 của Sprint 36 trong roadmap chính thức
 
 ---
 
-## 5. Vấn đề 4 — Circuit Breaker không có cơ chế reset
+## 5. Vấn Top 4 — Circuit Breaker không có cơ chế reset
 
 ### Phân tích
 
@@ -249,7 +249,7 @@ def _save_state(state: dict):
 
 **Bổ sung Shadow Mode cho Sprint 39 bước 2:** Trước khi cho phép `is_tripped=True` thực sự abort pipeline, chạy 7 ngày ở chế độ **chỉ log**, không chặn, để xác nhận ngưỡng KL Divergence không gây false positive quá thường xuyên trên data thực tế hiện tại.
 
-**DoD Vấn đề 4:**
+**DoD Vấn Top 4:**
 - [ ] `check_and_update_breaker_state()` có logic auto-reset sau N ngày bình thường liên tiếp
 - [ ] Cảnh báo Telegram riêng khi trip kéo dài bất thường (>14 ngày) cần người can thiệp
 - [ ] `manual_reset()` có audit log
@@ -257,7 +257,7 @@ def _save_state(state: dict):
 
 ---
 
-## 6. Vấn đề 5 — Rename "M4 → A" nguy hiểm nếu search/replace ngây thơ
+## 6. Vấn Top 5 — Rename "M4 → A" nguy hiểm nếu search/replace ngây thơ
 
 ### Phân tích
 
@@ -282,14 +282,14 @@ QUY TẮC BẮT BUỘC khi rename M4 → A:
    chỉ dùng để KIỂM TRA sau khi sửa tay từng chỗ).
 ```
 
-**DoD Vấn đề 5:**
+**DoD Vấn Top 5:**
 - [ ] Guardrail trên được thêm vào đầu Section 6 (Doc Ops) của roadmap
 - [ ] Mỗi file trong bảng Vùng Vàng/Xanh được sửa thủ công theo compound identifier, không bulk search/replace
 - [ ] `grep -rn "\bM4\b"` chạy sau cùng để xác nhận sạch sót
 
 ---
 
-## 7. Vấn đề 6 — Regex grading_engine phá vỡ dữ liệu lịch sử
+## 7. Vấn Top 6 — Regex grading_engine phá vỡ dữ liệu lịch sử
 
 ### Phân tích
 
@@ -317,14 +317,14 @@ def normalize_allocator_name(model_name: str) -> str:
     return "A (Allocator)"
 ```
 
-**DoD Vấn đề 6:**
+**DoD Vấn Top 6:**
 - [ ] Regex mới match cả `m4_meta*` và `a_allocator`
 - [ ] Test: query lịch sử với record `model_name="m4_meta_evolution"` vẫn trả về đúng trong report mới
 - [ ] `normalize_allocator_name()` gắn nhãn `[legacy-M4]` để phân biệt khi debug nhưng không làm mất dữ liệu
 
 ---
 
-## 8. Vấn đề 7 — B1 output lưu ở đâu chưa nhất quán
+## 8. Vấn Top 7 — B1 output lưu ở đâu chưa nhất quán
 
 ### Phân tích
 
@@ -332,7 +332,7 @@ Sprint 37 bước 3 ghi: *"Lưu output `regime` vào Redis cache **hoặc** file
 
 ### Giải pháp — Chốt một nguồn duy nhất, tái dùng file state đã có
 
-Hệ thống đã có `cache/system_state.json` dùng cho B3 (Vấn đề 4). Đề xuất **gộp chung** — dùng một file trạng thái hệ thống duy nhất cho cả regime và circuit breaker, giảm số lượng moving parts:
+Hệ thống đã có `cache/system_state.json` dùng cho B3 (Vấn Top 4). Top xuất **gộp chung** — dùng một file trạng thái hệ thống duy nhất cho cả regime và circuit breaker, giảm số lượng moving parts:
 
 ```python
 # cache/system_state.json — schema thống nhất
@@ -364,7 +364,7 @@ def save_regime_to_state(regime: str, confidence: float):
 
 **Lý do chọn file JSON thay vì Redis:** Hệ thống đã dùng Redis cho các mục đích khác (Consumer Groups, debounce locks theo ghi chú trước đó) — nhưng cho một giá trị đơn giản, cập nhật 1 lần/ngày (regime) và ít khi cập nhật (circuit breaker), thêm dependency Redis vào đường inference chính làm tăng điểm lỗi mà không có lợi ích tương xứng. File JSON local đơn giản, dễ debug (đọc bằng mắt), và nhất quán với pattern `m6_prewarm_state.pkl` đã dùng trước đó trong hệ thống.
 
-**DoD Vấn đề 7:**
+**DoD Vấn Top 7:**
 - [ ] Sửa Sprint 37 bước 3: chốt dùng `cache/system_state.json`, xóa từ "hoặc Redis"
 - [ ] B1 và B3 dùng chung hàm `_load_state()` / `_save_state()` (tạo trong file dùng chung `src/strategy/system_state.py`)
 - [ ] A đọc `state["regime"]["current"]` khi inference — test xác nhận A nhận đúng giá trị B1 vừa ghi
@@ -377,14 +377,14 @@ def save_regime_to_state(regime: str, confidence: float):
 Sprint 36 — Emergency Patch: A v1 (Interim)
 ├── Backup có timestamp
 ├── Archive (KHÔNG xóa) m4_meta_evolution.pkl
-├── Xây a_allocator.py với OOF meta-features (Vấn đề 3) bắt buộc
+├── Xây a_allocator.py với OOF meta-features (Vấn Top 3) bắt buộc
 ├── A_VERSION = "v1_interim" — log warning mỗi lần chạy
 ├── Refactor code CHỈ SAU KHI A v1 pass quality gate
 └── DoD: xem Section 10.1
 
 Sprint 37 — B1 Regime Radar (Entropy → HMM)
 ├── Tách class, nâng cấp HMM + BIC selection
-├── Ghi kết quả vào cache/system_state.json (Vấn đề 7 — chốt 1 nguồn)
+├── Ghi kết quả vào cache/system_state.json (Vấn Top 7 — chốt 1 nguồn)
 └── DoD: xem Section 10.2
 
 Sprint 38 — B2 Calibrator
@@ -400,7 +400,7 @@ Sprint 38.5 — A v2 Final Retrain  [MỚI THÊM]
 
 Sprint 39 — B3 Circuit Breaker (Productionize)
 ├── Đổi tên class, thêm Isolation Forest
-├── Recovery criteria + Shadow Mode 7 ngày (Vấn đề 4) BẮT BUỘC trước khi live
+├── Recovery criteria + Shadow Mode 7 ngày (Vấn Top 4) BẮT BUỘC trước khi live
 ├── manual_reset() với audit log
 └── DoD: xem Section 10.5
 ```
@@ -415,8 +415,8 @@ Sprint 39 — B3 Circuit Breaker (Productionize)
 - [ ] `A_VERSION = "v1_interim"` xuất hiện và log warning mỗi lần chạy
 - [ ] Quality gate: AUC trên OOS holdout ≥ 0.52 trước khi refactor các file gọi
 - [ ] `scripts/rollback_to_m4.sh` tồn tại và test chạy được
-- [ ] Tất cả rename dùng compound identifier, không bulk search/replace (Vấn đề 5)
-- [ ] Regex `grading_engine.py` tương thích ngược với `m4_meta*` (Vấn đề 6)
+- [ ] Tất cả rename dùng compound identifier, không bulk search/replace (Vấn Top 5)
+- [ ] Regex `grading_engine.py` tương thích ngược với `m4_meta*` (Vấn Top 6)
 
 ### 10.2 — Sprint 37 (B1 Regime Radar)
 - [ ] HMM với BIC selection tự chọn số trạng thái, không hardcode = 3
@@ -450,7 +450,7 @@ Sprint 39 — B3 Circuit Breaker (Productionize)
 □ docs/architecture/system-design.md: Vẽ lại Mermaid diagram, thêm rõ luồng
     B1/B2 → A (không phải A độc lập rồi B1/B2 gắn thêm)
 □ docs/stories/multi-stream-architecture.md: SỬA TAY từng compound identifier
-    theo bảng ở Vấn đề 5 — TUYỆT ĐỐI KHÔNG bulk search/replace "M4"/"A" trần
+    theo bảng ở Vấn Top 5 — TUYỆT ĐỐI KHÔNG bulk search/replace "M4"/"A" trần
 □ docs/planning/prd.md: Cập nhật Glossary — thêm chú thích A có 2 version
     (v1_interim Sprint 36, v2_final Sprint 38.5)
 □ Xóa docs/stories/sprint-36-m4-refactor-plan.md CHỈ SAU KHI Sprint 36 DoD
