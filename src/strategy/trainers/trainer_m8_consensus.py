@@ -38,7 +38,7 @@ class TrainerM8Consensus(BaseStreamTrainer):
         super().__init__(stream_name="consensus", module_name="m8")
 
     # ─────────────────────────────────────────
-    # STEP 1: Load data & build features
+    # STEP 1: Load data & build features (Sprint 50 Swarm Upgrade)
     # ─────────────────────────────────────────
 
     def prepare_m8_features(
@@ -47,10 +47,22 @@ class TrainerM8Consensus(BaseStreamTrainer):
         model_loader_fn,
     ) -> tuple[pd.DataFrame, pd.DataFrame]:
         """
-        Trả về (X, y) sẵn sàng cho train.
+        Trả về (X, y) sẵn sàng cho train từ Swarm Sub-Champions và Grand Champions.
         """
-        champion_ids_m2 = get_champions(K=M8_TOP_K_M2, stream_type="m2")
-        champion_ids_t2 = get_champions(K=M8_TOP_K_T2, stream_type="t2")
+        try:
+            from src.strategy.m8_consensus_engineer import get_consensus_agents
+            swarm_agents = get_consensus_agents()
+            champion_ids_m2 = [a["agent_id"] for a in swarm_agents if a.get("stream_name") == "match2"][:M8_TOP_K_M2]
+            champion_ids_t2 = [a["agent_id"] for a in swarm_agents if a.get("stream_name") == "top2"][:M8_TOP_K_T2]
+        except Exception as e:
+            print(f"[M8 TRAINER] Warning loading swarm agents: {e}, fallback to get_champions")
+            champion_ids_m2 = []
+            champion_ids_t2 = []
+
+        if not champion_ids_m2:
+            champion_ids_m2 = get_champions(K=M8_TOP_K_M2, stream_type="m2")
+        if not champion_ids_t2:
+            champion_ids_t2 = get_champions(K=M8_TOP_K_T2, stream_type="t2")
 
         X, y = build_consensus_matrix(
             df_historical=df_historical,

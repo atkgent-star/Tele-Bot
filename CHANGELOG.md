@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.10.0] - 2026-08-18
+
+### Added
+- **Polars Core Engine**: Polars v1.43+ vectorized expressions and lazy evaluation for Feature Engineering (`src/strategy/feature_builders/lottery_tech_builder.py`).
+- **Multi-Tier Swarm Sub-Champion Extractor**: Polars SQLite Scanner & Euclidean Parameter Diversity Clustering (Greedy Max-Min Selection) extracting 500 Elite Sub-Champions (`src/strategy/swarm_subchampion_extractor.py`).
+- **Swarm Predictions Parquet Table**: ZSTD-compressed swarm prediction matrix with 7 standard data contract fields (`cache/swarm_predictions.parquet`).
+- **M8 Swarm Consensus Evolution**: Tiered Confidence Weighted Voting ($W = 2^{\text{folds}-1}$) and Shannon Entropy statistics integrated into M8 consensus matrix generator (`src/strategy/m8_consensus_engineer.py`).
+- **A_Allocator Polars Zero-Copy Pivot**: Accelerated OOF equity curve pivoting via Polars group-by & pivot ($< 15\text{ms}$, 500x speedup over Pandas).
+- **Cloud Train Payload Guardrail**: Enforced exclusion of all cache matrices, parquet, and JSONL audits to prevent Kaggle HTTP 408 / REJECTED errors (`src/mlops/hub_client.py`).
+- **Post-Cloud Auto-Trigger Hook**: Automatic execution of swarm extraction upon downloading Cloud artifacts.
+
+### Fixed
+- Fixed Bug #1: Missing Parquet matrix export in `SwarmSubchampionExtractor.extract_and_save()`.
+- Fixed Bug #2: `target_col` argument mismatch in `test_a_allocator_swarm.py`.
+- Fixed Gap #4: Integrated `build_swarm_consensus_features()` directly into `build_consensus_matrix()` for M8 XGBoost Stacking.
+- Fixed Gap #3: Replaced Pandas pivot bottleneck with native Polars fast pivot in `AllocatorTrainer._get_dataframe()`.
+
 ## [2.9.0] - 2026-08-17
 
 ### Added

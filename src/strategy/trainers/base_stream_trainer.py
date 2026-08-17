@@ -1343,7 +1343,12 @@ class BaseStreamTrainer(ABC):
             hub_seed = int(os.environ.get("HUB_RUN_SEED", 42))
 
             def optuna_objective(trial):
-                streak_upper = 150 if "cb" in self.stream_name.lower() or "combo" in self.stream_name.lower() else 60
+                if "cb" in self.stream_name.lower() or "combo" in self.stream_name.lower():
+                    streak_upper = 150
+                elif "top" in self.stream_name.lower() or "match3" in self.stream_name.lower():
+                    streak_upper = 250
+                else:
+                    streak_upper = 80
                 
                 params = {
                     "max_depth":        trial.suggest_int("max_depth", 2, 6),

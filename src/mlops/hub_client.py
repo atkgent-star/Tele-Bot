@@ -87,13 +87,13 @@ def _package_dataset() -> str:
             'node_modules', 'frontend_app', '__pycache__', '__tests__', '__*__', '*.pyc'
         ))
 
-    # --- Copy cache/ (GAP-1 FIX: Ignore stale parquet cache) ---
+    # --- Copy cache/ (GAP-1 & SPRINT-50 FIX: Ignore stale parquet and swarm cache) ---
     cache_dest = os.path.join(STAGING_DIR, "cache")
     if os.path.exists(cache_dest):
         shutil.rmtree(cache_dest, ignore_errors=True)
     if os.path.exists("cache"):
         shutil.copytree("cache", cache_dest, ignore=shutil.ignore_patterns(
-            '*.parquet', '*.pkl', 'features', 'feature_matrix*'
+            '*.parquet', '*.pkl', 'features', 'feature_matrix*', 'swarm_predictions*', 'swarm_subchampions*'
         ))
 
     # --- Copy docs/data/ (REQUIRED for Parquet files) ---
@@ -283,6 +283,26 @@ def _sync_template_to_cgh(template_id: str = "xgboost_optuna_wfo_v1"):
         logger.warning(f"⚠️ Không thể sync template sang CGH: {e}")
 
 
+# STAGE 1: 20 Base Stream Models độc lập hoàn toàn, chia đều 5 Shards cho 5 Accounts:
+# Shard 1 (Acc 1): M2 VLTK & Personal Alpha (mỏ vàng 1)
+# Shard 2 (Acc 2): M1 Macro & Pair Alpha
+# Shard 3 (Acc 3): M3 Autoregressive Feedback
+# Shard 4 (Acc 4): 3-Digit Top & Match Part 1 (Streak 250d)
+# Shard 5 (Acc 5): 3-Digit Match & Center Part 2 (Streak 250d)
+# Lưu ý: M8_consensus và A_allocator là Stage 2 Meta-Layer (chạy sau khi tải base models về)
+STAGE1_BASE_MODELS = [
+    # Shard 1 (Acc 1): M2 2-digit & Combo (4 models)
+    'm2_combo2', 'm2_combo3', 'm2_match2', 'm2_top2',
+    # Shard 2 (Acc 2): M1 2-digit & Combo (4 models)
+    'm1_combo2', 'm1_combo3', 'm1_match2', 'm1_top2',
+    # Shard 3 (Acc 3): M3 2-digit & Combo (4 models)
+    'm3_combo2', 'm3_combo3', 'm3_match2', 'm3_top2',
+    # Shard 4 (Acc 4): 3-digit Top & Match (4 models)
+    'm1_top3', 'm2_top3', 'm3_top3', 'm1_match3',
+    # Shard 5 (Acc 5): 3-digit Match & Center (4 models)
+    'm2_match3', 'm3_match3', 'm3_center_top3', 'm3_center_match3'
+]
+
 # ============================================================
 # PUBLIC API — Hàm chính được gọi từ dinhso_engine.py
 # ============================================================
@@ -295,13 +315,19 @@ def submit_ml_job(notebook_path: str = None, n_trials: int = 500, project_name: 
     notebook_path không còn dùng (giữ để tương thích chữ ký hàm cũ).
     Trả về dict: {"job_id", "shards": [...], "master_job_id"} để engine lưu toàn bộ đội hình.
     """
-    logger.info(f"🚀 Kích hoạt Cloud Train cho dự án {project_name} (n_trials={n_trials})")
+    if not selected_models:
+        selected_models = STAGE1_BASE_MODELS.copy()
+        logger.info(f"🎯 Tự động chia bài Stage 1 Swarm 20 Base Models cho 5 Accounts: {selected_models}")
+
+    logger.info(f"🚀 Kích hoạt Cloud Train cho dự án {project_name} (n_trials={n_trials}, total_models={len(selected_models)})")
+
     # Bước 1: Tự động cập nhật notebook mới nhất vào CGH template registry
     _sync_template_to_cgh("xgboost_optuna_wfo_v1")
     # Bước 2: Đóng gói dữ liệu
     export_folder = _package_dataset()
     # Bước 3: Bắn lệnh sang CGH, trả về dict đầy đủ (Shard-aware)
     return _submit_job(project_name, n_trials, export_folder, timeout_seconds, selected_models)
+
 
 
 # ============================================================
@@ -426,6 +452,16 @@ def download_and_promote(job_id: str) -> str:
         logger.info(f"🎉 Đã promote {promoted_count} model(s) từ Cloud vào models_champion/")
     else:
         logger.warning("⚠️ Không tìm thấy model nào qua được Quality Gate trong artifact ZIP.")
+
+    # --- SPRINT 50: Tự động cập nhật kho Swarm Sub-Champions từ các DBs mới kéo về ---
+    try:
+        from src.strategy.swarm_subchampion_extractor import SwarmSubchampionExtractor
+        logger.info("🧬 [SWARM SUB-CHAMPIONS] Đang cập nhật registry 500 Elite Agents...")
+        extractor = SwarmSubchampionExtractor()
+        swarm_summary = extractor.extract_and_save()
+        logger.info(f"✅ [SWARM SUB-CHAMPIONS] Đã trích xuất {swarm_summary.get('total_agents', 0)} Sub-Champions vào registry.")
+    except Exception as e:
+        logger.warning(f"⚠️ Không thể trích xuất Swarm Sub-Champions tự động: {e}")
 
     return artifact_job_dir
 

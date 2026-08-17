@@ -103,33 +103,91 @@ class AllocatorTrainer(BaseStreamTrainer):
         if not records:
             return pd.DataFrame()
             
-        df_raw = pd.DataFrame(records)
-        df_raw = df_raw[df_raw['number'] != -1]
-        
-        # 1. Pivot table để mỗi (date, number) là 1 dòng cho các feature cơ bản
-        # Thay vì aggfunc='first', dùng 'mean' cho proba (Swarm Consensus), 'max' cho hit, 'sum' cho pnl
-        pivot_df = df_raw.pivot_table(
-            index=['date', 'number'],
-            columns=['module', 'stream'],
-            values=['proba', 'hit', 'pnl'],
-            aggfunc={'proba': 'mean', 'hit': 'max', 'pnl': 'sum'}
-        ).reset_index()
-        
-        new_cols = []
-        for col in pivot_df.columns:
-            if isinstance(col, tuple) and len(col) == 3:
-                val_type, mod, st = col
-                if val_type == 'proba':
-                    new_cols.append(f"{mod}_{st}_proba")
-                elif val_type == 'hit':
-                    new_cols.append(f"hit_{mod}_{st}")
-                elif val_type == 'pnl':
-                    new_cols.append(f"pnl_{mod}_{st}")
+        try:
+            import polars as pl
+            HAS_POLARS = True
+        except ImportError:
+            HAS_POLARS = False
+
+        if HAS_POLARS:
+            try:
+                pl_raw = pl.DataFrame(records).filter(pl.col("number") != -1)
+                # Polars Fast Group-by & Aggregation
+                pl_agg = pl_raw.group_by(["date", "number", "module", "stream"]).agg([
+                    pl.col("proba").mean().alias("proba"),
+                    pl.col("hit").max().alias("hit"),
+                    pl.col("pnl").sum().alias("pnl"),
+                ]).with_columns(
+                    (pl.col("module") + "_" + pl.col("stream")).alias("mod_stream")
+                )
+
+                # Polars Fast Zero-Copy Pivot
+                p_proba = pl_agg.pivot(on="mod_stream", index=["date", "number"], values="proba").rename(
+                    lambda c: f"{c}_proba" if c not in ("date", "number") else c
+                )
+                p_hit = pl_agg.pivot(on="mod_stream", index=["date", "number"], values="hit").rename(
+                    lambda c: f"hit_{c}" if c not in ("date", "number") else c
+                )
+                p_pnl = pl_agg.pivot(on="mod_stream", index=["date", "number"], values="pnl").rename(
+                    lambda c: f"pnl_{c}" if c not in ("date", "number") else c
+                )
+
+                pl_pivot = p_proba.join(p_hit, on=["date", "number"], how="left").join(
+                    p_pnl, on=["date", "number"], how="left"
+                )
+                pivot_df = pl_pivot.to_pandas()
+                df_raw = pl_raw.to_pandas()
+            except Exception as e:
+                logger.warning(f"A_Allocator: Polars fast pivot warning ({e}), falling back to Pandas.")
+                df_raw = pd.DataFrame(records)
+                df_raw = df_raw[df_raw['number'] != -1]
+                pivot_df = df_raw.pivot_table(
+                    index=['date', 'number'],
+                    columns=['module', 'stream'],
+                    values=['proba', 'hit', 'pnl'],
+                    aggfunc={'proba': 'mean', 'hit': 'max', 'pnl': 'sum'}
+                ).reset_index()
+
+                new_cols = []
+                for col in pivot_df.columns:
+                    if isinstance(col, tuple) and len(col) == 3:
+                        val_type, mod, st = col
+                        if val_type == 'proba':
+                            new_cols.append(f"{mod}_{st}_proba")
+                        elif val_type == 'hit':
+                            new_cols.append(f"hit_{mod}_{st}")
+                        elif val_type == 'pnl':
+                            new_cols.append(f"pnl_{mod}_{st}")
+                        else:
+                            new_cols.append(val_type)
+                    else:
+                        new_cols.append(col)
+                pivot_df.columns = new_cols
+        else:
+            df_raw = pd.DataFrame(records)
+            df_raw = df_raw[df_raw['number'] != -1]
+            pivot_df = df_raw.pivot_table(
+                index=['date', 'number'],
+                columns=['module', 'stream'],
+                values=['proba', 'hit', 'pnl'],
+                aggfunc={'proba': 'mean', 'hit': 'max', 'pnl': 'sum'}
+            ).reset_index()
+
+            new_cols = []
+            for col in pivot_df.columns:
+                if isinstance(col, tuple) and len(col) == 3:
+                    val_type, mod, st = col
+                    if val_type == 'proba':
+                        new_cols.append(f"{mod}_{st}_proba")
+                    elif val_type == 'hit':
+                        new_cols.append(f"hit_{mod}_{st}")
+                    elif val_type == 'pnl':
+                        new_cols.append(f"pnl_{mod}_{st}")
+                    else:
+                        new_cols.append(val_type)
                 else:
-                    new_cols.append(val_type) # Giữ lại các cột như date, number
-            else:
-                new_cols.append(col)
-        pivot_df.columns = new_cols
+                    new_cols.append(col)
+            pivot_df.columns = new_cols
         
         # 2. Build Daily Rolling Features (Step 4a: Chống Leakage)
         daily_stats = df_raw.groupby(['date', 'module', 'stream']).agg({

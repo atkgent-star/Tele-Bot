@@ -8,7 +8,7 @@ import json
 import numpy as np
 import pandas as pd
 from pathlib import Path
-from typing import List, Tuple
+from typing import List, Tuple, Dict, Any, Optional
 from src.config.m8_constants import (
     M8_TOP_K_M2, M8_TOP_K_T2, M8_MIN_CHAMPIONS,
     M8_BLOCK_SIZE_DAYS, M8_TRAIN_RATIO, M8_RANDOM_SEED,
@@ -17,8 +17,50 @@ from src.config.m8_constants import (
 
 
 # ─────────────────────────────────────────────
-# 1. Champion Selection
+# 1. Champion & Swarm Agent Selection
 # ─────────────────────────────────────────────
+
+DEFAULT_REGISTRY_PATH = "cache/swarm_subchampions_registry.json"
+
+def get_consensus_agents(
+    registry_path: str = DEFAULT_REGISTRY_PATH,
+    fallback_leaderboard: str = M8_LEADERBOARD_PATH
+) -> List[Dict[str, Any]]:
+    """
+    Đọc danh sách Sub-Champions từ registry JSON (Sprint 50).
+    Nếu không tìm thấy, fallback sang đọc holdout_results.json.
+    """
+    reg_file = Path(registry_path)
+    if reg_file.exists():
+        try:
+            with open(reg_file, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            agents = data.get("agents", [])
+            if agents:
+                print(f"[M8 ENGINEER] Loaded {len(agents)} Swarm Sub-Champions from {registry_path}")
+                return agents
+        except Exception as e:
+            print(f"[M8 ENGINEER] Warning reading registry {registry_path}: {e}")
+
+    # Fallback to old leaderboard
+    print(f"[M8 ENGINEER] Falling back to leaderboard: {fallback_leaderboard}")
+    agents = []
+    try:
+        m2_ids = get_champions(M8_TOP_K_M2, "m2", fallback_leaderboard)
+        for mid in m2_ids:
+            agents.append({"agent_id": mid, "stream_name": "match2", "weight": 2.0})
+    except Exception as e:
+        print(f"[M8 ENGINEER] Warning loading M2 fallback champions: {e}")
+
+    try:
+        t2_ids = get_champions(M8_TOP_K_T2, "t2", fallback_leaderboard)
+        for mid in t2_ids:
+            agents.append({"agent_id": mid, "stream_name": "top2", "weight": 2.0})
+    except Exception as e:
+        print(f"[M8 ENGINEER] Warning loading T2 fallback champions: {e}")
+
+    return agents
+
 
 def get_champions(K: int, stream_type: str,
                   leaderboard_path: str = M8_LEADERBOARD_PATH) -> List[str]:
@@ -42,7 +84,6 @@ def get_champions(K: int, stream_type: str,
     elif "champions_by_stream" in data:
         for stream_group, models in data["champions_by_stream"].items():
             for m in models:
-                # Add group mapping manually since JSON groups by model_type
                 m["stream_type"] = m.get("stream_type", stream_group.split(" - ")[0].lower())
                 entries.append(m)
     else:
@@ -84,8 +125,90 @@ def get_champions(K: int, stream_type: str,
 
 
 # ─────────────────────────────────────────────
-# 2. Consensus Matrix Builder
+# 2. Swarm Consensus Matrix Builder (Polars Backend)
 # ─────────────────────────────────────────────
+
+def build_swarm_consensus_features(
+    probas_dict: Dict[str, np.ndarray],
+    weights_dict: Optional[Dict[str, float]] = None,
+    stream_map: Optional[Dict[str, str]] = None,
+    threshold: float = 0.50
+) -> pd.DataFrame:
+    """
+    Xây dựng bảng đặc trưng thống kê bầy đàn (Swarm Statistics Matrix).
+    
+    Args:
+        probas_dict: {agent_id: np.ndarray shape (N,)}
+        weights_dict: {agent_id: float weight (ví dụ: 2^(folds-1))}
+        stream_map: {agent_id: stream_name (ví dụ: 'match2', 'top2', 'combo2')}
+        threshold: Ngưỡng tính vote count
+        
+    Returns:
+        pd.DataFrame chứa các đặc trưng thống kê bầy đàn.
+    """
+    if not probas_dict:
+        return pd.DataFrame()
+
+    agent_names = list(probas_dict.keys())
+    matrix = np.column_stack([probas_dict[k] for k in agent_names])  # (N, K)
+    n_samples, n_agents = matrix.shape
+
+    if weights_dict is None:
+        weights = np.ones(n_agents, dtype=np.float64)
+    else:
+        weights = np.array([weights_dict.get(k, 1.0) for k in agent_names], dtype=np.float64)
+    
+    weight_sum = np.sum(weights)
+    if weight_sum == 0:
+        weight_sum = 1.0
+    normalized_weights = weights / weight_sum
+
+    # 1. Thống kê cơ bản
+    mean_proba = np.average(matrix, axis=1, weights=normalized_weights)
+    max_proba = np.max(matrix, axis=1)
+    min_proba = np.min(matrix, axis=1)
+    std_proba = np.std(matrix, axis=1)
+
+    # 2. Shannon Entropy trên phân phối nhị phân của mean_proba
+    p_clamped = np.clip(mean_proba, 1e-6, 1.0 - 1e-6)
+    entropy = -(p_clamped * np.log2(p_clamped) + (1.0 - p_clamped) * np.log2(1.0 - p_clamped))
+
+    # 3. Tiered Weighted Vote Count
+    votes_binary = (matrix > threshold).astype(np.float64)  # (N, K)
+    tiered_vote_count = np.dot(votes_binary, weights)  # (N,)
+
+    data = {
+        "swarm_mean_proba": mean_proba,
+        "swarm_max_proba": max_proba,
+        "swarm_min_proba": min_proba,
+        "swarm_std_proba": std_proba,
+        "swarm_entropy": entropy,
+        "swarm_tiered_vote_count": tiered_vote_count,
+    }
+
+    # 4. Stream-specific vote counts
+    if stream_map:
+        unique_streams = sorted(list(set(stream_map.values())))
+        stream_agree_flags = []
+        for st in unique_streams:
+            st_indices = [i for i, name in enumerate(agent_names) if stream_map.get(name) == st]
+            if st_indices:
+                st_votes = (matrix[:, st_indices] > threshold).sum(axis=1)
+                data[f"{st}_vote_count"] = st_votes
+                stream_agree_flags.append(st_votes >= 1)
+
+        # Cross-consensus flag: Đồng thuận đa luồng
+        if len(stream_agree_flags) >= 2:
+            cross_flag = stream_agree_flags[0]
+            for flag in stream_agree_flags[1:]:
+                cross_flag = cross_flag & flag
+            data["cross_consensus_flag"] = cross_flag.astype(int)
+        else:
+            data["cross_consensus_flag"] = np.zeros(n_samples, dtype=int)
+    else:
+        data["cross_consensus_flag"] = (tiered_vote_count >= 2.0).astype(int)
+
+    return pd.DataFrame(data)
 
 def build_consensus_matrix(
     df_historical: pd.DataFrame,
@@ -170,6 +293,38 @@ def build_consensus_matrix(
             ((t2_matrix > T2_THRESHOLD).sum(axis=1) >= 3)
         ).astype(int),
     }, index=df_historical.index)
+
+    # SPRINT 50: Tích hợp Tiered Weighted Swarm Features (Entropy, Tiered Vote, Multi-Stream Agreement)
+    probas_dict = {}
+    stream_map = {}
+    weights_dict = {}
+
+    for i, model_id in enumerate(champion_ids_m2):
+        if i < len(all_m2_probas):
+            agent_key = f"m2_{model_id}"
+            probas_dict[agent_key] = all_m2_probas[i]
+            stream_map[agent_key] = "match2"
+            weights_dict[agent_key] = 2.0
+
+    for i, model_id in enumerate(champion_ids_t2):
+        if i < len(all_t2_probas):
+            agent_key = f"t2_{model_id}"
+            probas_dict[agent_key] = all_t2_probas[i]
+            stream_map[agent_key] = "top2"
+            weights_dict[agent_key] = 2.0
+
+    swarm_features = build_swarm_consensus_features(
+        probas_dict=probas_dict,
+        weights_dict=weights_dict,
+        stream_map=stream_map,
+        threshold=0.50
+    )
+
+    if not swarm_features.empty:
+        swarm_features.index = df_historical.index
+        for col in swarm_features.columns:
+            if col not in X.columns:
+                X[col] = swarm_features[col]
 
     if is_inference:
         return X, pd.DataFrame()

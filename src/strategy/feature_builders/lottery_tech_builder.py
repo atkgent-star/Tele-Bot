@@ -29,7 +29,7 @@ class LotteryTechBuilder:
 
     @staticmethod
     def build_trending_matrix(all_prizes_series: pd.Series, window: int = 3) -> pd.DataFrame:
-        """Tách từng giải thành chuỗi số đơn và tính tần suất xuất hiện."""
+        """Tách từng giải thành chuỗi số đơn và tính tần suất xuất hiện với Polars acceleration (Sprint 50)."""
         df_counts = pd.DataFrame(index=all_prizes_series.index)
         
         for digit in range(10):
@@ -41,12 +41,25 @@ class LotteryTechBuilder:
                 lambda prizes: sum(1 for p in prizes if len(p) >= 2 and p[-1] == digit_str) if isinstance(prizes, list) else 0
             )
             
-        trending = pd.DataFrame(index=all_prizes_series.index)
-        for digit in range(10):
-            trending[f'dau_{digit}_trend'] = df_counts[f'dau_{digit}'].shift(1).rolling(window).mean()
-            trending[f'duoi_{digit}_trend'] = df_counts[f'duoi_{digit}'].shift(1).rolling(window).mean()
+        try:
+            import polars as pl
+            # Vectorized Polars rolling expressions
+            pl_counts = pl.from_pandas(df_counts)
+            exprs = []
+            for digit in range(10):
+                exprs.append(pl.col(f'dau_{digit}').shift(1).rolling_mean(window_size=window).fill_null(0.0).alias(f'dau_{digit}_trend'))
+                exprs.append(pl.col(f'duoi_{digit}').shift(1).rolling_mean(window_size=window).fill_null(0.0).alias(f'duoi_{digit}_trend'))
+            trending_pl = pl_counts.select(exprs)
+            trending = trending_pl.to_pandas()
+            trending.index = all_prizes_series.index
+        except Exception:
+            trending = pd.DataFrame(index=all_prizes_series.index)
+            for digit in range(10):
+                trending[f'dau_{digit}_trend'] = df_counts[f'dau_{digit}'].shift(1).rolling(window).mean()
+                trending[f'duoi_{digit}_trend'] = df_counts[f'duoi_{digit}'].shift(1).rolling(window).mean()
+            trending = trending.fillna(0.0)
             
-        return trending.fillna(0.0)
+        return trending
 
     @staticmethod
     def safe_bleed_over_inject(draw_mn: dict, draw_mt: dict, is_inference: bool) -> dict:

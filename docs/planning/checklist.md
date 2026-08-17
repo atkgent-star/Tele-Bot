@@ -580,3 +580,21 @@ Mới: Layer 2 Meta-Learner train trên tổ hợp thật → Virtual Trading đ
 - [ ] **Task 46.2:** Cập nhật Evolution Engine hỗ trợ đa khu vực (Region-aware fitness scoring).
 - [ ] **Task 46.3:** Viết test suite cho luồng Cross-Region.
 
+### Sprint 50: Polars Engine Modernization & Multi-Tier Swarm ML Evolution (Approved)
+> **Tài liệu:** [sprint50-polars-and-meta-ml-evolution-plan.md](../stories/sprint50-polars-and-meta-ml-evolution-plan.md)
+
+**Mục tiêu:** Nâng cấp toàn diện Polars Phase 2 & 3 trên toàn hệ thống và tiến hóa học máy cho M8 Consensus & A_Allocator dựa trên kho 500 Swarm Sub-Champions.
+
+- [x] **Task 50.1:** Polars Feature Builder Migration (`feature_engineer.py`, `lottery_tech_builder.py`, `combo_feature_engineer.py`). ✅
+- [x] **Task 50.2:** Polars Zero-Copy Dataset Slicing (`base_stream_trainer.py`). ✅
+- [x] **Task 50.3:** Polars SQLite DB Scanner (`swarm_subchampion_extractor.py`). ✅
+- [x] **Task 50.4:** Euclidean Parameter Diversity Clustering (Top 25 Sub-Champions / stream). ✅
+- [x] **Task 50.5:** Đóng gói Registry & Prediction Matrix Parquet ZSTD. ✅
+- [x] **Task 50.6:** Polars Consensus Matrix Generator 500-D (`m8_consensus_engineer.py`). ✅
+- [x] **Task 50.7:** Multi-Output XGBoost Stacking Classifier with Tiered Weighted Voting (`trainer_m8_consensus.py`). ✅
+- [x] **Task 50.8:** Polars Zero-Copy OOF Pivot Engine (`trainer_a_allocator.py`). ✅
+- [x] **Task 50.9:** Regime-Conditioned Optuna WFO Evolution (`trainer_a_allocator.py`). ✅
+- [x] **Task 50.10:** Post-Cloud Auto-Trigger Hook & Payload Guard (`hub_client.py`). ✅
+- [x] **Task 50.11:** Comprehensive Test Suite & Benchmark (100% tests pass, Latency < 50ms, 4 unit test suites). ✅
+
+
