@@ -485,7 +485,7 @@ export default function AutoTrainManager() {
                   <div className={`text-sm font-bold mt-1 ${
                     !cloudStatus || cloudStatus.status === 'NOT_FOUND' ? 'text-gray-400' :
                     cloudStatus.status === 'COMPLETED' ? 'text-green-400' :
-                    ['FAILED', 'DEAD_LETTER'].includes(cloudStatus.status) ? 'text-red-400' :
+                    ['FAILED', 'DEAD_LETTER', 'REJECTED', 'CANCELED', 'CANCELLED'].includes(cloudStatus.status) ? 'text-red-400' :
                     'text-blue-400'
                   }`}>
                     {(() => {
@@ -497,6 +497,7 @@ export default function AutoTrainManager() {
                       if (s === 'FAILED') return 'LỖI (FAILED)';
                       if (s === 'DEAD_LETTER') return 'CẦN KIỂM TRA THỦ CÔNG (DEAD_LETTER)';
                       if (s === 'REJECTED') return 'BỊ TỪ CHỐI BỞI OUTER GATE (REJECTED)';
+                      if (s === 'CANCELED' || s === 'CANCELLED') return 'ĐÃ HỦY (CANCELED)';
                       return s;
                     })()}
                   </div>
@@ -504,7 +505,7 @@ export default function AutoTrainManager() {
                     <div className="text-xs text-red-400 mt-1 line-clamp-2" title={cloudStatus.error}>Lỗi: {cloudStatus.error}</div>
                   )}
                 </div>
-                {cloudStatus && !["COMPLETED", "FAILED", "DEAD_LETTER", "NOT_FOUND", "REJECTED"].includes(cloudStatus.status) && (
+                {cloudStatus && !["COMPLETED", "FAILED", "DEAD_LETTER", "NOT_FOUND", "REJECTED", "CANCELED", "CANCELLED"].includes(cloudStatus.status) && (
                   <RefreshCw size={16} className="text-blue-400 animate-spin" />
                 )}
               </div>

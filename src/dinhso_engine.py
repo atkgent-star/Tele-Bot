@@ -530,6 +530,23 @@ def post_train_inference_job(send_telegram: bool = True):
         logger.error(f"❌ [INFERENCE_JOB] Lỗi trong chuỗi Inference: {e}", exc_info=True)
 
 
+CLOUD_STATE_FILE = "cloud_job_state.json"
+TERMINAL_STATES = {"COMPLETED", "FAILED", "DEAD_LETTER", "REJECTED", "CANCELLED", "CANCELED", "TIMEOUT", "ERROR", "NOT_FOUND"}
+
+def _load_cloud_state():
+    if os.path.exists(CLOUD_STATE_FILE):
+        try:
+            with open(CLOUD_STATE_FILE, "r") as f:
+                return json.load(f)
+        except Exception:
+            pass
+    return {"last_job_id": None, "status": None, "error": None}
+
+def _save_cloud_state(state: dict):
+    with open(CLOUD_STATE_FILE, "w") as f:
+        json.dump(state, f)
+
+
 def cloud_polling_job():
     """
     [SHARD-AWARE POLLING] Chạy mỗi 5 phút bằng AsyncIOScheduler.
@@ -544,8 +561,7 @@ def cloud_polling_job():
     if not shards_map and state.get("last_job_id"):
         shards_map = {state["last_job_id"]: state.get("status", "UNKNOWN")}
 
-    terminal_states = {"COMPLETED", "FAILED", "DEAD_LETTER", "REJECTED", "CANCELLED"}
-    active_shards = {sid: st for sid, st in shards_map.items() if st not in terminal_states}
+    active_shards = {sid: st for sid, st in shards_map.items() if st not in TERMINAL_STATES}
 
     if not active_shards:
         return  # Tất cả đã xong, không cần poll
@@ -579,7 +595,7 @@ def cloud_polling_job():
                 logger.warning(f"[POLL] Lỗi khi poll shard {shard_id}: {poll_err}")
 
         if changed:
-            remaining_active = [st for st in shards_map.values() if st not in terminal_states]
+            remaining_active = [st for st in shards_map.values() if st not in TERMINAL_STATES]
             aggregate = "RUNNING" if remaining_active else "COMPLETED"
             state["shards"] = shards_map
             state["status"] = aggregate
@@ -1171,34 +1187,16 @@ class CloudTrainRequest(BaseModel):
     timeout_seconds: Optional[int] = None
     selected_models: Optional[list] = None
 
-import json
-import os
-CLOUD_STATE_FILE = "cloud_job_state.json"
-
-def _load_cloud_state():
-    if os.path.exists(CLOUD_STATE_FILE):
-        try:
-            with open(CLOUD_STATE_FILE, "r") as f:
-                return json.load(f)
-        except Exception:
-            pass
-    return {"last_job_id": None, "status": None, "error": None}
-
-def _save_cloud_state(state: dict):
-    with open(CLOUD_STATE_FILE, "w") as f:
-        json.dump(state, f)
-
 @app.post("/api/pipeline/train_cloud")
 def trigger_cloud_train(request: CloudTrainRequest, background_tasks: BackgroundTasks):
     """Bắn lệnh chạy nguyên Pipeline lên Cloud GPU Hub (bao gồm sync Kaggle Dataset)"""
     state = _load_cloud_state()
-    terminal_states = {"COMPLETED", "FAILED", "DEAD_LETTER", "REJECTED", "CANCELLED"}
 
     # Guard: Chặn nếu job trước chưa xong (trạng thái != terminal)
     # Kiểm tra shards_map (shard-aware) hoặc fallback sang last_job_id
     shards_map = state.get("shards", {})
-    has_active = any(st not in terminal_states for st in shards_map.values()) if shards_map else (
-        state.get("status") not in terminal_states and state.get("last_job_id") is not None
+    has_active = any(st not in TERMINAL_STATES for st in shards_map.values()) if shards_map else (
+        state.get("status") not in TERMINAL_STATES and state.get("last_job_id") is not None
     )
     if has_active:
         return {"success": False, "message": "Có Job đang chạy trên Cloud, không thể gửi thêm!"}
@@ -1245,11 +1243,9 @@ def get_cloud_status():
     if not shards_map:
         return {"job_id": None, "status": "NOT_FOUND", "error": None, "shards": {}}
 
-    terminal_states = {"COMPLETED", "FAILED", "DEAD_LETTER", "REJECTED", "CANCELLED"}
-
     # Tổng hợp aggregate status
     statuses = list(shards_map.values())
-    if all(s in terminal_states for s in statuses):
+    if all(s in TERMINAL_STATES for s in statuses):
         # Tất cả terminal: trả về luôn khỏi gọi Hub
         agg = "COMPLETED" if any(s == "COMPLETED" for s in statuses) else statuses[0]
         return {
@@ -1276,7 +1272,7 @@ def get_cloud_status():
         changed = False
 
         for shard_id, current_status in list(shards_map.items()):
-            if current_status in terminal_states:
+            if current_status in TERMINAL_STATES:
                 continue
             try:
                 resp = _req.get(f"{HUB_URL}/api/v1/jobs/{shard_id}/status", headers=headers, timeout=5)
@@ -1292,7 +1288,7 @@ def get_cloud_status():
                 pass
 
         if changed:
-            remaining_active = [st for st in shards_map.values() if st not in terminal_states]
+            remaining_active = [st for st in shards_map.values() if st not in TERMINAL_STATES]
             agg_status = "RUNNING" if remaining_active else "COMPLETED"
             state["shards"] = shards_map
             state["status"] = agg_status
@@ -1301,7 +1297,7 @@ def get_cloud_status():
     except Exception as e:
         logger.warning(f"⚠️ Lỗi polling Hub (cloud_status): {e}")
 
-    remaining_active = [st for st in shards_map.values() if st not in terminal_states]
+    remaining_active = [st for st in shards_map.values() if st not in TERMINAL_STATES]
     agg_final = "RUNNING" if remaining_active else "COMPLETED"
     result = {
         "job_id": state.get("last_job_id"),
@@ -1362,8 +1358,7 @@ async def training_callback(request: Request):
             shards_map[job_id] = status
             state["shards"] = shards_map
             # Aggregate: nếu còn shard active → RUNNING; tất cả terminal → COMPLETED
-            terminal_states = {"COMPLETED", "FAILED", "DEAD_LETTER", "REJECTED", "CANCELLED"}
-            remaining = [st for st in shards_map.values() if st not in terminal_states]
+            remaining = [st for st in shards_map.values() if st not in TERMINAL_STATES]
             state["status"] = "RUNNING" if remaining else "COMPLETED"
         elif state.get("last_job_id") == job_id:
             # Fallback cho state cũ (trước khi có shards_map)
