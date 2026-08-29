@@ -83,6 +83,14 @@ def _package_dataset() -> str:
         shutil.copy2("payout_config.json", os.path.join(STAGING_DIR, "payout_config.json"))
         logger.info("✅ [PAYOUT GUARD] Đã copy payout_config.json vào staging.")
 
+    # --- Copy config/ (evolution_engine.yaml & trade_champions.json cho Cloud Train) ---
+    config_dest = os.path.join(STAGING_DIR, "config")
+    if os.path.exists(config_dest):
+        shutil.rmtree(config_dest, ignore_errors=True)
+    if os.path.exists("config"):
+        shutil.copytree("config", config_dest, ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
+        logger.info("✅ [CONFIG GUARD] Đã copy config/ (evolution_engine.yaml) vào staging.")
+
     # --- Copy src/ (bỏ qua node_modules, frontend, __pycache__) ---
     src_dest = os.path.join(STAGING_DIR, "src")
     if os.path.exists(src_dest):
@@ -92,13 +100,13 @@ def _package_dataset() -> str:
             'node_modules', 'frontend_app', '__pycache__', '__tests__', '__*__', '*.pyc'
         ))
 
-    # --- Copy cache/ (SPRINT-50 FIX: Include regime_stats_*.parquet, ignore heavy features/ caches) ---
+    # --- Copy cache/ (SPRINT-50 FIX: Include regime_stats_*.parquet, ignore heavy features/ caches and huge cemetery logs) ---
     cache_dest = os.path.join(STAGING_DIR, "cache")
     if os.path.exists(cache_dest):
         shutil.rmtree(cache_dest, ignore_errors=True)
     if os.path.exists("cache"):
         shutil.copytree("cache", cache_dest, ignore=shutil.ignore_patterns(
-            '*.pkl', 'features', 'feature_matrix*', 'swarm_predictions*', 'swarm_subchampions*'
+            '*.pkl', '*.jsonl', 'evolution_cemetery*', 'features', 'feature_matrix*', 'swarm_predictions*', 'swarm_subchampions*'
         ))
 
     # --- Copy docs/data/ (REQUIRED for Parquet files) ---
@@ -108,12 +116,12 @@ def _package_dataset() -> str:
     if os.path.exists(os.path.join("docs", "data")):
         shutil.copytree(os.path.join("docs", "data"), docs_data_dest)
 
-    # --- Copy models/ (GAP-9 FIX: Bỏ .json và .db Optuna để tránh upload gigabyte data) ---
+    # --- Copy models/ (GAP-9 FIX: Bỏ .jsonl, .db Optuna và folder con lớn để tránh upload gigabyte data) ---
     models_dest = os.path.join(STAGING_DIR, "models")
     if os.path.exists(models_dest):
         shutil.rmtree(models_dest, ignore_errors=True)
     if os.path.exists("models"):
-        shutil.copytree("models", models_dest, ignore=shutil.ignore_patterns('*.db', '*.sqlite', 'cloud_artifacts', 'Model_bk'))
+        shutil.copytree("models", models_dest, ignore=shutil.ignore_patterns('*.db', '*.sqlite', '*.jsonl', 'cloud_artifacts', 'Model_bk', 'nhatot_9h'))
 
     # ============================================================
     # CLOUD TRAIN PAYLOAD GUARDRAIL — ĐỌC TRƯỚC KHI SỬA CODE NÀY
