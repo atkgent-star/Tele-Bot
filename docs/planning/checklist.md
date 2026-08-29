@@ -580,7 +580,7 @@ Mới: Layer 2 Meta-Learner train trên tổ hợp thật → Virtual Trading đ
 - [ ] **Task 46.2:** Cập nhật Evolution Engine hỗ trợ đa khu vực (Region-aware fitness scoring).
 - [ ] **Task 46.3:** Viết test suite cho luồng Cross-Region.
 
-### Sprint 50: Polars Engine Modernization & Multi-Tier Swarm ML Evolution (Approved)
+### Sprint 50: Polars Engine Modernization & Multi-Tier Swarm ML Evolution (Đã hoàn thành)
 > **Tài liệu:** [sprint50-polars-and-meta-ml-evolution-plan.md](../stories/sprint50-polars-and-meta-ml-evolution-plan.md)
 
 **Mục tiêu:** Nâng cấp toàn diện Polars Phase 2 & 3 trên toàn hệ thống và tiến hóa học máy cho M8 Consensus & A_Allocator dựa trên kho 500 Swarm Sub-Champions.
@@ -596,5 +596,163 @@ Mới: Layer 2 Meta-Learner train trên tổ hợp thật → Virtual Trading đ
 - [x] **Task 50.9:** Regime-Conditioned Optuna WFO Evolution (`trainer_a_allocator.py`). ✅
 - [x] **Task 50.10:** Post-Cloud Auto-Trigger Hook & Payload Guard (`hub_client.py`). ✅
 - [x] **Task 50.11:** Comprehensive Test Suite & Benchmark (100% tests pass, Latency < 50ms, 4 unit test suites). ✅
+
+### Sprint 51: Autonomous Swarm Commander (A_Allocator 2.0) (Đã hoàn thành)
+> **Tài liệu:** [sprint51-a-allocator-evolution-plan.md](../stories/sprint51-a-allocator-evolution-plan.md)
+
+**Mục tiêu:** Xây dựng A_Allocator 2.0 Facade, tích hợp 100-D Swarm Consensus Matrix, bộ giải tổ hợp đa mục tiêu 6 Targets (Top2, Top3, Match2, CB2, CB3, CB4) và Dynamic Leverage Policy.
+
+- [x] **Task 51.1:** Swarm Genetic Harvester (`swarm_consensus_matrix.py`). ✅
+- [x] **Task 51.2:** Cross-Sectional Tensor Matrix Generator 100x33 (`swarm_consensus_matrix.py`). ✅
+- [x] **Task 51.3:** Set Synergy Miner & Joint Probabilities (`combinatorial_portfolio_engine.py`). ✅
+- [x] **Task 51.4:** Multi-Target Combinatorial Solver 6 Targets với EV > 0 (`combinatorial_portfolio_engine.py`). ✅
+- [x] **Task 51.5:** Dynamic Leverage & Regimes (BALANCED, SNIPER_OVERDRIVE, DEFENSIVE) (`dynamic_leverage_policy.py`). ✅
+- [x] **Task 51.6:** Regime-Conditioned Risk Gate (`dynamic_leverage_policy.py`). ✅
+- [x] **Task 51.7:** A_Allocator Policy Trainer với Custom Allocator Fitness (`trainer_a_allocator.py`). ✅
+- [x] **Task 51.8:** Two-Tier Outer Gate & Bootstrap Confidence Bound (`trainer_a_allocator.py`). ✅
+- [x] **Task 51.9:** Unified Facade `A_Allocator` (`src/strategy/a_allocator.py`). ✅
+- [x] **Task 51.10:** Archive legacy scripts sang `src/strategy/archive/v1_interim/`. ✅
+- [x] **Task 51.11:** Telegram 100% Taxonomy Multi-Target Broadcast Format. ✅
+- [x] **Task 51.12:** Dashboard Allocator Widget (`AllocatorWidget.jsx`). ✅
+
+### Sprint 52: ML Efficiency & Living Intelligence Regime Engine (Đã hoàn thành)
+> **Tài liệu:** [sprint52-ml-efficiency-upgrade-plan.md](../stories/sprint52-ml-efficiency-upgrade-plan.md) | **Kiến trúc:** [living-intelligence-regime-architecture.md](../architecture/living-intelligence-regime-architecture.md) | **SOP:** [daily-regime-sentinel-sop.md](../architecture/daily-regime-sentinel-sop.md)
+
+**Mục tiêu:** Khóa 11 Champion âm vốn khỏi luồng Live Trade, tích hợp Inference-Time Vector Amplifier, xây dựng Daily Regime Sentinel Agent (18:40), nâng cấp V5 Graph 7 Nodes và thiết lập Zero Data Leakage WFO (Vault 30d, Embargo 5d, Sample Weights).
+
+- [x] **Task 52.1 & 52.2 (Epic 1):** Quarantine Gatekeeper — `active_only=True`, `min_pnl=0.0` trong `SwarmGeneticHarvester` & `load_best_model()`. ✅
+- [x] **Task 52.3 & 52.4 (Epic 2):** Anti-Leakage Data Engine — Purged Embargo 5d, The Fresh Vault 30d, Exponential Time-Decay Weights $w_t = e^{\lambda t}$. ✅
+- [x] **Task 52.5 & 52.6 (Epic 3):** Vector Gene Encoder & Inference Vector Amplifier — PCA 5-D, Cosine Affinity Modulation, Vector-Filtered Combo Solver. ✅
+- [x] **Task 52.7 & 52.8 (Epic 4):** Daily Regime Sentinel Agent (18:40) & V5 Agentic Graph 7 Nodes (`RegimeReadNode` + `VectorAmplifyNode`). ✅
+- [x] **Task 52.9 & 52.10 (Epic 5):** Drawdown & Streak Penalized Fitness Metric, Warm-Start Hooks. ✅
+- [x] **Task 52.11 & 52.12 (Epic 6):** Sandbox Backtest Audit — Giảm >90% drawdown 60 ngày, Vector Cosine Combinatorial Solver verified. ✅
+- [x] **Task 52.13 & 52.14 (Epic 7):** Full 6-Layer QA Pro Certification (23/23 unit tests PASSED) & Brain Sync v2.13.0. ✅
+
+---
+
+### Sprint 2.0: ML Evolution Foundation Layer (Làm trước Phase 6-10)
+> **Tài liệu:** [sprint-ml-evolution-stage2-final-v1.2.md](sprint-ml-evolution-stage2-final-v1.2.md) · [Council Review v1.1](Claude%20review/ml-evolution-stage23-review-v1.1.md)
+
+**Mục tiêu:** Xây dựng thư viện nền tảng dùng chung cho Stage 2 & 3 — đóng lớp bug tái diễn lần thứ 3 (atomic write, Vault leakage, artifact naming) trước khi implement Phase 6-10.
+
+#### Task 2.0.1 — state_utils.py (đóng C2, M3)
+- [x] **Task 2.0.1:** Tạo `src/mlops/state_utils.py` — `atomic_write()` + `file_lock()` + `load_json_safe()`. ✅
+- [x] **Task 2.0.1t:** Viết `tests/test_state_utils.py` — `test_atomic_write_no_corrupt`, `test_file_lock_concurrent_2_processes`, `test_file_lock_timeout_raises`. ✅
+
+#### Task 2.0.2 — vault_guard.py (đóng C4)
+- [x] **Task 2.0.2:** Tạo `src/mlops/vault_guard.py` — `assert_active_pool_only()` runtime assertion. ✅
+- [x] **Task 2.0.2a:** Gọi `assert_active_pool_only()` ở `AutoFeatureEvolver.discover_features()` (X_train + X_val). ✅
+- [x] **Task 2.0.2b:** Gọi `assert_active_pool_only()` ở `SymbolicFeatureMiner.mine_formulas()`. ✅
+- [x] **Task 2.0.2c:** Gọi `assert_active_pool_only()` ở caller `DoubleEnsembleSampleReweighter` trong `base_stream_trainer.py`. ✅
+- [x] **Task 2.0.2d:** Gọi `assert_active_pool_only()` ở `RegimeRouter.fit()`. ✅
+- [x] **Task 2.0.2t:** Viết `tests/test_vault_guard.py` — `test_blocks_vault_dates`, `test_passes_active_pool`. ✅
+
+#### Task 2.0.3 — artifact_naming.py (đóng H5, C1)
+- [x] **Task 2.0.3:** Tạo `src/mlops/artifact_naming.py` — `compute_feature_mask_hash()`, `champion_artifact_path()`, `double_ensemble_artifact_path()`, `pca_encoder_artifact_path()`. ✅
+
+#### Task 2.0.4 — _precompute_existing_champion_predictions() (đóng C3)
+- [x] **Task 2.0.4:** Thêm method `_precompute_existing_champion_predictions()` vào `base_stream_trainer.py` (~line 1045) & gọi trước outer WFO loop (~line 1625). ✅
+- [x] **Task 2.0.4a:** Khai báo `existing_champion_preds_cache` và dùng chung cho Phase 2 (Diversity Gate) + Phase 8 (Marginal IC). ✅
+
+---
+
+### Sprint ML-Evo Phase 6: MAP-Elites 3D Behavioral Grid
+> **Tài liệu:** [sprint-ml-evolution-stage2-final-v1.2.md § III](sprint-ml-evolution-stage2-final-v1.2.md) · **Sau Sprint 2.0 hoàn thành**
+
+**Mục tiêu:** Chuyển từ Diversity Gate thụ động sang MAP-Elites chủ động. Phân vùng Champion theo 3D behavioral space.
+
+- [x] **Task 6.1:** Tạo `src/mlops/map_elites_archive.py` — `EliteEntry`, `BehavioralDescriptor`, `MapElitesArchive`. ✅
+  - [x] **6.1a:** `MAP_ELITES_CONFIG`: `archive_type="grid"`, `n_cells=125` (=5³), **không** phải `cvt`/200. **(H1 FIX)** ✅
+  - [x] **6.1b:** `try_add()` dùng `file_lock()` + `_load()` trước khi quyết định. **(C2 FIX)** ✅
+  - [x] **6.1c:** `_save()` dùng `atomic_write()` từ `state_utils`. **(C2 FIX)** ✅
+  - [x] **6.1d:** `apply_regime_discount()` dùng age-aware decay — Elite <14 ngày gần như không bị phạt. **(H2 FIX)** ✅
+  - [x] **6.1e:** `get_coverage()` và `get_empty_niches_count()` chia cho 125, nhất quán với thực tế. **(H1 FIX)** ✅
+- [x] **Task 6.2:** Patch `base_stream_trainer.py` — Phase 6 hook (~line 2295, sau `save_res`). ✅
+  - [x] **6.2a:** `feature_mask_hash` lấy từ `compute_feature_mask_hash()` hoặc `gate_metrics_dict["feature_mask_hash"]`, **không** phải `pca_ev_ratio`. **(C1 FIX)** ✅
+  - [x] **6.2b:** `avg_daily_bets` tính từ `oos_log_gene`, `temporal_corr` tính từ `val_preds_map` (outer scope). ✅
+- [x] **Task 6.3:** Tạo `src/mlops/map_elites_gc.py` — `gc_orphaned_champions()` weekly GC job. **(H3 FIX)** ✅
+  - [x] **6.3a:** Move vào `models_champion_archive/`, không xóa thẳng. ✅
+  - [x] **6.3b:** Chỉ move file KHÔNG được `archive.cells` VÀ `trade_champions.json` tham chiếu. ✅
+- [x] **Task 6.4:** Cập nhật `config/evolution_engine.yaml` — thêm `map_elites: {enabled: true}`. ✅
+- [x] **Task 6.t:** Viết `tests/test_map_elites_archive.py` & `tests/test_map_elites_gc.py`: ✅
+  - `test_feature_mask_hash_is_hash_not_float` (verify C1)
+  - `test_concurrent_try_add_no_data_loss` (verify C2)
+  - `test_n_cells_equals_125` (verify H1)
+  - `test_age_aware_discount_spares_new_elites` (verify H2)
+  - `test_gc_moves_orphaned_champions_only` (verify H3)
+
+---
+
+### Sprint ML-Evo Phase 7: AutoFE — Genetic Feature Discovery
+> **Tài liệu:** [sprint-ml-evolution-stage2-final-v1.2.md § IV](sprint-ml-evolution-stage2-final-v1.2.md) · **Song song Phase 6**
+
+**Mục tiêu:** Tự động khám phá feature mới bằng OpenFE + gplearn. Trigger 4 tuần/lần khi diversity_index < 0.30.
+
+- [x] **Task 7.1:** Tạo `src/strategy/feature_builders/auto_feature_evolver.py` — `AutoFeatureEvolver.discover_features()`. ✅
+  - [x] **7.1a:** Gọi `assert_active_pool_only(X_train.index)` + `assert_active_pool_only(X_val.index)` ở đầu hàm. **(C4 FIX)** ✅
+  - [x] **7.1b:** Walk-Forward Guard: `X_val.index.min() > X_train.index.max()`. ✅
+- [x] **Task 7.2:** Tạo `src/strategy/feature_builders/symbolic_feature_miner.py` — `SymbolicFeatureMiner.mine_formulas()`. ✅
+  - [x] **7.2a:** Gọi `assert_active_pool_only(X_train.index)` ở đầu hàm. **(C4 FIX)** ✅
+- [x] **Task 7.3:** Patch `base_stream_trainer.py` — Phase 7 hook trigger (sau outer filtered_candidates loop). ✅
+  - [x] **7.3a:** Dùng `subprocess.Popen` thay `threading.Thread` — tránh GIL contention + exception bị nuốt. **(M2 FIX)** ✅
+  - [x] **7.3b:** Persisted timestamp: `cache/autofe_last_run_{stream}.json` + `file_lock` trước khi spawn. **(M3 FIX)** ✅
+  - [x] **7.3c:** Điều kiện trigger: `days_since_last >= 28` OR `diversity_index < 0.30`. ✅
+- [x] **Task 7.4:** Cập nhật `evolution_engine.yaml` — `autofe_enabled: false`, `autofe_trigger_days: 28`. ✅
+- [x] **Task 7.t:** Viết `tests/test_auto_feature_evolver.py` & `tests/test_symbolic_feature_miner.py`. ✅
+
+---
+
+### Sprint ML-Evo Phase 8: Marginal IC Reward
+> **Tài liệu:** [sprint-ml-evolution-stage2-final-v1.2.md § VI](sprint-ml-evolution-stage2-final-v1.2.md) · **Sau Sprint 2.0 precompute cache sẵn sàng**
+
+**Mục tiêu:** Thưởng cho candidate có tín hiệu bù trừ pool Champion hiện tại (Marginal IC), thay vì IC thô đơn lẻ.
+
+- [x] **Task 8.1:** Patch `base_stream_trainer.py` — Phase 8 hook (sau `_deduplicate_swarm`, trước outer `for cand in filtered_candidates`). ✅
+  - [x] **8.1a:** `_pool_preds_for_ic = list(existing_champion_preds_cache.values())` — **không** lọc `val_preds_map`. **(C3 FIX)** ✅
+  - [x] **8.1b:** Log cảnh báo khi `existing_champion_preds_cache` rỗng (chưa có Champion nào). ✅
+  - [x] **8.1c:** Thêm `TOP_K_AFTER_RERANK` cap sau `filtered_candidates.sort(...)` — re-rank thực sự ảnh hưởng promotion. **(M1 FIX)** ✅
+- [x] **Task 8.2:** Cập nhật `evolution_engine.yaml`: `alpha_ic_weight: 0.0` (TẮT mặc định), `top_k_after_rerank: 5`. ✅
+- [x] **Task 8.t:** Viết test `test_marginal_ic_real_pool_differs_from_empty` — assert `|empty_r - real_r| > 1e-6`. **(C3 verify)** ✅
+
+---
+
+### Sprint ML-Evo Phase 9: DoubleEnsemble + RegimeRouter
+> **Tài liệu:** [sprint-ml-evolution-stage2-final-v1.2.md § VII](sprint-ml-evolution-stage2-final-v1.2.md) · **Sau Phase 6-8 ổn định ≥ 2 tuần**
+
+**Mục tiêu:** Sample reweighting DoubleEnsemble + Router 3 chuyên gia theo Regime (TrendingUp / HighVolatility / Sideways).
+
+- [x] **Task 9.1:** Tạo/cập nhật `src/mlops/double_ensemble_reweighter.py`. ✅
+  - [x] **9.1a:** Thêm `predict_double_ensemble(sub_models, X_test)` — tổng hợp từ 6 sub-model. **(H5 FIX)** ✅
+  - [x] **9.1b:** Thêm `save_double_ensemble_artifact()` dùng `double_ensemble_artifact_path()` từ `artifact_naming.py`. **(H5 FIX)** ✅
+- [x] **Task 9.2:** Cập nhật `src/strategy/regime_router.py`. ✅
+  - [x] **9.2a:** Định nghĩa `REGIME_FEATURE_COLUMNS` rõ ràng (rolling_volatility_7d, hit_rate_trend_14d, ...). **(M4 FIX)** ✅
+  - [x] **9.2b:** Thêm `_label_clusters()` — gán nhãn "TrendingUp/HighVolatility/Sideways" theo thống kê cluster, không dùng 0/1/2 tùy tiện. **(M4 FIX)** ✅
+  - [x] **9.2c:** Gọi `assert_active_pool_only(regime_dates)` trong `RegimeRouter.fit()`. **(C4 FIX)** ✅
+- [x] **Task 9.3:** Patch `base_stream_trainer.py` — Vault Guard trước `_build_xgb_with_double_ensemble()`. **(C4 FIX)** ✅
+
+---
+
+### Sprint ML-Evo Phase 10: Caruana Greedy Stacking
+> **Tài liệu:** [sprint-ml-evolution-stage2-final-v1.2.md § VIII](sprint-ml-evolution-stage2-final-v1.2.md) · **Cùng Sprint Phase 9**
+
+**Mục tiêu:** Thay Naive Average ensemble bằng Caruana Greedy Selection tối ưu cho A_Allocator + M8 Consensus.
+
+- [x] **Task 10.1:** Tạo/cập nhật `src/mlops/caruana_ensemble_selector.py`. ✅
+  - [x] **10.1a:** Sửa tên class `CasuanaGreedySelector` → `CaruanaGreedySelector` xuyên suốt codebase. **(H4 FIX)** ✅
+  - [x] **10.1b:** Thêm `select_bagged(n_bags=5, bag_frac=0.8)` — giảm overfit OOF khi pool ~15 models. **(H4 FIX)** ✅
+  - [x] **10.1c:** Caller logic: pool <20 dùng `select_bagged()`, pool ≥20 dùng `select()`. ✅
+- [x] **Task 10.2:** Sửa import trong `trainer_m8_consensus.py` và `trainer_a_allocator.py` → `CaruanaGreedySelector`. **(H4 FIX)** ✅
+- [x] **Task 10.t:** Viết `tests/test_caruana_greedy_selector.py`:
+  - `test_class_name_is_caruana_not_casuana` ✅
+  - `test_select_bagged_lower_variance_than_single_run` (pool ~15 models) ✅
+
+---
+
+### Sprint ML-Evo: Verification Gate (Chạy sau khi Phase 6+7+8 stable ≥ 2 tuần)
+- [ ] **Verify-1:** `map_elites_archive.json` — mọi entry có `feature_mask_hash` dạng hash 8 ký tự, không phải float.
+- [ ] **Verify-2:** Chạy 2 phiên train song song (Cloud + Local) ghi cùng archive — không mất Elite nào (C2 verify).
+- [ ] **Verify-3:** `models_champion/` sau 2-3 tuần — không còn file mồ côi (H3 verify).
+- [ ] **Verify-4:** QD Score và Diversity Index đo thực tế ≥ 2 tuần — review lại "Dự Phóng Hiệu Quả" trong plan.
+- [ ] **Verify-5:** IC pool size trong Phase 8 log > 0 sau khi Sprint 2.0 `_precompute_cache` hoạt động (C3 verify).
 
 

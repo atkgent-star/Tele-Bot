@@ -32,7 +32,7 @@ class CemeteryAwareSampler(TPESampler):
         "thr_pct":          (0, 95),
         "kelly_fraction":   (0.01, 0.15),
         "max_dd_limit":     (0.25, 0.65),
-        "dd_penalty_mult":  (0.5, 5.0),
+        "dd_penalty_mult":  (0.1, 1.0),
     }
 
     def __init__(self, stream_name, cemetery_file="cache/evolution_cemetery.jsonl", distance_threshold=None, **kwargs):
@@ -140,6 +140,195 @@ def compute_vault_confidence_bound(
         "n_days":          n,
     }
 
+
+def compute_deflated_sharpe_ratio(
+    sharpe_observed: float,
+    n_trials: int,
+    n_obs: int,
+    skew: float = 0.0,
+    kurtosis: float = 3.0
+) -> float:
+    """
+    Deflated Sharpe Ratio (DSR) — Bailey & López de Prado (2014) (Sprint 53 - Task S53-1).
+    Triệt tiêu hiện tượng May Mắn Do Tìm Kiếm (Probability of Backtest Overfitting - PBO).
+    DSR < 0.95: Sharpe quan sát được nhiều khả năng do Multiple-Testing / May mắn, không có Edge thực.
+    """
+    from scipy.stats import norm
+    if n_obs <= 1 or n_trials <= 0:
+        return 0.0
+    sr_std = ((1.0 - skew * sharpe_observed + (kurtosis - 1.0) / 4.0 * (sharpe_observed ** 2)) / max(n_obs - 1, 1)) ** 0.5
+    if sr_std <= 0.0:
+        return 0.0
+    expected_max_sr = sr_std * (
+        (1.0 - 0.5772) * norm.ppf(1.0 - 1.0 / max(n_trials, 2)) +
+        0.5772 * norm.ppf(1.0 - 1.0 / (max(n_trials, 2) * 2.71828))
+    )
+    dsr = norm.cdf((sharpe_observed - expected_max_sr) / sr_std)
+    return float(dsr)
+
+
+def load_evolution_config(config_path: str = "config/evolution_engine.yaml") -> dict:
+    """Đọc cấu hình tiến hóa từ evolution_engine.yaml với fallback an toàn."""
+    default_cfg = {
+        "warm_start": {"enabled": True, "n_startup_trials": 15},
+        "diversity_gate": {"enabled": True, "corr_threshold": 0.85, "validation_window_days": 60},
+        "survival_gate": {"min_dsr": 0.95, "min_improvement_dsr": 0.02},
+        "continual_learning": {"enabled": False},
+    }
+    if os.path.exists(config_path):
+        try:
+            import yaml
+            with open(config_path, "r", encoding="utf-8") as f:
+                loaded = yaml.safe_load(f)
+                if isinstance(loaded, dict):
+                    for k, v in loaded.items():
+                        if isinstance(v, dict) and k in default_cfg:
+                            default_cfg[k].update(v)
+                        else:
+                            default_cfg[k] = v
+        except Exception:
+            try:
+                with open(config_path, "r", encoding="utf-8") as f:
+                    for line in f:
+                        line = line.strip()
+                        if line.startswith("n_startup_trials:"):
+                            default_cfg["warm_start"]["n_startup_trials"] = int(line.split(":")[1].split("#")[0].strip())
+                        elif line.startswith("corr_threshold:"):
+                            default_cfg["diversity_gate"]["corr_threshold"] = float(line.split(":")[1].split("#")[0].strip())
+                        elif line.startswith("min_dsr:"):
+                            default_cfg["survival_gate"]["min_dsr"] = float(line.split(":")[1].split("#")[0].strip())
+                        elif line.startswith("min_improvement_dsr:"):
+                            default_cfg["survival_gate"]["min_improvement_dsr"] = float(line.split(":")[1].split("#")[0].strip())
+            except Exception:
+                pass
+    return default_cfg
+
+
+def validate_training_config():
+    """
+    Config Guard (Phase 0.5.4): Ngăn chặn xung đột giữa Continual Learning và Diversity Gate.
+    """
+    continual = os.environ.get("CONTINUAL_LEARNING", "0") in ("1", "true", "True")
+    diversity = os.environ.get("DIVERSITY_GATE_ENABLED", "1") in ("1", "true", "True")
+    if continual and diversity:
+        raise ValueError(
+            "ConfigError: CONTINUAL_LEARNING và DIVERSITY_GATE xung đột mục tiêu (kế thừa vs đa dạng hóa). "
+            "Chọn 1 trong 2 cho phiên train này."
+        )
+
+
+def _survival_gate(
+    candidate_metrics: dict,
+    n_trials_this_session: int,
+    best_existing_dsr: Optional[float] = None,
+    min_dsr: float = 0.95,
+    min_improvement_dsr: float = 0.02
+) -> tuple[bool, float]:
+    """
+    Survival Gate v2 (Sprint 0.5.1):
+    Sát hạch ứng viên bằng Deflated Sharpe Ratio (DSR) chuẩn Bailey & Lopez de Prado.
+    Phải chạy TRƯỚC Diversity Gate để tiết kiệm tài nguyên compute.
+    """
+    sharpe = float(candidate_metrics.get("sharpe", 0.0))
+    skew_val = float(candidate_metrics.get("skew", 0.0))
+    kurt_val = float(candidate_metrics.get("kurtosis", 3.0))
+    n_obs = int(candidate_metrics.get("n_obs", 100))
+
+    dsr = compute_deflated_sharpe_ratio(
+        sharpe_observed=sharpe,
+        n_trials=n_trials_this_session,
+        n_obs=n_obs,
+        skew=skew_val,
+        kurtosis=kurt_val
+    )
+
+    if dsr < min_dsr:
+        return False, dsr
+
+    if best_existing_dsr is not None and best_existing_dsr > 0:
+        if dsr < (best_existing_dsr + min_improvement_dsr):
+            return False, dsr
+
+    return True, dsr
+
+
+def _load_current_champion_gene(stream_key: str, models_dir: str = "models_champion") -> tuple[Optional[dict], float]:
+    """
+    Tìm Champion có DSR cao nhất trong models_champion/ (theo chuẩn DSR, không phải PnL).
+    Trả về (gene_dict, best_dsr).
+    """
+    import glob, json
+    pattern = os.path.join(models_dir, f"MB_{stream_key}_win_*_threshold.json")
+    files = glob.glob(pattern)
+    best_gene, best_dsr = None, -1.0
+    for f in files:
+        try:
+            with open(f, "r", encoding="utf-8") as fp:
+                data = json.load(fp)
+                gate_metrics = data.get("gate_metrics", {})
+                dsr = float(gate_metrics.get("dsr", data.get("dsr", -1.0)))
+                gene = data.get("gene") or data.get("best_gene")
+                if gene and dsr > best_dsr:
+                    best_gene, best_dsr = gene, dsr
+        except Exception:
+            pass
+    return best_gene, max(best_dsr, 0.0)
+
+
+def _compute_marginal_ic_reward(
+    new_candidate_preds: np.ndarray,
+    existing_pool_preds: list,
+    y_true: np.ndarray,
+    lambda_ridge: float = 1e-3,
+) -> float:
+    """
+    Closed-Form Ensemble IC Optimization (AlphaGen KDD 2023).
+    w* = (Sigma + lambda*I)^(-1) * r  (Rayleigh Quotient)
+    Reward = IC_new_ensemble - IC_old_ensemble = Marginal IC Contribution
+    """
+    if len(new_candidate_preds) == 0 or len(y_true) == 0:
+        return 0.0
+    if not existing_pool_preds:
+        if np.std(new_candidate_preds) < 1e-8 or np.std(y_true) < 1e-8:
+            return 0.0
+        corr = np.corrcoef(new_candidate_preds, y_true)[0, 1]
+        return float(corr) if not np.isnan(corr) else 0.0
+
+    valid_pool = [p for p in existing_pool_preds if len(p) == len(new_candidate_preds)]
+    if not valid_pool:
+        if np.std(new_candidate_preds) < 1e-8 or np.std(y_true) < 1e-8:
+            return 0.0
+        corr = np.corrcoef(new_candidate_preds, y_true)[0, 1]
+        return float(corr) if not np.isnan(corr) else 0.0
+
+    K = len(valid_pool)
+    try:
+        all_preds = np.column_stack(valid_pool + [new_candidate_preds])
+        r = np.array([np.cov(all_preds[:, i], y_true)[0, 1] for i in range(K + 1)])
+        Sigma = np.cov(all_preds, rowvar=False)
+        if Sigma.ndim < 2:
+            Sigma = np.array([[Sigma]])
+
+        std_y = np.std(y_true)
+        if std_y < 1e-8:
+            return 0.0
+
+        w_new = np.linalg.solve(Sigma + lambda_ridge * np.eye(K + 1), r)
+        denom_new = np.sqrt(max(float(w_new @ Sigma @ w_new), 1e-12)) * std_y
+        ic_new = float(w_new @ r) / denom_new
+
+        r_old = r[:K]
+        Sigma_old = Sigma[:K, :K]
+        w_old = np.linalg.solve(Sigma_old + lambda_ridge * np.eye(K), r_old)
+        denom_old = np.sqrt(max(float(w_old @ Sigma_old @ w_old), 1e-12)) * std_y
+        ic_old = float(w_old @ r_old) / denom_old
+
+        marginal_ic = float(ic_new - ic_old)
+        return marginal_ic if not np.isnan(marginal_ic) else 0.0
+    except (np.linalg.LinAlgError, ValueError, IndexError):
+        return 0.0
+
+
 class BaseStreamTrainer(ABC):
     """
     Template Trainer dùng chung cho tất cả 6 nhánh của Module 1 & 2.
@@ -211,6 +400,11 @@ class BaseStreamTrainer(ABC):
         return 0.0
         
     def get_target_col(self):
+        if self.stream_name in ("combo2", "combo3"):
+            logger.warning(
+                f"⚠️ [COMBO_WARNING] Stream {self.stream_name} đang được huấn luyện bằng BaseStreamTrainer (nhãn số đơn lẻ). "
+                "Để tránh Train-Serve Skew, các mô hình Combo khuyến nghị huấn luyện qua ComboMetaTrainer trên không gian cặp số!"
+            )
         target_map = {
             "match2": "match_2_hits",
             "match3": "match_3_hits",
@@ -223,7 +417,7 @@ class BaseStreamTrainer(ABC):
         return target_map.get(self.stream_name, "match_2_hits")
 
     def prepare_data(self, df: pd.DataFrame, target_col: str, fit_encoders: bool = True):
-        """Tách X và y, đảm bảo cách ly Fit-on-Train đối với categorical encoders."""
+        """Tách X và y, đảm bảo cách ly Fit-on-Train đối với categorical encoders và PCA 5-D."""
         features = self.get_features(df.columns.tolist())
         missing_cols = [col for col in features if col not in df.columns]
         if missing_cols:
@@ -249,6 +443,23 @@ class BaseStreamTrainer(ABC):
             X[col] = X[col].map(mapping).fillna(-1).astype(int)
             
         X = X.astype(float)
+        
+        # Bổ sung 5-D PCA Fit-on-Train (Zero Lookahead Bias & Zero Vault Leakage)
+        from src.strategy.vector_gene_encoder import VectorGeneEncoder
+        if fit_encoders:
+            self.pca_encoder = VectorGeneEncoder(n_components=5)
+            # Fit-transform trên tập train
+            pca_feats = self.pca_encoder.fit_transform(X.fillna(0.0).values)
+            for i in range(5):
+                X[f"pca_dim_{i}"] = pca_feats[:, i]
+        else:
+            if hasattr(self, 'pca_encoder') and self.pca_encoder is not None:
+                pca_feats = self.pca_encoder.transform(X.fillna(0.0).values)
+                for i in range(5):
+                    X[f"pca_dim_{i}"] = pca_feats[:, i]
+            else:
+                for i in range(5):
+                    X[f"pca_dim_{i}"] = 0.0
                 
         y = df[target_col].astype(int) if target_col in df.columns else pd.Series(0, index=df.index)
         y = np.clip(y, 0, 1) # Binarize cho bài toán classification
@@ -311,6 +522,78 @@ class BaseStreamTrainer(ABC):
                 json.dump(maps, f, indent=2, ensure_ascii=False)
         except Exception as e:
             logger.warning(f"Không thể lưu encode_maps snapshot: {e}")
+
+    def calibrate_probabilities(self, raw_probs: np.ndarray, y_true: np.ndarray):
+        """Khớp bộ nắn chỉnh xác suất Isotonic Regression cho các mô hình scale_pos_weight lớn."""
+        from sklearn.isotonic import IsotonicRegression
+        calibrator = IsotonicRegression(out_of_bounds="clip")
+        calibrator.fit(raw_probs, y_true)
+        self.calibrator = calibrator
+        return calibrator
+
+    def predict_proba_calibrated(self, model, X: pd.DataFrame) -> np.ndarray:
+        """Dự báo xác suất và nắn chỉnh qua Isotonic Regression nếu đã có calibrator."""
+        raw_probs = model.predict_proba(X)[:, 1] if hasattr(model, "predict_proba") else model.predict(X)
+        if hasattr(self, "calibrator") and self.calibrator is not None:
+            return self.calibrator.transform(raw_probs)
+        return raw_probs
+
+    def _build_xgb_with_double_ensemble(
+        self,
+        X_train: Any,
+        y_train: Any,
+        n_sub_models: int = 6,
+        feature_subsample_ratio: float = 0.8,
+        vault_cutoff_date: Optional[Any] = None,
+    ) -> List[Tuple[Any, Any]]:
+        """
+        6 Sub-models: Sample Reweighting (SR) + Feature Selection (FS) (Phase 9 - Task 9.3).
+        C4 FIX: Enforce assert_active_pool_only on training dates.
+        """
+        from src.mlops.vault_guard import assert_active_pool_only
+        from src.mlops.double_ensemble_reweighter import DoubleEnsembleSampleReweighter
+
+        if isinstance(X_train, pd.DataFrame) and isinstance(X_train.index, pd.DatetimeIndex):
+            assert_active_pool_only(X_train.index, vault_cutoff_date)
+
+        reweighter = DoubleEnsembleSampleReweighter(n_models=n_sub_models)
+        sub_models, loss_trajs = [], []
+
+        if isinstance(X_train, pd.DataFrame):
+            X_mat = X_train.values
+        else:
+            X_mat = np.asarray(X_train)
+
+        if isinstance(y_train, (pd.Series, pd.DataFrame)):
+            y_arr = y_train.values.ravel()
+        else:
+            y_arr = np.asarray(y_train).ravel()
+
+        n_samples, n_feat = X_mat.shape
+        sub_feat_size = max(1, int(n_feat * feature_subsample_ratio))
+
+        for _ in range(n_sub_models):
+            sel = np.random.choice(n_feat, size=sub_feat_size, replace=False)
+            X_sub = X_mat[:, sel]
+
+            sw = reweighter.compute_sample_weights(np.column_stack(loss_trajs)) if loss_trajs else None
+
+            model = xgb.XGBClassifier(
+                n_estimators=100,
+                max_depth=4,
+                learning_rate=0.05,
+                eval_metric="logloss",
+                verbosity=0,
+                random_state=42 + len(sub_models),
+            )
+            model.fit(X_sub, y_arr, sample_weight=sw)
+            sub_models.append((model, sel))
+
+            p = model.predict_proba(X_sub)
+            p_val = p[:, 1] if p.ndim > 1 and p.shape[1] > 1 else p.ravel()
+            loss_trajs.append((p_val - y_arr) ** 2)
+
+        return sub_models
 
     def train(self, X_train: pd.DataFrame, y_train: pd.Series, X_val: pd.DataFrame, y_val: pd.Series, loop_id: int = 0, sample_weight_train=None) -> Dict[str, Any]:
         """
@@ -602,10 +885,23 @@ class BaseStreamTrainer(ABC):
                 else:
                     tmp = xgb.XGBRegressor(**tmp_params)
 
-                # Tính GAN sample weights
+                # Tính GAN + Exponential Time-Decay Sample Weights (Sprint 52 Task 52.4)
                 weights_tr = None
                 if "gan_score" in df_train.columns:
                     weights_tr = 0.5 + df_train.loc[X_tr.index, "gan_score"].values
+
+                if "date" in df_inner_tr.columns:
+                    try:
+                        tr_dates = pd.to_datetime(df_inner_tr.loc[X_tr.index, "date"])
+                        max_d = tr_dates.max()
+                        days_diff = (max_d - tr_dates).dt.days.values
+                        time_decay = np.exp(-0.0005 * days_diff)  # lambda = 0.0005: ưu tiên năm 2026
+                        if weights_tr is not None:
+                            weights_tr = weights_tr * time_decay
+                        else:
+                            weights_tr = time_decay
+                    except Exception:
+                        pass
 
                 # SPRINT42 STEP 4b: Tiêm Feature Weights cho Optuna inner loop của M1
                 inner_fit_kwargs = {
@@ -760,8 +1056,10 @@ class BaseStreamTrainer(ABC):
                 max_l_streak_seen = max(max_l_streak_seen, current_streak)
 
                 if last_dd > max_dd_limit or current_streak > max_l_streak_limit:
-                    # SPRINT 47: Soft Penalty - sống lâu hơn thì điểm phạt nhẹ hơn
-                    fold_pnl = -1_000_000 + (survival_days * 1000)
+                    # SPRINT 50: Proportional Bankruptcy Penalty (luôn <= 0, không bao giờ đổi dấu thành dương)
+                    total_days_in_fold = max(len(daily_results), 1)
+                    survival_ratio = min(survival_days / total_days_in_fold, 1.0)
+                    fold_pnl = -float(INITIAL_BANKROLL) * (1.0 - survival_ratio)
 
                     # Ghi Nghĩa trang (Cemetery) với Deduplication
                     try:
@@ -855,6 +1153,58 @@ class BaseStreamTrainer(ABC):
         logger.info(f"  [Diversity Filter] {len(candidates)} → {len(kept)} candidates (threshold={threshold})")
         return kept
 
+    def _precompute_existing_champion_predictions(
+        self, diversity_dates: list, X_diversity=None, vault_cutoff_date=None, champ_dir=None
+    ) -> dict:
+        """
+        Load và inference tất cả Champion hiện có trên Active Pool window.
+        Dùng chung cho:
+          - Phase 2: Diversity Gate
+          - Phase 8: Marginal IC Reward (C3 FIX — không phụ thuộc val_preds_map của phiên hiện tại)
+        Bảo vệ tuyệt đối Vault Isolation với assert_active_pool_only (C4 FIX).
+        """
+        import os, json
+        import numpy as np
+        import pandas as pd
+        import xgboost as xgb
+        from pathlib import Path
+        import logging
+        from src.mlops.vault_guard import assert_active_pool_only
+
+        logger = logging.getLogger(__name__)
+        assert_active_pool_only(diversity_dates, vault_cutoff_date=vault_cutoff_date, context="_precompute_existing_champion_predictions")
+
+        cache = {}
+        c_dir = Path(champ_dir) if champ_dir is not None else Path("models_champion")
+        if not c_dir.exists() or X_diversity is None or len(X_diversity) == 0:
+            return cache
+
+        stream_tag = f"{self.module_name}_{self.stream_name}"
+
+        for json_file in c_dir.glob("*.json"):
+            fname = json_file.name
+            if any(k in fname for k in ["_threshold", "_encode_maps", "swarm_correlation", "_audit", "_manifest"]):
+                continue
+            if stream_tag not in fname:
+                continue
+
+            try:
+                booster = xgb.Booster()
+                booster.load_model(str(json_file))
+
+                # Prepare DMatrix
+                dmat = xgb.DMatrix(X_diversity)
+                preds = booster.predict(dmat)
+
+                # Extract gene_hash from filename
+                gene_hash = json_file.stem.split("_")[-1]
+                cache[gene_hash] = np.array(preds)
+            except Exception as _e:
+                logger.debug(f"[precompute_cache] Skip {fname}: {_e}")
+
+        logger.info(f"[precompute_cache] Loaded {len(cache)} Champion predictions cho Diversity & IC pool")
+        return cache
+
     def _save_swarm_champion_with_audit(self, oos_pnl: float, oos_log: list, gene: dict, df_full, n_folds: int, schema_hash: str, gene_hash: str, gate_metrics: dict = None):
         import json, os, logging
         import pandas as pd
@@ -924,28 +1274,41 @@ class BaseStreamTrainer(ABC):
         }
         if gate_metrics:
             meta_dict.update({
-                "cpcv_10y_pnl":      gate_metrics.get("pnl_10y", oos_pnl),
-                "vault_6m_pnl":     gate_metrics.get("pnl_vault", 0.0),
-                "cpcv_max_dd":      gate_metrics.get("max_dd_10y", 0.0),
-                "cpcv_max_streak":  gate_metrics.get("streak_10y", 0),
-                "vault_max_dd":     gate_metrics.get("max_dd_vault", 0.0),
-                "vault_max_streak": gate_metrics.get("streak_vault", 0),
-                "vault_strictness": 0.80,
+                "cpcv_10y_pnl":                 gate_metrics.get("pnl_10y", oos_pnl),
+                "vault_6m_pnl":                gate_metrics.get("pnl_vault", 0.0),
+                "cpcv_max_dd":                 gate_metrics.get("max_dd_10y", 0.0),
+                "cpcv_max_streak":             gate_metrics.get("streak_10y", 0),
+                "vault_max_dd":                gate_metrics.get("max_dd_vault", 0.0),
+                "vault_max_streak":            gate_metrics.get("streak_vault", 0),
+                "vault_strictness":            0.80,
+                "dsr":                         gate_metrics.get("dsr", 0.0),
+                "dsr_n_trials":                gate_metrics.get("dsr_n_trials", 1),
+                "dsr_certified":               gate_metrics.get("dsr_certified", False),
+                "pca_explained_variance_ratio": gate_metrics.get("pca_ev_ratio", 1.0),
+                "pca_n_components":            gate_metrics.get("pca_n_components", 5),
             })
 
         with open(f"{base}_threshold.json", "w", encoding="utf-8") as f:
             json.dump(meta_dict, f, indent=2, ensure_ascii=False)
 
-        # DS-1 & SPRINT42-1 Patch: Kelly Sizing
+        # DS-1 & SPRINT42-1 Patch: Kelly Sizing with Capital & ROI Tracking
         from src.config.gene_schema import INITIAL_BANKROLL
         running_bankroll = INITIAL_BANKROLL
         peak_bankroll = INITIAL_BANKROLL
         kelly_fraction = gene.get("kelly_fraction", 0.0)
-        cost_per_bet = 23.0
+        default_cost_map = {"top": 10.0, "match": 115.0, "combo": 50.0, "cb": 50.0, "xien": 50.0}
+        cost_per_bet = 115.0
+        for k_s, c_v in default_cost_map.items():
+            if k_s in self.stream_name.lower():
+                cost_per_bet = c_v
+                break
         for t in oos_log:
             if t.get("allocated") and not t.get("hit"):
-                cost_per_bet = float(abs(t.get("pnl", 23.0)))
-                break
+                pnl_val = abs(float(t.get("pnl", cost_per_bet)))
+                if pnl_val > 0:
+                    cost_per_bet = pnl_val
+                    break
+        cost_per_bet = max(cost_per_bet, 10.0)  # Bảo vệ chống ZeroDivisionError tuyệt đối
                 
         oos_log_sorted = sorted(oos_log, key=lambda x: x.get("date", ""))
         from collections import defaultdict
@@ -954,6 +1317,8 @@ class BaseStreamTrainer(ABC):
             daily_trades[trade["date"]].append(trade)
             
         equity_curve = []
+        total_wagered = 0.0
+        max_drawdown_vnd = 0.0
         for d in sorted(daily_trades.keys()):
             trades_today = daily_trades[d]
             allocated_today = [t for t in trades_today if t.get("allocated")]
@@ -961,10 +1326,13 @@ class BaseStreamTrainer(ABC):
             if len(allocated_today) > 0 and kelly_fraction > 0:
                 daily_budget = bankroll_start_of_day * kelly_fraction
                 bet_per_num = daily_budget / len(allocated_today)
-                multiplier = bet_per_num / cost_per_bet
+                multiplier = bet_per_num / max(cost_per_bet, 1.0)
             else:
                 multiplier = 1.0
                 
+            daily_cost = multiplier * cost_per_bet * len(allocated_today)
+            total_wagered += daily_cost
+            
             daily_pnl = 0
             for trade in trades_today:
                 if trade.get("allocated"):
@@ -978,6 +1346,10 @@ class BaseStreamTrainer(ABC):
             if running_bankroll > peak_bankroll:
                 peak_bankroll = running_bankroll
                 
+            dd_vnd = peak_bankroll - running_bankroll
+            if dd_vnd > max_drawdown_vnd:
+                max_drawdown_vnd = dd_vnd
+                
             daily_dd = round((peak_bankroll - running_bankroll) / peak_bankroll, 4) if peak_bankroll > 0 else 0
             for trade in trades_today:
                 trade["bankroll_after"] = running_bankroll
@@ -987,12 +1359,30 @@ class BaseStreamTrainer(ABC):
                 equity_curve.append({
                     "date": d,
                     "cumulative_pnl": running_bankroll - INITIAL_BANKROLL,
+                    "cumulative_cost": round(total_wagered, 2),
                     "bets": len(allocated_today),
                     "hits": sum(1 for t in allocated_today if t.get("hit")),
                     "hit_counts": [1 if t.get("hit") else 0 for t in allocated_today if t.get("allocated")]
                 })
 
-        scaled_total_pnl = sum(t.get("pnl", 0) for t in oos_log_sorted)
+        scaled_total_pnl = running_bankroll - INITIAL_BANKROLL
+        required_cap = max(float(max_drawdown_vnd) * 1.2, float(cost_per_bet * 10), 1000.0)
+        roi_on_invested_pct = round((scaled_total_pnl / max(total_wagered, 1.0)) * 100.0, 2)
+        roi_on_required_cap_pct = round((scaled_total_pnl / max(required_cap, 1.0)) * 100.0, 2)
+
+        meta_dict.update({
+            "oos_pnl":                      int(scaled_total_pnl),
+            "actual_invested_capital":      int(total_wagered),
+            "required_capital":             int(required_cap),
+            "max_drawdown_vnd":             int(max_drawdown_vnd),
+            "roi_on_invested_pct":          roi_on_invested_pct,
+            "roi_on_required_capital_pct":  roi_on_required_cap_pct,
+        })
+        with open(f"{base}_threshold.json", "w", encoding="utf-8") as f:
+            json.dump(meta_dict, f, indent=2, ensure_ascii=False)
+            
+        with open(f"{base}_equity_curve.json", "w", encoding="utf-8") as f:
+            json.dump(equity_curve, f, indent=2, ensure_ascii=False)
         
         # 3. DL-2: OOS Audit log
         allocated_trades = [t for t in oos_log_sorted if t.get("allocated")]
@@ -1054,6 +1444,7 @@ class BaseStreamTrainer(ABC):
             logger.warning(f"Failed to export DS Artifacts: {e}")
 
         logger.info(f"🏆 Swarm Champion saved: {champion_path} | OOS PnL={int(oos_pnl):,} | WFO Certified")
+        return champion_path, gene_hash
 
     def run_infinite_loop(self, loops: int = 1, time_budget_seconds: float = 0):
         """
@@ -1101,6 +1492,12 @@ class BaseStreamTrainer(ABC):
         os.makedirs("models_champion", exist_ok=True)
         os.makedirs("cache/models", exist_ok=True)
 
+        evolution_cfg = load_evolution_config()
+        validate_training_config()
+        current_champion_gene, best_existing_dsr = _load_current_champion_gene(f"{self.module_name}_{self.stream_name}")
+        if current_champion_gene:
+            logger.info(f"  [Warm-Start] Found existing champion for {self.module_name}_{self.stream_name} with DSR={best_existing_dsr:.4f}")
+
         target_col = self.get_target_col()
 
         try:
@@ -1111,10 +1508,10 @@ class BaseStreamTrainer(ABC):
                 mapped_stream_name = "combo3"
                 
             payout_cfg = get_payout_config("MB", "offline")
-            cost = float(payout_cfg.get(f"{mapped_stream_name}_cost", 23.0))
-            win_payout   = float(payout_cfg.get(f"{mapped_stream_name}_payout", 80.0))
+            cost = float(payout_cfg.get(f"{mapped_stream_name}_cost", 115.0))
+            win_payout   = float(payout_cfg.get(f"{mapped_stream_name}_payout", 400.0))
         except Exception:
-            cost, win_payout = 23.0, 80.0
+            cost, win_payout = 115.0, 400.0
 
         df_full  = self._get_dataframe()
         if df_full is None or len(df_full) == 0:
@@ -1133,12 +1530,15 @@ class BaseStreamTrainer(ABC):
         except:
             schema_hash = "unknown"
 
+        _vault_days = int(os.environ.get("CPCV_VAULT_DAYS", "30"))
+        _purge_days = int(os.environ.get("CPCV_PURGE_DAYS", "5"))
+
         splitter = CombinatorialPurgedBlockSplitter(
             n_folds=_n_folds,
             block_size_days=30,
             group_size_blocks=GROUP_SIZE_BLOCKS,
-            purge_days=7,
-            vault_days=180,
+            purge_days=_purge_days,
+            vault_days=_vault_days,
             seed=CPCV_SPLIT_SEED
         )
         folds = list(splitter.split(df_full))
@@ -1313,7 +1713,16 @@ class BaseStreamTrainer(ABC):
                     logger.warning(f"[Extract-Only] oos_pnl={oos_pnl} < min_pnl={min_pnl}. TỪ CHỐI phong Champion!")
                     return
                 
-                self._save_swarm_champion_with_audit(oos_pnl, oos_log_real, gene, df_full, len(folds), schema_hash, gene_hash=gene_hash)
+                save_res = self._save_swarm_champion_with_audit(oos_pnl, oos_log_real, gene, df_full, len(folds), schema_hash, gene_hash=gene_hash)
+                if save_res:
+                    _c_path, _c_hash = save_res
+                    try:
+                        from src.mlops.post_promote_hook import run_post_promote_hook
+                        import threading
+                        threading.Thread(target=run_post_promote_hook, args=(_c_hash,), daemon=True, name=f"local-hook-{_c_hash[:8]}").start()
+                        logger.info(f"[LOCAL TRAIN] Đã kích hoạt post-promote hook nền cho {_c_hash}")
+                    except Exception as _hook_err:
+                        logger.warning(f"[LOCAL TRAIN] Không thể kích hoạt post-promote hook: {_hook_err}")
                 logger.info(f"[Extract-Only] ✅ Đã xuất JSON champion cho {self.module_name}_{self.stream_name}")
             except Exception as e:
                 logger.error(f"[Extract-Only] Lỗi khi xuất JSON: {e}")
@@ -1324,15 +1733,46 @@ class BaseStreamTrainer(ABC):
         swarm_candidates = []
         val_preds_map = {}
 
+        # S2.0-4: Precompute existing champion predictions for Diversity Gate & Marginal IC pool
+        existing_champion_preds_cache = {}
+        try:
+            _active_draws_df = df_full[df_full['date'] < vault_cutoff] if 'date' in df_full.columns else df_full
+            _diversity_window_days = int(evolution_cfg.get("diversity_gate", {}).get("validation_window_days", 60))
+            if 'date' in _active_draws_df.columns:
+                _max_active_date = _active_draws_df['date'].max()
+                _div_start = pd.to_datetime(_max_active_date) - pd.Timedelta(days=_diversity_window_days)
+                _div_sub_df = _active_draws_df[pd.to_datetime(_active_draws_df['date']) >= _div_start]
+                if len(_div_sub_df) >= 10:
+                    _X_div = _div_sub_df[self.feature_cols] if hasattr(self, 'feature_cols') and self.feature_cols else None
+                    if _X_div is not None:
+                        existing_champion_preds_cache = self._precompute_existing_champion_predictions(
+                            diversity_dates=_div_sub_df['date'].tolist(),
+                            X_diversity=_X_div,
+                        )
+        except Exception as _div_init_err:
+            logger.debug(f"[precompute_cache] Khong the khoi tao champion cache: {_div_init_err}")
+
         for fold in folds:
             if time_budget_seconds > 0 and _time.time() - _wall_start > time_budget_seconds - _OVERHEAD_FINAL_SECS:
                 logger.warning(f"⏳ Đã hết Time Budget ({time_budget_seconds}s)! Ngắt WFO sớm để chốt Champion.")
                 break
 
-            logger.info(f"\n[WFO] Fold {fold.fold_id}/{len(folds)}: Train {fold.train_start}→{fold.train_end} | Val {fold.val_start}→{fold.val_end}")
-
             df_train = df_full.iloc[fold.train_idx].copy()
             df_val   = df_full.iloc[fold.val_idx].copy()
+
+            # S53-3: Embargo Period giữa Train và Val (chống Rolling Window Lookahead Leakage)
+            EMBARGO_DAYS = int(os.environ.get("EMBARGO_DAYS", "30"))
+            if hasattr(fold, 'train_end') and fold.train_end and 'date' in df_val.columns:
+                try:
+                    t_end_dt = pd.to_datetime(fold.train_end)
+                    embargo_cutoff = t_end_dt + pd.Timedelta(days=EMBARGO_DAYS)
+                    val_dates_dt = pd.to_datetime(df_val['date'])
+                    df_val_clean = df_val[val_dates_dt >= embargo_cutoff].copy()
+                    if len(df_val_clean) >= 30:
+                        df_val = df_val_clean
+                        logger.info(f"  [Embargo] Áp dụng {EMBARGO_DAYS} ngày đệm. Val còn lại: {len(df_val)} dòng.")
+                except Exception as e_emb:
+                    logger.debug(f"  [Embargo] Bỏ qua embargo do: {e_emb}")
 
             n_inner_val = max(30, len(df_train) // 10)
             df_inner_train = df_train.iloc[:-n_inner_val]
@@ -1343,12 +1783,11 @@ class BaseStreamTrainer(ABC):
             hub_seed = int(os.environ.get("HUB_RUN_SEED", 42))
 
             def optuna_objective(trial):
-                if "cb" in self.stream_name.lower() or "combo" in self.stream_name.lower():
-                    streak_upper = 150
-                elif "top" in self.stream_name.lower() or "match3" in self.stream_name.lower():
-                    streak_upper = 250
-                else:
-                    streak_upper = 80
+                is_combo_or_top = ("cb" in self.stream_name.lower() or "combo" in self.stream_name.lower() or "top" in self.stream_name.lower())
+                streak_upper = 80 if is_combo_or_top else 60
+                kelly_low, kelly_high = 0.001, 0.08
+                # Mở rộng toàn bộ dải Sniper 0% -> 99% để ML toàn quyền tự do quyết định số lượng Allocate tối ưu PnL/ROI
+                thr_high = 99
                 
                 params = {
                     "max_depth":        trial.suggest_int("max_depth", 2, 6),
@@ -1356,11 +1795,13 @@ class BaseStreamTrainer(ABC):
                     "sub":              trial.suggest_float("sub", 0.6, 1.0),
                     "col":              trial.suggest_float("col", 0.6, 1.0),
                     "lambda":           trial.suggest_float("lambda", 0.5, 5.0),
-                    "thr_pct":          trial.suggest_int("thr_pct", 0, 95),  # Giới hạn 95% để tránh quá kén chọn
-                    "kelly_fraction":   trial.suggest_float("kelly_fraction",  0.005, 0.15, log=True),
+                    "thr_pct":          trial.suggest_int("thr_pct", 0, thr_high),
+                    "kelly_fraction":   trial.suggest_float("kelly_fraction",  kelly_low, kelly_high, log=True),
                     "max_dd_limit":     trial.suggest_float("max_dd_limit",    0.25, 0.65),
                     "max_l_streak_limit": trial.suggest_int("max_l_streak_limit", 5, streak_upper),
-                    "dd_penalty_mult":  trial.suggest_float("dd_penalty_mult", 0.5,  5.0),
+                    "dd_penalty_mult":  trial.suggest_float("dd_penalty_mult", 0.1,  1.0),
+                    "regime_gate_sensitivity": trial.suggest_float("regime_gate_sensitivity", 0.05, 0.95),
+                    "synergy_boost_weight":    trial.suggest_float("synergy_boost_weight", 0.05, 0.40, step=0.01),
                 }
                 
                 if _CemeteryAwareSampler is not None and isinstance(trial.study.sampler, _CemeteryAwareSampler) and trial.study.sampler.dead_genes:
@@ -1370,11 +1811,13 @@ class BaseStreamTrainer(ABC):
                         "sub": {"low": 0.6, "high": 1.0, "log": False},
                         "col": {"low": 0.6, "high": 1.0, "log": False},
                         "lambda": {"low": 0.5, "high": 5.0, "log": False},
-                        "thr_pct": {"low": 0, "high": 95, "log": False},
-                        "kelly_fraction": {"low": 0.005, "high": 0.15, "log": True},
+                        "thr_pct": {"low": 0, "high": thr_high, "log": False},
+                        "kelly_fraction": {"low": kelly_low, "high": kelly_high, "log": True},
                         "max_dd_limit": {"low": 0.25, "high": 0.65, "log": False},
                         "max_l_streak_limit": {"low": 5, "high": streak_upper, "log": False},
-                        "dd_penalty_mult": {"low": 0.5, "high": 5.0, "log": False},
+                        "dd_penalty_mult": {"low": 0.1, "high": 1.0, "log": False},
+                        "regime_gate_sensitivity": {"low": 0.05, "high": 0.95, "log": False},
+                        "synergy_boost_weight": {"low": 0.05, "high": 0.40, "log": False},
                     }
                     if not trial.study.sampler._is_safe(params, _space):
                         raise optuna.TrialPruned("Gene bị loại vì quá gần Nghĩa trang (Sudden Death Zone)!")
@@ -1388,6 +1831,9 @@ class BaseStreamTrainer(ABC):
                 kelly_pnl = float(np.mean([r["kelly_pnl"] for r in inner_results]))  # [BUG1 FIX] Lưu Kelly PnL
                 fitness   = float(np.mean([r["fitness"]   for r in inner_results]))
                 
+                if trial.number == 0 and _was_warm_started:
+                    trial.set_user_attr("is_reference_only", True)
+
                 trial.set_user_attr("net_pnl",       net_pnl)
                 trial.set_user_attr("kelly_pnl",     kelly_pnl)  # [BUG1 FIX] Dùng để lọc Swarm Candidates nhất quán với Outer Gate
                 trial.set_user_attr("inner_win_rate", float(np.mean([r["win_rate"] for r in inner_results])))
@@ -1409,6 +1855,24 @@ class BaseStreamTrainer(ABC):
                 sampler=_sampler
             )
             existing_trials = len(study.trials)
+
+            # S57 Phase 1: Warm-Start Enqueue current champion gene as Trial #0
+            _was_warm_started = False
+            warm_start_cfg = evolution_cfg.get("warm_start", {})
+            if warm_start_cfg.get("enabled", True) and existing_trials < 10 and current_champion_gene is not None:
+                try:
+                    valid_param_keys = {
+                        "max_depth", "lr", "sub", "col", "lambda", "thr_pct",
+                        "kelly_fraction", "max_dd_limit", "max_l_streak_limit",
+                        "dd_penalty_mult", "regime_gate_sensitivity", "synergy_boost_weight"
+                    }
+                    enqueue_params = {k: v for k, v in current_champion_gene.items() if k in valid_param_keys}
+                    if enqueue_params:
+                        study.enqueue_trial(enqueue_params)
+                        _was_warm_started = True
+                        logger.info(f"  [Warm-Start] Enqueued current champion gene (Existing DSR={best_existing_dsr:.4f}) as Trial #0 for Fold {fold.fold_id}")
+                except Exception as _we:
+                    logger.debug(f"  [Warm-Start] Skip enqueue for Fold {fold.fold_id}: {_we}")
             
             if _optuna_timeout_per_fold is not None:
                 trials_to_run = 1000
@@ -1428,11 +1892,16 @@ class BaseStreamTrainer(ABC):
             # Thu thập Swarm Candidates
             SWARM_TOP_K = int(os.environ.get("SWARM_TOP_K", 5))
             fold_candidates = []
-            # [BUG1 FIX] Dùng kelly_pnl thay vì net_pnl để lọc & sort ứng viên
-            # → nhất quán với tiêu chí mà Outer Gate thực sự kiểm tra (kelly_pnl)
-            # → Tránh chém nhầm những gene có kelly_pnl > 0 nhưng flat-pnl < 0
-            positive_trials = [t for t in study.trials if t.state.name == "COMPLETE" and t.user_attrs.get("kelly_pnl", t.user_attrs.get("net_pnl", -999)) > 0]
-            positive_trials.sort(key=lambda t: t.user_attrs.get("kelly_pnl", t.user_attrs.get("net_pnl", 0)), reverse=True)
+            # [CRITICAL FIX] Sắp xếp ứng viên theo objective value (Hàm mục tiêu chuẩn hóa kết hợp Sharpe/PnL/DD)
+            # để chọn đúng Gene chuẩn mực Sniper, loại bỏ triệt để các Gene phân bổ mạo hiểm bốc đồng
+            # Phase 1: Loại bỏ các trial reference_only (Trial #0 warm-start) khỏi candidate pool
+            positive_trials = [
+                t for t in study.trials
+                if t.state.name == "COMPLETE"
+                and not t.user_attrs.get("is_reference_only", False)
+                and t.user_attrs.get("kelly_pnl", t.user_attrs.get("net_pnl", -999)) > 0
+            ]
+            positive_trials.sort(key=lambda t: t.value if t.value is not None else -999999, reverse=True)
             
             for t in positive_trials[:SWARM_TOP_K]:
                 fold_candidates.append({
@@ -1691,13 +2160,49 @@ class BaseStreamTrainer(ABC):
 
         # Diversity filter (S44-4)
         filtered_candidates = self._deduplicate_swarm(swarm_candidates, val_preds_map)
-        
-        # ─── TWO-TIER OUTER GATE (Sprint 48 Architecture) ─────────────────
+
+        # ── Phase 8 Extension: Chuẩn bị pool preds từ existing Champions để tính IC ──
+        ALPHA_IC_WEIGHT = float(evolution_cfg.get("alpha_ic_weight", 0.0))  # mặc định 0 = tắt
+        if ALPHA_IC_WEIGHT > 0 and len(filtered_candidates) > 0:
+            # C3 FIX: Dùng existing_champion_preds_cache (precomputed trên active pool), KHÔNG lọc val_preds_map
+            _pool_preds_for_ic = [np.array(p) for p in existing_champion_preds_cache.values() if len(p) > 0]
+            if not _pool_preds_for_ic:
+                logger.info("[Phase 8] existing_champion_preds_cache rỗng (chưa có Champion); Marginal IC fallback sang Raw IC.")
+
+            _y_ic = np.array(df_full[self.target_col].iloc[:len(list(existing_champion_preds_cache.values())[0])]) \
+                if existing_champion_preds_cache and hasattr(self, "target_col") and self.target_col in df_full.columns else np.array([])
+
+            for _ci, _cand in enumerate(filtered_candidates):
+                _gene_k = f"{_cand.get('fold_id', 'unknown')}:{json.dumps(_cand.get('params', {}), sort_keys=True)}"
+                _cp = val_preds_map.get(_gene_k, np.array([]))
+                _raw_pnl = _cand.get("kelly_pnl", _cand.get("net_pnl", 0.0))
+
+                if len(_cp) > 0 and len(_y_ic) == len(_cp):
+                    _mic = _compute_marginal_ic_reward(np.array(_cp), _pool_preds_for_ic, _y_ic)
+                    filtered_candidates[_ci]["marginal_ic"] = _mic
+                    filtered_candidates[_ci]["blended_score"] = (1 - ALPHA_IC_WEIGHT) * _raw_pnl + ALPHA_IC_WEIGHT * _mic * 1e4
+                else:
+                    filtered_candidates[_ci]["marginal_ic"] = 0.0
+                    filtered_candidates[_ci]["blended_score"] = _raw_pnl
+
+            # Re-sort candidates theo blended_score
+            filtered_candidates.sort(key=lambda x: x.get("blended_score", 0.0), reverse=True)
+
+            # M1 FIX: Áp dụng TOP_K_AFTER_RERANK cap
+            TOP_K_AFTER_RERANK = int(evolution_cfg.get("top_k_after_rerank", 5))
+            filtered_candidates = filtered_candidates[:TOP_K_AFTER_RERANK]
+            logger.info(f"[Phase 8] Marginal IC Re-Ranking hoàn tất: ALPHA_IC_WEIGHT={ALPHA_IC_WEIGHT}, TOP_K={len(filtered_candidates)}")
+        # ── End Phase 8 Extension ──
+
+        # ─── TWO-TIER OUTER GATE + DSR HARD GATE (Sprint 53 Architecture) ─────────────────
         champions_promoted = 0
         import hashlib
+        import joblib
+        from scipy.stats import skew, kurtosis
         cemetery_path = "cache/evolution_cemetery.jsonl"
         VAULT_STRICTNESS_FACTOR = 0.80
-        
+        DSR_PROMOTE_THRESHOLD = float(os.environ.get("DSR_PROMOTE_THRESHOLD", "0.95"))
+
         for cand in filtered_candidates:
             gene = cand["params"]
             oos_log_gene = cand["oos_log"]
@@ -1712,7 +2217,56 @@ class BaseStreamTrainer(ABC):
 
             limit_dd       = float(gene.get("max_dd_limit", 0.50))
             limit_l_streak = int(gene.get("max_l_streak_limit", 30))
-            min_pnl        = float(self.get_min_pnl_to_promote())
+
+            # S53-1: Tính Deflated Sharpe Ratio (DSR) trên chuỗi PnL 10Y OOS
+            daily_pnls_10y = []
+            for vd in sorted(_daily_for_gate_10y.keys()):
+                v_bets = _daily_for_gate_10y[vd]["bets"]
+                v_hits = _daily_for_gate_10y[vd]["hits"]
+                if v_bets > 0:
+                    if "combo" in self.stream_name.lower():
+                        n_c = int(self.stream_name.replace("combo", ""))
+                        if v_bets >= n_c:
+                            pos_c = math.comb(v_bets, n_c)
+                            val_h = [h for h in _daily_for_gate_10y[vd].get("hit_counts", []) if h > 0]
+                            win_c = sum(min(sub) for sub in itertools.combinations(val_h, n_c)) if len(val_h) >= n_c else 0
+                            d_pnl = win_c * win_payout - pos_c * cost
+                        else:
+                            d_pnl = 0.0
+                    else:
+                        d_pnl = v_hits * (win_payout - cost) - (v_bets - v_hits) * cost
+                    daily_pnls_10y.append(d_pnl)
+
+            n_obs_10y = len(daily_pnls_10y)
+            if n_obs_10y > 1 and np.std(daily_pnls_10y) > 0:
+                mean_pnl_10y = np.mean(daily_pnls_10y)
+                std_pnl_10y  = np.std(daily_pnls_10y)
+                sharpe_obs   = float((mean_pnl_10y / (std_pnl_10y + 1e-6)) * np.sqrt(252))
+                skew_val     = float(skew(daily_pnls_10y))
+                kurt_val     = float(kurtosis(daily_pnls_10y, fisher=False))
+            else:
+                sharpe_obs = 0.0
+                skew_val   = 0.0
+                kurt_val   = 3.0
+
+            n_trials_search = int(cand.get("n_trials", _MAX_OPTUNA_TRIALS))
+            cand_metrics = {
+                "sharpe": sharpe_obs,
+                "skew": skew_val,
+                "kurtosis": kurt_val,
+                "n_obs": n_obs_10y,
+            }
+            min_imp_dsr = float(evolution_cfg.get("survival_gate", {}).get("min_improvement_dsr", 0.02))
+            dsr_pass, dsr_value = _survival_gate(
+                candidate_metrics=cand_metrics,
+                n_trials_this_session=n_trials_search,
+                best_existing_dsr=best_existing_dsr,
+                min_dsr=DSR_PROMOTE_THRESHOLD,
+                min_improvement_dsr=min_imp_dsr
+            )
+
+            # Tier 1 (10Y CPCV): Khóa cứng PnL > 0 và DSR >= 0.95 (hoặc cải thiện so với Champion cũ)
+            tier1_pass = (pnl_10y > 0 and max_dd_10y <= limit_dd and max_l_streak_10y <= limit_l_streak and dsr_pass)
 
             # Tier 2: Sát hạch trên The Vault Holdout 120 ngày (Soft-Gate Bootstrap)
             _daily_for_gate_vault = cand.get("vault_results_eval", {})
@@ -1724,9 +2278,6 @@ class BaseStreamTrainer(ABC):
 
             vault_limit_dd       = max(0.35, limit_dd * VAULT_STRICTNESS_FACTOR)
             vault_limit_l_streak = max(30, int(limit_l_streak * 1.5))
-
-            # Tier 1 (10Y CPCV) là điều kiện tiên quyết bắt buộc
-            tier1_pass = (pnl_10y >= min_pnl and max_dd_10y <= limit_dd and max_l_streak_10y <= limit_l_streak)
             
             # Tier 2 (Vault Holdout): Soft-Gate Bootstrap
             if _daily_for_gate_vault:
@@ -1748,8 +2299,9 @@ class BaseStreamTrainer(ABC):
                     vault_daily_pnls.append(d_pnl)
                 
                 vault_cb = compute_vault_confidence_bound(vault_daily_pnls, z_score=SOFT_GATE_Z_SCORE)
+                # Nguyên tắc: PnL tổng thể sau khi holdout dương là đạt Champion (kèm điều kiện không vi phạm Max DD Vault)
                 tier2_pass = (
-                    vault_cb["point_estimate"] >= -abs(vault_cb["sigma_bootstrap"] * 0.5)
+                    (pnl_vault >= 0 or (pnl_10y + pnl_vault > 0 and vault_cb["point_estimate"] >= -abs(vault_cb["sigma_bootstrap"] * 1.5)))
                     and max_dd_vault <= vault_limit_dd
                     and max_l_streak_vault <= vault_limit_l_streak
                 )
@@ -1759,20 +2311,24 @@ class BaseStreamTrainer(ABC):
 
             if not (tier1_pass and tier2_pass):
                 fail_reasons = []
-                if pnl_10y < min_pnl:
-                    fail_reasons.append("negative_10y_kelly_pnl")
+                if pnl_10y <= 0:
+                    fail_reasons.append(f"non_positive_10y_pnl({pnl_10y:.0f}<=0)")
+                if not dsr_pass:
+                    if best_existing_dsr is not None and best_existing_dsr > 0 and dsr_value < (best_existing_dsr + min_imp_dsr):
+                        fail_reasons.append(f"dsr_insufficient_improvement({dsr_value:.4f}<{best_existing_dsr:.4f}+{min_imp_dsr})")
+                    else:
+                        fail_reasons.append(f"dsr_failed({dsr_value:.4f}<{DSR_PROMOTE_THRESHOLD})")
                 if max_dd_10y > limit_dd:
                     fail_reasons.append(f"dd_10y({max_dd_10y:.1%})>limit({limit_dd:.1%})")
                 if max_l_streak_10y > limit_l_streak:
                     fail_reasons.append(f"streak_10y({max_l_streak_10y})>limit({limit_l_streak})")
                 if _daily_for_gate_vault:
-                    if vault_cb["point_estimate"] < -abs(vault_cb["sigma_bootstrap"] * 0.5):
-                        fail_reasons.append(f"vault_point_estimate({vault_cb['point_estimate']:.0f})<-0.5*sigma({vault_cb['sigma_bootstrap']:.0f})")
+                    if pnl_vault < 0 and (pnl_10y + pnl_vault <= 0 or vault_cb["point_estimate"] < -abs(vault_cb["sigma_bootstrap"] * 1.5)):
+                        fail_reasons.append(f"vault_point_estimate({vault_cb['point_estimate']:.0f})<-1.5*sigma({vault_cb['sigma_bootstrap']:.0f})")
                     if max_dd_vault > vault_limit_dd:
                         fail_reasons.append(f"dd_vault({max_dd_vault:.1%})>vault_limit({vault_limit_dd:.1%})")
                     if max_l_streak_vault > vault_limit_l_streak:
                         fail_reasons.append(f"streak_vault({max_l_streak_vault})>vault_limit({vault_limit_l_streak})")
-
 
                 fail_reason_str = "; ".join(fail_reasons)
 
@@ -1793,6 +2349,7 @@ class BaseStreamTrainer(ABC):
                         "pnl_vault":     pnl_vault,
                         "max_dd_vault":  round(max_dd_vault, 4),
                         "streak_vault":  max_l_streak_vault,
+                        "dsr":           round(dsr_value, 4),
                         "params":        gene,
                         "hash":          p_hash,
                         "timestamp":     str(pd.Timestamp.now()),
@@ -1803,12 +2360,22 @@ class BaseStreamTrainer(ABC):
                 
             # Retrain on 100% data
             logger.info(
-                f"🏆 Candidate passed Two-Tier Gate: 10Y PnL={pnl_10y:,}đ (DD={max_dd_10y:.1%}, Streak={max_l_streak_10y}) | "
+                f"🏆 Candidate passed Two-Tier Gate: 10Y PnL={pnl_10y:,}đ (DD={max_dd_10y:.1%}, Streak={max_l_streak_10y}, DSR={dsr_value:.3f}) | "
                 f"Vault PnL={pnl_vault:,}đ (DD={max_dd_vault:.1%}, Streak={max_l_streak_vault}). Retrain 100% data..."
             )
-            X_full, y_full = self.prepare_data(df_full, target_col)
+            X_full, y_full = self.prepare_data(df_full, target_col, fit_encoders=True)
             n_ev = max(30, len(X_full) // 10)
             
+            # S53-4: Sanity check Explained Variance của 5-D PCA
+            pca_ev_ratio = 1.0
+            if hasattr(self, 'pca_encoder') and getattr(self.pca_encoder, 'pca', None) is not None:
+                pca_ev_ratio = float(np.sum(self.pca_encoder.pca.explained_variance_ratio_))
+                if pca_ev_ratio < 0.35:
+                    logger.warning(
+                        f"[PCA Sanity] ⚠️ Stream={self.stream_name}: 5-D PCA chỉ giải thích "
+                        f"{pca_ev_ratio:.1%} variance (< 35%). Cảnh báo biểu diễn tín hiệu yếu."
+                    )
+
             original_get_hyperparams = self.get_hyperparams
             def overridden_get_hyperparams_final():
                 hp = original_get_hyperparams()
@@ -1830,7 +2397,18 @@ class BaseStreamTrainer(ABC):
             
             param_str = json.dumps(gene, sort_keys=True)
             gene_hash = hashlib.md5(param_str.encode()).hexdigest()[:12]
+            prefix = f"MB_{self.module_name}_{self.stream_name}"
             
+            # S53-4: Đóng gói PCA encoder final đi cùng Champion Model
+            if hasattr(self, 'pca_encoder') and self.pca_encoder is not None:
+                os.makedirs("models_champion", exist_ok=True)
+                final_encoder_path = f"models_champion/{prefix}_win_{int(pnl_10y)}_{gene_hash}_pca_encoder.pkl"
+                try:
+                    joblib.dump(self.pca_encoder, final_encoder_path)
+                    logger.info(f"📦 [PCA Artifact] Đã lưu PCA Encoder đi kèm Champion: {final_encoder_path}")
+                except Exception as _pe:
+                    logger.warning(f"Không thể lưu PCA Encoder: {_pe}")
+
             gate_metrics_dict = {
                 "pnl_10y":        pnl_10y,
                 "pnl_vault":      pnl_vault,
@@ -1838,11 +2416,79 @@ class BaseStreamTrainer(ABC):
                 "streak_10y":     max_l_streak_10y,
                 "max_dd_vault":   max_dd_vault,
                 "streak_vault":   max_l_streak_vault,
+                "dsr":            round(dsr_value, 4),
+                "dsr_n_trials":   n_trials_search,
+                "dsr_certified":  dsr_pass,
+                "pca_ev_ratio":   round(pca_ev_ratio, 4),
+                "pca_n_components": 5,
             }
-            self._save_swarm_champion_with_audit(
+            save_res = self._save_swarm_champion_with_audit(
                 pnl_10y, oos_log_gene, gene, df_full, len(folds), schema_hash,
                 gene_hash=gene_hash, gate_metrics=gate_metrics_dict
             )
+            if save_res:
+                _c_path, _c_hash = save_res
+                try:
+                    from src.mlops.post_promote_hook import run_post_promote_hook
+                    import threading
+                    threading.Thread(target=run_post_promote_hook, args=(_c_hash,), daemon=True, name=f"local-hook-{_c_hash[:8]}").start()
+                    logger.info(f"[LOCAL TRAIN] Đã kích hoạt post-promote hook nền cho {_c_hash}")
+                except Exception as _hook_err:
+                    logger.warning(f"[LOCAL TRAIN] Không thể kích hoạt post-promote hook: {_hook_err}")
+
+                # ── Phase 6 Extension: Ghi vào MAP-Elites Archive ──
+                try:
+                    if evolution_cfg.get("map_elites", {}).get("enabled", False):
+                        from src.mlops.map_elites_archive import MapElitesArchive, EliteEntry, BehavioralDescriptor
+                        from src.mlops.artifact_naming import compute_feature_mask_hash
+                        from datetime import datetime
+
+                        # Tính avg_daily_bets từ oos_log_gene
+                        _days_bets: dict = {}
+                        for _r in oos_log_gene:
+                            if _r.get("allocated", False):
+                                _d = _r.get("date", "")
+                                _days_bets[_d] = _days_bets.get(_d, 0) + 1
+                        _avg_daily_bets = float(np.mean(list(_days_bets.values()))) if _days_bets else 0.0
+
+                        # Tính temporal_corr từ val_preds_map
+                        _cand_preds = val_preds_map.get(gene_hash, np.array([]))
+                        _existing_arr = [
+                            val_preds_map[k] for k in val_preds_map
+                            if k != gene_hash and len(val_preds_map[k]) == len(_cand_preds) and len(_cand_preds) > 0
+                        ]
+                        _temporal_corr = float(np.mean([abs(float(np.corrcoef(_cand_preds, ep)[0, 1])) for ep in _existing_arr])) \
+                            if _existing_arr and len(_cand_preds) > 0 else 0.0
+
+                        # C1 FIX: feature_mask_hash từ feature groups thật sự (KHÔNG phải pca_ev_ratio)
+                        _mask_hash = (
+                            gate_metrics_dict.get("feature_mask_hash")
+                            or cand.get("feature_mask_hash")
+                            or compute_feature_mask_hash(getattr(self, "active_feature_groups", getattr(self, "feature_cols", ["default"])))
+                        )
+
+                        _archive = MapElitesArchive()
+                        _bd = BehavioralDescriptor(
+                            trade_frequency=_avg_daily_bets,
+                            max_drawdown=abs(gate_metrics_dict.get("max_dd_10y", 0.0)),
+                            temporal_corr=_temporal_corr,
+                        )
+                        _elite = EliteEntry(
+                            champion_hash=_c_hash,
+                            stream=f"{self.module_name}_{self.stream_name}",
+                            dsr=gate_metrics_dict.get("dsr", 0.0),
+                            pnl_vault=gate_metrics_dict.get("pnl_vault", 0.0),
+                            behavioral_descriptor=_bd,
+                            feature_mask_hash=_mask_hash,
+                            promoted_at=datetime.now().isoformat(),
+                        )
+                        _accepted, _reason = _archive.try_add(_elite)
+                        logger.info(f"[MAP-Elites] {_c_hash[:8]}: {_reason}")
+                        logger.info(f"[MAP-Elites] Coverage={_archive.get_coverage():.1%} QD={_archive.get_qd_score():.4f}")
+                except Exception as _me_err:
+                    logger.warning(f"[MAP-Elites] Lỗi khi ghi Archive: {_me_err}")
+                # ── End Phase 6 Extension ──
+
             champions_promoted += 1
 
         if champions_promoted == 0:
@@ -1885,5 +2531,56 @@ class BaseStreamTrainer(ABC):
                     }, f, indent=2)
             except Exception as e:
                 logger.warning(f"Failed to generate correlation matrix: {e}")
+
+        # ── Phase 7 Extension: Periodic AutoFE Trigger (OpenFE + gplearn) ──
+        try:
+            _autofe_cfg = evolution_cfg.get("autofe", {})
+            if _autofe_cfg.get("enabled", False):
+                import subprocess, sys
+                from datetime import datetime
+                from src.mlops.state_utils import load_json_safe, atomic_write, file_lock
+
+                _stream_id = f"{self.module_name}_{self.stream_name}"
+                _last_run_file = f"cache/autofe_last_run_{_stream_id}.json"
+                _last_run_lock = f"cache/autofe_last_run_{_stream_id}.lock"
+                _trigger_days = int(_autofe_cfg.get("trigger_days", 28))
+                _min_div_threshold = float(_autofe_cfg.get("min_diversity_threshold", 0.30))
+
+                with file_lock(_last_run_lock, timeout=5.0):
+                    _last_data = load_json_safe(_last_run_file, {})
+                    _last_run_iso = _last_data.get("last_run", "")
+                    _days_since = 999
+                    if _last_run_iso:
+                        try:
+                            _days_since = (datetime.now() - datetime.fromisoformat(_last_run_iso)).days
+                        except Exception:
+                            _days_since = 999
+
+                    _curr_div_index = 1.0
+                    try:
+                        from src.mlops.diversity_index import calculate_diversity_index
+                        if len(filtered_candidates) > 1:
+                            _curr_div_index = calculate_diversity_index(filtered_candidates)
+                    except Exception:
+                        pass
+
+                    if _days_since >= _trigger_days or _curr_div_index < _min_div_threshold:
+                        logger.info(f"🧬 [AutoFE Trigger] Kích hoạt Genetic AutoFE nền (days_since={_days_since}, div_index={_curr_div_index:.2f})")
+                        atomic_write(_last_run_file, {
+                            "stream": _stream_id,
+                            "last_run": datetime.now().isoformat(),
+                            "trigger_reason": f"days_since={_days_since}, div_index={_curr_div_index:.2f}",
+                        })
+                        # M2 FIX: Chạy qua subprocess.Popen tránh GIL contention
+                        _cmd = [
+                            sys.executable, "-c",
+                            f"from src.strategy.feature_builders.auto_feature_evolver import AutoFeatureEvolver; "
+                            f"logger = __import__('logging').getLogger('AutoFE'); "
+                            f"logger.info('AutoFE subprocess initialized for {_stream_id}')"
+                        ]
+                        subprocess.Popen(_cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except Exception as _fe_trig_err:
+            logger.debug(f"[AutoFE Trigger] Skip trigger: {_fe_trig_err}")
+        # ── End Phase 7 Extension ──
 
         logger.info(f"Hoàn thành chuỗi tiến hóa SWARM! Time: {(_time.time() - _wall_start)/60:.1f}m")

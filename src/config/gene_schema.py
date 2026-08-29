@@ -27,8 +27,8 @@ GENE_SEARCH_SPACE_V3 = {
     "thr_pct": (0, 95),
     "kelly_fraction": (0.01, 0.15),
     "max_dd_limit": (0.25, 0.65),
-    "max_l_streak_limit": (15, 45),
-    "dd_penalty_mult": (0.5, 5.0),
+    "max_l_streak_limit": (5, 80),
+    "dd_penalty_mult": (0.1, 1.0),
     # Sprint 49 additions
     "top_k_pairs": (1, 5),
     "alpha_w1": (0.1, 1.2),

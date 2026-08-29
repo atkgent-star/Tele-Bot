@@ -63,61 +63,60 @@ for stream_type, models in champions_by_stream.items():
                 <tr>
                     <th>Hạng</th>
                     <th>Chuyên gia (Model)</th>
-                    <th>Phân bổ/Lệnh</th>
-                    <th>Vốn thực tế bỏ ra</th>
-                    <th>Lệnh TB/Ngày</th>
-                    <th>Số lệnh Allocate</th>
-                    <th>Số lần Hit</th>
-                    <th>Tỷ suất Hit</th>
-                    <th>Tổng PnL (VNĐ)</th>
-                    <th>Max Drawdown (VNĐ)</th>
-                    <th>Chuỗi thua Max</th>
-                    <th>Chuỗi thắng Max</th>
+                    <th>Vốn Thực Bỏ</th>
+                    <th>Max Drawdown</th>
+                    <th>Vốn Luân Chuyển</th>
+                    <th>Tổng PnL</th>
+                    <th>ROE (%)</th>
+                    <th>2026 PnL</th>
+                    <th>2026 ROE</th>
+                    <th>Tỷ Suất Hit</th>
                 </tr>
             </thead>
             <tbody>
 """
     for i, model in enumerate(top_10, 1):
-        alloc = f"{model.get('allocation_per_bet', 0):,}"
-        invested = f"{model.get('actual_capital_required', 0):,}"
-        avg_bets = f"{model.get('avg_bets_per_day', 0)}"
-        n_bets = f"{model.get('n_bets', 0):,}"
-        n_wins = f"{model.get('n_wins', 0):,}"
+        oop_val = model.get('out_of_pocket_capital', model.get('actual_capital_required', 0))
+        invested = f"{oop_val:,.0f}" if oop_val < 1_000_000 else f"{oop_val/1_000_000:,.2f}M"
+        
+        max_dd_val = model.get('max_drawdown_vnd', model.get('max_drawdown', 0))
+        max_dd_vnd = f"{max_dd_val:,.0f}" if max_dd_val < 1_000_000 else f"{max_dd_val/1_000_000:,.2f}M"
+        
+        turnover_val = model.get('turnover_cost', 0)
+        turnover_str = f"{turnover_val:,.0f}" if turnover_val < 1_000_000 else f"{turnover_val/1_000_000:,.2f}M"
+        
         win_rate = f"{model.get('win_rate', 0)}%"
-        max_dd_vnd = f"{model.get('max_dd_vnd', 0):,}"
         
-        lose_period = model.get("max_lose_period", {})
-        win_period = model.get("max_win_period", {})
+        roe_val = model.get('roe', model.get('capital_roi', 0))
+        roe_str = f"{roe_val:+.1f}%"
         
-        lose_text = f"{model.get('max_lose_streak', 0)} ngày"
-        if lose_period.get("start") != "N/A":
-            lose_text += f"<span class='streak-date'>({lose_period.get('start')} ➔ {lose_period.get('end')})</span>"
-            
-        win_text = f"{model.get('max_win_streak', 0)} ngày"
-        if win_period.get("start") != "N/A":
-            win_text += f"<span class='streak-date'>({win_period.get('start')} ➔ {win_period.get('end')})</span>"
+        ytd_26 = model.get('ytd_2026', {})
+        pnl_26_val = ytd_26.get('pnl', 0)
+        pnl_26_str = f"{pnl_26_val:+,.0f}" if abs(pnl_26_val) < 1_000_000 else f"{pnl_26_val/1_000_000:+,.2f}M"
+        pnl_26_class = "positive" if pnl_26_val > 0 else ("negative" if pnl_26_val < 0 else "")
+        
+        roe_26_val = ytd_26.get('roe', 0)
+        roe_26_str = f"{roe_26_val:+.1f}%"
 
         net_pnl = model.get("net_pnl", 0)
         pnl_class = "positive" if net_pnl > 0 else "negative"
-        pnl_formatted = f"+{net_pnl:,}" if net_pnl > 0 else f"{net_pnl:,}"
+        pnl_formatted = f"{net_pnl:+,.0f}" if abs(net_pnl) < 1_000_000 else f"{net_pnl/1_000_000:+,.2f}M"
         
         name_short = model.get('name', '').replace('m1_', '').replace('m2_', '').replace('m3_', '')
-        if len(name_short) > 20: name_short = name_short[:20] + "..."
+        if len(name_short) > 25: name_short = name_short[:22] + "..."
 
         html += f"""
                 <tr>
                     <td class="rank">#{i}</td>
                     <td title="{model.get('name', '')}">{name_short}</td>
-                    <td>{alloc}</td>
-                    <td class="negative font-bold">{invested}</td>
-                    <td>{avg_bets}</td>
-                    <td>{n_bets}</td>
-                    <td>{n_wins}</td>
-                    <td>{win_rate}</td>
-                    <td class="{pnl_class} font-bold" style="font-size: 1.1em;">{pnl_formatted}</td>
+                    <td class="font-bold" style="color: #38bdf8;">{invested}</td>
                     <td class="negative">-{max_dd_vnd}</td>
-                    <td class="negative">{lose_text}</td>
-                    <td class="positive">{win_text}</td>
+                    <td>{turnover_str}</td>
+                    <td class="{pnl_class} font-bold" style="font-size: 1.1em;">{pnl_formatted}</td>
+                    <td class="{'positive' if roe_val > 0 else 'negative'} font-bold">{roe_str}</td>
+                    <td class="{pnl_26_class} font-bold">{pnl_26_str}</td>
+                    <td class="{'positive' if roe_26_val > 0 else 'negative'}">{roe_26_str}</td>
+                    <td>{win_rate}</td>
                 </tr>
 """
 

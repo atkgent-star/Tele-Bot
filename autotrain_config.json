@@ -15,22 +15,38 @@
         "priority_class": "IDLE",
         "max_ram_mb": 1536
     },
+    "cloud_train": {
+        "enabled": true,
+        "schedule_time": "23:00",
+        "n_trials": null,
+        "max_hours": 10.5,
+        "auto_promote_green": true,
+        "selected_models": [
+            "m1_match2",
+            "m1_top2",
+            "m1_combo2",
+            "m2_match2",
+            "m2_top2",
+            "m2_combo2",
+            "m3_match2",
+            "m3_top2",
+            "m3_combo2",
+            "m8_consensus",
+            "a_allocator"
+        ]
+    },
     "models": [
-        "m1_match2",
-        "m1_top2",
-        "m2_match2",
-        "m2_top2",
-        "m3_match2",
-        "m3_top2",
-        "m8_consensus",
         "a_allocator",
         "m3_center_top3",
         "m3_center_match3",
-        "m1_top3",
-        "m2_top3",
-        "m3_top3",
         "m2_combo2",
         "m1_combo2",
-        "m3_combo2"
+        "m3_combo2",
+        "m3_match2",
+        "m2_match2",
+        "m1_match2",
+        "m3_top2",
+        "m2_top2",
+        "m1_top2"
     ]
 }

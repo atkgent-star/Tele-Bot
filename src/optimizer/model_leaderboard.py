@@ -1,9 +1,16 @@
+import sys
 import json
 import glob
 import os
 import argparse
 from dataclasses import dataclass
 from typing import Dict, Any, List
+
+try:
+    if hasattr(sys.stdout, 'reconfigure'):
+        sys.stdout.reconfigure(encoding='utf-8')
+except Exception:
+    pass
 
 @dataclass
 class AgentProfile:
@@ -118,6 +125,42 @@ class ModelLeaderboard:
 
     def load_cards(self):
         self.report_cards = []
+        # Ưu tiên nạp từ cache/holdout_results.json nếu có
+        holdout_path = "cache/holdout_results.json"
+        if os.path.exists(holdout_path):
+            try:
+                with open(holdout_path, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                    for c in data.get("champions", []):
+                        oop = float(c.get("out_of_pocket_capital", 0))
+                        ytd_26 = c.get("ytd_2026", {})
+                        agent = AgentProfile(
+                            model_id=c.get("name", ""),
+                            region=c.get("region", "MB"),
+                            module=c.get("model_type", "unknown"),
+                            rank="Champion" if c.get("net_pnl", 0) > 0 else "Prospect",
+                            metrics={
+                                "total_pnl_holdout": float(c.get("net_pnl", 0)),
+                                "out_of_pocket_capital": oop,
+                                "max_drawdown": float(c.get("max_drawdown_vnd", 0)),
+                                "max_drawdown_pct": float(c.get("max_drawdown_pct", 0)),
+                                "turnover_cost": float(c.get("turnover_cost", 0)),
+                                "turnover_roi": float(c.get("turnover_roi", 0)),
+                                "capital_roi": float(c.get("capital_roi", 0)),
+                                "roe": float(c.get("roe", 0)),
+                                "win_rate_pct": float(c.get("win_rate", 0)),
+                                "ytd_2026_pnl": float(ytd_26.get("pnl", 0)),
+                                "ytd_2026_oop": float(ytd_26.get("out_of_pocket_capital", 0)),
+                                "ytd_2026_roe": float(ytd_26.get("roe", 0)),
+                                "ytd_2026_turnover": float(ytd_26.get("turnover_cost", 0)),
+                                "ytd_2026_win_rate": float(ytd_26.get("win_rate", 0))
+                            }
+                        )
+                        agent.calculate_prudex()
+                        self.report_cards.append(agent)
+            except Exception as e:
+                print(f"Lỗi đọc {holdout_path}: {e}")
+
         for d in self.dirs:
             if not os.path.exists(d):
                 continue
@@ -133,7 +176,9 @@ class ModelLeaderboard:
                             metrics=card.get('metrics', {})
                         )
                         agent.calculate_prudex()
-                        self.report_cards.append(agent)
+                        # Avoid duplicates
+                        if not any(r.model_id == agent.model_id for r in self.report_cards):
+                            self.report_cards.append(agent)
                 except Exception as e:
                     print(f"Error loading {f}: {e}")
 
@@ -146,50 +191,54 @@ class ModelLeaderboard:
         if rank:
             filtered = [c for c in filtered if c.rank == rank]
             
-        # Sort by PRUDEX Score descending
-        srt = sorted(filtered, key=lambda x: x.prudex_score, reverse=True)
+        # Sort by PRUDEX Score descending then Net PnL
+        srt = sorted(filtered, key=lambda x: (x.prudex_score, x.metrics.get('total_pnl_holdout', 0)), reverse=True)
         return srt[:top_n]
 
     def print_leaderboard(self, region=None, module=None, rank=None, top_n=20):
         results = self.filter_and_sort(region, module, rank, top_n)
         
-        print("\n" + "="*80)
-        print(f"🏆 MODEL LEADERBOARD (Top {top_n})")
-        print(f"Filter - Region: {region or 'ALL'} | Module: {module or 'ALL'} | Rank: {rank or 'ALL'}")
-        print("="*80)
+        print("\n" + "="*110)
+        print(f"🏆 BẢNG XẾP HẠNG CHAMPION / GENE LEADERBOARD (Top {top_n})")
+        print(f"Bộ lọc: Vùng = {region or 'ALL'} | Phân hệ = {module or 'ALL'} | Thứ hạng = {rank or 'ALL'}")
+        print("="*110)
         
         if not results:
-            print("No models found matching criteria.")
+            print("Không tìm thấy model nào phù hợp.")
             return
 
-        header = f"{'Rank':>9} | {'Model ID':>35} | {'PRUDEX':>7} | {'Holdout PnL':>12} | {'WR%':>5} | {'DD%':>5}"
+        header = f"{'Hạng':>4} | {'Model ID':<30} | {'Vốn Thực Bỏ':>12} | {'Max DD':>10} | {'Tổng PnL':>12} | {'ROE %':>8} | {'2026 PnL':>11} | {'2026 ROE':>8} | {'PRUDEX':>7}"
         print(header)
-        print("-" * 85)
+        print("-" * 110)
         
-        rank_emojis = {
-            "Champion": "🏆",
-            "Contender": "🥈",
-            "Prospect": "🥉",
-            "Zombie": "💀",
-            "Eliminated": "🗑️"
-        }
-        
-        for agent in results:
-            metrics = agent.metrics
-            r_str = f"{rank_emojis.get(agent.rank, ' ')} {agent.rank}"
-            
-            pnl_h = f"{metrics.get('total_pnl_holdout', 0):>12,}"
-            prudex = f"{agent.prudex_score:>7.1f}"
-            wr = f"{metrics.get('win_rate_pct', 0):>4.1f}%"
-            dd = f"{metrics.get('max_drawdown_pct', 0):>4.1f}%"
-            
-            # Truncate model_id
+        for idx, agent in enumerate(results, 1):
+            m = agent.metrics
             m_id = agent.model_id
-            if len(m_id) > 35:
-                m_id = m_id[:32] + "..."
+            if len(m_id) > 30:
+                m_id = m_id[:27] + "..."
                 
-            print(f"{r_str:>9} | {m_id:>35} | {prudex} | {pnl_h} | {wr} | {dd}")
-        print("="*85 + "\n")
+            pnl_val = m.get('total_pnl_holdout', 0)
+            pnl_str = f"{pnl_val:+,.0f}" if abs(pnl_val) < 1_000_000 else f"{pnl_val/1_000_000:+,.2f}M"
+            
+            oop_val = m.get('out_of_pocket_capital', 0)
+            oop_str = f"{oop_val:,.0f}" if oop_val < 1_000_000 else f"{oop_val/1_000_000:,.2f}M"
+            
+            dd_val = m.get('max_drawdown', 0)
+            dd_str = f"{dd_val:,.0f}" if dd_val < 1_000_000 else f"{dd_val/1_000_000:,.2f}M"
+            
+            roe_val = m.get('roe', 0)
+            roe_str = f"{roe_val:+.1f}%"
+            
+            pnl_26 = m.get('ytd_2026_pnl', 0)
+            pnl_26_str = f"{pnl_26:+,.0f}" if abs(pnl_26) < 1_000_000 else f"{pnl_26/1_000_000:+,.2f}M"
+            
+            roe_26 = m.get('ytd_2026_roe', 0)
+            roe_26_str = f"{roe_26:+.1f}%"
+            
+            prudex = f"{agent.prudex_score:.1f}"
+            
+            print(f"#{idx:<3} | {m_id:<30} | {oop_str:>12} | {dd_str:>10} | {pnl_str:>12} | {roe_str:>8} | {pnl_26_str:>11} | {roe_26_str:>8} | {prudex:>7}")
+        print("="*110 + "\n")
 
     def export_json(self, output_path: str, region=None, module=None, rank=None, top_n=100):
         results = self.filter_and_sort(region, module, rank, top_n)

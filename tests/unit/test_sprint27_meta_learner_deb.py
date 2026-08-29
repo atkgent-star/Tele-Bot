@@ -77,7 +77,7 @@ class TestMetaLearnerDEB(unittest.TestCase):
         
         result = calculate_deb_prediction(current_forecasts, historical_forecasts, historical_actuals, 0.27, 1.0)
         
-        # Tất cả bị cắt vốn, không đánh
+        # Tất cả bị cắt vốn, không Allocate
         self.assertEqual(result["deb_probability"], 0.0)
         self.assertEqual(result["expert_weights"]["bad1"], 0.0)
         self.assertEqual(result["expert_weights"]["bad2"], 0.0)

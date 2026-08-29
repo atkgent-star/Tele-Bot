@@ -13,10 +13,10 @@ def test_brier_score_improvement():
     b2 = B2_Calibrator()
     
     # Giả lập tình huống: Mô hình dự báo True (1) và False (0)
-    # Vì scale_pos_weight = 99, các xác suất sinh ra thường bị đẩy lên rất cao dù thực tế tỷ lệ trúng là 1%
+    # Vì scale_pos_weight = 99, các xác suất sinh ra thường bị đẩy lên rất cao dù thực tế tỷ lệ Hit là 1%
     np.random.seed(42)
     
-    # Tạo 1000 mẫu, tỷ lệ trúng thực tế là 1%
+    # Tạo 1000 mẫu, tỷ lệ Hit thực tế là 1%
     y_true = np.zeros(1000)
     y_true[:10] = 1 
     np.random.shuffle(y_true)

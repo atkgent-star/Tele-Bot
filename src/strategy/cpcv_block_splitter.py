@@ -329,3 +329,4 @@ class CombinatorialPurgedBlockSplitter:
                 )
 
         logger.info("✅ [ZERO LEAKAGE VERIFIED] Tất cả các Folds CPCV đều đạt chuẩn 0% Data Leakage.")
+        return True

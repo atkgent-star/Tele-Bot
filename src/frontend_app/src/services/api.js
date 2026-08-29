@@ -18,6 +18,8 @@ export const getPayoutSettings = () => api.get('/settings/payout');
 export const savePayoutSettings = (data) => api.post('/settings/payout', data);
 export const getAutoTrainConfig = () => api.get('/settings/autotrain');
 export const saveAutoTrainConfig = (data) => api.post('/settings/autotrain', data);
+export const getTradeChampions = () => api.get('/settings/trade-champions');
+export const saveTradeChampions = (data) => api.post('/settings/trade-champions', data);
 
 export const triggerScrape = (data) => api.post('/pipeline/scrape', data);
 export const triggerTrain = (data) => api.post('/pipeline/train', data);
@@ -40,5 +42,14 @@ export const getAllocatorStatus = () => api.get('/allocator/status');
 export const getAgentsLifecycle = () => api.get('/agents/lifecycle');
 export const getConfidenceStatus = () => api.get('/confidence-status');
 export const getVltkSignals = (date) => api.get('/vltk/signals', { params: { date } });
+export const getMlopsPipelineStatus = () => api.get('/pipeline/mlops-pipeline-status');
+export const triggerRunAudit = () => api.post('/pipeline/run-audit');
+export const getCloudShardsDetail = () => api.get('/pipeline/cloud-shards');
+export const getStagingCandidates = () => api.get('/pipeline/staging-candidates');
+export const promoteCandidate = (candidate_id) => api.post('/pipeline/promote-candidate', { candidate_id });
+export const rejectCandidate = (candidate_id, reason) => api.post('/pipeline/reject-candidate', { candidate_id, reason });
+export const triggerEvaluateRealityGap = (candidate_id, days = 90) => api.post('/pipeline/evaluate-reality-gap', { candidate_id, days });
+export const triggerAutonomousCycle = (mode = 'auto') => api.post('/pipeline/run-autonomous-cycle', { mode });
+export const deleteChampion = (candidate_id, reason) => api.post('/pipeline/delete-champion', { candidate_id, reason });
 
 export default api;

@@ -1,14 +1,14 @@
 ---
-title: System Architecture v2.9.0
-description: Kiến trúc kỹ thuật toàn diện định lượng đa luồng Định Số (DestinyQuant v2.9.0)
-tags: [architecture, design, cpcv, regime-vectors, dynamic-sizing]
+title: System Architecture v2.13.0
+description: Kiến trúc kỹ thuật toàn diện định lượng đa luồng Định Số (DestinyQuant v2.13.0)
+tags: [architecture, design, cpcv, living-intelligence, regime-sentinel, a-allocator]
 ---
 
-# 🏛️ System Architecture v2.9.0: Định Số (DestinyQuant)
+# 🏛️ System Architecture v2.13.0: Định Số (DestinyQuant)
 
-> **Phiên bản:** v2.9.0 (Sprint 49 Production Grade)  
-> **Cập nhật:** 2026-08-17  
-> **Liên kết tham chiếu:** [`prd.md`](../planning/prd.md) · [`rolling-vault-and-regime-vector-architecture.md`](rolling-vault-and-regime-vector-architecture.md) · [`system-operations-sop.md`](system-operations-sop.md)
+> **Phiên bản:** v2.13.0 (Sprint 52 Production Grade)  
+> **Cập nhật:** 2026-08-24  
+> **Liên kết tham chiếu:** [`prd.md`](../planning/prd.md) · [`living-intelligence-regime-architecture.md`](living-intelligence-regime-architecture.md) · [`daily-regime-sentinel-sop.md`](daily-regime-sentinel-sop.md) · [`sprint52-ml-efficiency-upgrade-plan.md`](../stories/sprint52-ml-efficiency-upgrade-plan.md) · [`sprint51-a-allocator-evolution-plan.md`](../stories/sprint51-a-allocator-evolution-plan.md)
 
 ---
 
@@ -124,3 +124,20 @@ graph TD
 * **Monthly Vault Rotator (`src/data/vault_rotator.py`):** Tự động thực thi vào ngày 01 hàng tháng theo chuỗi 6 bước bất biến:
   $$\text{Manifest Shift} \longrightarrow \text{PCA Refit} \longrightarrow \text{Retrain M1/M2/M3} \longrightarrow \text{Retrain M8} \longrightarrow \text{Retrain Allocator} \longrightarrow \text{CIO Advisory}$$
 * **Cloud GPU Hub Client (`src/mlops/hub_client.py`):** Đóng gói payload nhẹ (< 50MB) an toàn qua bộ lọc 3 lớp, tự động submit job song song qua 5 Shards Kaggle GPU.
+
+---
+
+### 2.6. Living Intelligence Regime Engine & V5 Graph 7 Nodes (Sprint 52)
+* **Tài liệu chi tiết:** [`docs/architecture/living-intelligence-regime-architecture.md`](living-intelligence-regime-architecture.md) | [`docs/architecture/daily-regime-sentinel-sop.md`](daily-regime-sentinel-sop.md)
+* **Quarantine Gatekeeper:** Tự động khóa $100\%$ các Champion có $PnL \le 0$ (loại bỏ hoàn toàn các lệnh Match3 thua lỗ) trong [`SwarmGeneticHarvester`](file:///e:/GrowMindset/Dinh%20so/src/strategy/swarm_consensus_matrix.py) và [`model_inference.py`](file:///e:/GrowMindset/Dinh%20so/src/pipeline/model_inference.py).
+* **Daily Regime Sentinel Agent:** Tự động kích hoạt lúc 18:40 tại [`src/pipeline/regime_sentinel.py`](file:///e:/GrowMindset/Dinh%20so/src/pipeline/regime_sentinel.py) để đo Shannon Entropy $H(t)$, khoảng cách Cosine Drift, và xuất bản tin `cache/regime_state_YYYYMMDD.json`.
+* **Inference-Time Vector Amplifier:** [`src/strategy/vector_gene_encoder.py`](file:///e:/GrowMindset/Dinh%20so/src/strategy/vector_gene_encoder.py) khuếch đại điểm số theo Cosine Affinity với Alpha Centroid mà không cần retrain model cũ.
+* **V5 Agentic Pipeline 7 Nodes:** `FetchDataNode` $\to$ `RegimeReadNode` $\to$ `ValidateDataNode` $\to$ `InferenceNode` $\to$ `VectorAmplifyNode` $\to$ `StoreResultNode` $\to$ `AlertNode`.
+
+---
+
+### 2.7. Autonomous Swarm Commander: A_Allocator 2.0 (Sprint 51)
+* **Tài liệu chi tiết:** [`docs/stories/sprint51-a-allocator-evolution-plan.md`](../stories/sprint51-a-allocator-evolution-plan.md)
+* **Facade Module:** [`src/strategy/a_allocator.py`](file:///e:/GrowMindset/Dinh%20so/src/strategy/a_allocator.py) kết nối `SwarmConsensusMatrixEngine`, `CombinatorialPortfolioEngine`, và `DynamicLeveragePolicy`.
+* **Bộ giải 6 Targets:** Tự động giải và phân bổ tối ưu vốn cho 6 mục tiêu (Top2, Top3, Match2, CB2, CB3, CB4) theo chuẩn Payout Offline và trần rủi ro tối đa $15\%$ vốn (`MAX_EFFECTIVE_EXPOSURE = 0.15`).
+

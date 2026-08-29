@@ -1,112 +1,297 @@
-import numpy as np
-import pandas as pd
+"""
+A_Allocator 2.0: Autonomous Multi-Target Portfolio Allocator (Sprint 51 - Epic 5)
+Facade Master kết nối End-to-End toàn bộ 4 tầng:
+1. Swarm Genetic Harvester & 100-D Consensus Tensor Matrix
+2. Combinatorial Portfolio Engine (Top2, Top3, Match2, CB2, CB3, CB4)
+3. Dynamic Leverage Policy & Risk Governor (MAX_EFFECTIVE_EXPOSURE = 0.15)
+4. Production Output & Telegram Reporting Engine (Chuẩn Taxonomy 100%)
+"""
+
+import os
+import json
 import logging
-from xgboost import XGBClassifier
-from sklearn.model_selection import TimeSeriesSplit
-from typing import Dict, Any
+import numpy as np
+from typing import Dict, List, Any, Optional, Tuple
+
+from src.strategy.swarm_consensus_matrix import SwarmConsensusMatrix, SwarmGeneticHarvester
+from src.strategy.combinatorial_portfolio_engine import CombinatorialPortfolioEngine, TargetType
+from src.strategy.dynamic_leverage_policy import DynamicLeveragePolicy, TradingMode, MAX_EFFECTIVE_EXPOSURE
 
 logger = logging.getLogger(__name__)
 
-A_VERSION = "v1_interim"
+A_VERSION = "v2.0.0"
 
-def get_a_version_warning() -> str:
-    return f"⚠️ [A_ALLOCATOR] Running in {A_VERSION} mode. This is the Emergency Patch A v1 without Market Defenders."
 
 class A_Allocator:
     """
-    Module A: The Allocator (Emergency Patch A v1)
-    Thay thế cho M4 Meta-Evolution bị lỗi KFold Leakage.
-    Sử dụng XGBClassifier và TimeSeriesSplit.
+    Module A: Autonomous Portfolio Commander (A_Allocator 2.0).
+    Tự động hóa hoàn toàn việc học máy, khai phá Alpha Synergy và phân bổ vốn
+    cho toàn bộ 6 Targets (Top2, Top3, Match2, CB2, CB3, CB4).
     """
-    def __init__(self, n_splits: int = 5):
-        self.n_splits = n_splits
-        self.allocator_models = {} # Chứa meta-models tương ứng với các luồng (Match 2, Top 2...)
-        logger.warning(get_a_version_warning())
-        
-    def build_oof_meta_features(self, X_base: pd.DataFrame, y_base: pd.Series, base_trainer_class, stream_name: str) -> np.ndarray:
-        """
-        Huấn luyện Base Model theo TimeSeriesSplit (KHÔNG shuffle) và trả về OOF predictions.
-        Đảm bảo tuyệt đối không rò rỉ dữ liệu tương lai.
-        """
-        tscv = TimeSeriesSplit(n_splits=self.n_splits)
-        oof_preds = np.zeros(len(X_base))
-        
-        X_np = X_base.reset_index(drop=True)
-        y_np = y_base.reset_index(drop=True)
-        
-        for train_idx, val_idx in tscv.split(X_np):
-            X_tr, y_tr = X_np.iloc[train_idx], y_np.iloc[train_idx]
-            X_va, y_va = X_np.iloc[val_idx], y_np.iloc[val_idx]
-            
-            trainer = base_trainer_class()
-            trainer.train(X_tr, y_tr, X_va, y_va)
-            
-            oof_preds[val_idx] = trainer.predict_proba(X_va)
-            
-        return oof_preds
 
-    def train_allocator(self, stream_name: str, oof_m1: np.ndarray, oof_m2: np.ndarray, oof_m3: np.ndarray, y_true: np.ndarray):
-        """
-        Huấn luyện Meta-Model (XGBClassifier) từ OOF predictions của Module 1, 2 và 3.
-        Tuân thủ RULE: Tuyệt đối không dùng class_weight='balanced'.
-        """
-        from src.strategy.b2_calibrator import B2_Calibrator
-        b2 = B2_Calibrator()
-        b2.fit()
-        
-        cal_m1 = b2.calibrate_array(f"m1_{stream_name}", oof_m1)
-        cal_m2 = b2.calibrate_array(f"m2_{stream_name}", oof_m2)
-        cal_m3 = b2.calibrate_array(f"m3_{stream_name}", oof_m3)
-        
-        # Feature Matrix cho Allocator gồm 3 cột: Xác suất từ M1, M2, M3 đã nắn chỉnh
-        X_meta = np.column_stack((cal_m1, cal_m2, cal_m3))
-        
-        # XGBClassifier mặc định không cân bằng class, an toàn chống Statistical Illusion
-        allocator_model = XGBClassifier(
-            n_estimators=100,
-            learning_rate=0.05,
-            max_depth=3,
-            objective='binary:logistic',
-            random_state=42,
-            n_jobs=1 # Chống CPU Thrashing
+    def __init__(
+        self,
+        region: str = "MB",
+        mode: str = "offline",
+        bankroll_vnd: float = 10_000_000.0,
+        harvester: Optional[SwarmGeneticHarvester] = None
+    ):
+        self.region = region.upper()
+        self.mode = mode
+        self.bankroll_vnd = float(bankroll_vnd)
+        self.harvester = harvester or SwarmGeneticHarvester()
+        self.matrix_engine = SwarmConsensusMatrix(harvester=self.harvester)
+        self.combinatorial_engine = CombinatorialPortfolioEngine(region=self.region, mode=mode)
+        self.leverage_policy = DynamicLeveragePolicy(
+            max_exposure_cap=MAX_EFFECTIVE_EXPOSURE,
+            base_kelly_fraction=0.08
         )
-        allocator_model.fit(X_meta, y_true)
-        
-        self.allocator_models[stream_name] = allocator_model
-        logger.info(f"🧠 [A_ALLOCATOR {stream_name}] Đã huấn luyện XGBClassifier thành công trên {len(X_meta)} mẫu.")
-        
-    def allocate_capital(self, stream_name: str, p_m1: Dict[str, float], p_m2: Dict[str, float], p_m3: Dict[str, float]) -> Dict[str, float]:
+        logger.info(f"🧠 [A_ALLOCATOR 2.0] Khởi tạo thành công cho {self.region} ({self.mode}), Bankroll: {self.bankroll_vnd:,.0f} ₫")
+
+    def allocate(
+        self,
+        model_predictions: Dict[str, np.ndarray],
+        date: Optional[str] = None,
+        bankroll_vnd: Optional[float] = None,
+        divergence_score: float = 0.15,
+        anti_sniper_penalty: float = 1.0,
+        regime_score: float = 0.75,
+        regime_vector: Optional[np.ndarray] = None
+    ) -> Dict[str, Any]:
         """
-        Đưa ra phán quyết phân bổ cuối cùng bằng cách ensemble xác suất từ 3 luồng M1, M2, M3.
-        (Thay thế cho predict_final_proba cũ).
+        Phán quyết phân bổ vốn toàn diện cho cả 6 Targets.
+        
+        Args:
+            model_predictions: Dict[model_name -> proba array (100,)]
+            date: Ngày giao dịch (YYYY-MM-DD)
+            bankroll_vnd: Tổng quy mô vốn hiện tại
+            divergence_score: Điểm phân kỳ giữa các chuyên gia
+            anti_sniper_penalty: Điểm phạt chuỗi thua
+            regime_score: Điểm chế độ thị trường
+            regime_vector: Vector 16 chiều Market Regime
+            
+        Returns:
+            Dict chứa master portfolio, target orders, stance và summary.
         """
-        if stream_name not in self.allocator_models:
-            raise ValueError(f"A_Allocator cho {stream_name} chưa được huấn luyện!")
+        bankroll = float(bankroll_vnd or self.bankroll_vnd)
+
+        # 1. Tính toán ma trận đồng thuận bầy đàn 100 số
+        tensor_res = self.matrix_engine.compute_number_tensor(
+            model_predictions=model_predictions,
+            date=date,
+            regime_vector=regime_vector
+        )
+
+        # 2. Đánh giá trạng thái giao dịch & rủi ro thị trường
+        stance = self.leverage_policy.evaluate_trading_stance(
+            tensor_result=tensor_res,
+            divergence_score=divergence_score,
+            anti_sniper_penalty=anti_sniper_penalty,
+            regime_score=regime_score
+        )
+
+        # 3. Sinh danh mục tối ưu 6 Targets
+        raw_portfolio = self.combinatorial_engine.solve_all_targets(tensor_res)
+
+        # 4. Áp dụng đòn bẩy động và trần an toàn vốn
+        scaled_portfolio = self.leverage_policy.apply_leverage_to_portfolio(
+            master_portfolio=raw_portfolio,
+            stance_result=stance,
+            bankroll_vnd=bankroll
+        )
+
+        # 5. Bổ sung metadata vận hành và Living Regime Context (Sprint 52)
+        regime_label = "NORMAL_REGIME"
+        entropy_val = 6.10
+        drift_flag = False
+
+        if date:
+            clean_d = date.replace("-", "")
+            r_path = f"cache/regime_state_{clean_d}.json"
+            if not os.path.exists(r_path):
+                r_path = "cache/regime_state_latest.json"
+            if os.path.exists(r_path):
+                try:
+                    with open(r_path, "r", encoding="utf-8") as rf:
+                        r_data = json.load(rf)
+                        regime_label = r_data.get("regime_label", "NORMAL_REGIME")
+                        entropy_val = r_data.get("entropy_score", 6.10)
+                        drift_flag = r_data.get("drift_detected", False)
+                except Exception:
+                    pass
+
+        scaled_portfolio["date"] = date
+        scaled_portfolio["region"] = self.region
+        scaled_portfolio["version"] = A_VERSION
+        scaled_portfolio["bankroll_vnd"] = bankroll
+        scaled_portfolio["tensor_synergy"] = tensor_res.get("synergy_signals", {})
+        scaled_portfolio["regime_label"] = regime_label
+        scaled_portfolio["entropy_score"] = entropy_val
+        scaled_portfolio["drift_detected"] = drift_flag
+
+        # 6. Lưu snapshot cache/a_allocator_latest.json để phục vụ FastAPI Endpoint & Dashboard
+        try:
+            os.makedirs("cache", exist_ok=True)
+            export_payload = {
+                "success": True,
+                "date": date,
+                "region": self.region,
+                "version": A_VERSION,
+                "bankroll_vnd": bankroll,
+                "total_portfolio_cost": scaled_portfolio.get("total_portfolio_cost", 0.0),
+                "budget_ceiling_vnd": scaled_portfolio.get("budget_ceiling_vnd", bankroll * MAX_EFFECTIVE_EXPOSURE),
+                "total_expected_pnl": scaled_portfolio.get("total_expected_pnl", 0.0),
+                "portfolio_roi": scaled_portfolio.get("portfolio_roi", 0.0),
+                "stance": scaled_portfolio.get("stance", {}),
+                "targets": {},
+                "regime_label": regime_label,
+                "entropy_score": entropy_val,
+                "drift_detected": drift_flag
+            }
             
-        allocator_model = self.allocator_models[stream_name]
-        
-        # Gộp tất cả các con số độc nhất từ cả 3 model
-        all_nums = set(p_m1.keys()) | set(p_m2.keys()) | set(p_m3.keys())
-        
-        final_probas = {}
-        for num in all_nums:
-            v1 = float(p_m1.get(num, 0.0))
-            v2 = float(p_m2.get(num, 0.0))
-            v3 = float(p_m3.get(num, 0.0))
-            
-            # Predict the probability of WIN (class 1)
-            X_infer = np.array([[v1, v2, v3]])
-            
-            # [BUG FIX]: XGBoost tạo ra các bước nhảy phẳng (flat predictions). 
-            # Cộng thêm một epsilon rất nhỏ (v1+v2+v3) * 1e-4 để làm Tie-Breaker, 
-            # đảm bảo các con số có xác suất gốc cao hơn sẽ được rank cao hơn nếu bị rớt chung vào 1 Leaf Node.
-            base_prob = float(allocator_model.predict_proba(X_infer)[0, 1])
-            final_probas[num] = base_prob + (v1 + v2 + v3) * 1e-5
-            
-        # Lọc ra top 3 số có xác suất cao nhất
-        top_nums = sorted(final_probas.items(), key=lambda x: x[1], reverse=True)[:3]
-        return {k: v for k, v in top_nums}
+            for t_type, t_alloc in scaled_portfolio.get("targets", {}).items():
+                export_payload["targets"][t_type] = {
+                    "target_type": getattr(t_alloc, "target_type", t_type),
+                    "total_cost": getattr(t_alloc, "total_cost", 0.0),
+                    "expected_pnl": getattr(t_alloc, "expected_pnl", 0.0),
+                    "expected_roi": getattr(t_alloc, "expected_roi", 0.0),
+                    "orders": getattr(t_alloc, "orders", []),
+                    "metadata": getattr(t_alloc, "metadata", {})
+                }
+                
+            with open("cache/a_allocator_latest.json", "w", encoding="utf-8") as f:
+                json.dump(export_payload, f, indent=2, ensure_ascii=False)
+                
+            if date:
+                clean_d = date.replace("-", "")
+                with open(f"cache/a_allocator_{clean_d}.json", "w", encoding="utf-8") as f:
+                    json.dump(export_payload, f, indent=2, ensure_ascii=False)
+        except Exception as save_err:
+            logger.warning(f"Lỗi lưu cache a_allocator_latest.json: {save_err}")
+
+        return scaled_portfolio
+
+    def format_telegram_report(self, allocation_result: Dict[str, Any]) -> str:
+        """
+        Định dạng bản tin Telegram chuyên dụng cho A_Allocator 2.0.
+        Tuân thủ 100% Taxonomy: MB, Match2, Top2, Top3, CB2, CB3, CB4.
+        """
+        region = allocation_result.get("region", self.region)
+        date_str = allocation_result.get("date", "N/A")
+        stance = allocation_result.get("stance", {})
+        mode = stance.get("mode", TradingMode.BALANCED)
+        leverage = stance.get("leverage_multiplier", 1.0)
+        total_cost = allocation_result.get("total_portfolio_cost", 0.0)
+        ceiling = allocation_result.get("budget_ceiling_vnd", 0.0)
+        exp_pnl = allocation_result.get("total_expected_pnl", 0.0)
+        roi = allocation_result.get("portfolio_roi", 0.0)
+        regime_label = allocation_result.get("regime_label", "NORMAL_REGIME")
+        entropy_val = allocation_result.get("entropy_score", 6.10)
+        drift_flag = "Shifted" if allocation_result.get("drift_detected", False) else "Stable"
+
+        # Icon mode
+        mode_icon = "🛡️" if mode == TradingMode.NO_TRADE else ("⚡" if mode == TradingMode.SNIPER_OVERDRIVE else "💵")
+
+        lines = [
+            f"🤖 [A_ALLOCATOR 2.0] BẢN TIN PHÂN BỔ VỐN ĐA MỤC TIÊU",
+            f"📍 Khu vực: {region} | Ngày: {date_str}",
+            f"🌡️ Thị trường: [{regime_label} | H={entropy_val:.2f} | {drift_flag}]",
+            f"⚙️ Chế độ: {mode_icon} {mode} (Đòn bẩy: {leverage:.1f}x)",
+            f"💰 Tổng vốn phân bổ: {total_cost:,.0f} ₫ / Trần: {ceiling:,.0f} ₫ (15% Max)",
+            f"📈 Lợi nhuận kỳ vọng: {exp_pnl:+,.0f} ₫ (ROI: {roi:+.1f}%)",
+            "─────────────────────────────"
+        ]
+
+        if mode == TradingMode.NO_TRADE or total_cost == 0.0:
+            lines.append("🛑 TRẠNG THÁI: ĐỨNG NGOÀI BẢO TOÀN VỐN (NO_TRADE)")
+            lines.append(f"ℹ️ Lý do: {stance.get('reason', 'Thị trường rủi ro cao.')}")
+            lines.append("─────────────────────────────")
+            lines.append("🏛️ DinhSo Quant System — A_Allocator 2.0")
+            return "\n".join(lines)
+
+        targets = allocation_result.get("targets", {})
+
+        # 1. Top2
+        if "top2" in targets:
+            t2 = targets["top2"]
+            orders = t2.orders if hasattr(t2, "orders") else t2.get("orders", [])
+            t2_cost = t2.total_cost if hasattr(t2, "total_cost") else t2.get("total_cost", 0.0)
+            lines.append(f"🎯 Top2 (Tổng: {t2_cost:,.0f} ₫ | Payout 1:70):")
+            for o in orders:
+                lines.append(f"  • {o['selection']} | {o['cost_vnd']:,.0f} ₫ [{o['role']}]")
+
+        # 2. Top3
+        if "top3" in targets:
+            t3 = targets["top3"]
+            orders = t3.orders if hasattr(t3, "orders") else t3.get("orders", [])
+            t3_cost = t3.total_cost if hasattr(t3, "total_cost") else t3.get("total_cost", 0.0)
+            lines.append(f"🎯 Top3 (Tổng: {t3_cost:,.0f} ₫ | Payout 1:400):")
+            sample_t3 = ", ".join([o['selection'] for o in orders[:5]])
+            if len(orders) > 5:
+                sample_t3 += f"... (+{len(orders)-5} vé)"
+            lines.append(f"  • Vé: {sample_t3}")
+
+        # 3. Match2
+        if "match2" in targets:
+            m2 = targets["match2"]
+            orders = m2.orders if hasattr(m2, "orders") else m2.get("orders", [])
+            m2_cost = m2.total_cost if hasattr(m2, "total_cost") else m2.get("total_cost", 0.0)
+            lines.append(f"🎯 Match2 (Tổng: {m2_cost:,.0f} ₫ | Payout 23:80):")
+            for o in orders:
+                contracts = o.get("contracts", int(o.get("cost_vnd", 0) / 23000))
+                lines.append(f"  • {o['selection']} ({contracts} HĐ | {o['cost_vnd']:,.0f} ₫) [{o['role']}]")
+
+        # 4. Combos (CB2, CB3, CB4)
+        for cb_key, cb_title, cb_rate in [
+            ("cb2", "CB2", "1:10"),
+            ("cb3", "CB3", "1:40"),
+            ("cb4", "CB4", "1:100")
+        ]:
+            if cb_key in targets:
+                cb = targets[cb_key]
+                orders = cb.orders if hasattr(cb, "orders") else cb.get("orders", [])
+                cb_cost = cb.total_cost if hasattr(cb, "total_cost") else cb.get("total_cost", 0.0)
+                if orders:
+                    lines.append(f"🎯 {cb_title} (Tổng: {cb_cost:,.0f} ₫ | Payout {cb_rate}):")
+                    for o in orders[:3]:
+                        combo_str = "-".join(o['selection'])
+                        lines.append(f"  • [{combo_str}] | {o['cost_vnd']:,.0f} ₫")
+
+        lines.append("─────────────────────────────")
+        lines.append("🏛️ DinhSo Quant System — A_Allocator 2.0")
+        return "\n".join(lines)
+
+    def get_effective_threshold(self, stream: str) -> float:
+        """
+        Lấy ngưỡng xác suất hiệu dụng per-stream từ Champion metadata.
+        Không bao giờ dùng chung một ngưỡng cứng cho mọi phân hệ.
+        """
+        import glob
+        stream_clean = stream.lower()
+        # 1. Đọc từ Champion threshold file
+        for champ_dir in ["models_champion", "models_staging", "models"]:
+            for f in glob.glob(os.path.join(champ_dir, f"*{stream_clean}*_threshold.json")):
+                try:
+                    with open(f, "r", encoding="utf-8") as jf:
+                        meta = json.load(jf)
+                        thr = meta.get("p_abs", meta.get("threshold_pct", meta.get("thr_pct")))
+                        if thr is not None:
+                            return float(thr)
+                except Exception:
+                    pass
+        # 2. Fallback theo base rate từng stream
+        if "top2" in stream_clean:
+            return 0.025
+        elif "top3" in stream_clean or "center_top3" in stream_clean:
+            return 0.003
+        elif "combo2" in stream_clean:
+            return 0.20
+        elif "match2" in stream_clean:
+            return 0.25
+        return 0.50
+
 
 if __name__ == "__main__":
-    learner = A_Allocator()
-    print("✅ Đã khởi tạo thành công A_Allocator.")
+    allocator = A_Allocator()
+    print(f"✅ Đã khởi tạo A_Allocator {A_VERSION}")
+

@@ -1,0 +1,17 @@
+{
+  "run_id": "test_cycle_001",
+  "mode": "review",
+  "started_at": "2026-08-26T13:46:06.649104",
+  "stages_completed": [
+    "1_train",
+    "2_staging_ingestion",
+    "3_reality_gap_sandbox",
+    "4_financial_audit"
+  ],
+  "status": "RUNNING",
+  "details": {
+    "candidates_found": 0,
+    "sandbox_evaluations": [],
+    "financial_audit_passed": true
+  }
+}

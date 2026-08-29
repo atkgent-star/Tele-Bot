@@ -134,28 +134,46 @@ class ModelRegistry:
 
         if champion_files:
             # Loại bỏ metadata files và macro_only fallback
-            champion_files = [f for f in champion_files if "_threshold" not in f and "macro_only" not in f]
+            non_model_suffixes = [
+                "_threshold.json",
+                "_audit.json",
+                "_xai_importance.json",
+                "_calibration.json",
+                "_encode_maps.json",
+                "_equity_curve.json",
+                "_golden.json",
+                "_strategy.json",
+                "_pnl_report.json",
+                "_oos_audit.jsonl",
+                "_pca_encoder.pkl",
+            ]
+            champion_files = [
+                f for f in champion_files 
+                if not any(f.endswith(sfx) or sfx in f for sfx in non_model_suffixes) 
+                and "macro_only" not in f
+            ]
             
         if champion_files:
-            # Chọn file có PnL cao nhất từ tên file
+            # Chọn file có PnL cao nhất từ tên file, thử lần lượt từng candidate
             def _pnl(f):
                 try:
                     return int(f.split("_win_")[-1].split(".")[0].split("_")[0])
                 except:
-                    return -1
-            best_file = max(champion_files, key=_pnl)
-            try:
-                if best_file.endswith(".pkl"):
-                    from src.strategy.trainers.hierarchical_trainer import HierarchicalWrapper
-                    model = HierarchicalWrapper.load_bundle(best_file)
-                    logger.info(f"[ModelRegistry] Loaded champion PKL bundle: {os.path.basename(best_file)}")
-                else:
-                    model = _xgb.Booster()
-                    model.load_model(best_file)
-                    logger.info(f"[ModelRegistry] Loaded champion JSON: {os.path.basename(best_file)}")
-                return model
-            except Exception as e:
-                logger.warning(f"[ModelRegistry] Cannot load champion ({best_file}): {e}")
+                    return -999999
+            sorted_files = sorted(champion_files, key=_pnl, reverse=True)
+            for best_file in sorted_files:
+                try:
+                    if best_file.endswith(".pkl"):
+                        from src.strategy.trainers.hierarchical_trainer import HierarchicalWrapper
+                        model = HierarchicalWrapper.load_bundle(best_file)
+                        logger.info(f"[ModelRegistry] Loaded champion PKL bundle: {os.path.basename(best_file)}")
+                    else:
+                        model = _xgb.Booster()
+                        model.load_model(best_file)
+                        logger.info(f"[ModelRegistry] Loaded champion JSON: {os.path.basename(best_file)}")
+                    return model
+                except Exception as e:
+                    logger.warning(f"[ModelRegistry] Cannot load champion ({best_file}): {e}")
 
         # 2. Fallback về ubj mới (HF-1)
         latest_ubj = CACHE_DIR / f"{module}_{stream}_latest.ubj"

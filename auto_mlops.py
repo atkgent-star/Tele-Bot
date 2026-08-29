@@ -174,10 +174,11 @@ if __name__ == "__main__":
     if os.path.exists("models"): 
         shutil.copytree("models", os.path.join(staging, "models"), ignore=shutil.ignore_patterns('*.db', '*.sqlite'))
         
-    # FIX: Ensure models_champion is uploaded to Kaggle so M8 and A_allocator can train!
+    # FIX: Ensure models_champion is uploaded to Kaggle so M8 and A_allocator can train! (Dùng bộ lọc an toàn < 50MB)
     if os.path.exists(os.path.join(staging, "models_champion")): shutil.rmtree(os.path.join(staging, "models_champion"))
     if os.path.exists("models_champion"): 
-        shutil.copytree("models_champion", os.path.join(staging, "models_champion"))
+        from src.mlops.packaging_utils import copy_champion_dir_filtered
+        copy_champion_dir_filtered("models_champion", os.path.join(staging, "models_champion"))
     
     import sqlite3
     db_dest = os.path.join(staging, "dinhso.db")

@@ -1,0 +1,17 @@
+{
+  "run_id": "e2e_smoke_test",
+  "mode": "review",
+  "started_at": "2026-08-26T13:34:47.406927",
+  "stages_completed": [
+    "1_train",
+    "2_staging_ingestion",
+    "3_reality_gap_sandbox",
+    "4_financial_audit"
+  ],
+  "status": "RUNNING",
+  "details": {
+    "candidates_found": 0,
+    "sandbox_evaluations": [],
+    "financial_audit_passed": true
+  }
+}

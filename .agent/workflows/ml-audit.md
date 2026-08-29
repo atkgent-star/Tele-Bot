@@ -1,208 +1,123 @@
 ---
-description: ML Champion Audit — Tính toán lại độc lập và so sánh thông số Gene/Champion (Sandbox Backtest)
+description: ML Champion Audit — Tính toán lại độc lập 8 chỉ số tài chính và so sánh thông số Gene/Champion (Sandbox Backtest v2.0)
 ---
 
-# /ml-audit — Champion Gene Auditor 🔬
+# /ml-audit — Champion Gene & Financial Metrics Auditor (v2.0) 🔬
 
-## Muc Dich
-Cong cu "Vien Kiem Sat" doc lap: **Chay Backtest lai tu dau** voi Gene cua Champion,
-sau do SO SANH (Diff) ket qua Tinh toan lai vs con so da Ghi trong JSON.
-Bac bo bai oan nhung model bi danh gia sai, phat hien Leak/Overfit/Bug ham tinh toan.
+## Mục Đích
+Công cụ "Viện Kiểm Sát" độc lập: **Chạy Sandbox Backtest lại từ đầu** với Gene của Champion,
+đối soát **8 CHỈ SỐ TÀI CHÍNH CỐT LÕI** giữa con số "Ghi nhận trong JSON" và "Thực tế tính lại":
+- 💵 **Net PnL (₫)**: Lợi nhuận ròng thực tế.
+- 🎯 **Tỷ lệ thắng (Win Rate %)**: Tỷ lệ trúng cược thực tế.
+- 📊 **Tổng số lệnh (n_trades)**: Số lượng lượt giải ngân.
+- 📉 **Sụt giảm vốn lớn nhất bằng tiền (Max Drawdown VND)**: Mức lỗ sâu nhất từ đỉnh.
+- 🛡️ **Vốn Thực Bỏ / Required Capital (₫)**: Vốn đệm cần thiết móc hầu bao.
+- 🔄 **Tổng Vốn Luân Chuyển / Turnover (₫)**: Tiền cược quay vòng tích lũy.
+- 📈 **Biên Lợi Nhuận ROI trên Vốn Luân Chuyển (%)**.
+- 🚀 **Tỷ Suất Hoàn Vốn ROE trên Vốn Thực Bỏ (%)**.
+- ⏳ **Phân tích Thoái Hóa Theo Thời Gian (Temporal Drift)**: So sánh WinRate nửa đầu vs nửa sau OOS.
 
-**Khac biet vs /ml-analyze:**
-- `/ml-analyze` → **Doc data nhanh** toa chiem tu JSON (< 1 giay, buc tranh toan canh)
-- `/ml-audit`   → **Tinh lai tu dau** bang Sandbox doc lap (5-30 giay, kiem chung sau)
-
-## Cu phap
-
-```
-/ml-audit                               → Audit toan bo Champions (chay lau hon)
-/ml-audit --model MB_m3_center_match3   → Audit 1 model cu the (nhanh ~10s)
-/ml-audit --recent N                    → Audit N Champions moi nhat duoc them vao
-/ml-audit --anomaly                     → Chi audit cac model da bi Anomaly Detection danh co do
-/ml-audit --stream match2               → Audit toan bo stream match2
-```
-
----
-
-## Danh Sach Cong Viec (Task List)
-
-### NHIEM VU 1: Sandbox Backtest (Core Task)
-**Muc tieu:** Tai Gene tu JSON, to lai moi truong Evaluator doc lap, chay Backtest trung thuc.
-
-**Cac buoc cu the:**
-- [ ] Load `*_threshold.json` cua model dang audit
-- [ ] Trich xuat `best_gene` dict (thr_pct, kelly_fraction, max_dd_limit, max_l_streak_limit, daily_penalty, dd_penalty_mult)
-- [ ] Xac dinh Region (MB/MT/MN) va Stream (match2/top2/combo2/center_match3) tu ten model
-- [ ] Nap tap du lieu OOS Holdout (20% cuoi cua lich su)
-  - Dung `FeatureEngineer(region=...).build_dataset()` lay toan bo data
-  - Split OOS = 20% cuoi cung, TUYET DOI KHONG DUNG IN-SAMPLE
-- [ ] Load XGBoost model tu `.json` hoac `.pkl`
-- [ ] Chay Inference: Model predict ra xac suat cho tung ngay OOS
-- [ ] Loc ngay co xac suat >= `thr_pct`-percentile (ngay duoc chon danh)
-- [ ] Goi ham `_evaluate_gene_on_daily_results(daily_results, gene, win_payout, cost)` tu `base_stream_trainer`
-- [ ] Thu ve: `audited_pnl`, `audited_winrate`, `audited_n_trades`, `audited_maxdd`, `audited_max_lose_streak`
-
-### NHIEM VU 2: Diff Report (So Sanh va Danh gia)
-**Muc tieu:** Doi chieu co so gay soc giua "Ghi Nhan" va "Kiem Chung".
-
-**Bang so sanh can tao ra:**
-
-| Metric | Recorded (JSON) | Audited (Tinh Lai) | Diff % | Status |
-|--------|-----------------|--------------------|--------|--------|
-| PnL (VND) | +177,441 | ??? | ??? | PASS/FAIL |
-| WinRate (%) | 100.0% | ??? | ??? | PASS/FAIL |
-| n_trades | 3,113 | ??? | ??? | PASS/FAIL |
-| Max Drawdown | ??? | ??? | ??? | PASS/FAIL |
-| Max Lose Streak | ??? | ??? | ??? | PASS/FAIL |
-
-**Nguong danh gia:**
-- `|Diff| <= 1%` → ✅ PASS (Sai so do lam tron, chap nhan duoc)
-- `1% < |Diff| <= 10%` → ⚠️ WARN (Co the la logic khac nhau, can xem xet)
-- `|Diff| > 10%` → ❌ FAIL (Co bug nghiem trong trong ham tinh toan hoac du lieu bi leak)
-
-### NHIEM VU 3: Anomaly Classification (Phan loai nguyen nhan bug)
-**Muc tieu:** Neu FAIL, tu dong suy luan nguyen nhan goc re.
-
-**Cac pattern Bug can nhan dien:**
-
-| Pattern Bug | Dau hieu | Cach kiem chung |
-|-------------|---------|-----------------|
-| **OOS Data Leak** | WinRate >> Thuc te, PnL cao bat thuong | Chay lai voi pure holdout, check index OOS |
-| **Evaluator WinRate Bug** | WinRate=100% nhung n_trades cao, PnL thap | Dem thu cong so lan hit/allocated trong oos_log |
-| **Kelly=0 Phantom** | OOS PnL duong nhung kelly=0 trong gene | Gate cu cat Kelly truoc khi luu (check lineage) |
-| **center_match3 Count Bug** | WinRate=100%, moi hit duoc dem nhieu lan | Check cach dem `hit` khi 1 ngay co nhieu combo |
-| **Flat Bet vs Kelly Mismatch** | PnL Recorded la flat, Audited la Kelly | Kiem tra `win_payout/cost` cua stream |
-| **Negative Trade PnL** | n_trades=0 trong JSON nhung co giao dich thuc te | Loi filter `allocated` khi ghi JSON |
-
-### NHIEM VU 4: Auto-Suggest Action
-**Muc tieu:** Sau moi audit, tu dong goi y hanh dong tiep theo.
-
-```
-[FAIL] PnL Diff > 50% → GQI NGAY model nay khoi production, danh dau "CORRUPTED"
-[WARN] WinRate = 100% → De xuat /debug center_match3_evaluator
-[PASS] All metrics match → Danh dau "VERIFIED" trong file JSON, them truong audit_date
-```
-
-### NHIEM VU 5: Batch Audit Log
-**Muc tieu:** Ghi ket qua Audit vao file de theo doi theo thoi gian.
-
-```
-docs/reports/champion_audit_YYYY-MM-DD.md   → Bao cao Markdown hang ngay
-models_champion/{model}_audit.json          → Tung model co 1 file audit rieng
-  {
-    "audit_date": "2026-08-13",
-    "status": "FAIL",       # PASS / WARN / FAIL
-    "diff_pnl_pct": 45.2,
-    "diff_winrate_pct": 3800,
-    "audited_pnl": 1234,
-    "audited_winrate": 2.5,
-    "bug_pattern": "center_match3 Count Bug",
-    "action": "REMOVE_FROM_PRODUCTION"
-  }
-```
+**Khác biệt so với `/ml-analyze`:**
+- `/ml-analyze` $\to$ **Đọc dữ liệu nhanh** tổng hợp từ JSON (< 1 giây, bức tranh toàn cảnh 9 bước).
+- `/ml-audit`   $\to$ **Tính toán lại từ đầu** bằng Sandbox độc lập (5-20 giây, kiểm chứng sâu 8 chỉ số).
 
 ---
 
-## Quy Trinh Agent (AI Execution Steps)
+## Cú Pháp Lệnh
 
-### BUOC 0: Nap context va muc tieu
 ```bash
-# Xac dinh --model hoac quet toan bo models_champion
-# Neu chi dinh --recent N: sort by file mtime, lay N cuoi
-# Neu chi dinh --anomaly: doc file anomaly_log truoc
+/ml-audit                               → Kiểm toán toàn bộ Champions
+/ml-audit --model MB_m2_combo2_win_468  → Kiểm toán 1 model cụ thể
+/ml-audit --recent 5                    → Kiểm toán 5 Champions mới nhất
+/ml-audit --anomaly                     → Chỉ kiểm toán các model bị nghi vấn (WinRate=100%, Kelly=0, ROE ảo)
+/ml-audit --stream match2               → Kiểm toán toàn bộ stream match2
+/ml-audit --compare model_A model_B     → So sánh 2 thế hệ Model cùng stream
+/ml-audit --json                        → Xuất kết quả kiểm toán định dạng JSON
 ```
 
-### BUOC 1: Chay script Audit (Core Tool)
+---
+
+## Quy Trình Kiểm Toán 5 Nhiệm Vụ
+
+### NHIỆM VỤ 1: Sandbox Backtest Đa Chiều
+1. Nạp `*_threshold.json` của model đang kiểm toán (`best_gene`, `lineage`, `recorded metrics`).
+2. Xác định Region (MB/MT/MN) và Stream (match2/top2/combo2...) để nạp bảng Payout chuẩn.
+3. Thu thập dữ liệu OOS từ `_oos_audit.jsonl` hoặc `_equity_curve.json`.
+4. Chạy mô phỏng Sandbox Backtest qua `evaluate_gene_sandbox()`.
+5. Thu về 8 chỉ số tài chính tính lại và phân tích Temporal Drift.
+
+---
+
+### NHIỆM VỤ 2: Bảng Đối Soát 8 Chỉ Số Tài Chính (Diff Report)
+
+| Chỉ Số Cốt Lõi | Ghi Nhận (Recorded) | Tính Lại (Audited) | Độ Lệch (Diff %) | Tiêu Chuẩn Đánh Giá |
+|---|:---:|:---:|:---:|:---|
+| **1. Net PnL (₫)** | `+47,236,071 đ` | `+987,662 đ` | **97.9%** | $\le 5\%$ PASS, $> 15\%$ FAIL |
+| **2. Tỷ Lệ Thắng (Win Rate)** | `49.48%` | `49.48%` | **0.0%** | $\le 5\%$ PASS, $> 15\%$ FAIL |
+| **3. Tổng Số Lệnh (Trades)** | `5,160` | `5,160` | **0.0%** | $\le 5\%$ PASS, $> 10\%$ FAIL |
+| **4. Max Drawdown (₫)** | `150,012 đ` | `480,000 đ` | **68.7%** | $> 20\%$ Underestimation $\to$ FAIL |
+| **5. Vốn Thực Bỏ (Required Cap)** | `180,014 đ` | `576,000 đ` | **68.7%** | $> 20\%$ Underestimation $\to$ FAIL |
+| **6. Vốn Luân Chuyển (Turnover)** | `10,861,784 đ` | `10,861,784 đ` | **0.0%** | $\le 5\%$ PASS, $> 15\%$ FAIL |
+| **7. Turnover ROI (%)** | `434.88%` | `9.09%` | **97.9%** | $\le 5\%$ PASS, $> 15\%$ FAIL |
+| **8. Capital ROE (%)** | `26,240.16%` | `171.46%` | **99.3%** | $> 15\%$ Distortion $\to$ FAIL |
+
+---
+
+### NHIỆM VỤ 3: Nhận Diện Dị Thường & Phân Loại Lỗi (Anomaly Classification)
+
+| Mã Lỗi / Pattern | Dấu hiệu nhận diện | Nguy cơ & Hành động |
+|---|---|---|
+| 🔴 **ROE_CAPITAL_DISTORTION** | ROE lệch $> 15\%$ so với tính lại do Vốn thực bỏ bị ghi thiếu | Phóng đại lợi nhuận, bắt buộc cách ly model |
+| 🔴 **MAX_DD_UNDERESTIMATION** | Max DD VND thực tế lớn hơn ghi nhận $> 20\%$ | Nguy cơ đứt vốn thực chiến, điều chỉnh vốn đệm |
+| 🔴 **PnL Diff > 50%** | PnL chênh lệch lớn giữa Recorded và Audited | Rò rỉ dữ liệu OOS hoặc sai logic tính toán |
+| 🔴 **WinRate = 100% Suspect** | `win_rate >= 99.9%` với `n_trades > 100` | Lỗi đếm số hit hoặc rò rỉ nhãn |
+| 🟡 **Kelly = 0 Phantom** | Gene có PnL dương nhưng `kelly = 0` | Gate cũ cắt Kelly trước khi lưu |
+| 🟡 **TEMPORAL_DRIFT** | WinRate nửa sau OOS giảm $> 30\%$ so với nửa đầu | Dấu hiệu Overfitting phân rã theo thời gian |
+| 🟡 **FLAT_BET_MISMATCH** | Vốn luân chuyển lệch $> 30\%$ | Ghi nhận tính flat bet nhưng gene đặt Kelly |
+
+---
+
+### NHIỆM VỤ 4: Lưu Trữ Kết Quả Kiểm Toán
+1. **Per-Model Audit JSON**: `models_champion/{model}_audit.json`
+   ```json
+   {
+     "audit_date": "2026-08-26T09:15:00",
+     "audit_version": "v2.0",
+     "status": "FAIL",
+     "production_safe": false,
+     "max_diff_pct": 97.9,
+     "recorded": { "pnl": 47236071, "roi_on_required_capital_pct": 26240.16 },
+     "audited": { "pnl": 987662.0, "roi_on_required_capital_pct": 171.46 },
+     "bug_patterns": ["PnL Diff > 50%", "ROE_CAPITAL_DISTORTION"]
+   }
+   ```
+2. **Báo cáo tổng hợp Markdown**: `docs/reports/champion_audit_YYYY-MM-DD.md`
+
+---
+
+### NHIỆM VỤ 5: Hành Động Sau Kiểm Toán (Auto-Suggested Actions)
+- `❌ FAIL` $\to$ Gán `production_safe = false`, loại khỏi danh mục phát lệnh Live Trading.
+- `⚠️ WARN` $\to$ Cảnh báo theo dõi `TEMPORAL_DRIFT`, khuyến nghị Retrain trên dữ liệu gần nhất.
+- `✅ PASS` $\to$ Gán `production_safe = true`, đủ điều kiện đưa vào `/top10-experts`.
+
+---
+
+## Công Cụ Thực Thi Chính
+
 ```bash
-python -m src.scripts.audit_champion_gene --model [TEN_MODEL]
-# hoac
+# Kiểm toán toàn bộ models
 python -m src.scripts.audit_champion_gene --all
-# hoac
+
+# Kiểm toán 5 model mới nhất
 python -m src.scripts.audit_champion_gene --recent 5
-```
 
-### BUOC 2: Doc ket qua Audit va trinh bay
-- Hien thi bang Diff (Recorded vs Audited) cho tung model
-- Goi cac FAIL: in ro bug pattern nao duoc nhan dien
-- Goi cac WARN: de xuat next step
+# So sánh 2 thế hệ Model
+python -m src.scripts.audit_champion_gene --compare MB_m2_combo2_win_46894495_e7bc390c6b34 MB_m2_combo2_win_16845073_422bdf29
 
-### BUOC 3: Update Audit JSON
-- Ghi ket qua vao `models_champion/{model}_audit.json`
-- Neu FAIL: them truong `"production_safe": false`
-- Neu PASS: them truong `"production_safe": true, "audit_date": "..."`
-
-### BUOC 4: Khuyen nghi hanh dong
-```markdown
-### Ket qua Audit [YYYY-MM-DD]
-- FAIL: MB_m3_center_match3 — WinRate 100% la BUG, PnL thuc 2.5% → DE XUAT XOA
-- PASS: MB_m1_combo2 — All metrics match ± 0.5%
-- WARN: MB_m2_match2 — PnL diff 8.3%, co the do su khac biet flat/kelly
+# Chạy Daemon tự động hàng ngày
+python -m src.pipeline.daily_champion_auditor --daily
 ```
 
 ---
 
-## Script can tao moi
-
-### [NEW] `src/scripts/audit_champion_gene.py`
-Script chay doc lap:
-1. Nhan tham so: `--model`, `--all`, `--recent N`, `--anomaly`, `--stream`
-2. Import `BaseStreamTrainer._evaluate_gene_on_daily_results` qua monkey-patch (khong can khoi tao full trainer)
-3. Load data qua `FeatureEngineer.build_dataset()`
-4. Chay Backtest Sandbox
-5. Xuat Diff Report
-6. Ghi audit log
-
-### [NEW] `src/pipeline/daily_champion_auditor.py`
-Daemon script chay tu dong:
-1. Theo doi thu muc `models_champion/` (watchdog hoac polling)
-2. Khi co file `*_threshold.json` moi → Tu dong kich hoat audit cho model do
-3. Neu FAIL → Gui Telegram Alert
-4. Ghi vao log tap trung `docs/reports/auto_audit.log`
-
----
-
-## Files tao ra / sua doi
-
-| File | Loai | Muc dich |
-|------|------|----------|
-| `src/scripts/audit_champion_gene.py` | [NEW] | Core audit script |
-| `src/pipeline/daily_champion_auditor.py` | [NEW] | Auto-audit daemon |
-| `models_champion/*_audit.json` | [GENERATED] | Ket qua audit per-model |
-| `docs/reports/champion_audit_*.md` | [GENERATED] | Bao cao hang ngay |
-
----
-
-## Lien Ket Workflow
-
-| Truoc do | Sau khi audit |
-|----------|--------------|
-| `/ml-analyze` phat hien Anomaly | → `/ml-audit --anomaly` kiem chung |
-| `/ml-audit` bao FAIL | → `/debug` tim nguyen nhan |
-| `/ml-audit` bao PASS | → `/top10-experts` chay du bao |
-| Daily auto-audit ket qua FAIL | → Telegram Alert → `/debug` |
-
----
-
-## Ghi Chu Ky Thuat (Technical Notes)
-
-### Cach lay OOS data chuan xac
-```python
-# TUYET DOI KHONG DUNG random split - phai dung Time-Based split
-df = fe.build_dataset(region_code="MB")
-split_idx = int(len(df) * 0.8)
-df_oos = df.iloc[split_idx:]   # 20% cuoi cung theo thoi gian
-```
-
-### Cach monkey-patch _evaluate_gene_on_daily_results
-```python
-# Khong can khoi tao full trainer, chi lay ham eval
-from src.strategy.trainers.base_stream_trainer import BaseStreamTrainer
-evaluator = BaseStreamTrainer.__new__(BaseStreamTrainer)
-evaluator.stream_name = "match2"  # hoac lay tu ten model
-result = evaluator._evaluate_gene_on_daily_results(daily_results, gene, win_payout, cost)
-```
-
-### Cac hang so can biet
-- `INITIAL_BANKROLL`: import tu `src.config.gene_schema`
-- `win_payout/cost` cua tung stream: xem trong config hoac `autotrain_config.json`
+*ABI Framework v2.1.0 — Champion Gene & Financial Metrics Audit Protocol v2.0*

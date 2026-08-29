@@ -14,9 +14,9 @@ export default function ConfigManager() {
   // Payout Config State
   const [activeRegion, setActiveRegion] = useState('MB');
   const [payouts, setPayouts] = useState({
-    MB: { top2_cost: 1, top2_payout: 80, top3_cost: 1, top3_payout: 400, match2_cost: 27, match2_payout: 80, match3_cost: 23, match3_payout: 400, combo2_cost: 1, combo2_payout: 15, combo3_cost: 1, combo3_payout: 50 },
-    MT: { top2_cost: 1, top2_payout: 80, top3_cost: 1, top3_payout: 400, match2_cost: 18, match2_payout: 80, match3_cost: 17, match3_payout: 400, combo2_cost: 1, combo2_payout: 15, combo3_cost: 1, combo3_payout: 50 },
-    MN: { top2_cost: 1, top2_payout: 80, top3_cost: 1, top3_payout: 400, match2_cost: 18, match2_payout: 80, match3_cost: 17, match3_payout: 400, combo2_cost: 1, combo2_payout: 15, combo3_cost: 1, combo3_payout: 50 },
+    MB: { top2_cost: 1, top2_payout: 70, top3_cost: 1, top3_payout: 400, match2_cost: 23, match2_payout: 80, match3_cost: 23, match3_payout: 400, combo2_cost: 1, combo2_payout: 10, combo3_cost: 1, combo3_payout: 40 },
+    MT: { top2_cost: 1, top2_payout: 70, top3_cost: 1, top3_payout: 400, match2_cost: 18, match2_payout: 80, match3_cost: 18, match3_payout: 400, combo2_cost: 1, combo2_payout: 10, combo3_cost: 1, combo3_payout: 40 },
+    MN: { top2_cost: 1, top2_payout: 70, top3_cost: 1, top3_payout: 400, match2_cost: 16, match2_payout: 80, match3_cost: 16, match3_payout: 400, combo2_cost: 1, combo2_payout: 10, combo3_cost: 1, combo3_payout: 40 },
   });
 
   const [logs, setLogs] = useState([]);

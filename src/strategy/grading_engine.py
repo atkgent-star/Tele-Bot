@@ -6,19 +6,14 @@ from src.data.database import SessionLocal, ModelSignal, DailyDraw, DailyDrawMT,
 
 logger = logging.getLogger("GradingEngine")
 
-def load_payout_config():
-    config_path = "payout_config.json"
-    if os.path.exists(config_path):
-        with open(config_path, "r", encoding="utf-8") as f:
-            return json.load(f)
-    # Default fallback
+from src.strategy.evolutionary_gym import get_payout_config
+
+def load_payout_config(bookmaker: str = "offline"):
+    """Tải bảng tham số Payout chuẩn từ get_payout_config"""
     return {
-        "MB": {
-            "top2_cost": 1.0, "top2_payout": 67.0,
-            "match2_cost": 27.0, "match2_payout": 80.0,
-            "top3_cost": 1.0, "top3_payout": 400.0,
-            "combo2_cost": 1.0, "combo2_payout": 15.0
-        }
+        "MB": get_payout_config("MB", bookmaker),
+        "MT": get_payout_config("MT", bookmaker),
+        "MN": get_payout_config("MN", bookmaker),
     }
 
 def get_actual_results(db, date_str, region, digits=2):
@@ -184,26 +179,25 @@ def evaluate_daily_predictions(target_date: Optional[str] = None):
                 payouts = payout_config.get(region, payout_config["MB"])
 
                 if is_match3:
-                    cost_per_num   = payouts.get("match3_cost", 23.0)
-                    reward_per_num = payouts.get("match3_payout", 400.0)
+                    cost_per_num   = float(payouts.get("match3_cost", payouts.get("match2_cost", 115.0)))
+                    reward_per_num = float(payouts.get("match3_payout", 2000.0))
                 elif is_match2:
-                    cost_per_num   = payouts.get("match2_cost", 27.0)
-                    reward_per_num = payouts.get("match2_payout", 80.0)
+                    cost_per_num   = float(payouts.get("match2_cost", 115.0))
+                    reward_per_num = float(payouts.get("match2_payout", 400.0))
                 elif is_top3:
-                    cost_per_num   = payouts.get("top3_cost", 1.0)
-                    reward_per_num = payouts.get("top3_payout", 400.0)
+                    cost_per_num   = float(payouts.get("top3_cost", 10.0))
+                    reward_per_num = float(payouts.get("top3_payout", 4000.0))
                 elif is_xien or is_m8_combo:
-                    cost_per_num   = payouts.get("combo2_cost", 1.0)
-                    reward_per_num = payouts.get("combo2_payout", 15.0)
+                    cost_per_num   = float(payouts.get("combo2_cost", 50.0))
+                    reward_per_num = float(payouts.get("combo2_payout", 500.0))
                     if is_m8_combo and isinstance(raw, list) and len(raw) > 0 and isinstance(raw[0], dict):
                         stream = raw[0].get("stream", "combo_2")
-                        if stream == "combo_3":
-                            reward_per_num = payouts.get("combo3_payout", 74.0)
-                        elif stream == "combo_4":
-                            reward_per_num = 250.0  # fallback
+                        if stream in ("combo_3", "combo3", "cb3"):
+                            cost_per_num   = float(payouts.get("combo3_cost", 50.0))
+                            reward_per_num = float(payouts.get("combo3_payout", 2000.0))
                 else:  # Top2 mặc định
-                    cost_per_num   = payouts.get("top2_cost", 1.0)
-                    reward_per_num = payouts.get("top2_payout", 67.0)
+                    cost_per_num   = float(payouts.get("top2_cost", 10.0))
+                    reward_per_num = float(payouts.get("top2_payout", 700.0))
 
                 # Tính kết quả PnL theo loại stream
                 if is_match2 or is_match3:

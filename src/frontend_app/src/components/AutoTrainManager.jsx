@@ -1,6 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { Brain, Clock, Cpu, Save, RefreshCw, CheckSquare, Square, Play, StopCircle, CloudLightning } from 'lucide-react';
-import { getAutoTrainConfig, saveAutoTrainConfig, triggerTrain, triggerCloudTrain, stopPipeline, getCloudStatus } from '../services/api';
+import { 
+  Brain, Clock, Cpu, Save, RefreshCw, CheckSquare, Square, Play, StopCircle, CloudLightning,
+  Activity, CheckCircle2, AlertTriangle, XCircle, Zap, Layers, Lock, Server, Timer, Shield, Scale
+} from 'lucide-react';
+import { 
+  getAutoTrainConfig, saveAutoTrainConfig, triggerTrain, triggerCloudTrain, stopPipeline, getCloudStatus,
+  getCloudShardsDetail
+} from '../services/api';
+import MlAuditHub from './MlAuditHub';
 
 // Danh sách toàn bộ models có thể train (Sprint 34 — Lean Ops v3.0)
 const ALL_MODELS = [
@@ -24,8 +31,8 @@ const ALL_MODELS = [
   { id: 'm3_combo2', label: 'M3 Combo-2', tier: 1, default: true },
   { id: 'm3_combo3', label: 'M3 Combo-3', tier: 1, default: true },
   // Tier 2 — Meta (mặc định ON)
-  { id: 'm8_consensus',      label: 'M8 Consensus',      tier: 2, default: true },
-  { id: 'a_allocator', label: 'A Allocator', tier: 2, default: true },
+  { id: 'm8_consensus', label: 'M8 Consensus', tier: 2, default: true },
+  { id: 'a_allocator',  label: 'A Allocator',  tier: 2, default: true },
   // Tier 3 — Legacy (mặc định OFF)
   { id: 'vip_ensemble', label: 'VIP Ensemble', tier: 3, default: false },
   { id: 'de',           label: 'Top 2 (Legacy)', tier: 3, default: false },
@@ -70,15 +77,24 @@ const DEFAULT_CONFIG = {
     max_ram_mb: 4096,
   },
   background_train: {
-    enabled: false,  // Mặc định TẮT (Default OFF)
+    enabled: false,
     cpu_limit_pct: 20,
     priority_class: 'IDLE',
     max_ram_mb: 2048,
+  },
+  cloud_train: {
+    enabled: false,
+    schedule_time: "00:00",
+    n_trials: 300,
+    max_hours: 3.0,
+    auto_promote_green: true,
+    selected_models: ["m1_match2", "m2_combo2", "m3_top2", "a_allocator"]
   },
   models: ALL_MODELS.filter(m => m.default).map(m => m.id),
 };
 
 export default function AutoTrainManager() {
+  const [activeSubTab, setActiveSubTab] = useState('training'); // 'training' | 'audit'
   const [config, setConfig]       = useState(DEFAULT_CONFIG);
   const [selected, setSelected]   = useState(new Set(DEFAULT_CONFIG.models));
   const [saving, setSaving]       = useState(false);
@@ -88,9 +104,10 @@ export default function AutoTrainManager() {
   // Cloud Train State
   const [cloudConfig, setCloudConfig] = useState({ n_trials: '', hours: '' });
   const [cloudStatus, setCloudStatus] = useState(null);
+  const [cloudShards, setCloudShards] = useState(null);
   const [isCloudLoading, setIsCloudLoading] = useState(false);
 
-  // Polling Cloud Status
+  // Polling Cloud Status & Shards
   useEffect(() => {
     let intervalId;
     const fetchStatus = async () => {
@@ -100,19 +117,23 @@ export default function AutoTrainManager() {
       } catch (err) {
         console.error("Lỗi polling cloud_status", err);
       }
+      try {
+        const shardsRes = await getCloudShardsDetail();
+        if (shardsRes.data && shardsRes.data.success) {
+          setCloudShards(shardsRes.data);
+        }
+      } catch (err) {
+        console.error("Lỗi polling cloud_shards", err);
+      }
     };
     fetchStatus();
-    intervalId = setInterval(() => {
-      if (!cloudStatus || !["COMPLETED", "FAILED", "DEAD_LETTER", "NOT_FOUND", "REJECTED"].includes(cloudStatus.status)) {
-        fetchStatus();
-      }
-    }, 10000);
+    intervalId = setInterval(fetchStatus, 5000);
     return () => clearInterval(intervalId);
-  }, [cloudStatus?.status]);
+  }, []);
 
   // Tính adaptive time-per-model (preview)
   useEffect(() => {
-    const ft = config.full_train;
+    const ft = config.full_train || DEFAULT_CONFIG.full_train;
     const startMins = ft.start_hour * 60 + ft.start_minute;
     const endMins   = ft.end_hour   * 60 + ft.end_minute;
     const window    = startMins > endMins
@@ -166,6 +187,13 @@ export default function AutoTrainManager() {
     }));
   };
 
+  const updateCloudScheduler = (key, val) => {
+    setConfig(prev => ({
+      ...prev,
+      cloud_train: { ...(prev.cloud_train || DEFAULT_CONFIG.cloud_train), [key]: val }
+    }));
+  };
+
   const handleSave = async () => {
     setSaving(true);
     setStatus('');
@@ -175,7 +203,7 @@ export default function AutoTrainManager() {
         models: Array.from(selected),
       };
       await saveAutoTrainConfig(payload);
-      setStatus('✅ Đã lưu cấu hình AutoTrain thành công!');
+      setStatus('✅ Đã lưu cấu hình AutoTrain & Cloud Scheduler thành công!');
     } catch (err) {
       setStatus('❌ Lỗi khi lưu: ' + (err.response?.data?.message || err.message));
     } finally {
@@ -202,7 +230,6 @@ export default function AutoTrainManager() {
   };
 
   const handleCloudTrain = async () => {
-    // GAP 1: Lọc bỏ các model không hợp lệ (Tier 3)
     const cloudModels = Array.from(selected).filter(id => {
       const model = ALL_MODELS.find(m => m.id === id);
       return model && model.tier <= 2;
@@ -212,8 +239,21 @@ export default function AutoTrainManager() {
       setStatus('❌ Vui lòng chọn ít nhất 1 model hợp lệ (Tier 1 hoặc Tier 2) để train trên Cloud. Nhóm Legacy không được hỗ trợ.');
       return;
     }
-    const n_trials = cloudConfig.n_trials === '' ? null : parseInt(cloudConfig.n_trials);
-    const hours = cloudConfig.hours === '' ? null : parseFloat(cloudConfig.hours);
+    
+    // Lấy n_trials và hours từ cloudConfig hoặc từ cấu hình Scheduler hiện tại (ct)
+    let n_trials = null;
+    if (cloudConfig.n_trials !== '') {
+      n_trials = parseInt(cloudConfig.n_trials);
+    } else if (ct.n_trials !== null && ct.n_trials !== undefined && ct.n_trials !== '') {
+      n_trials = parseInt(ct.n_trials);
+    }
+
+    let hours = 10.5;
+    if (cloudConfig.hours !== '') {
+      hours = parseFloat(cloudConfig.hours);
+    } else if (ct.max_hours !== null && ct.max_hours !== undefined && ct.max_hours !== '') {
+      hours = parseFloat(ct.max_hours);
+    }
     
     if (n_trials !== null && (isNaN(n_trials) || n_trials <= 0)) {
       setStatus('❌ Số vòng Optuna (n_trials) nếu nhập phải > 0');
@@ -225,18 +265,13 @@ export default function AutoTrainManager() {
       return;
     }
 
-    if (n_trials === null && hours === null) {
-      setStatus('❌ Vui lòng nhập Số vòng Optuna HOẶC Số giờ tối đa');
-      return;
-    }
-
     let timeout_seconds = null;
     if (hours !== null) {
       timeout_seconds = Math.floor(hours * 3600);
     }
 
     setIsCloudLoading(true);
-    setStatus('');
+    setStatus('🚀 Đang đóng gói dữ liệu và gửi 5 Shards lên Cloud GPU Hub...');
     try {
       const payload = {
         n_trials,
@@ -245,7 +280,7 @@ export default function AutoTrainManager() {
       };
       const res = await triggerCloudTrain(payload);
       if (res.data && res.data.success) {
-        setStatus('☁️ Đã bắn lệnh huấn luyện lên Cloud GPU Hub! Job ID: ' + res.data.job_id);
+        setStatus('☁️ Đã bắn lệnh huấn luyện lên Cloud GPU Hub thành công! Master Job ID: ' + (res.data.master_job_id || res.data.job_id));
         const statusRes = await getCloudStatus();
         if (statusRes.data) setCloudStatus(statusRes.data);
       } else {
@@ -263,8 +298,9 @@ export default function AutoTrainManager() {
     models: ALL_MODELS.filter(m => m.tier === tier),
   }));
 
-  const ft = config.full_train;
-  const bg = config.background_train;
+  const ft = config.full_train || DEFAULT_CONFIG.full_train;
+  const bg = config.background_train || DEFAULT_CONFIG.background_train;
+  const ct = config.cloud_train || DEFAULT_CONFIG.cloud_train;
 
   return (
     <div className="space-y-6">
@@ -272,34 +308,35 @@ export default function AutoTrainManager() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="p-2 bg-purple-500/10 rounded-lg">
-            <Brain className="text-purple-400" size={20} />
+          <div className="p-2.5 bg-gradient-to-br from-purple-500/20 to-blue-500/20 rounded-xl border border-purple-500/30">
+            <Brain className="text-purple-400" size={22} />
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="font-semibold text-gray-100">AutoTrain Manager</h3>
+              <h3 className="font-bold text-gray-100 text-lg">AutoTrain Manager</h3>
+              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/40">
+                Cloud & Local Scheduler
+              </span>
               <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-500/20 text-purple-300 border border-purple-500/40">
                 10Y CPCV (12 Groups / 7d Purge)
               </span>
-              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-                Two-Tier Gate (0.80 Strictness)
-              </span>
             </div>
-            <p className="text-xs text-gray-400">Lean Ops v3.0 — Combinatorial Purged Cross-Validation & The Vault 180d Holdout</p>
+            <p className="text-xs text-gray-400 mt-0.5">Trung tâm điều khiển huấn luyện mô hình tự động: Lập lịch Local CPU & Phân tán 5 Shards Kaggle GPU</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
           <button
             onClick={handleCloudTrain}
-            disabled={selected.size === 0 || isCloudLoading || (cloudStatus && !["COMPLETED", "FAILED", "DEAD_LETTER", "NOT_FOUND"].includes(cloudStatus.status))}
-            className="flex items-center gap-2 px-3 py-1.5 bg-blue-500/10 hover:bg-blue-500/20 disabled:opacity-50 disabled:cursor-not-allowed border border-blue-500/20 text-blue-400 rounded-lg text-sm transition-colors"
+            disabled={selected.size === 0 || isCloudLoading}
+            className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-lg shadow-blue-500/20 transition-all border border-blue-400/30 active:scale-[0.98]"
+            title="Kích hoạt phân tán 5 Shards lên Kaggle GPU ngay lập tức"
           >
-            <CloudLightning size={14} />
-            Push to Cloud GPU
+            <CloudLightning size={15} className={isCloudLoading ? 'animate-bounce text-yellow-300' : 'text-yellow-300'} />
+            {isCloudLoading ? 'Đang gửi...' : 'Push To Cloud GPU'}
           </button>
           <button
             onClick={handleStop}
-            className="flex items-center gap-2 px-3 py-1.5 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 rounded-lg text-sm transition-colors"
+            className="flex items-center gap-2 px-3 py-2 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 rounded-xl text-xs font-semibold transition-colors"
           >
             <StopCircle size={14} />
             Stop All
@@ -307,315 +344,405 @@ export default function AutoTrainManager() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-
-        {/* LEFT — Schedule + CPU */}
-        <div className="lg:col-span-1 space-y-4">
-
-          {/* Full Train Window */}
-          <div className="bg-[#1a1a1f] p-5 rounded-xl border border-[#2e2e36]">
-            <div className="flex items-center gap-2 mb-4">
-              <Clock className="text-purple-400" size={15} />
-              <span className="text-sm font-semibold text-gray-200">Full Train Window</span>
-              <label className="ml-auto relative inline-flex items-center cursor-pointer">
-                <input
-                  type="checkbox"
-                  className="sr-only peer"
-                  checked={ft.enabled}
-                  onChange={e => updateFullTrain('enabled', e.target.checked)}
-                />
-                <div className="w-9 h-5 bg-gray-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-purple-600" />
-              </label>
-            </div>
-
-            <div className="space-y-3 opacity-[var(--op)] transition-opacity" style={{ '--op': ft.enabled ? 1 : 0.4 }}>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-[10px] uppercase text-gray-500 mb-1">Bắt đầu</label>
-                  <input
-                    type="time"
-                    value={`${String(ft.start_hour).padStart(2,'0')}:${String(ft.start_minute).padStart(2,'0')}`}
-                    onChange={e => {
-                      const [h, m] = e.target.value.split(':').map(Number);
-                      updateFullTrain('start_hour', h);
-                      updateFullTrain('start_minute', m);
-                    }}
-                    className="w-full bg-[#121214] border border-[#2e2e36] rounded-lg px-2 py-1.5 text-sm text-white focus:outline-none focus:border-purple-500 font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] uppercase text-gray-500 mb-1">Kết thúc</label>
-                  <input
-                    type="time"
-                    value={`${String(ft.end_hour).padStart(2,'0')}:${String(ft.end_minute).padStart(2,'0')}`}
-                    onChange={e => {
-                      const [h, m] = e.target.value.split(':').map(Number);
-                      updateFullTrain('end_hour', h);
-                      updateFullTrain('end_minute', m);
-                    }}
-                    className="w-full bg-[#121214] border border-[#2e2e36] rounded-lg px-2 py-1.5 text-sm text-white focus:outline-none focus:border-purple-500 font-mono"
-                  />
-                </div>
-              </div>
-
-              {/* CPU Slider Full */}
-              <div>
-                <div className="flex justify-between text-[10px] text-gray-500 mb-1">
-                  <span className="uppercase">CPU Limit (Full)</span>
-                  <span className="text-purple-400 font-bold">≤ {ft.cpu_limit_pct}%</span>
-                </div>
-                <input
-                  type="range" min="50" max="100" step="5"
-                  value={ft.cpu_limit_pct}
-                  onChange={e => updateFullTrain('cpu_limit_pct', Number(e.target.value))}
-                  className="w-full accent-purple-500"
-                />
-              </div>
-
-              {/* Adaptive preview */}
-              {timePerModel && selected.size > 0 && (
-                <div className="bg-purple-500/5 border border-purple-500/20 rounded-lg p-2 text-center">
-                  <span className="text-[10px] text-gray-400">Adaptive: </span>
-                  <span className="text-xs text-purple-300 font-bold">{timePerModel} phút/model</span>
-                  <span className="text-[10px] text-gray-400"> × {selected.size} models</span>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Background Train */}
-          <div className="bg-[#1a1a1f] p-5 rounded-xl border border-[#2e2e36]">
-            <div className="flex items-center gap-2 mb-4">
-              <Cpu className="text-blue-400" size={15} />
-              <span className="text-sm font-semibold text-gray-200">Background Train</span>
-              <label className="ml-auto relative inline-flex items-center cursor-pointer">
-                <input
-                  type="checkbox"
-                  className="sr-only peer"
-                  checked={bg.enabled}
-                  onChange={e => updateBackground('enabled', e.target.checked)}
-                />
-                <div className="w-9 h-5 bg-gray-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600" />
-              </label>
-            </div>
-
-            {/* Cảnh báo khi bật Background Train */}
-            {bg.enabled && (
-              <div className="mb-3 px-3 py-2 bg-amber-500/10 border border-amber-500/30 rounded-lg">
-                <p className="text-[10px] text-amber-400 leading-relaxed">
-                  ⚠️ <strong>Cảnh báo:</strong> Background Train hoạt động ngoài khung giờ đêm.
-                  Đảm bảo máy có RAM trống ≥ ngưỡng bên dưới trước khi bật.
-                </p>
-              </div>
-            )}
-
-            <div className="space-y-3 opacity-[var(--op)] transition-opacity" style={{ '--op': bg.enabled ? 1 : 0.4 }}>
-              {/* CPU Limit Slider */}
-              <div>
-                <div className="flex justify-between text-[10px] text-gray-500 mb-1">
-                  <span className="uppercase">CPU Limit (Background)</span>
-                  <span className="text-blue-400 font-bold">≤ {bg.cpu_limit_pct}%</span>
-                </div>
-                <input
-                  type="range" min="10" max="50" step="5"
-                  value={bg.cpu_limit_pct}
-                  onChange={e => updateBackground('cpu_limit_pct', Number(e.target.value))}
-                  className="w-full accent-blue-500"
-                />
-              </div>
-
-              {/* RAM Guard Slider */}
-              <div>
-                <div className="flex justify-between text-[10px] text-gray-500 mb-1">
-                  <span className="uppercase">RAM tối thiểu cần còn trống</span>
-                  <span className="text-teal-400 font-bold">≥ {(bg.max_ram_mb || 2048)} MB</span>
-                </div>
-                <input
-                  type="range" min="512" max="8192" step="512"
-                  value={bg.max_ram_mb || 2048}
-                  onChange={e => updateBackground('max_ram_mb', Number(e.target.value))}
-                  className="w-full accent-teal-500"
-                />
-                <div className="flex justify-between text-[10px] text-gray-600 mt-0.5">
-                  <span>512 MB</span>
-                  <span>8 GB</span>
-                </div>
-              </div>
-
-              <p className="text-[10px] text-gray-500">
-                Ngoài Full Train Window — chạy IDLE priority. Nếu RAM còn trống &lt; ngưỡng, trainer sẽ tự động bỏ qua và thử lại phút sau.
-              </p>
-            </div>
-          </div>
-
-          {/* Cloud AutoTrain Widget */}
-          <div className="bg-[#1a1a1f] p-5 rounded-xl border border-[#2e2e36]">
-            <div className="flex items-center gap-2 mb-4">
-              <CloudLightning className="text-blue-400" size={15} />
-              <span className="text-sm font-semibold text-gray-200">Cloud AutoTrain Settings</span>
-            </div>
-            
-            <div className="space-y-3">
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-[10px] uppercase text-gray-500 mb-1">Số vòng (n_trials)</label>
-                  <input
-                    type="number" min="1"
-                    value={cloudConfig.n_trials}
-                    onChange={e => setCloudConfig(prev => ({...prev, n_trials: e.target.value}))}
-                    className="w-full bg-[#121214] border border-[#2e2e36] rounded-lg px-2 py-1.5 text-sm text-white focus:outline-none focus:border-blue-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] uppercase text-gray-500 mb-1">Tối đa (Giờ) (Tùy chọn)</label>
-                  <input
-                    type="number" min="0" step="0.5"
-                    value={cloudConfig.hours}
-                    onChange={e => setCloudConfig(prev => ({...prev, hours: e.target.value}))}
-                    placeholder="Không giới hạn"
-                    className="w-full bg-[#121214] border border-[#2e2e36] rounded-lg px-2 py-1.5 text-sm text-white focus:outline-none focus:border-blue-500"
-                  />
-                </div>
-              </div>
-              
-              {/* Status Tracking */}
-              <div className="mt-3 p-3 bg-[#121214] border border-[#2e2e36] rounded-lg flex items-center justify-between">
-                <div>
-                  <div className="text-[10px] text-gray-500 uppercase">Trạng thái Hub</div>
-                  <div className={`text-sm font-bold mt-1 ${
-                    !cloudStatus || cloudStatus.status === 'NOT_FOUND' ? 'text-gray-400' :
-                    cloudStatus.status === 'COMPLETED' ? 'text-green-400' :
-                    ['FAILED', 'DEAD_LETTER', 'REJECTED', 'CANCELED', 'CANCELLED'].includes(cloudStatus.status) ? 'text-red-400' :
-                    'text-blue-400'
-                  }`}>
-                    {(() => {
-                      if (!cloudStatus || cloudStatus.status === 'NOT_FOUND') return 'KHÔNG CÓ JOB NÀO';
-                      const s = cloudStatus.status;
-                      if (s === 'PENDING') return 'ĐANG CHỜ WORKER (PENDING)';
-                      if (s === 'RUNNING') return 'ĐANG TRAIN TRÊN KAGGLE (RUNNING)';
-                      if (s === 'COMPLETED') return 'ĐÃ HOÀN TẤT (COMPLETED)';
-                      if (s === 'FAILED') return 'LỖI (FAILED)';
-                      if (s === 'DEAD_LETTER') return 'CẦN KIỂM TRA THỦ CÔNG (DEAD_LETTER)';
-                      if (s === 'REJECTED') return 'BỊ TỪ CHỐI BỞI OUTER GATE (REJECTED)';
-                      if (s === 'CANCELED' || s === 'CANCELLED') return 'ĐÃ HỦY (CANCELED)';
-                      return s;
-                    })()}
-                  </div>
-                  {cloudStatus && cloudStatus.error && (
-                    <div className="text-xs text-red-400 mt-1 line-clamp-2" title={cloudStatus.error}>Lỗi: {cloudStatus.error}</div>
-                  )}
-                </div>
-                {cloudStatus && !["COMPLETED", "FAILED", "DEAD_LETTER", "NOT_FOUND", "REJECTED", "CANCELED", "CANCELLED"].includes(cloudStatus.status) && (
-                  <RefreshCw size={16} className="text-blue-400 animate-spin" />
-                )}
-              </div>
-
-              {/* Push to Cloud Button */}
-              <button
-                onClick={handleCloudTrain}
-                disabled={isCloudLoading}
-                className="w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white py-2.5 rounded-xl font-medium text-sm transition-colors mt-2"
-              >
-                {isCloudLoading ? <RefreshCw size={14} className="animate-spin" /> : <CloudLightning size={14} />}
-                {isCloudLoading ? 'Đang gửi lệnh...' : 'Push To Cloud GPU'}
-              </button>
-            </div>
-          </div>
-
-          {/* Save button */}
-          <button
-            onClick={handleSave}
-            disabled={saving}
-            className="w-full flex items-center justify-center gap-2 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white py-2.5 rounded-xl font-medium text-sm transition-colors"
-          >
-            {saving ? <RefreshCw size={14} className="animate-spin" /> : <Save size={14} />}
-            {saving ? 'Đang lưu...' : 'Lưu Cấu Hình'}
-          </button>
-
-          {status && (
-            <p className={`text-xs text-center ${status.startsWith('✅') ? 'text-green-400' : 'text-red-400'}`}>
-              {status}
-            </p>
-          )}
+      {/* STATUS BANNER */}
+      {status && (
+        <div className="p-3 bg-[#1e1e24] border border-purple-500/30 rounded-xl text-xs font-medium text-purple-200 flex items-center justify-between animate-fadeIn">
+          <span>{status}</span>
+          <button onClick={() => setStatus('')} className="text-gray-500 hover:text-gray-300">✕</button>
         </div>
+      )}
 
-        {/* RIGHT — Model Checkboxes */}
-        <div className="lg:col-span-2 space-y-4">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-semibold text-gray-200">
-              Models được train
-              <span className="ml-2 text-xs text-gray-500">({selected.size} đang bật)</span>
-            </span>
-          </div>
+      {/* SUB-TABS NAVIGATION */}
+      <div className="flex items-center gap-3 border-b border-[#262630] pb-3">
+        <button
+          onClick={() => setActiveSubTab('training')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+            activeSubTab === 'training'
+              ? 'bg-blue-600/20 border border-blue-500/50 text-blue-300 shadow-md shadow-blue-500/10'
+              : 'text-gray-400 hover:text-gray-200 hover:bg-[#1c1c24] border border-transparent'
+          }`}
+        >
+          <CloudLightning size={16} className={activeSubTab === 'training' ? 'text-blue-400' : 'text-gray-500'} />
+          Huấn Luyện & Điều Phối (Training & Schedulers)
+        </button>
 
-          {tierGroups.map(({ tier, models }) => {
-            const cls = TIER_CLASSES[tier];
-            const allTierOn = models.every(m => selected.has(m.id));
-            return (
-              <div key={tier} className="bg-[#1a1a1f] p-4 rounded-xl border border-[#2e2e36]">
-                {/* Tier Header */}
-                <div className="flex items-center justify-between mb-3">
-                  <span className={`text-xs font-bold uppercase ${cls.header}`}>
-                    Tier {tier} — {TIER_LABELS[tier]}
-                  </span>
-                  <button
-                    onClick={() => toggleAll(tier)}
-                    className={`text-[10px] px-2 py-0.5 rounded border transition-colors ${
-                      allTierOn
-                        ? cls.btnActive
-                        : 'border-[#2e2e36] text-gray-500 hover:text-gray-300'
+        <button
+          onClick={() => setActiveSubTab('audit')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+            activeSubTab === 'audit'
+              ? 'bg-purple-600/20 border border-purple-500/50 text-purple-300 shadow-md shadow-purple-500/10'
+              : 'text-gray-400 hover:text-gray-200 hover:bg-[#1c1c24] border border-transparent'
+          }`}
+        >
+          <Scale size={16} className={activeSubTab === 'audit' ? 'text-purple-400' : 'text-gray-500'} />
+          ML Audit & Backtest Hub
+        </button>
+      </div>
+
+      {activeSubTab === 'audit' ? (
+        <MlAuditHub />
+      ) : (
+        <>
+          {/* ========================================================================= */}
+          {/* 🚀 MULTI-SHARD KAGGLE LIVE MONITOR (5 SHARDS) */}
+          {/* ========================================================================= */}
+          <div className="bg-gradient-to-b from-[#181820] to-[#121216] p-5 rounded-2xl border border-blue-500/30 shadow-xl shadow-blue-500/5 relative overflow-hidden" id="multi-shard-monitor-grid">
+            <div className="flex items-center justify-between mb-4 border-b border-[#2a2a34] pb-3">
+              <div className="flex items-center gap-2">
+                <Server className="text-blue-400" size={18} />
+                <div>
+                  <h4 className="text-sm font-bold text-gray-100 flex items-center gap-2">
+                    Multi-Shard Cloud Monitor (5 Kaggle Shards)
+                    {cloudStatus && (
+                      <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase border ${
+                        cloudStatus.status === 'COMPLETED' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' :
+                        cloudStatus.status === 'RUNNING' ? 'bg-blue-500/10 text-blue-400 border-blue-500/30 animate-pulse' :
+                        cloudStatus.status === 'FAILED' ? 'bg-red-500/10 text-red-400 border-red-500/30' : 'bg-gray-800 text-gray-400 border-gray-700'
+                      }`}>
+                        Master: {cloudStatus.status}
+                      </span>
+                    )}
+                  </h4>
+                  <p className="text-[11px] text-gray-400">
+                    Phân bổ cân bằng tải 20 models trên 5 accounts song song. Đồng bộ Genetic Memory về local khi hoàn tất.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={handleSave}
+                  disabled={saving}
+                  className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-purple-500/20 transition-all disabled:opacity-50"
+                >
+                  <Save size={14} />
+                  {saving ? 'Đang lưu...' : 'Lưu Cấu Hình'}
+                </button>
+              </div>
+            </div>
+
+            {/* Shard Grid Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+              {(cloudShards?.shards || Array.from({ length: 5 }).map((_, i) => ({
+                shard_id: `shard_${i + 1}`,
+                status: 'IDLE',
+                progress_pct: 0
+              }))).map((shard, idx) => {
+                const isDone = shard.status === 'COMPLETED';
+                const isRun = shard.status === 'RUNNING';
+                const isFail = shard.status === 'FAILED';
+
+                return (
+                  <div 
+                    key={idx} 
+                    id="shard-progress-card"
+                    className={`p-3 rounded-xl border transition-all ${
+                      isRun ? 'bg-blue-500/5 border-blue-500/40 shadow-lg shadow-blue-500/5' :
+                      isDone ? 'bg-emerald-500/5 border-emerald-500/30' :
+                      isFail ? 'bg-red-500/5 border-red-500/30' : 'bg-[#15151a] border-[#25252e]'
                     }`}
                   >
-                    {allTierOn ? 'Bỏ tất cả' : 'Chọn tất cả'}
-                  </button>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                        Shard 0{idx + 1}
+                      </span>
+                      <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full border ${
+                        isDone ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' :
+                        isRun ? 'bg-blue-500/10 text-blue-300 border-blue-500/30 animate-pulse' :
+                        isFail ? 'bg-red-500/10 text-red-400 border-red-500/30' : 'bg-gray-800 text-gray-500 border-gray-700'
+                      }`}>
+                        {shard.status}
+                      </span>
+                    </div>
+                    <div className="font-mono text-xs font-semibold text-gray-200 truncate mb-2">
+                      {shard.shard_id}
+                    </div>
+                    {/* Progress bar */}
+                    <div className="w-full bg-gray-800 h-1.5 rounded-full overflow-hidden">
+                      <div 
+                        className={`h-full transition-all duration-500 ${isDone ? 'bg-emerald-400' : isRun ? 'bg-blue-400' : 'bg-gray-600'}`}
+                        style={{ width: `${shard.progress_pct || (isDone ? 100 : isRun ? 50 : 0)}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* ========================================================================= */}
+          {/* 2-COLUMN MAIN CONTROLS: SCHEDULERS & MODEL SELECTION */}
+          {/* ========================================================================= */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+            {/* LEFT — Local & Cloud Schedulers */}
+            <div className="lg:col-span-1 space-y-4">
+
+              {/* 1. Cloud AutoTrain Scheduler Box */}
+              <div className="bg-[#1a1a1f] p-5 rounded-xl border border-blue-500/30 shadow-sm shadow-blue-500/5" id="cloud-autotrain-scheduler">
+                <div className="flex items-center gap-2 mb-3">
+                  <CloudLightning className="text-blue-400" size={16} />
+                  <span className="text-sm font-bold text-gray-200">Cloud AutoTrain Scheduler</span>
+                  <label className="ml-auto relative inline-flex items-center cursor-pointer">
+                    <input
+                      type="checkbox"
+                      className="sr-only peer"
+                      checked={ct.enabled}
+                      onChange={e => updateCloudScheduler('enabled', e.target.checked)}
+                    />
+                    <div className="w-9 h-5 bg-gray-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600" />
+                  </label>
                 </div>
 
-                {/* Model grid */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                  {models.map(m => {
-                    const on = selected.has(m.id);
-                    return (
-                      <div
-                        key={m.id}
-                        onClick={() => toggleModel(m.id)}
-                        className={`group flex items-center gap-2 p-2.5 rounded-lg border cursor-pointer transition-all ${
-                          on
-                            ? cls.itemActive
-                            : 'border-[#2e2e36] text-gray-500 hover:border-gray-600 hover:text-gray-400'
-                        }`}
-                      >
-                        {on
-                          ? <CheckSquare size={13} className={`${cls.icon} shrink-0`} />
-                          : <Square size={13} className="shrink-0" />
-                        }
-                        <div className="min-w-0">
-                          <p className="text-xs font-medium text-gray-200 truncate">{m.label}</p>
-                          <p className={`text-[10px] truncate ${on ? 'text-gray-400' : 'text-gray-600'}`}>
-                            {m.id}
-                            {m.tier === 3 && (
-                              <span className="ml-1 text-amber-500/70" title="Không hỗ trợ train trên Cloud">(No Cloud)</span>
-                            )}
-                          </p>
-                        </div>
-                        {/* Quick train button */}
-                        {on && (
-                          <button
-                            onClick={e => { e.stopPropagation(); handleTrainOne(m.id); }}
-                            title="Train thử 1 loop"
-                            className="ml-auto shrink-0 opacity-0 group-hover:opacity-100 hover:opacity-100 text-gray-600 hover:text-purple-400 transition-opacity"
-                          >
-                            <Play size={10} />
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })}
+                <div className="space-y-3 opacity-[var(--op)] transition-opacity" style={{ '--op': ct.enabled ? 1 : 0.4 }}>
+                  <div>
+                    <label className="block text-[10px] uppercase text-gray-500 mb-1">Giờ Hẹn Huấn Luyện (Kaggle)</label>
+                    <input
+                      id="cloud-schedule-time-input"
+                      type="time"
+                      value={ct.schedule_time || "00:00"}
+                      onChange={e => updateCloudScheduler('schedule_time', e.target.value)}
+                      className="w-full bg-[#121214] border border-[#2e2e36] rounded-lg px-2 py-1.5 text-sm text-white focus:outline-none focus:border-blue-500 font-mono"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[10px] uppercase text-gray-500 mb-1">Số Vòng (N_TRIALS)</label>
+                      <input
+                        type="number"
+                        placeholder="Không giới hạn"
+                        value={ct.n_trials === null || ct.n_trials === undefined ? '' : ct.n_trials}
+                        onChange={e => updateCloudScheduler('n_trials', e.target.value === '' ? null : Number(e.target.value))}
+                        className="w-full bg-[#121214] border border-[#2e2e36] rounded-lg px-2 py-1.5 text-xs text-white focus:outline-none focus:border-blue-500 font-mono placeholder:text-gray-600"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] uppercase text-gray-500 mb-1">Tối Đa (Giờ)</label>
+                      <input
+                        type="number"
+                        step="0.5"
+                        min="0.5"
+                        max="12.0"
+                        placeholder="10.5"
+                        value={ct.max_hours === null || ct.max_hours === undefined ? '' : ct.max_hours}
+                        onChange={e => updateCloudScheduler('max_hours', e.target.value === '' ? null : Number(e.target.value))}
+                        className="w-full bg-[#121214] border border-[#2e2e36] rounded-lg px-2 py-1.5 text-xs text-white focus:outline-none focus:border-blue-500 font-mono placeholder:text-gray-600"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between p-2 rounded-lg bg-[#121216] border border-[#262630] text-[11px]">
+                    <span className="text-gray-300">Tự động Thăng Hạng nếu đạt Green:</span>
+                    <input
+                      type="checkbox"
+                      checked={ct.auto_promote_green !== false}
+                      onChange={e => updateCloudScheduler('auto_promote_green', e.target.checked)}
+                      className="rounded accent-blue-500"
+                    />
+                  </div>
+
+                  {/* NÚT BẮN LỆNH TRAIN THỦ CÔNG NGAY LẬP TỨC */}
+                  <button
+                    type="button"
+                    onClick={handleCloudTrain}
+                    disabled={isCloudLoading || selected.size === 0}
+                    className="w-full mt-2 py-2.5 px-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 disabled:opacity-50 text-white text-xs font-bold rounded-xl shadow-lg shadow-blue-500/20 transition-all flex items-center justify-center gap-2 border border-blue-400/30 active:scale-[0.98]"
+                  >
+                    <CloudLightning size={16} className={isCloudLoading ? 'animate-bounce' : 'text-yellow-300'} />
+                    {isCloudLoading ? 'Đang gửi lệnh lên Cloud...' : '⚡ Bắn Lệnh Train Lên Cloud Ngay'}
+                  </button>
                 </div>
               </div>
-            );
-          })}
-        </div>
-      </div>
+
+              {/* 2. Full Train Window (Local) */}
+              <div className="bg-[#1a1a1f] p-5 rounded-xl border border-[#2e2e36]">
+                <div className="flex items-center gap-2 mb-4">
+                  <Clock className="text-purple-400" size={15} />
+                  <span className="text-sm font-semibold text-gray-200">Local Full Train Window</span>
+                  <label className="ml-auto relative inline-flex items-center cursor-pointer">
+                    <input
+                      type="checkbox"
+                      className="sr-only peer"
+                      checked={ft.enabled}
+                      onChange={e => updateFullTrain('enabled', e.target.checked)}
+                    />
+                    <div className="w-9 h-5 bg-gray-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-purple-600" />
+                  </label>
+                </div>
+
+                <div className="space-y-3 opacity-[var(--op)] transition-opacity" style={{ '--op': ft.enabled ? 1 : 0.4 }}>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[10px] uppercase text-gray-500 mb-1">Bắt đầu</label>
+                      <input
+                        type="time"
+                        value={`${String(ft.start_hour).padStart(2,'0')}:${String(ft.start_minute).padStart(2,'0')}`}
+                        onChange={e => {
+                          const [h, m] = e.target.value.split(':').map(Number);
+                          updateFullTrain('start_hour', h);
+                          updateFullTrain('start_minute', m);
+                        }}
+                        className="w-full bg-[#121214] border border-[#2e2e36] rounded-lg px-2 py-1.5 text-sm text-white focus:outline-none focus:border-purple-500 font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] uppercase text-gray-500 mb-1">Kết thúc</label>
+                      <input
+                        type="time"
+                        value={`${String(ft.end_hour).padStart(2,'0')}:${String(ft.end_minute).padStart(2,'0')}`}
+                        onChange={e => {
+                          const [h, m] = e.target.value.split(':').map(Number);
+                          updateFullTrain('end_hour', h);
+                          updateFullTrain('end_minute', m);
+                        }}
+                        className="w-full bg-[#121214] border border-[#2e2e36] rounded-lg px-2 py-1.5 text-sm text-white focus:outline-none focus:border-purple-500 font-mono"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between text-xs text-gray-400 mb-1">
+                      <span>CPU Limit (Full)</span>
+                      <span className="font-mono text-purple-400">≤ {ft.cpu_limit_pct}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="20"
+                      max="90"
+                      step="5"
+                      value={ft.cpu_limit_pct}
+                      onChange={e => updateFullTrain('cpu_limit_pct', Number(e.target.value))}
+                      className="w-full accent-purple-500"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* 3. Background Train (Local) */}
+              <div className="bg-[#1a1a1f] p-5 rounded-xl border border-[#2e2e36]">
+                <div className="flex items-center gap-2 mb-4">
+                  <Cpu className="text-blue-400" size={15} />
+                  <span className="text-sm font-semibold text-gray-200">Local Background Train</span>
+                  <label className="ml-auto relative inline-flex items-center cursor-pointer">
+                    <input
+                      type="checkbox"
+                      className="sr-only peer"
+                      checked={bg.enabled}
+                      onChange={e => updateBackground('enabled', e.target.checked)}
+                    />
+                    <div className="w-9 h-5 bg-gray-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600" />
+                  </label>
+                </div>
+
+                <div className="space-y-3 opacity-[var(--op)] transition-opacity" style={{ '--op': bg.enabled ? 1 : 0.4 }}>
+                  <div>
+                    <div className="flex justify-between text-xs text-gray-400 mb-1">
+                      <span>CPU Limit (Background)</span>
+                      <span className="font-mono text-blue-400">≤ {bg.cpu_limit_pct}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="10"
+                      max="50"
+                      step="5"
+                      value={bg.cpu_limit_pct}
+                      onChange={e => updateBackground('cpu_limit_pct', Number(e.target.value))}
+                      className="w-full accent-blue-500"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Save Button */}
+              <button
+                onClick={handleSave}
+                disabled={saving}
+                className="w-full py-2.5 bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 disabled:opacity-50 text-white text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-2 shadow-lg shadow-purple-600/20"
+              >
+                <Save size={14} />
+                {saving ? 'Đang lưu...' : 'Lưu Cấu Hình AutoTrain & Schedulers'}
+              </button>
+            </div>
+
+            {/* RIGHT — Model Selection by Tier */}
+            <div className="lg:col-span-2 space-y-4">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-gray-300">
+                  Danh Sách Models Huấn Luyện <span className="text-purple-400 font-mono">({selected.size} đang bật)</span>
+                </span>
+              </div>
+
+              {tierGroups.map(({ tier, models }) => {
+                const cls = TIER_CLASSES[tier];
+                const allTierOn = models.every(m => selected.has(m.id));
+                return (
+                  <div key={tier} className="bg-[#1a1a1f] p-4 rounded-xl border border-[#2e2e36]">
+                    {/* Tier Header */}
+                    <div className="flex items-center justify-between mb-3">
+                      <span className={`text-xs font-bold uppercase ${cls.header}`}>
+                        Tier {tier} — {TIER_LABELS[tier]}
+                      </span>
+                      <button
+                        onClick={() => toggleAll(tier)}
+                        className={`text-[10px] px-2 py-0.5 rounded border transition-colors ${
+                          allTierOn
+                            ? cls.btnActive
+                            : 'border-[#2e2e36] text-gray-500 hover:text-gray-300'
+                        }`}
+                      >
+                        {allTierOn ? 'Bỏ tất cả' : 'Chọn tất cả'}
+                      </button>
+                    </div>
+
+                    {/* Model grid */}
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {models.map(m => {
+                        const on = selected.has(m.id);
+                        return (
+                          <div
+                            key={m.id}
+                            onClick={() => toggleModel(m.id)}
+                            className={`group flex items-center gap-2 p-2.5 rounded-lg border cursor-pointer transition-all ${
+                              on
+                                ? cls.itemActive
+                                : 'border-[#2e2e36] text-gray-500 hover:border-gray-600 hover:text-gray-400'
+                            }`}
+                          >
+                            {on
+                              ? <CheckSquare size={13} className={`${cls.icon} shrink-0`} />
+                              : <Square size={13} className="shrink-0" />
+                            }
+                            <div className="min-w-0">
+                              <p className="text-xs font-medium text-gray-200 truncate">{m.label}</p>
+                              <p className={`text-[10px] truncate ${on ? 'text-gray-400' : 'text-gray-600'}`}>
+                                {m.id}
+                                {m.tier === 3 && (
+                                  <span className="ml-1 text-amber-500/70" title="Không hỗ trợ train trên Cloud">(No Cloud)</span>
+                                )}
+                              </p>
+                            </div>
+                            {/* Quick train button */}
+                            {on && (
+                              <button
+                                onClick={e => { e.stopPropagation(); handleTrainOne(m.id); }}
+                                title="Train thử 1 loop"
+                                className="ml-auto shrink-0 opacity-0 group-hover:opacity-100 hover:opacity-100 text-gray-600 hover:text-purple-400 transition-opacity"
+                              >
+                                <Play size={10} />
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

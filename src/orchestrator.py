@@ -107,8 +107,8 @@ def run_full_pipeline(mode: str = "daily", process_tracker=None):
             PIPELINE_STATUS["progress_pct"] = 80
 
         if PIPELINE_STATUS.get("current_stage") != "idle":
-            # BƯỚC 4.5: Train A_Allocator (Vanguard WFO MultiOutputRegressor)
-            run_subprocess(f'"{sys.executable}" -m src.strategy.trainers.trainer_a_allocator --stream match2', "a_allocator_train", process_tracker)
+            # BƯỚC 4.5: Train A_Allocator (Vanguard WFO PolicyGene V2)
+            run_subprocess(f'"{sys.executable}" -m src.strategy.trainers.trainer_a_allocator --stream unified_v2 --loops 50', "a_allocator_train", process_tracker)
             PIPELINE_STATUS["progress_pct"] = 85
 
         if PIPELINE_STATUS.get("current_stage") != "idle":
@@ -135,6 +135,12 @@ def run_full_pipeline(mode: str = "daily", process_tracker=None):
             # BƯỚC 5: INFERENCE VÀ CHỐT PNL
             output = run_subprocess(f'"{sys.executable}" -m src.scripts.ml_inference_runner', "inference", process_tracker)
             PIPELINE_STATUS["progress_pct"] = 95
+
+            # BƯỚC 5.5: LIVE VS BACKTEST DIVERGENCE MONITOR (Sprint 53 - Task S53-10)
+            try:
+                run_subprocess(f'"{sys.executable}" -m src.scripts.live_backtest_divergence_monitor', "divergence_monitor", process_tracker)
+            except Exception as _div_err:
+                logger.warning(f"Divergence Monitor gặp sự cố (không chặn pipeline): {_div_err}")
             
         if PIPELINE_STATUS.get("current_stage") != "idle":
             # BƯỚC 6: CLEANUP TRASH MODELS (Chỉ dọn rác sau khi đã sinh báo cáo HTML)

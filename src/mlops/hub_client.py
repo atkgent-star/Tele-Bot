@@ -78,6 +78,11 @@ def _package_dataset() -> str:
         except Exception as e:
             logger.warning(f"⚠️ Không thể VACUUM dinhso.db: {e}")
 
+    # --- Copy payout_config.json (BẮT BUỘC để Cloud Train chạy đúng bảng Payout Offline) ---
+    if os.path.exists("payout_config.json"):
+        shutil.copy2("payout_config.json", os.path.join(STAGING_DIR, "payout_config.json"))
+        logger.info("✅ [PAYOUT GUARD] Đã copy payout_config.json vào staging.")
+
     # --- Copy src/ (bỏ qua node_modules, frontend, __pycache__) ---
     src_dest = os.path.join(STAGING_DIR, "src")
     if os.path.exists(src_dest):
@@ -87,13 +92,13 @@ def _package_dataset() -> str:
             'node_modules', 'frontend_app', '__pycache__', '__tests__', '__*__', '*.pyc'
         ))
 
-    # --- Copy cache/ (GAP-1 & SPRINT-50 FIX: Ignore stale parquet and swarm cache) ---
+    # --- Copy cache/ (SPRINT-50 FIX: Include regime_stats_*.parquet, ignore heavy features/ caches) ---
     cache_dest = os.path.join(STAGING_DIR, "cache")
     if os.path.exists(cache_dest):
         shutil.rmtree(cache_dest, ignore_errors=True)
     if os.path.exists("cache"):
         shutil.copytree("cache", cache_dest, ignore=shutil.ignore_patterns(
-            '*.parquet', '*.pkl', 'features', 'feature_matrix*', 'swarm_predictions*', 'swarm_subchampions*'
+            '*.pkl', 'features', 'feature_matrix*', 'swarm_predictions*', 'swarm_subchampions*'
         ))
 
     # --- Copy docs/data/ (REQUIRED for Parquet files) ---
@@ -283,24 +288,44 @@ def _sync_template_to_cgh(template_id: str = "xgboost_optuna_wfo_v1"):
         logger.warning(f"⚠️ Không thể sync template sang CGH: {e}")
 
 
-# STAGE 1: 20 Base Stream Models độc lập hoàn toàn, chia đều 5 Shards cho 5 Accounts:
-# Shard 1 (Acc 1): M2 VLTK & Personal Alpha (mỏ vàng 1)
-# Shard 2 (Acc 2): M1 Macro & Pair Alpha
-# Shard 3 (Acc 3): M3 Autoregressive Feedback
-# Shard 4 (Acc 4): 3-Digit Top & Match Part 1 (Streak 250d)
-# Shard 5 (Acc 5): 3-Digit Match & Center Part 2 (Streak 250d)
-# Lưu ý: M8_consensus và A_allocator là Stage 2 Meta-Layer (chạy sau khi tải base models về)
+# STAGE 1: 20 Base Stream Models được phân bổ cân bằng tải (Compute-Balanced Sharding) cho 5 Shards/Accounts:
+# Mỗi Shard nhận 1 Đội hình Hỗn Hợp (1 Siêu Nặng/Nặng + 1 Vừa + 2 Nhẹ) để cân bằng thời gian train ~7-8 giờ (25ks - 28ks)
 STAGE1_BASE_MODELS = [
-    # Shard 1 (Acc 1): M2 2-digit & Combo (4 models)
-    'm2_combo2', 'm2_combo3', 'm2_match2', 'm2_top2',
-    # Shard 2 (Acc 2): M1 2-digit & Combo (4 models)
-    'm1_combo2', 'm1_combo3', 'm1_match2', 'm1_top2',
-    # Shard 3 (Acc 3): M3 2-digit & Combo (4 models)
-    'm3_combo2', 'm3_combo3', 'm3_match2', 'm3_top2',
-    # Shard 4 (Acc 4): 3-digit Top & Match (4 models)
-    'm1_top3', 'm2_top3', 'm3_top3', 'm1_match3',
-    # Shard 5 (Acc 5): 3-digit Match & Center (4 models)
-    'm2_match3', 'm3_match3', 'm3_center_top3', 'm3_center_match3'
+    # Shard 1 (Acc 1 - totnha): Tải = 4.0 + 1.8 + 2.5 + 0.6 = 8.9 điểm
+    'm2_match3',        # Siêu Nặng: M2 3 Center_Digit Combo 27 giải (4.0)
+    'm2_combo2',        # Vừa: M2 Combo 2 (1.8) - Core Champion
+    'm2_combo3',        # Nặng: M2 Combo 3 (2.5)
+    'm2_top2',          # Siêu Nhẹ: M2 Top giải ĐB (0.6)
+
+    # Shard 2 (Acc 2): Tải = 4.0 + 1.8 + 2.5 + 0.6 = 8.9 điểm
+    'm1_match3',        # Siêu Nặng: M1 3 Center_Digit Combo 27 giải (4.0)
+    'm1_combo2',        # Vừa: M1 Combo 2 (1.8)
+    'm1_combo3',        # Nặng: M1 Combo 3 (2.5)
+    'm1_top2',          # Siêu Nhẹ: M1 Top giải ĐB (0.6)
+
+    # Shard 3 (Acc 3): Tải = 4.0 + 1.8 + 2.5 + 0.6 = 8.9 điểm
+    'm3_match3',        # Siêu Nặng: M3 3 Center_Digit Combo 27 giải (4.0)
+    'm3_combo2',        # Vừa: M3 Combo 2 (1.8)
+    'm3_combo3',        # Nặng: M3 Combo 3 (2.5)
+    'm3_top2',          # Siêu Nhẹ: M3 Top giải ĐB (0.6)
+
+    # Shard 4 (Acc 4): Tải = 4.0 + 2.5 + 1.2 + 1.2 = 8.9 điểm
+    'm3_center_match3', # Siêu Nặng: M3 Tâm Center_Digit Combo 27 giải (4.0)
+    'm1_top3',          # Nặng: M1 3 Center_Digit Top (2.5)
+    'm1_match2',        # Nhẹ: M1 Combo 2 số (1.2)
+    'm2_match2',        # Nhẹ: M2 Combo 2 số (1.2)
+
+    # Shard 5 (Acc 5): Tải = 2.5 + 2.5 + 2.5 + 1.2 = 8.7 điểm
+    'm2_top3',          # Nặng: M2 3 Center_Digit Top (2.5)
+    'm3_top3',          # Nặng: M3 3 Center_Digit Top (2.5)
+    'm3_center_top3',   # Nặng: M3 Tâm Center_Digit Top (2.5)
+    'm3_match2'         # Nhẹ: M3 Combo 2 số (1.2)
+]
+
+# STAGE 2: Meta-Models & Swarm Consensus
+STAGE2_META_MODELS = [
+    'm8_consensus',
+    'a_allocator',
 ]
 
 # ============================================================
@@ -397,20 +422,45 @@ def download_and_promote(job_id: str) -> str:
                     shutil.copy2(src, dst)
                 logger.info(f"⚰️ Đã phục hồi Nghĩa trang Gene: {fname}")
 
-    # Promote: Copy Champion models vào models_champion/
+    # Tự động gọi CandidateHarvester để bóc tách Top trials từ Optuna DBs sang models_staging/
+    try:
+        from src.mlops.candidate_harvester import CandidateHarvester
+        harvester = CandidateHarvester(staging_dir="models_staging")
+        harvested = harvester.harvest_from_all_dbs(models_dir=models_dir, top_n=3)
+        logger.info(f"🌾 [CandidateHarvester] Đã bóc tách tự động {len(harvested)} candidates vào models_staging/")
+    except Exception as e:
+        logger.warning(f"Lỗi khi chạy CandidateHarvester: {e}")
+
+    # Promote / Staging: Copy Candidate models vào models_staging/ và models_champion/
     from src.quality_gate import evaluate_champion_candidate
     
+    staging_dir = "models_staging"
     champion_dir = "models_champion"
+    os.makedirs(staging_dir, exist_ok=True)
     os.makedirs(champion_dir, exist_ok=True)
     promoted_count = 0
+    staged_count = 0
     
-    # Gom nhóm theo prefix
+    # Đọc cấu hình auto_promote_green
+    auto_promote = True
+    try:
+        if os.path.exists("autotrain_config.json"):
+            with open("autotrain_config.json", "r", encoding="utf-8") as acf:
+                ac_data = json.load(acf)
+                auto_promote = ac_data.get("cloud_train", {}).get("auto_promote_green", True)
+    except Exception:
+        auto_promote = True
+    
+    # Gom nhóm theo prefix — nhận diện tất cả model candidates trong artifact ZIP
     prefixes = {}
     for root, _, files in os.walk(artifact_job_dir):
         for fname in files:
-            if "win_" in fname and "artifact" not in fname.lower():
+            if "artifact" in fname.lower() or fname.endswith(('.db', '.sqlite', '.log', '.txt')):
+                continue
+            # Chấp nhận các file model hoặc gene config hợp lệ
+            if fname.endswith(('.json', '.ubj', '.pkl', '.joblib', '.jsonl', '.png')):
                 base = fname
-                for suffix in ['_macro_only.json', '_encode_maps.json', '_threshold.json', '_oos_audit.jsonl', '_calibration.json', '_equity_curve.png', '_xai_importance.png', '.pkl', '.json', '.ubj', '.joblib']:
+                for suffix in ['_macro_only.json', '_encode_maps.json', '_threshold.json', '_oos_audit.jsonl', '_calibration.json', '_equity_curve.json', '_xai_importance.json', '_equity_curve.png', '_xai_importance.png', '.pkl', '.json', '.ubj', '.joblib']:
                     if base.endswith(suffix):
                         base = base[:-len(suffix)]
                         break
@@ -436,22 +486,44 @@ def download_and_promote(job_id: str) -> str:
             logger.warning(f"⚠️ Không tìm thấy file model chính cho {base}")
             continue
             
+        # 1. Luôn lưu toàn bộ bundle vào models_staging/ để lưu trữ & thẩm định
+        for src in file_paths:
+            s_dst = os.path.join(staging_dir, os.path.basename(src))
+            shutil.copy2(src, s_dst)
+        staged_count += 1
+        logger.info(f"📥 [STAGING] Đã lưu candidate {base} vào models_staging/ ({len(file_paths)} files)")
+
+        # 2. Đánh giá Quality Gate
         verdict = evaluate_champion_candidate(main_model, champion_dir=champion_dir)
         if not verdict.passed:
             logger.warning(f"🚫 Model {base} từ job {job_id} KHÔNG qua Quality Gate: {verdict.reason}")
             continue
             
-        # Copy TẤT CẢ file thuộc prefix này
-        for src in file_paths:
-            dst = os.path.join(champion_dir, os.path.basename(src))
-            shutil.copy2(src, dst)
-        promoted_count += 1
-        logger.info(f"🏆 Promoted (đã qua Quality Gate): {verdict.summary} ({base} + {len(file_paths)} files)")
+        # 3. Nếu auto_promote bật -> Thăng hạng vào models_champion/
+        if auto_promote:
+            for src in file_paths:
+                dst = os.path.join(champion_dir, os.path.basename(src))
+                shutil.copy2(src, dst)
+            promoted_count += 1
+            logger.info(f"🏆 Promoted (đã qua Quality Gate): {verdict.summary} ({base} + {len(file_paths)} files)")
 
-    if promoted_count > 0:
-        logger.info(f"🎉 Đã promote {promoted_count} model(s) từ Cloud vào models_champion/")
+            # Kích hoạt post-promote pipeline trong background thread
+            try:
+                from src.mlops.post_promote_hook import run_post_promote_hook
+                from src.mlops.pipeline_state import extract_champion_hash
+                champ_hash = extract_champion_hash(main_model)
+                import threading
+                threading.Thread(target=run_post_promote_hook, args=(champ_hash,), daemon=True, name=f"post-promote-{champ_hash[:8]}").start()
+                logger.info(f"🔄 Đã kích hoạt post-promote hook (background) cho {champ_hash}")
+            except Exception as _hook_err:
+                logger.warning(f"Không thể kích hoạt post-promote hook: {_hook_err}")
+        else:
+            logger.info(f"⏸️ [HUMAN-IN-THE-LOOP] Model {base} đã qua Quality Gate nhưng auto_promote_green=False. Đang chờ phê duyệt trên UI.")
+
+    if staged_count > 0:
+        logger.info(f"🎉 Đã tiếp nhận {staged_count} model(s) từ Cloud vào models_staging/ (Promoted: {promoted_count})")
     else:
-        logger.warning("⚠️ Không tìm thấy model nào qua được Quality Gate trong artifact ZIP.")
+        logger.warning("⚠️ Không tìm thấy model nào trong artifact ZIP.")
 
     # --- SPRINT 50: Tự động cập nhật kho Swarm Sub-Champions từ các DBs mới kéo về ---
     try:
@@ -466,6 +538,8 @@ def download_and_promote(job_id: str) -> str:
     return artifact_job_dir
 
 
-# Backward compat — giữ tên cũ để không phá code khác
+# Backward compat & Architecture contract
+download_artifact = download_and_promote
+
 def download_best_model(job_id: str, save_dir: str = "models/") -> str:
     return download_and_promote(job_id)

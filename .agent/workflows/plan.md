@@ -1,5 +1,5 @@
 ---
-description: Lập Kế Hoạch Chi Tiết - Product Manager Agent Mode
+description: Lập Kế Hoạch Chi Tiết - Product Manager Agent Mode (v2.0 — Contract-Driven QA Edition)
 ---
 
 # /plan - Tạo Product Requirements Document (PRD)
@@ -510,6 +510,81 @@ When user invokes `/plan`, you MUST:
    - `docs/planning/epics.md` - Epic hierarchy
    - `docs/planning/user-stories.md` - Detailed stories
 
+6.5. **[MỚI — BẮT BUỘC] Generate `requirement-contract.json`** (Nguồn Sự Thật cho `/qa-pro`)
+
+   Đây là bước **không thể bỏ qua**. Sau khi viết xong PRD, AI PHẢI generate file `docs/planning/requirement-contract.json` theo schema chuẩn bên dưới.
+
+   **Mục đích**: File này là "hợp đồng" ràng buộc giữa `/plan` và `/qa-pro`. Mỗi Acceptance Criteria phải khai báo **đủ 3 bằng chứng thực thi**:
+   - `backend_evidence`: File Python + function/config key tương ứng
+   - `api_evidence`: HTTP Endpoint (method + path) tương ứng  
+   - `frontend_evidence`: Component JSX + JSX pattern + element ID tương ứng
+
+   **Quy tắc điền**:
+   - `source_file`: Đường dẫn tuyệt đối từ workspace root (VD: `src/dinhso_engine.py`)
+   - `grep_pattern`: Chuỗi ký tự duy nhất có thể grep trong file để xác nhận feature tồn tại
+   - `config_key`: Nếu tính năng lưu trong JSON config → format `file.json#nested.key`
+   - `endpoint`: `METHOD /api/path` (VD: `POST /api/pipeline/run-autonomous-cycle`)
+   - `component`: Tên file JSX (VD: `AutoTrainManager.jsx`)
+   - `jsx_pattern`: Chuỗi JSX/JS duy nhất trong component xác nhận control đó tồn tại
+   - `api_import_required`: Tên function import từ `api.js` mà component phải import
+
+   **Schema mẫu:**
+   ```json
+   {
+     "sprint_id": "sprint-XX-feature-name",
+     "generated_at": "ISO_TIMESTAMP",
+     "plan_source": "docs/planning/prd.md",
+     "features": [
+       {
+         "feature_id": "FEAT-001",
+         "name": "Cloud AutoTrain Scheduler",
+         "epic": "E-001",
+         "priority": "P0",
+         "acceptance_criteria": [
+           {
+             "ac_id": "AC-001",
+             "description": "User có thể bật/tắt hẹn giờ Cloud Train tự động",
+             "backend_evidence": {
+               "source_file": "autotrain_config.json",
+               "config_key": "autotrain_config.json#cloud_train.enabled",
+               "grep_pattern": ""
+             },
+             "api_evidence": {
+               "endpoint": "POST /api/autotrain/config",
+               "payload_field": "cloud_train.enabled"
+             },
+             "frontend_evidence": {
+               "component": "AutoTrainManager.jsx",
+               "jsx_pattern": "cloud_train.enabled",
+               "element_id": "cloud-autotrain-toggle",
+               "api_import_required": "getMlopsPipelineStatus"
+             }
+           },
+           {
+             "ac_id": "AC-002",
+             "description": "Hệ thống tự động gọi Cloud Train đúng giờ đã hẹn",
+             "backend_evidence": {
+               "source_file": "src/dinhso_engine.py",
+               "config_key": "",
+               "grep_pattern": "_check_cloud_train_schedule"
+             },
+             "api_evidence": {
+               "endpoint": ""
+             },
+             "frontend_evidence": {
+               "component": ""
+             }
+           }
+         ]
+       }
+     ]
+   }
+   ```
+
+   **Lưu tại**: `docs/planning/requirement-contract.json`
+
+   **❗ Nếu AI bỏ qua bước này → `/qa-pro` v4.0 sẽ FAIL ngay tại Layer 1 và từ chối kiểm thử sprint.**
+
 7. **Update Brain**
    ```json
    {
@@ -528,10 +603,12 @@ When user invokes `/plan`, you MUST:
    - Every acceptance criteria must be testable
    - Epics must have priority assigned
    - NFRs must have measurable metrics
+   - ✅ **[MỚI]** `requirement-contract.json` có đủ `backend_evidence` + `api_evidence` + `frontend_evidence` cho mỗi AC
 
 9. **Handoff Preparation**
    - Suggest running `/architect` next
-   - Summarize: X epics, Y stories, Z estimated days
+   - Summarize: X epics, Y stories, Z estimated days, **M ACs in contract**
+   - ✅ Xác nhận: `docs/planning/requirement-contract.json` đã được tạo và hợp lệ
 
 ### Output Format Standards
 
@@ -557,6 +634,8 @@ When user invokes `/plan`, you MUST:
 - ❌ Forgetting edge cases
 - ❌ Not linking stories to epics
 - ❌ Mixing functional and technical requirements
+- ❌ **[MỚI] Bỏ qua bước 6.5**: Không được kết thúc `/plan` mà không có `requirement-contract.json`
+- ❌ **[MỚI] Contract thiếu tầng**: Mỗi AC phải có đủ cả 3 evidence tầng (backend + api + frontend), nếu tính năng không cần frontend thì để `"component": ""` — KHÔNG được bỏ trống key
 
 </details>
 
@@ -589,5 +668,27 @@ When user invokes `/plan`, you MUST:
 ### ✅ Verification Checklist
 - [ ] Are all Must-Have features accounted for?
 - [ ] Are requirements strictly separated from technical implementations?
-- [ ] Does every User Story have $\geq$ 3 Acceptance Criteria?
+- [ ] Does every User Story have ≥ 3 Acceptance Criteria?
 - [ ] Are all dependencies mapped out explicitly?
+- [ ] **[MỚI — Contract Gate]** `docs/planning/requirement-contract.json` đã được tạo?
+- [ ] **[MỚI — Contract Gate]** Mỗi AC có đủ `backend_evidence`, `api_evidence`, `frontend_evidence`?
+- [ ] **[MỚI — Contract Gate]** `grep_pattern` trong backend_evidence có thể grep được trong file thực tế?
+- [ ] **[MỚI — Contract Gate]** `jsx_pattern` trong frontend_evidence có thể tìm thấy trong JSX source?
+
+---
+
+## 📎 LIÊN KẾT VỚI /qa-pro v4.0
+
+`/plan` v2.0 và `/qa-pro` v4.0 hoạt động như một **cặp đôi không thể tách rời**:
+
+```
+/plan  → requirement-contract.json (nguồn sự thật)
+         ↓
+/implement → code theo contract
+         ↓
+/qa-pro → Layer 1: Đọc contract
+          Layer 8: Assert từng AC đủ 3 tầng
+          Layer 9: Grep UI DOM theo contract
+```
+
+> **Nếu thiếu `requirement-contract.json`** → `/qa-pro` v4.0 sẽ FAIL tại Layer 1 và yêu cầu chạy lại `/plan`.

@@ -1,50 +1,73 @@
+import os
+import sys
+import io
 import json
 import glob as _glob
 import numpy as np
 from src.data.database import SessionLocal, ModelSignal
 
+# Windows cp1252 Safe UTF-8 Handling
+os.environ['PYTHONIOENCODING'] = 'utf-8'
+try:
+    if hasattr(sys.stdout, 'reconfigure'):
+        sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    if hasattr(sys.stderr, 'reconfigure'):
+        sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+except Exception:
+    pass
 
-def _get_active_champion_threshold(model_name: str) -> int:
+
+def _get_active_champion_threshold(model_name: str) -> tuple:
     """
-    Đọc thr_pct từ _threshold.json của champion đang active (PnL cao nhất).
-    
-    Bug cũ: glob() không sort → lấy file ngẫu nhiên, thường là champion cũ nhất.
-    Fix: sort theo PnL trong tên file (giống load_best_model), lấy file PnL cao nhất.
+    Đọc thr_pct, p_abs_threshold, kelly_fraction từ _threshold.json của champion đang active (PnL cao nhất).
     
     Returns:
-        int: threshold_pct từ gene của champion đang active, hoặc 97 nếu không tìm thấy.
+        tuple: (thr_pct, p_abs_threshold, kelly_fraction)
     """
     files = _glob.glob(f"models_champion/*{model_name}*_threshold.json")
     if not files:
-        print(f"  [WARN][threshold] Không tìm thấy _threshold.json cho '{model_name}', dùng fallback=97")
-        return 97
+        # Fallback tìm kiếm linh hoạt hơn
+        module_name = "m3" if "m3_" in model_name else ("m2" if "m2_" in model_name else "m1")
+        stream_name = model_name.replace(f"{module_name}_", "")
+        files = _glob.glob(f"models_champion/*{module_name}*{stream_name}*win*_threshold.json")
+
+    if not files:
+        print(f"  [WARN][threshold] Không tìm thấy _threshold.json cho '{model_name}', dùng fallback (thr=97, p_abs=0.0, kelly=0.01)")
+        return (97, 0.0, 0.01)
 
     def _extract_pnl(path: str) -> int:
-        # Trích PnL từ tên file: '..._win_629_...' hoặc '..._win_-11654_...'
         try:
             part = path.split("_win_")[-1]
             return int(part.split("_")[0].split(".")[0])
         except Exception:
             return -999_999_999
 
-    # Sort giảm dần → phần tử [0] là champion có PnL cao nhất (đang active)
     best_file = max(files, key=_extract_pnl)
 
     try:
         with open(best_file, "r", encoding="utf-8") as f:
             th_data = json.load(f)
-        # Hỗ trợ cả 2 key: 'threshold_pct' (cũ) và 'thr_pct' (trong gene)
-        thr_pct = int(th_data.get("threshold_pct", th_data.get("thr_pct", 97)))
-        gene_thr = th_data.get("best_gene", {}).get("thr_pct", "N/A")
+        thr_pct = int(th_data.get("threshold_pct", th_data.get("thr_pct", th_data.get("best_gene", {}).get("thr_pct", 97))))
+        p_abs = float(th_data.get("p_abs_oos_p10", th_data.get("p_abs_threshold", th_data.get("p_abs", 0.0))))
+        kelly = float(th_data.get("best_gene", {}).get("kelly_fraction", th_data.get("kelly_fraction", 0.01)))
+        
+        # Sử dụng resolve_p_abs để đồng bộ ưu tiên 4 tầng (CIO Advisor Cache luôn ưu tiên cao nhất)
+        from src.pipeline.model_inference import resolve_p_abs
+        p_abs_resolved, p_abs_src = resolve_p_abs(model_name, best_file)
+        if p_abs_resolved > 0:
+            p_abs = p_abs_resolved
+        else:
+            p_abs = float(th_data.get("p_abs_oos_p10", th_data.get("p_abs_threshold", th_data.get("p_abs", 0.0))))
+
         print(
-            f"  [threshold] {model_name}: thr_pct={thr_pct} "
-            f"| gene.thr_pct={gene_thr} "
-            f"| file={best_file.split('/')[-1].split('\\\\')[-1]}"
+            f"  [GENE_THRESHOLD] {model_name}: thr_pct={thr_pct}% "
+            f"| p_abs={p_abs:.4f} | kelly={kelly:.5f} "
+            f"| file={os.path.basename(best_file)}"
         )
-        return thr_pct
+        return (thr_pct, p_abs, kelly)
     except Exception as e:
-        print(f"  [WARN][threshold] Lỗi đọc {best_file}: {e}, dùng fallback=97")
-        return 97
+        print(f"  [WARN][threshold] Lỗi đọc {best_file}: {e}, dùng fallback (thr=97, p_abs=0.0, kelly=0.01)")
+        return (97, 0.0, 0.01)
 
 
 def _detect_flat_probas(probas_vals: list, model_name: str) -> bool:
@@ -70,34 +93,80 @@ def _detect_flat_probas(probas_vals: list, model_name: str) -> bool:
 
 
 def save_all_signals_to_db(proba_dict, m3_allocation, infer_date):
-    """Lưu kết quả M1, M2, M3 vào DB"""
-    print("\n💾 Đang lưu dữ liệu dự báo vào Database...")
+    """Lưu kết quả M1, M2, M3 vào DB theo kỷ luật Gene Tuyệt Đối"""
+    print("\n💾 Đang lưu dữ liệu dự báo vào Database (Tuân thủ Kỷ luật Gene Sniper)...")
     db = SessionLocal()
     try:
         # Save M1, M2 models
         for model_name, probas in proba_dict.items():
-            if not probas: continue
+            # Lấy thông số Gene của Champion đang active
+            thr_pct, p_abs_threshold, kelly_frac = _get_active_champion_threshold(model_name)
             
-            # Sử dụng helper mới để lấy thr_pct chuẩn xác
-            thr_pct = _get_active_champion_threshold(model_name)
+            if not probas:
+                # Trường hợp model bị Confidence Gate chặn (PASS / Đứng ngoài)
+                print(
+                    f"  [🛡️ NO_TRADE][{model_name}] Confidence Gate: 0 số đạt P_abs={p_abs_threshold:.4f}. "
+                    f"Tuân thủ Kỷ luật Gene -> ĐỨNG NGOÀI (PASS) bảo toàn vốn."
+                )
+                existing = db.query(ModelSignal).filter_by(
+                    date=infer_date, region="MB", model_name=model_name
+                ).first()
+                if existing:
+                    existing.predicted_numbers = json.dumps([])
+                    existing.confidence_score = 0.0
+                    existing.status = "NO_TRADE"
+                else:
+                    signal = ModelSignal(
+                        date=infer_date,
+                        region="MB",
+                        model_name=model_name,
+                        predicted_numbers=json.dumps([]),
+                        confidence_score=0.0,
+                        status="NO_TRADE"
+                    )
+                    db.add(signal)
+                continue
             
-            # Kiểm tra xem probas có bị phẳng do lỗi HierarchicalWrapper không
             probas_vals = list(probas.values())
             is_flat = _detect_flat_probas(probas_vals, model_name)
+            p_max = float(max(probas_vals)) if probas_vals else 0.0
+            
+            # --- KIỂM TRA ĐIỀU KIỆN GENE SNIPER (P_max >= P_abs) ---
+            if p_abs_threshold > 0 and p_max < p_abs_threshold:
+                print(
+                    f"  [🛡️ NO_TRADE][{model_name}] P_max={p_max:.4f} < P_abs={p_abs_threshold:.4f}. "
+                    f"Tuân thủ Gene Sniper -> ĐỨNG NGOÀI (PASS) để bảo toàn vốn."
+                )
+                existing = db.query(ModelSignal).filter_by(
+                    date=infer_date, region="MB", model_name=model_name
+                ).first()
+                if existing:
+                    existing.predicted_numbers = json.dumps([])
+                    existing.confidence_score = p_max
+                    existing.status = "NO_TRADE"
+                else:
+                    signal = ModelSignal(
+                        date=infer_date,
+                        region="MB",
+                        model_name=model_name,
+                        predicted_numbers=json.dumps([]),
+                        confidence_score=p_max,
+                        status="NO_TRADE"
+                    )
+                    db.add(signal)
+                continue
             
             if is_flat:
-                # Nếu phẳng (ví dụ tất cả đều 0.001), percentile sẽ để lọt toàn bộ số
-                # -> Ép lấy top 1 cao nhất (mặc dù bằng nhau) hoặc random để tránh cháy túi
-                threshold_val = 999.0 # Không cho số nào qua bằng ngưỡng
+                # Nếu phẳng, ép lấy top 1 để tránh cháy túi
+                threshold_val = 999.0
                 top_nums = sorted(probas.items(), key=lambda x: x[1], reverse=True)[:1]
                 print(f"  [⚠️ FLAT_PROBA_FALLBACK] Ép {model_name} chỉ Allocate 1 số duy nhất để bảo vệ vốn.")
             else:
                 threshold_val = float(np.percentile(probas_vals, thr_pct))
-                # Nếu tất cả các số đều 0 hoặc threshold_val <= 0, ta lấy top 1 hoặc fallback
-                if threshold_val <= 0:
+                effective_threshold = max(threshold_val, p_abs_threshold) if p_abs_threshold > 0 else threshold_val
+                top_nums = [(n, p) for n, p in probas.items() if p >= effective_threshold]
+                if not top_nums:
                     top_nums = sorted(probas.items(), key=lambda x: x[1], reverse=True)[:1]
-                else:
-                    top_nums = [(n, p) for n, p in probas.items() if p >= threshold_val]
                 
             if not top_nums: continue
             
@@ -111,17 +180,72 @@ def save_all_signals_to_db(proba_dict, m3_allocation, infer_date):
                 max_k = max(1, int(round((100 * (100 - thr_pct)) / 100)))
             top_nums = top_nums[:max_k]
 
-
             if "top3" in model_name or "match3" in model_name:
                 numbers = [str(n).zfill(3) for n, p in top_nums]
             else:
                 numbers = [str(n).zfill(2) for n, p in top_nums]
             mean_proba = sum(p for n, p in top_nums) / len(top_nums)
             
+            # --- XỬ LÝ CHUYÊN BIỆT CHO A_ALLOCATOR 2.0 (SWARM COMMANDER) ---
+            if model_name == "a_allocator":
+                allocator_cache_file = f"cache/a_allocator_latest.json"
+                alloc_data = None
+                if os.path.exists(allocator_cache_file):
+                    try:
+                        with open(allocator_cache_file, "r", encoding="utf-8") as _af:
+                            alloc_data = json.load(_af)
+                    except Exception as _e:
+                        print(f"  ⚠️ Lỗi đọc cache A_Allocator: {_e}")
+                
+                if alloc_data and alloc_data.get("success"):
+                    stance = alloc_data.get("stance", {})
+                    mode_label = stance.get("mode", "BALANCED")
+                    exposure = float(stance.get("effective_exposure_fraction", 0.15))
+                    targets = alloc_data.get("targets", {})
+                    
+                    # Gom danh sách lệnh trực quan từ 6 Targets
+                    orders_display = []
+                    for t_name in ["top2", "match2", "cb2", "cb3", "cb4", "top3"]:
+                        t_info = targets.get(t_name, {})
+                        orders = t_info.get("orders", [])
+                        for ord_item in orders:
+                            sel = ord_item.get("selection")
+                            if isinstance(sel, list):
+                                orders_display.append("-".join(sel))
+                            elif sel is not None:
+                                orders_display.append(str(sel))
+                    
+                    # Loại bỏ trùng lặp giữ nguyên thứ tự
+                    seen = set()
+                    unique_orders = [x for x in orders_display if not (x in seen or seen.add(x))]
+                    
+                    existing = db.query(ModelSignal).filter_by(
+                        date=infer_date, region="MB", model_name="a_allocator"
+                    ).first()
+                    
+                    tag_str = f"[A_ALLOCATOR 2.0 - {mode_label}]"
+                    if existing:
+                        existing.predicted_numbers = json.dumps(unique_orders)
+                        existing.confidence_score = exposure
+                        existing.status = "PENDING" if unique_orders else "NO_TRADE"
+                        existing.tag = tag_str
+                    else:
+                        signal = ModelSignal(
+                            date=infer_date,
+                            region="MB",
+                            model_name="a_allocator",
+                            predicted_numbers=json.dumps(unique_orders),
+                            confidence_score=exposure,
+                            status="PENDING" if unique_orders else "NO_TRADE",
+                            tag=tag_str
+                        )
+                        db.add(signal)
+                    print(f"  [✅ A_ALLOCATOR 2.0] Đã lưu {len(unique_orders)} lệnh trade từ 6 Targets ({tag_str}).")
+                    continue
+
             existing = db.query(ModelSignal).filter_by(
                 date=infer_date, region="MB", model_name=model_name
             ).first()
-
             
             if existing:
                 existing.predicted_numbers = json.dumps(numbers)

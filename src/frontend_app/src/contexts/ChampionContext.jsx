@@ -4,28 +4,49 @@ import { getLeaderboard } from '../services/api';
 const STORAGE_KEY = 'dinhso_champion_visibility';
 
 /**
- * Hàm so sánh tên model giữa DB (như cb3_meta, m1_combo3) và tên Champion trong Leaderboard (như MB_m1_combo3_win_260202)
+ * So khớp thông minh giữa tên truy vấn từ DB/API (như m3_combo2, m1_match2, cb2_meta, a_allocator)
+ * và tên Champion đầy đủ trong Leaderboard (như MB_m3_combo2_win_81_0757_m3_combo2).
  */
-function isModelMatch(queryName, champName) {
+export function isStreamMatch(queryName, champName) {
   if (!queryName || !champName) return false;
   if (queryName === champName) return true;
 
-  const q = queryName.toLowerCase();
-  const c = champName.toLowerCase();
+  const q = queryName.toLowerCase().trim();
+  const c = champName.toLowerCase().trim();
+  if (c === q) return true;
 
-  if (c === q || c.includes(q) || q.includes(c)) return true;
+  // Danh sách các stream phân hệ tiêu chuẩn
+  const STANDARD_STREAMS = [
+    'm1_match2', 'm2_match2', 'm3_match2',
+    'm1_combo2', 'm2_combo2', 'm3_combo2',
+    'm1_top2', 'm2_top2', 'm3_top2',
+    'm1_top3', 'm2_top3', 'm3_top3',
+    'm1_match3', 'm2_match3', 'm3_match3',
+    'a_allocator', 'm8_consensus', 'meta_evolution', 'cb2_meta', 'cb3_meta'
+  ];
 
-  // Ánh xạ Combo model
-  if ((q === 'cb2_meta' || q.includes('cb2')) && c.includes('combo2')) return true;
-  if ((q === 'cb3_meta' || q.includes('cb3')) && c.includes('combo3')) return true;
-  if ((c === 'cb2_meta' || c.includes('cb2')) && q.includes('combo2')) return true;
-  if ((c === 'cb3_meta' || c.includes('cb3')) && q.includes('combo2')) return true;
+  for (const st of STANDARD_STREAMS) {
+    const qMatches = q === st || q.includes(st) || (st === 'm3_combo2' && q.includes('m3') && q.includes('combo2')) || (st === 'cb2_meta' && (q.includes('cb2') || q.includes('combo2')));
+    const cMatches = c === st || c.includes(st) || (st === 'm3_combo2' && c.includes('m3') && c.includes('combo2')) || (st === 'cb2_meta' && (c.includes('cb2') || c.includes('combo2')));
+    if (qMatches && cMatches) {
+      return true;
+    }
+  }
 
-  // Ánh xạ tên viết tắt thuật toán
-  const normQ = q.replace('xgboost', 'xgb').replace('lightgbm', 'lgb').replace('catboost', 'cat');
-  const normC = c.replace('xgboost', 'xgb').replace('lightgbm', 'lgb').replace('catboost', 'cat');
+  // Phân hệ combo2 / match2
+  if ((q.includes('combo2') || q.includes('cb2')) && (c.includes('combo2') || c.includes('cb2'))) {
+    const qM = q.includes('m1') ? 'm1' : q.includes('m2') ? 'm2' : q.includes('m3') ? 'm3' : null;
+    const cM = c.includes('m1') ? 'm1' : c.includes('m2') ? 'm2' : c.includes('m3') ? 'm3' : null;
+    if (!qM || !cM || qM === cM) return true;
+  }
 
-  return normC.includes(normQ) || normQ.includes(normC);
+  if (q.includes('match2') && c.includes('match2')) {
+    const qM = q.includes('m1') ? 'm1' : q.includes('m2') ? 'm2' : q.includes('m3') ? 'm3' : null;
+    const cM = c.includes('m1') ? 'm1' : c.includes('m2') ? 'm2' : c.includes('m3') ? 'm3' : null;
+    if (!qM || !cM || qM === cM) return true;
+  }
+
+  return false;
 }
 
 const ChampionContext = createContext({
@@ -89,7 +110,7 @@ export function ChampionProvider({ children }) {
     
     const finalChampions = [...champList];
     SPECIAL_MODELS.forEach(sm => {
-      if (!finalChampions.some(c => isModelMatch(sm.name, c.name))) {
+      if (!finalChampions.some(c => isStreamMatch(sm.name, c.name))) {
         finalChampions.push(sm);
       }
     });
@@ -97,18 +118,23 @@ export function ChampionProvider({ children }) {
     setAllChampionsState(finalChampions);
     setVisibleChampions(prev => {
       if (prev === null) {
-        // Lần đầu: hiển thị tất cả
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (Array.isArray(parsed)) {
+              return new Set(parsed);
+            }
+          }
+        } catch (e) {}
+        // Lần đầu khởi tạo: hiển thị tất cả
         const allNames = new Set(finalChampions.map(c => c.name));
         persistToStorage(allNames);
         return allNames;
       }
-      // Tự động thêm các model mới phát hiện vào tập hiển thị
-      const updated = new Set(prev);
-      finalChampions.forEach(c => updated.add(c.name));
-      persistToStorage(updated);
-      return updated;
+      // Giữ nguyên trạng thái user đã chọn, KHÔNG tự ý add lại model đã bị bỏ tick
+      return prev;
     });
-
   }, []);
 
   const persistToStorage = (set) => {
@@ -144,36 +170,27 @@ export function ChampionProvider({ children }) {
   }, [allChampions]);
 
   const hideAll = useCallback(() => {
-    setVisibleChampions(new Set());
-    persistToStorage(new Set());
+    const emptySet = new Set();
+    setVisibleChampions(emptySet);
+    persistToStorage(emptySet);
   }, []);
 
   const isVisible = useCallback((name) => {
     if (!name) return true;
     if (visibleChampions === null) return true;
-
-    // Check if this model is even tracked by the leaderboard
-    // (If not tracked, e.g. M8, a_allocator, we always want it visible so they don't get wrongly hidden)
-    let isTracked = false;
-    for (const champ of allChampions) {
-      if (isModelMatch(name, champ.name)) {
-        isTracked = true;
-        break;
-      }
-    }
-
-    if (!isTracked) {
-      return true; // Always show special/meta models not in the leaderboard
-    }
-
     if (visibleChampions.size === 0) return false;
 
-    // Direct match
-    if (visibleChampions.has(name)) return true;
+    // 1. Nếu là tên Champion đầy đủ (thuộc allChampions hoặc bắt đầu bằng MB_ / champion_)
+    const isFullChampionName = allChampions.some(c => c.name === name) || name.startsWith('MB_') || name.startsWith('champion_');
+    if (isFullChampionName) {
+      return visibleChampions.has(name);
+    }
 
-    // Fuzzy/flexible match for model names from DB (e.g., cb3_meta vs MB_m1_combo3_win_260202)
+    // 2. Nếu là mã phân hệ / short stream key từ DB (Overview, Grading, Analytics)
+    // Trả về true nếu có ít nhất 1 Champion thuộc phân hệ đó đang được hiển thị
+    if (visibleChampions.has(name)) return true;
     for (const visibleName of visibleChampions) {
-      if (isModelMatch(name, visibleName)) {
+      if (isStreamMatch(name, visibleName)) {
         return true;
       }
     }

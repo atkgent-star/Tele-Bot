@@ -2,243 +2,227 @@
 description: ML/WFO Deep Analyze — Champion, Gene, Optuna Intelligence Report (DinhSo-specific)
 ---
 
-# /ml-analyze — ML & WFO Intelligence Analyst 🧬
+# /ml-analyze — ML & WFO Deep Intelligence Analyst (v2.0) 🧬
 
-## Muc dich
-Workflow chuyen biet de **doc nao** he thong ML sau moi vong train:
-- 📊 Phan tich **toan bo Champion** hien co (OOS PnL, WinRate, Gene anatomy)
-- 🧬 Giai phau **Gene cua Champion** tim pattern thang thua
-- 📉 Phan tich **Optuna DB** (tong trials, hoi tu, gradient, best objective)
-- ☁️ Kiem tra **Cloud Artifacts** (da tai ve chua, co model nao qua Gate khong)
-- 🚨 Phat hien **anomaly**: PnL am sau, WinRate 100% bat thuong, Kelly=0, Thr=99 bi phat oan
-
-## Cu phap
-
-```
-/ml-analyze              → Full analysis (Champions + Optuna DBs + Cloud State)
-/ml-analyze champions    → Chi phan tich Champion leaderboard
-/ml-analyze optuna       → Chi phan tich Optuna DB (trial counts, convergence)
-/ml-analyze gene         → Giai phau gene cua Top 5 Champions
-/ml-analyze cloud        → Kiem tra cloud_job_state.json + download artifacts thu cong
-/ml-analyze compare      → So sanh Champion batch moi nhat vs batch truoc
-```
+## Mục Đích
+Workflow chuyên biệt để **đọc não** toàn diện hệ thống Machine Learning & Optimization sau mỗi đợt huấn luyện:
+- 💻 **Local + Cloud Train Check**: Kiểm tra song song tiến trình Local Scheduler (`autotrain_config.json`, Optuna DBs mtime) và 5 Shards Cloud GPU Hub (`cloud_job_state.json`).
+- 📜 **Log Intelligence Engine**: Đọc và bóc tách `logs/trainer_error.log` để tìm nguyên nhân thất bại (Outer Gate Rejection, Time Budget Timeout 480s, Swarm Fallback).
+- 🛡️ **Production Safety Audit**: Kiểm tra trạng thái `_audit.json` độc lập để phát hiện ngay các Champion có PnL ảo (chênh lệch > 10% hoặc FAIL).
+- 📊 **OOS Trade History & Regime Decay**: Đọc mẫu 90 ngày gần nhất từ `_oos_audit.jsonl` để nhận diện sớm suy thoái phân phối (Regime Decay).
+- 📈 **Trade Quality Metrics**: Đánh giá Sharpe Ratio (Annualized), Calmar Ratio, Profit Factor, DSR và chuỗi thua tối đa.
+- 🧬 **Gene Anatomy & Cross-Stream Comparison**: So sánh phân phối siêu tham số giữa các phân hệ M1, M2, M3 cùng stream.
+- 📉 **Optuna DB Convergence**: Đo lường tỷ lệ hội tụ và phân phối Objective trên cơ sở dữ liệu SQLite Optuna.
+- 🔬 **Auto-Trigger `/ml-audit`**: Tự động phát hiện Champion mới / Champion chưa kiểm định để kích hoạt bài kiểm toán độc lập Sandbox Backtest.
+- 🎯 **Action Tag Recommendation**: Gán nhãn chỉ dẫn thực thi cho từng Model (`PROMOTE`, `RETRAIN`, `QUARANTINE_AUDIT_FAIL`, `EXTEND_BUDGET`).
 
 ---
 
-## Quy trinh Agent (AI Execution Steps)
-
-### BUOC 0: Nap context
-```bash
-# Doc .brain -> biet version hien tai, last_train, last_champion
-# Doc cloud_job_state.json -> biet trang thai Cloud
-```
-
-### BUOC 1: Kiem tra Cloud State
-
-```python
-import json
-with open('cloud_job_state.json', 'r') as f:
-    state = json.load(f)
-# Bao cao: master_job_id, shards status, tong ket
-```
-
-**Logic xu ly:**
-- Tat ca shards terminal + status=RUNNING → Bug webhook, can download thu cong
-- Con shard RUNNING → Canh bao "Train chua xong"
-- Tat ca COMPLETED → Kiem tra artifact da duoc promote chua
-
-**Download thu cong khi webhook khong ve:**
-```python
-import sys; sys.path.append('.')
-from dotenv import load_dotenv; load_dotenv('.env')
-from src.mlops.hub_client import download_and_promote
-
-for shard_id in state['shards'].keys():
-    result = download_and_promote(shard_id)
-    print(f"[{shard_id}] → {result}")
-```
-
----
-
-### BUOC 2 & 3: Champion Leaderboard & Optuna DB Analysis
-
-Chay script phan tich da duoc chuan hoa de tu dong thu thap va sinh bao cao toan dien cho tat ca Champions va Optuna DBs:
+## Cú Pháp Lệnh
 
 ```bash
-python -m src.scripts.report_ml_analyze
-```
-
-Script nay se tu dong:
-- Quet toan bo `models_champion/*_threshold.json`
-- Trich xuat OOS PnL, WinRate, thong so Gene (thr_pct, kelly, max_dd_limit)
-- Quet toan bo Optuna DB (`models/*.db` va `models/cloud_artifacts/*/models/*.db`)
-- Tinh toan do hoi tu, tong trial, top PnL cua cac DB
-- Tu dong danh dau ✅ (duong) va ❌ (am) cho Champions
-
-**Bang nguong canh bao:**
-
-| Chi so | Nguong tot | Nguong can dieu tra |
-|--------|-----------|---------------------|
-| OOS PnL | > 0 VND | < -10,000 VND |
-| WinRate | 20-40% (Xien2) | < 1% hoac = 100% |
-| n_trades | > 200 | < 10 hoac > 50,000 |
-| thr_pct | 14-90% | = 99% (xem Gene bi phat oan?) |
-| kelly_fraction | 0.01-0.30 | = 0 (Gene bi cat Kelly) |
-| max_dd_limit | 0.15-0.55 | > 0.8 (qua rui ro) |
-
----
-
-**Phan tich hoi tu (Convergence) tren Optuna DB:**
-- `last_100_best / overall_best > 0.95` → Optuna da hoi tu tot (khong can them trials)
-- `top_pnl < 0` → **CANH BAO**: Khong co gene nao sinh loi trong toan bo search space
-
-**Dau hieu float bug:**
-- Gia tri top PnL cuc lon (> 1e50) → Bug trong objective function
-- Nguyen nhan: daily_results rong, PnL = 0 * Kelly_compound = so rac
-
----
-
-### BUOC 4: Gene Anatomy (Giai phau Gene Champion)
-
-Voi moi Champion co OOS PnL > 0, phan tich gene:
-
-| Pattern | Dau hieu | Y nghia |
-|---------|---------|---------|
-| **Sniper** | thr_pct >= 95 | It trade, can cu, kho nuoi |
-| **Aggressive** | kelly_fraction > 0.2 | Dat cuoc lon, loi/lo cao |
-| **Cautious** | max_dd_limit < 0.3 | So rut von, bo qua nhieu co hoi |
-| **Penalty Sensitive** | daily_penalty > 500 | Rat so ngay lo, bo cuoc som |
-| **Legacy Bug** | thr_pct=99 AND kelly=0 | Victim cua Evaluation Distortion Bug (Sprint 45-) |
-
-**Chien luoc giai phau:**
-```python
-# Kiem tra pattern dac biet: WinRate=100% nhieu trades → co the overfit hoac OOS leak
-# Kiem tra: center_match3 luon co WinRate cao → do cach tinh khac biet
-# Kiem tra: kelly=0 → Gene co PnL duong nhung bi cat Kelly boi Outer Gate cu
+/ml-analyze              → Báo cáo toàn diện 9 bước (Train State, Logs, Champions, Audit, OOS, Gene, Optuna, Actions)
+/ml-analyze champions    → Bảng xếp hạng Champions kèm Audit Safety & Trade Quality Metrics
+/ml-analyze train-state  → Kiểm tra môi trường huấn luyện song song (Local Scheduler + Cloud GPU Hub)
+/ml-analyze logs         → Phân tích Log lỗi, Time Budget Timeout và Outer Gate Rejections
+/ml-analyze audit        → Kiểm tra sâu các file _audit.json, cảnh báo chênh lệch PnL
+/ml-analyze oos          → Đọc lịch sử 90 ngày OOS Trade History phát hiện Regime Decay
+/ml-analyze gene         → Giải phẫu và so sánh Gene chéo qua các phân hệ M1/M2/M3
+/ml-analyze optuna       → Đo lường độ hội tụ và phân phối Trials trên Optuna SQLite DBs
+/ml-analyze auto-audit   → Tự động kích hoạt /ml-audit cho toàn bộ Champions chưa được kiểm toán
+/ml-analyze json         → Xuất toàn bộ dữ liệu phân tích dưới dạng JSON
 ```
 
 ---
 
-### BUOC 5: Anomaly Detection (Phat hien bat thuong)
+## Quy Trình 9 Bước Chuẩn (Agentic Execution Protocol)
 
-AI phai tu dong kiem tra va canh bao:
-
-| Anomaly | Dau hieu | Hanh dong |
-|---------|----------|-----------|
-| 🔴 WinRate=100% nhieu trades | `win_rate=100 AND n_trades>100` | Kiem tra OOS leak |
-| 🔴 Kelly=0 toan bo Champions | `kelly=0 for all` | Outer Gate dang reject sai |
-| 🟡 Tat ca Top PnL am | `max(trial_values.value) < 0` | Search space sai, review features |
-| 🟡 match2/match3 PnL = -1M | `oos_pnl < -100000 AND 'match' in name` | WinRate qua thap |
-| 🟡 thr_pct=99 + kelly=0 | | Victim Evaluation Distortion Bug |
-| 🟡 Cloud state=RUNNING 12h+ | | Kaggle kill, webhook khong ve |
-| 🟢 center_match3 PnL > 100k | WinRate=100% | Verify khong bi overfit |
-
----
-
-### BUOC 6: Bao cao tong hop cho user
-
-**Template bao cao:**
-
-```markdown
-## ML/WFO Intelligence Report — [YYYY-MM-DD]
-
-### Cloud Train Status
-- Master Job: [job_id]
-- Shards: shard1=[status], shard2=[status], shard3=[status]
-- Tong trials: [N] | Artifact: [da tai / chua tai]
-
-### Champion Leaderboard (Top 10)
-[Bang ranking: Model | OOS PnL | Trades | WinRate | Thr% | Kelly | MaxDD | Certified]
-
-### Optuna Convergence Summary
-[Per model: Total | Complete | Best PnL | Converged?]
-
-### Gene Pattern Analysis
-[Sniper: X model | Aggressive: Y model | Legacy Bug: Z model]
-
-### Anomalies Detected
-[List canh bao]
-
-### Ket luan & Khuyen nghi
-- Nen retrain: [list]
-- Nen promote: [list]
-- Bug can dieu tra: [list]
+### BƯỚC 0: Nạp Context
+```bash
+# Đọc .brain -> nắm version, sprint hiện tại, key documents
+# Đọc cloud_job_state.json -> kiểm tra trạng thái 5 Shards Cloud
+# Đọc autotrain_config.json -> kiểm tra cấu hình lịch train Local
 ```
 
+### BƯỚC 1: Kiểm Tra Trạng Thái Huấn Luyện (Local + Cloud)
+- **Cloud Train State**: Kiểm tra trạng thái 5 Shards Kaggle (`RUNNING`, `COMPLETED`, `REJECTED`, `FAILED`).
+  - Tất cả Shards `COMPLETED` nhưng trạng thái `RUNNING` $\to$ Webhook chưa về, chạy `download_and_promote()`.
+  - Có Shard `REJECTED` / `HTTP 408` $\to$ Cảnh báo vi phạm kích thước Payload (> 500MB).
+  - Có Shard `RUNNING` quá 12h $\to$ Kaggle đã ngắt, cần dọn dẹp state.
+- **Local Train State**: Kiểm tra cấu hình `full_train`, `background_train`, `cpu_limit_pct` và `mtime` file Optuna SQLite DB gần nhất.
+  - Optuna DB có `mtime < 15 phút` $\to$ Local Train đang hoạt động tích cực.
+
+### BƯỚC 2: Log Intelligence Engine (`trainer_error.log`)
+Quét 500 dòng log cuối cùng trong `logs/trainer_error.log`:
+- **Time Budget Timeout**: Các vòng huấn luyện bị ngắt sớm do giới hạn thời gian (ví dụ: `480s / stream`).
+- **Outer Gate Rejection**: Tất cả ứng viên bị loại vì không vượt qua kiểm định rủi ro (PnL âm, Max Drawdown hoặc Lose Streak vượt ngưỡng).
+- **Swarm Fallback**: Không có Gene nào có `net_pnl > 0`, buộc phải fallback về `best_gene`.
+
+### BƯỚC 3: Champion Leaderboard & Production Safety Audit
+Quét toàn bộ `models_champion/*_threshold.json` kết hợp `models_champion/*_audit.json`:
+- Trích xuất: OOS PnL, WinRate, n_trades, Sharpe Ratio, Calmar Ratio, Profit Factor.
+- **Bắt buộc đối soát Audit**:
+  - `✅ PASS`: Sai số $\le 1\%$, an toàn đưa vào Live Trade.
+  - `⚠️ WARN`: Sai số $1\% - 10\%$, cần theo dõi.
+  - `❌ FAIL`: Sai số $> 10\%$ (hoặc PnL ảo như Grand Champion Combo2 $47\text{M} \to 987\text{K}$) $\to$ **CÁCH LY NGAY LẬP TỨC**.
+  - `🟡 UNCHECKED`: Chưa có file audit $\to$ Đưa vào hàng đợi Auto-Audit.
+
+### BƯỚC 4: OOS Trade History & Regime Decay Analysis
+Đọc mẫu 90 ngày giao dịch gần nhất từ `_oos_audit.jsonl` (cơ chế tail streaming chống tràn RAM):
+- So sánh **PnL 90 ngày gần nhất** với PnL toàn bộ vòng đời.
+- Nếu PnL toàn vòng đời dương nhưng PnL 90 ngày gần nhất âm $\to$ Gán cờ `⚠️ ACTION_REGIME_DECAY`.
+
+### BƯỚC 5: Gene Anatomy & Cross-Stream Comparison
+So sánh phân phối siêu tham số giữa các phân hệ của cùng 1 Stream:
+- `thr_pct`: Ngưỡng xác suất thăm dò ($14\% - 99\%$).
+- `kelly_fraction`: Tỷ trọng phân bổ vốn ($0.001 - 0.30$).
+- `max_depth` & `lr`: Độ sâu cây và tốc độ học XGBoost.
+- `max_dd_limit`: Trần sụt giảm tài khoản tối đa.
+
+**Các Archetype Gene Điển Hình:**
+
+| Pattern | Dấu hiệu nhận diện | Ý nghĩa & Đánh giá |
+|---|---|---|
+| **Sniper** | `thr_pct >= 95` & `kelly < 0.01` | Ít lệnh, căn cơ, ăn chắc mặc bền, rủi ro thấp |
+| **Aggressive** | `kelly_fraction > 0.15` | Đặt cược lớn, lãi/lỗ biến động mạnh |
+| **Cautious** | `max_dd_limit < 0.30` | Sợ sụt giảm vốn, có thể bỏ lỡ nhiều cơ hội tốt |
+| **Penalty Sensitive** | `daily_penalty > 500` | Sợ chuỗi ngày thua, dễ bỏ cuộc sớm |
+| **Timeout Victim** | `thr_pct = 97` & `kelly < 0.002` | Hậu quả của Time Budget 480s quá ngắn |
+
+### BƯỚC 6: XAI Feature Importance & Drift Detection
+Đọc `_xai_importance.json` trích xuất Top 2 features có trọng số lớn nhất. So sánh giữa các thế hệ Champion để phát hiện sự dịch chuyển trọng tâm đặc trưng (Feature Drift).
+
+### BƯỚC 7: Optuna DB Convergence & Trial Health
+Truy vấn SQLite từ `models/optuna_wfo_*.db`:
+- Thống kê: `COMPLETE`, `PRUNED`, `FAIL`.
+- Tỷ lệ hội tụ: `Max(Last 50 Trials) / Best Overall`.
+  - Nếu $\ge 0.95 \to$ Đã hội tụ tối ưu (`✅ Converged`).
+  - Nếu $< 0.80 \to$ Vẫn đang trong quá trình khám phá (`⏳ Exploring`).
+- Phát hiện lỗi số thực (Float Overflow `> 1e50`) trong các DB cũ.
+
+### BƯỚC 8: Auto-Trigger `/ml-audit` cho Champion Mới & Anomaly Detection
+- Khi phát hiện Champion mới hoặc Champion ở trạng thái `UNCHECKED`, AI tự động đề xuất hoặc kích hoạt:
+  ```bash
+  python -m src.scripts.audit_champion_gene --model [TÊN_MODEL]
+  # hoặc
+  python -m src.scripts.audit_champion_gene --recent 5
+  ```
+- **Bảng Nhận Diện Bất Thường (Anomaly Matrix):**
+
+| Mức độ | Anomaly | Dấu hiệu | Hành động xử lý |
+|---|---|---|---|
+| 🔴 **Critical** | Audit FAIL / PnL Ảo | `audit.status == 'FAIL'` (Lệch > 10%) | Cách ly ngay lập tức khỏi Live Trade |
+| 🔴 **Critical** | WinRate 100% nhiều lệnh | `win_rate == 100` & `n_trades > 100` | Kiểm tra rò rỉ dữ liệu (OOS Data Leak) |
+| 🟡 **Warning** | Kelly Zero Trap | `kelly == 0` cho toàn bộ models | Kiểm tra Outer Gate cũ cắt Kelly sai |
+| 🟡 **Warning** | Regime Decay | `recent_90d_pnl < 0` trong khi OOS dương | Lên kế hoạch Retrain với dữ liệu mới |
+| 🟡 **Warning** | Time Budget Timeout | `time_budget_timeouts > 5` | Chuyển sang Cloud Train hoặc tăng budget |
+| 🟡 **Warning** | Cloud Treo Lâu | `status == RUNNING` sau 12h+ | Kaggle timeout, cần dọn dẹp state |
+
+### BƯỚC 9: Tổng Hợp Báo Cáo & Action Plan
+Xuất báo cáo trực quan với Action Tags rõ ràng cho từng model:
+- `🟢 ACTION_PRODUCTION_CERTIFIED`: Model vượt qua 100% các tầng kiểm định, an toàn cấp vốn.
+- `🔴 ACTION_QUARANTINE_AUDIT_FAIL`: Model bị phát hiện PnL ảo, cấm phát tín hiệu.
+- `🟡 ACTION_NEEDS_AUDIT`: Model mới, cần chạy Sandbox Backtest độc lập.
+- `⚠️ ACTION_REGIME_DECAY`: Model đang suy yếu trong 90 ngày gần nhất, cần Retrain với dữ liệu mới.
+- `🟡 ACTION_SNIPER_MICRO_STAKE`: Model bị co cụm cược quá nhỏ do Time Budget ngắn.
+
 ---
 
-## Files quan trong can kiem tra
+## Bảng Phân Biệt Các Phân Hệ Model Trong DinhSo
 
-| File/Dir | Muc dich |
-|----------|----------|
-| `cloud_job_state.json` | Trang thai Cloud Jobs |
-| `models_champion/*_threshold.json` | Champion genes + PnL |
-| `models_champion/*_equity_curve.json` | Duong von tu quan |
-| `models_champion/*_xai_importance.json` | Feature importance |
-| `models/optuna_wfo_*.db` | Optuna trial history (local) |
-| `models/cloud_artifacts/*/models/*.db` | DB tai tu Cloud |
-| `logs/trainer_error.log` | Loi trainer |
-| `autotrain_config.json` | Cau hinh lich train |
-
----
-
-## Phan biet cac loai Model trong DinhSo
-
-| Loai | Mo ta | WinRate trung binh |
-|------|-------|-------------------|
-| `m1/m2/m3` | 3 Region: MB/MT/MN | - |
-| `match2` | Xien 2 (2 so khop) | ~24% |
-| `top2` | Top 2 (2 so cao nhat) | ~1-2% |
-| `match3` | Xien 3 (3 so khop) | ~2.5% |
-| `center_match3` | Trung tam Xien 3 | 100% (cach tinh khac) |
-| `combo2` | Combo (mixed strategy) | ~24% |
-| `a_allocator` | Phan bo von | N/A |
-| `m8_consensus` | Consensus voting | N/A |
+| Phân hệ | Mô tả kỹ thuật | Base Rate Kỳ Vọng | P_abs Tham Chiếu |
+|---|---|---|---|
+| `m1 / m2 / m3` | 3 Miền (Bắc, Trung, Nam) | - | - |
+| `match2` | Dự báo 2 số khớp (2 chữ số cuối) | ~24.0% | 0.55 - 0.58 |
+| `top2` | Dự báo 2 số điểm cao nhất | ~1.0% - 2.0% | 0.025 |
+| `match3` | Dự báo 3 số khớp | ~2.5% | 0.003 |
+| `center_match3` | Trung tâm 3 số khớp (tổ hợp đặc thù) | 100% (cách tính riêng) | N/A |
+| `combo2` | Dự báo tổ hợp cặp (Xiên 2) | ~24.0% | 0.20 |
+| `a_allocator` | Meta-Layer phân bổ danh mục động | N/A | N/A |
+| `m8_consensus` | Voting đồng thuận đa mô hình | N/A | N/A |
 
 ---
 
-## Rule cot loi (BAT BUOC KIEM TRA)
+## Quy Tắc Cốt Lõi (Golden Rules)
 
-> **"Toan bo cac fold khong duoc lam sai lech gene ma Champion duoc train"**
+> **1. BẢO VỆ TÍNH ĐỘC LẬP CỦA DỮ LIỆU ĐÁNH GIÁ**
+> Logic đánh giá phải đồng nhất ở cả 3 giai đoạn:
+> - **Inner CV**: Hàm mục tiêu Optuna (Optuna Objective)
+> - **Outer Gate**: Bộ lọc thăng hạng Champion (Champion Selection)
+> - **OOS Holdout**: Kiểm định độc lập cuối cùng (Final Validation)
 >
-> Evaluation logic phai giong nhau o ca 3 giai doan:
-> - Inner CV (Optuna objective)
-> - Outer Gate (Champion selection)
-> - OOS Holdout (Final validation)
->
-> Su dung ham `_evaluate_gene_on_daily_results()` cho tat ca 3 giai doan.
-> Neu khong → Gene Sniper (thr_pct=99) se bi phat oan, khong co model nao duoc phong Champion.
+> Bắt buộc sử dụng hàm chuẩn `_evaluate_gene_on_daily_results()` với tỷ lệ Payout Offline/Online chuẩn.
+
+> **2. ZERO DATA LEAKAGE & FIT-ON-TRAIN**
+> Mọi phép biến đổi feature, PCA, Label Encoding (`pd.factorize`) bắt buộc chỉ `fit` trên `X_train` và `transform` trên `X_val`/`The Vault`.
 
 ---
 
-## Lien ket voi cac workflow khac
+## Công Cụ Thực Thi Chính
 
-| Phat hien | Chay tiep |
-|-----------|-----------|
-| Champions tot, can du bao | `/top10-experts` |
-| Phat hien bug evaluation | `/debug` |
-| Tat ca PnL am, can retrain | `/abi build cloud train` |
-| Luu ket qua vao brain | `/save-brain` |
-| Phan tich PnL thuc te portfolio | `/ds-pnl` |
+Chạy script phân tích chuẩn hóa v2.0:
+
+```bash
+# Báo cáo toàn diện 9 bước:
+python -m src.scripts.report_ml_analyze --mode all
+
+# Báo cáo Bảng xếp hạng + Audit Safety:
+python -m src.scripts.report_ml_analyze --mode champions --top 10
+
+# Báo cáo Trạng thái Train (Local + Cloud):
+python -m src.scripts.report_ml_analyze --mode train-state
+
+# Báo cáo Log Intelligence:
+python -m src.scripts.report_ml_analyze --mode logs
+
+# Báo cáo Giải phẫu Gene đa luồng:
+python -m src.scripts.report_ml_analyze --mode gene
+
+# Báo cáo Hội tụ Optuna SQLite:
+python -m src.scripts.report_ml_analyze --mode optuna
+
+# Tự động kích hoạt /ml-audit cho các model chưa kiểm định:
+python -m src.scripts.report_ml_analyze --auto-audit
+
+# Xuất toàn bộ dữ liệu dưới dạng JSON:
+python -m src.scripts.report_ml_analyze --json
+```
+
+---
+
+## Liên Kết Với Các Workflow Khác
+
+| Tình huống phát hiện | Workflow tiếp theo |
+|---|---|
+| Champion mới xuất hiện / Chưa kiểm toán | $\to$ **`/ml-audit`** (Sandbox Backtest độc lập) |
+| Champion có PnL ảo / Audit FAIL | $\to$ **`/debug`** (Điều tra logic tính PnL) |
+| Tất cả models bị Timeout 480s / Outer Gate Reject | $\to$ **`/abi build cloud train`** (Đẩy lên Cloud GPU Hub) |
+| Champions đạt chuẩn Certified | $\to$ **`/top10-experts`** hoặc **`/champion-performance`** |
+| Lưu trữ tiến trình sau phiên phân tích | $\to$ **`/save-brain`** |
 
 ---
 
 ## ABI v2.4 Upgrade Block
 
 ### Skill Enrichment Map
-| Khi nao | Nap Skill | Section |
-|---------|-----------|---------|
-| Phan tich anomaly | `cm-deep-search` | Buoc 5 |
-| Viet bao cao | `cm-dockit` | Buoc 6 |
+| Khi nào | Nạp Skill | Section |
+|---|---|---|
+| Phân tích Anomaly sâu | `cm-deep-search` | Bước 8 |
+| Viết báo cáo & Xuất bản tài liệu | `cm-dockit` | Bước 9 |
 
 ### Red Flags
-- Tat ca Champions co OOS PnL < 0 (Gate dang reject sai)
-- Float overflow trong Optuna DB (objective function bi loi)
-- WinRate = 100% voi > 500 trades (OOS leak)
-- Cloud state = RUNNING sau 13+ gio (Kaggle kill, webhook mat)
+- Model có `status: FAIL` trong `_audit.json` vẫn được cho phép phát lệnh Live Trading.
+- Optuna DB xuất hiện giá trị Best Objective `> 1e50` (lỗi tràn số thực trong hàm mục tiêu).
+- WinRate = 100% với `n_trades > 100` (dấu hiệu rò rỉ dữ liệu OOS).
+- Cloud State = `RUNNING` sau 13+ giờ (Kaggle timeout, webhook không phản hồi).
 
 ### Verification Checklist
-- [ ] cloud_job_state.json da reset ve IDLE sau khi download xong?
-- [ ] Co Champion nao voi thr_pct=99 va kelly=0 khong (bug cu)?
-- [ ] Tat ca Optuna DB top PnL co duong khong?
-- [ ] WinRate=100% co giai thich hop ly khong (center model dung tinh khac)?
+- [ ] `cloud_job_state.json` và `autotrain_config.json` đã được kiểm tra đồng bộ?
+- [ ] Không có Champion nào bị vi phạm `_audit.json` lọt vào danh mục Certified?
+- [ ] Toàn bộ Optuna DBs có Best PnL hợp lệ (không bị tràn số thực)?
+- [ ] Tất cả các mô hình mới đã được chạy Sandbox Backtest độc lập qua `/ml-audit`?
+- [ ] Không vi phạm bộ từ điển chuẩn Taxonomy Guard?
+
+---
+
+*ABI Framework v2.1.0 — Deep ML & Gene Intelligence Protocol v2.0*

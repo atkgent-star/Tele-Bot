@@ -43,3 +43,10 @@ class InferenceState(BaseModel):
     ram_usage_mb: Optional[float] = None
     subagent_pid: Optional[int] = None
     subagent_exit_code: Optional[int] = None  # Phát hiện Zombie Process
+
+    # --- Phase 5: Living Intelligence Regime (Sprint 52) ---
+    regime_label: Optional[str] = Field(default="NORMAL_REGIME", description="Chế độ thị trường: NOISE, NORMAL, CLUSTERING")
+    recommended_mode: Optional[str] = Field(default="BALANCED", description="Chế độ giao dịch đề xuất: DEFENSIVE, BALANCED, SNIPER_OVERDRIVE")
+    expert_weights: Dict[str, float] = Field(default_factory=dict, description="Trọng số Bayes động cho các mô hình AI")
+    pca_cluster_leaders: List[str] = Field(default_factory=list, description="Top số dẫn dắt Alpha Cluster")
+    cosine_top_pairs_cb2: List[List[str]] = Field(default_factory=list, description="Top cặp ghép Combo tối ưu qua Cosine Similarity")

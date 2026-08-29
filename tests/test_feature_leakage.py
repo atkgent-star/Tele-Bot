@@ -5,7 +5,7 @@ from src.strategy.feature_engineer import FeatureEngineer
 
 def test_no_temporal_leakage():
     """
-    Kiểm tra xem dữ liệu ngày tương lai (hoặc kết quả xổ số mới) có bị rò rỉ ngược
+    Kiểm tra xem dữ liệu ngày tương lai (hoặc kết quả Match mới) có bị rò rỉ ngược
     về tính toán Feature của các ngày quá khứ hay không.
     """
     # 1. Test nguyên lý Shift(1).Rolling()

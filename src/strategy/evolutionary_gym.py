@@ -15,127 +15,81 @@ from src.strategy.ml_brain import MLBrain
 
 logger = logging.getLogger(__name__)
 
-# Giữ lại config fee cũ
+# Giữ lại config fee cũ (chuẩn hóa theo hợp đồng tối thiểu: Match 5đ x 23k, Combo 50k, Top 10k)
 PAYOUT_CONFIG = {
     "MB": {
-        "match2_cost": 23000, "match2_payout": 80000,
-        "top2_cost": 1000, "top2_payout": 70000,
+        "match2_cost": 115000, "match2_payout": 400000,
+        "top2_cost": 10000, "top2_payout": 700000,
+        "combo2_cost": 50000, "combo2_payout": 800000,
     }
 }
 
 def get_payout_config(region: str, bookmaker: str = "offline") -> dict:
     """
-    Trả về cấu hình giá vé (cost) và tiền thưởng (payout) cho từng vùng và từng nhà cái.
-    Đọc từ file payout_config.json ở thư mục gốc nếu tồn tại.
+    Trả về cấu hình giá vé (cost) và tiền thưởng (payout) cho từng vùng và từng nhà cái (offline/online).
+    BẮT BUỘC đọc từ bảng tham số payout_config.json.
     """
-    # Cấu hình offline truyền thống làm mặc định
-    config = {
-        "MB": {
-            "match2_cost": 23000, "match2_payout": 80000,
-            "match3_cost": 23000, "match3_payout": 400000,
-            "center_match3_cost": 23000, "center_match3_payout": 400000,
-            "top2_cost": 1000, "top2_payout": 70000,
-            "top3_cost": 1000, "top3_payout": 400000,
-            "center_top3_cost": 1000, "center_top3_payout": 400000,
-            "xien2_cost": 1.0, "xien2_payout": 15.0,
-            "xien3_cost": 1.0, "xien3_payout": 50.0,
-            "combo2_cost": 1.0, "combo2_payout": 15.0,
-            "combo3_cost": 1.0, "combo3_payout": 50.0,
-        },
-        "MT": {
-            "match2_cost": 18000, "match2_payout": 80000,
-            "match3_cost": 18000, "match3_payout": 400000,
-            "center_match3_cost": 18000, "center_match3_payout": 400000,
-            "top2_cost": 1000, "top2_payout": 70000,
-            "top3_cost": 1000, "top3_payout": 400000,
-            "center_top3_cost": 1000, "center_top3_payout": 400000,
-            "xien2_cost": 1.0, "xien2_payout": 15.0,
-            "xien3_cost": 1.0, "xien3_payout": 50.0,
-            "combo2_cost": 1.0, "combo2_payout": 15.0,
-            "combo3_cost": 1.0, "combo3_payout": 50.0,
-        },
-        "MN": {
-            "match2_cost": 16000, "match2_payout": 80000,
-            "match3_cost": 16000, "match3_payout": 400000,
-            "center_match3_cost": 16000, "center_match3_payout": 400000,
-            "top2_cost": 1000, "top2_payout": 70000,
-            "top3_cost": 1000, "top3_payout": 400000,
-            "center_top3_cost": 1000, "center_top3_payout": 400000,
-            "xien2_cost": 1.0, "xien2_payout": 15.0,
-            "xien3_cost": 1.0, "xien3_payout": 50.0,
-            "combo2_cost": 1.0, "combo2_payout": 15.0,
-            "combo3_cost": 1.0, "combo3_payout": 50.0,
-        }
-    }
-    
-    # Cấu hình online (e.g. 1 ăn 99)
-    config_online = {
-        "MB": {
-            "match2_cost": 27.0, "match2_payout": 99.0,
-            "top2_cost": 1.0, "top2_payout": 99.0,
-            "top3_cost": 1.0, "top3_payout": 970.0,
-            "match3_cost": 23.0, "match3_payout": 970.0,
-            "xien2_cost": 1.0, "xien2_payout": 17.0,
-            "xien3_cost": 1.0, "xien3_payout": 74.0,
-            "combo2_cost": 1.0, "combo2_payout": 15.0,
-            "combo3_cost": 1.0, "combo3_payout": 50.0,
-        },
-        "MT": {
-            "match2_cost": 18.0, "match2_payout": 99.0,
-            "top2_cost": 1.0, "top2_payout": 99.0,
-            "top3_cost": 1.0, "top3_payout": 970.0,
-            "match3_cost": 18.0, "match3_payout": 970.0,
-            "xien2_cost": 1.0, "xien2_payout": 17.0,
-            "xien3_cost": 1.0, "xien3_payout": 74.0,
-            "combo2_cost": 1.0, "combo2_payout": 15.0,
-            "combo3_cost": 1.0, "combo3_payout": 50.0,
-        },
-        "MN": {
-            "match2_cost": 16.0, "match2_payout": 99.0,
-            "top2_cost": 1.0, "top2_payout": 99.0,
-            "top3_cost": 1.0, "top3_payout": 970.0,
-            "match3_cost": 16.0, "match3_payout": 970.0,
-            "xien2_cost": 1.0, "xien2_payout": 17.0,
-            "xien3_cost": 1.0, "xien3_payout": 74.0,
-            "combo2_cost": 1.0, "combo2_payout": 15.0,
-            "combo3_cost": 1.0, "combo3_payout": 50.0,
-        }
-    }
-
-    
-    # 1. Đọc từ file payout_config.json trước
     payout_file = "payout_config.json"
+    
     if os.path.exists(payout_file):
         try:
             with open(payout_file, "r", encoding="utf-8") as f:
                 json_data = json.load(f)
-                if region in json_data:
-                    r_config = json_data[region]
-                    res = {}
-                    for k, v in r_config.items():
-                        res[k] = v
-                    # map các key tương tự
-                    res["match2_cost"] = r_config.get("match2_cost", 23000)
-                    res["match2_payout"] = r_config.get("match2_payout", 80000)
-                    res["top2_cost"] = r_config.get("top2_cost", 1000)
-                    res["top2_payout"] = r_config.get("top2_payout", 70000)
-                    res["top3_cost"] = r_config.get("top3_cost", 1000)
-                    res["top3_payout"] = r_config.get("top3_payout", 400000)
-                    
-                    # Điền thêm các key còn thiếu
-                    fallback_base = config_online["MB"] if bookmaker == "online" else config["MB"]
-                    for k, v in fallback_base.items():
-                        if k not in res:
-                            res[k] = v
-                    return res
+                
+            mode_key = "online" if bookmaker == "online" else "offline"
+            if mode_key in json_data and region in json_data[mode_key]:
+                return json_data[mode_key][region].copy()
+            elif region in json_data and isinstance(json_data[region], dict):
+                return json_data[region].copy()
+            elif "MB" in json_data:
+                return json_data["MB"].copy()
         except Exception as e:
-            pass
-            
-    # 2. Fallback nếu không có file hoặc lỗi
-    if bookmaker == "online":
-        return config_online.get(region, config_online["MB"])
-    else:
-        return config.get(region, config["MB"])
+            logger.warning(f"⚠️ Không thể đọc {payout_file}: {e}")
+
+    # Nếu không tìm thấy file, trả về cấu hình mặc định tương ứng với chế độ
+    is_online = (bookmaker == "online")
+    default_cfg = {
+        "MB": {
+            "region": "MB",
+            "top2_cost": 10.0, "top2_payout": 990.0 if is_online else 700.0,
+            "top3_cost": 10.0, "top3_payout": 9700.0 if is_online else 4000.0,
+            "center_top3_cost": 10.0, "center_top3_payout": 9700.0 if is_online else 4000.0,
+            "match2_cost": 135.0 if is_online else 115.0, "match2_payout": 495.0 if is_online else 400.0,
+            "match3_cost": 115.0, "match3_payout": 4850.0 if is_online else 2000.0,
+            "center_match3_cost": 115.0, "center_match3_payout": 4850.0 if is_online else 2000.0,
+            "combo2_cost": 50.0, "combo2_payout": 850.0 if is_online else 500.0,
+            "combo3_cost": 50.0, "combo3_payout": 3700.0 if is_online else 2000.0,
+            "xien2_cost": 50.0, "xien2_payout": 850.0 if is_online else 500.0,
+            "xien3_cost": 50.0, "xien3_payout": 3700.0 if is_online else 2000.0,
+        },
+        "MT": {
+            "region": "MT",
+            "top2_cost": 10.0, "top2_payout": 990.0 if is_online else 700.0,
+            "top3_cost": 10.0, "top3_payout": 9700.0 if is_online else 4000.0,
+            "center_top3_cost": 10.0, "center_top3_payout": 9700.0 if is_online else 4000.0,
+            "match2_cost": 90.0, "match2_payout": 495.0 if is_online else 400.0,
+            "match3_cost": 90.0, "match3_payout": 4850.0 if is_online else 2000.0,
+            "center_match3_cost": 90.0, "center_match3_payout": 4850.0 if is_online else 2000.0,
+            "combo2_cost": 50.0, "combo2_payout": 850.0 if is_online else 500.0,
+            "combo3_cost": 50.0, "combo3_payout": 3700.0 if is_online else 2000.0,
+            "xien2_cost": 50.0, "xien2_payout": 850.0 if is_online else 500.0,
+            "xien3_cost": 50.0, "xien3_payout": 3700.0 if is_online else 2000.0,
+        },
+        "MN": {
+            "region": "MN",
+            "top2_cost": 10.0, "top2_payout": 990.0 if is_online else 700.0,
+            "top3_cost": 10.0, "top3_payout": 9700.0 if is_online else 4000.0,
+            "center_top3_cost": 10.0, "center_top3_payout": 9700.0 if is_online else 4000.0,
+            "match2_cost": 80.0, "match2_payout": 495.0 if is_online else 400.0,
+            "match3_cost": 80.0, "match3_payout": 4850.0 if is_online else 2000.0,
+            "center_match3_cost": 80.0, "center_match3_payout": 4850.0 if is_online else 2000.0,
+            "combo2_cost": 50.0, "combo2_payout": 850.0 if is_online else 500.0,
+            "combo3_cost": 50.0, "combo3_payout": 3700.0 if is_online else 2000.0,
+            "xien2_cost": 50.0, "xien2_payout": 850.0 if is_online else 500.0,
+            "xien3_cost": 50.0, "xien3_payout": 3700.0 if is_online else 2000.0,
+        }
+    }
+    return default_cfg.get(region, default_cfg["MB"]).copy()
 
 class EvolutionaryGymM3Top:
     """

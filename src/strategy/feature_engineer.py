@@ -66,6 +66,17 @@ class FeatureEngineer:
             )
             cached_df = cache_mgr.get_cache(cache_key)
             if cached_df is not None:
+                # Merge 16-D Market Regime Vectors (T-1, Zero Data Leakage - Sprint 49/50)
+                regime_cache_path = f"cache/regime_stats_12d_{region_code}.parquet"
+                if os.path.exists(regime_cache_path):
+                    try:
+                        regime_df = pd.read_parquet(regime_cache_path)
+                        regime_cols = [c for c in regime_df.columns if c == "date" or c.startswith("regime_dim_")]
+                        cols_to_use = ["date"] + [c for c in regime_cols if c != "date" and c not in cached_df.columns]
+                        if len(cols_to_use) > 1:
+                            cached_df = cached_df.merge(regime_df[cols_to_use], on="date", how="left")
+                    except Exception as e:
+                        logger.warning(f"⚠️ Không thể merge Regime Vector Cache vào Cached DF: {e}")
                 return cached_df
 
         logger.info(
@@ -535,12 +546,12 @@ class FeatureEngineer:
                         ),
                         # [DEPRECATED - SPRINT B]: combo_2_hits và combo_3_hits đã bị loại bỏ khỏi vai trò  # noqa: E501
                         # ML Label do gây ra lỗi "Train-Serve Skew" (Lãi ảo).
-                        # Giữ lại tạm thời để không break schema cũ, tuyệt đối không dùng làm target.  # noqa: E501
+                        # Giữ lại tạm thời để không break schema cũ, tuyệt đối không dùng làm target đơn lẻ.  # noqa: E501
                         "combo_2_hits": (
-                            1 if daily_lo_counts.get(num_str, 0) >= 1 else 0
+                            1 if daily_lo_counts.get(num_str, 0) >= 2 else 0
                         ),
                         "combo_3_hits": (
-                            1 if daily_lo_counts.get(num_str, 0) >= 2 else 0
+                            1 if daily_lo_counts.get(num_str, 0) >= 3 else 0
                         ),
                         # ──────────────────────────────────────────────────────────────────────  # noqa: E501
                     }
@@ -549,16 +560,20 @@ class FeatureEngineer:
                     day_events = event_dict.get(date_str, {})
                     row["is_in_news"] = 1 if num_str in day_events else 0
 
-                    # Tính toán Lags
-                    date_lag1 = date_str
-                    date_lag2 = (
+                    # Tính toán Lags (Zero Data Leakage: Lag-1 bắt buộc là T-1)
+                    date_lag1 = (
                         sorted_dates[current_idx - 1]
                         if current_idx >= 1
                         else None
                     )
-                    date_lag3 = (
+                    date_lag2 = (
                         sorted_dates[current_idx - 2]
                         if current_idx >= 2
+                        else None
+                    )
+                    date_lag3 = (
+                        sorted_dates[current_idx - 3]
+                        if current_idx >= 3
                         else None
                     )
 
@@ -698,6 +713,20 @@ class FeatureEngineer:
                 df = df[df["is_inference"] == 0]
             elif mode == "inference":
                 df = df[df["is_inference"] == 1]
+
+            # Merge 16-D Market Regime Vectors (T-1, Zero Data Leakage - Sprint 49/50)
+            regime_cache_path = f"cache/regime_stats_12d_{region_code}.parquet"
+            if os.path.exists(regime_cache_path):
+                try:
+                    regime_df = pd.read_parquet(regime_cache_path)
+                    regime_cols = [c for c in regime_df.columns if c == "date" or c.startswith("regime_dim_")]
+                    # Tránh duplicate cột nếu df đã có
+                    cols_to_use = ["date"] + [c for c in regime_cols if c != "date" and c not in df.columns]
+                    if len(cols_to_use) > 1:
+                        df = df.merge(regime_df[cols_to_use], on="date", how="left")
+                        logger.info(f"✅ Đã merge {len(cols_to_use)-1} Regime Vector Features vào Feature Matrix.")
+                except Exception as e:
+                    logger.warning(f"⚠️ Không thể merge Regime Vector Cache: {e}")
 
             logger.info(
                 f"✅ Đã tạo Feature Matrix với {len(df)} dòng dữ liệu."

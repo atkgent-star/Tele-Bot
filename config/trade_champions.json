@@ -1,0 +1,23 @@
+{
+  "selected_models": [
+    "MB_m2_combo2_win_46894495_e7bc390c6b34",
+    "MB_m1_combo2_win_3785_0603_m1_combo2",
+    "MB_m3_combo2_win_81_0757_m3_combo2",
+    "MB_m2_combo2_win_50_0432_m2_combo2",
+    "MB_a_allocator_v2",
+    "MB_m3_combo2_win_0_0331_m3_combo2",
+    "MB_m3_match2_win_803_0510_m3_match2",
+    "MB_m1_top2_win_-1775_ef0297d",
+    "MB_m1_match2_win_199_0432_m1_match2",
+    "MB_m3_top2_win_0_0998_m3_top2",
+    "H3_AdaptiveConf_v1",
+    "MB_m2_match2_win_1993_0315_m2_match2",
+    "MB_m3_match2_win_236_0231_m3_match2",
+    "MB_m1_match2_win_109_0547_m1_match2",
+    "MB_m1_top3_win_-19077",
+    "meta_evolution",
+    "m8_consensus"
+  ],
+  "default_untick_losing_champions": true,
+  "quarantined": []
+}

@@ -54,19 +54,28 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
                         swarm_active += 1
             except: pass
         
+        passed_models = []
         try:
-            signals = db.query(ModelSignal).filter_by(date=infer_date, status="PENDING").all()
+            # Query tất cả signals hôm nay
+            signals = db.query(ModelSignal).filter_by(date=infer_date).all()
             for s in signals:
                 try:
+                    if s.status == "NO_TRADE":
+                        passed_models.append(f"{s.model_name} (Conf: {s.confidence_score*100:.1f}%)")
+                        continue
+                        
                     nums = json.loads(s.predicted_numbers)
                     if isinstance(nums, list) and len(nums) > 0 and isinstance(nums[0], dict) and 'numbers' in nums[0]:
                         nums = nums[0]['numbers']
                     elif isinstance(nums, dict):
                         nums = list(nums.keys())
                     
+                    if not nums:
+                        passed_models.append(f"{s.model_name} (Conf: {s.confidence_score*100:.1f}%)")
+                        continue
+                        
                     is_3d = ("top3" in s.model_name or "match3" in s.model_name)
                     nums_str = [str(n).zfill(3 if is_3d else 2) for n in nums]
-
                     
                     if s.model_name == "m1_match2": m1_match2_nums = nums_str
                     elif s.model_name == "m2_match2": m2_match2_nums = nums_str
@@ -124,16 +133,29 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
         else:
             drawdown_text = "An toàn (0.0%)"
             
-        cb2_display = "N/A"
+        cb2_display = " 🛑 NO TRADE (Đứng ngoài bảo toàn vốn theo Gene)"
+        cb2_lines = []
         if m2_cb2_pairs:
-            cb2_display = f"\n   • M2 Top 4 VIP (Lãi Kép): {', '.join(m2_cb2_pairs[:4])}"
-            cb2_display += f"\n   • M2 Full 10 Cặp: {', '.join(m2_cb2_pairs)}"
-            if m1_cb2_pairs:
-                cb2_display += f"\n   • M1 Top 4 VIP (Lãi Kép): {', '.join(m1_cb2_pairs[:4])}"
-                cb2_display += f"\n   • M1 Full 10 Cặp: {', '.join(m1_cb2_pairs)}"
-        elif m1_cb2_pairs:
-            cb2_display = f"\n   • M1 Top 4 VIP (Lãi Kép): {', '.join(m1_cb2_pairs[:4])}"
-            cb2_display += f"\n   • M1 Full 10 Cặp: {', '.join(m1_cb2_pairs)}"
+            n_m2 = len(m2_cb2_pairs)
+            if n_m2 <= 4:
+                cb2_lines.append(f"• M2 ({n_m2} Cặp Sniper): {', '.join(m2_cb2_pairs)}")
+            else:
+                cb2_lines.append(f"• M2 Top 4 VIP: {', '.join(m2_cb2_pairs[:4])}")
+                cb2_lines.append(f"• M2 Full ({n_m2} Cặp): {', '.join(m2_cb2_pairs)}")
+        if m1_cb2_pairs:
+            n_m1 = len(m1_cb2_pairs)
+            if n_m1 <= 4:
+                cb2_lines.append(f"• M1 ({n_m1} Cặp Sniper): {', '.join(m1_cb2_pairs)}")
+            else:
+                cb2_lines.append(f"• M1 Top 4 VIP: {', '.join(m1_cb2_pairs[:4])}")
+                cb2_lines.append(f"• M1 Full ({n_m1} Cặp): {', '.join(m1_cb2_pairs)}")
+        
+        if cb2_lines:
+            cb2_display = "\n   " + "\n   ".join(cb2_lines)
+
+        passed_section = ""
+        if passed_models:
+            passed_section = f"\n🛡️ BẢO TOÀN VỐN (NO TRADE / PASS):\n   • " + "\n   • ".join(passed_models) + "\n"
 
         report = f"""📊 DESTINY-QUANT DAILY REPORT
 ━━━━━━━━━━━━━━━━━━━━━━━━
@@ -143,7 +165,7 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
 ⚠️ Drawdown: {drawdown_text}
 ━━━━━━━━━━━━━━━━━━━━━━━━
 🐝 Swarm Active: {swarm_active}/{swarm_total} Champions
-
+{passed_section}
 🔥 COMBO 2 (PAIR TRADING):{cb2_display}
 
 📈 MATCH 2 (2D DENSITY):
@@ -157,7 +179,8 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
    • M3: {', '.join(m3_top2_nums) if m3_top2_nums else 'N/A'}
 
 🎲 TOP 3 (3D POOL):
-   • M1: {', '.join(m1_top3_nums) if m1_top3_nums else 'N/A'}"""
+   • M1: {', '.join(m1_top3_nums) if m1_top3_nums else 'N/A'}
+"""
 
 
 
@@ -214,3 +237,22 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
         logger.error(err_msg)
         sys.stdout.flush()
         raise e  # KHÔNG NUỐT LỖI NỮA! (Do not swallow exception)
+
+
+def send_allocator_telegram_report(allocator_result: dict) -> bool:
+    """
+    Gửi bản tin chuyên dụng độc lập cho A_Allocator 2.0 (Sprint 51 - Task 51.11).
+    Chuẩn hóa 100% Taxonomy: MB, Match2, Top2, Top3, CB2, CB3, CB4.
+    """
+    try:
+        from src.strategy.a_allocator import A_Allocator
+        allocator = A_Allocator(region=allocator_result.get("region", "MB"))
+        report_text = allocator.format_telegram_report(allocator_result)
+        
+        from src.notifications.telegram_notifier import send_telegram_alert
+        return send_telegram_alert(report_text)
+    except Exception as e:
+        import logging
+        logging.getLogger("Notifications").error(f"[A_ALLOCATOR TELEGRAM ERROR] {e}")
+        return False
+

@@ -59,8 +59,8 @@ class B2_Calibrator:
                 X = np.array(data['probas'])
                 y = np.array(data['labels'])
                 
-                # Cần ít nhất 10 mẫu có cả 2 class để huấn luyện Isotonic
-                if len(X) >= 10 and len(np.unique(y)) > 1:
+                # Cần ít nhất 100 mẫu và ít nhất 5 mẫu dương để huấn luyện Isotonic an toàn
+                if len(X) >= 100 and np.sum(y == 1) >= 5:
                     ir = IsotonicRegression(out_of_bounds='clip')
                     ir.fit(X, y)
                     self.calibrators[m_name] = ir
@@ -70,7 +70,7 @@ class B2_Calibrator:
                 self.method_used = "isotonic_regression"
                 print(f"✅ B2 Calibrator: Đã huấn luyện Isotonic Regression cho {trained_count} models.")
             else:
-                print("⚠️ B2 Calibrator: Không đủ dữ liệu 30 ngày, Fallback về Platt Scaling.")
+                print("ℹ️ B2 Calibrator: Dữ liệu chưa đủ 100 mẫu, dùng Platt Scaling Un-weighting chuẩn từng Stream.")
         except Exception as e:
             print(f"❌ B2 Calibrator (Lỗi truy xuất DB): {e}")
         finally:
@@ -83,8 +83,18 @@ class B2_Calibrator:
         if model_key in self.calibrators:
             return self.calibrators[model_key].predict(proba_array)
             
-        is_3d = "3" in model_key
-        w = 999.0 if is_3d else 99.0
+        if "match2" in model_key:
+            w = 1.0
+        elif "top2" in model_key:
+            w = 99.0
+        elif "top3" in model_key:
+            w = 999.0
+        elif "match3" in model_key:
+            w = 36.0
+        elif "combo2" in model_key:
+            w = 1.0
+        else:
+            w = 999.0 if "3" in model_key else 99.0
         v_unweight = np.vectorize(lambda p: self._unweight_probability(p, w))
         return v_unweight(proba_array)
 
@@ -97,11 +107,19 @@ class B2_Calibrator:
         calibrated_dict = {}
         
         for model_key, preds in proba_dict.items():
-            # Xác định trọng số dựa trên loại model (2D hay 3D)
-            # 2D: scale_pos_weight = 99 (do tỷ lệ 1/100)
-            # 3D: scale_pos_weight = 999 (do tỷ lệ 1/1000)
-            is_3d = "3" in model_key
-            w = 999.0 if is_3d else 99.0
+            # Xác định trọng số chuẩn từng phân hệ
+            if "match2" in model_key:
+                w = 1.0  # Match 2 giữ raw scale đồng bộ với OOS p_abs ~0.55-0.58
+            elif "top2" in model_key:
+                w = 99.0 # Top 2 unweighting về thang 0.01 - 0.05
+            elif "top3" in model_key:
+                w = 999.0 # Top 3 unweighting về thang 0.001 - 0.005
+            elif "match3" in model_key:
+                w = 36.0
+            elif "combo2" in model_key:
+                w = 1.0
+            else:
+                w = 999.0 if "3" in model_key else 99.0
             
             calibrated_preds = {}
             for num, p in preds.items():
@@ -110,14 +128,11 @@ class B2_Calibrator:
                     if p <= 1.0:
                         if model_key in self.calibrators:
                             # Dùng Isotonic Regression
-                            # [BUG FIX]: Isotonic Regression với 30 days data tạo ra các bậc thang phẳng (flat steps),
-                            # khiến hàng chục số có cùng xác suất -> A_Allocator bốc bừa theo thứ tự [32, 33, 34].
-                            # Fix: Cộng thêm một epsilon rất nhỏ từ p gốc để giữ lại độ phân giải ranking (Tie-breaker)
                             base_calib = float(self.calibrators[model_key].predict([p])[0])
                             calibrated_preds[num] = min(1.0, base_calib + (p * 1e-4))
                         else:
-                            # Fallback
-                            calibrated_preds[num] = self._unweight_probability(p, w)
+                            # Platt Unweighting
+                            calibrated_preds[num] = self._unweight_probability(p, w) if w != 1.0 else p
                     else:
                         calibrated_preds[num] = p
                 else:

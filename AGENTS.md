@@ -44,6 +44,7 @@ Khi user KHÔNG dùng slash command, AI phân loại intent rồi route:
 | "save context" | `/save-brain` | — |
 | "optimize", "chậm quá" | `/optimize` | `cm-quality-gate` |
 | "phân tích ml", "kết quả train", "champion" | `/ml-analyze` | `cm-deep-search` |
+| "hiệu suất champion", "báo cáo gene", "pnl đa chiều" | `/champion-performance` | `cm-deep-search` |
 
 ### Routing Priority:
 1. Slash command (`/implement`, vv.) → Chạy trực tiếp (ưu tiên cao nhất)
@@ -53,6 +54,7 @@ Khi user KHÔNG dùng slash command, AI phân loại intent rồi route:
 
 ## Workflow files (important)
 - `.agent/workflows/abi.md` — main entrypoint for ABI requests
+- `.agent/workflows/champion-performance.md` — multi-dimensional champion performance auditor
 - `.agent/workflows/qa.md` — quick QA pipeline (lint/test/security)
 - `.agent/workflows/qa-pro.md` — pro QA pipeline (full test generation + quality gate)
 

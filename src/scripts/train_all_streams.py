@@ -48,7 +48,7 @@ def main():
     })
     tasks.append({
         "name": "A-ALLOCATOR",
-        "cmd": [sys.executable, "-m", "src.scripts.train_a_allocator"]
+        "cmd": [sys.executable, "-m", "src.strategy.trainers.trainer_a_allocator", "--stream", "unified_v2", "--loops", "50"]
     })
             
     print(f"[INFO] Da len lich {len(tasks)} tien trinh huan luyen (Gom M1-M3, M8 va M4).")

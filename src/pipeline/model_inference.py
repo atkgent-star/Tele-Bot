@@ -1,4 +1,5 @@
 import os
+import sys
 import json
 import glob
 import pickle
@@ -6,6 +7,12 @@ import logging
 import xgboost as xgb
 import pandas as pd
 import numpy as np
+
+if sys.platform == "win32":
+    try:
+        sys.stdout.reconfigure(encoding='utf-8')
+    except Exception:
+        pass
 
 logger = logging.getLogger(__name__)
 
@@ -25,21 +32,72 @@ def load_champion_by_filename(filename: str):
             if filename.endswith(".pkl"):
                 from src.strategy.trainers.hierarchical_trainer import HierarchicalWrapper
                 model = HierarchicalWrapper.load_bundle(path)
-                print(f"[LOAD] Champion loaded (PKL bundle): {filename}")
+                logger.info(f"[LOAD] Champion loaded (PKL bundle): {filename}")
             else:
                 model = xgb.Booster()
                 model.load_model(path)
-                print(f"[LOAD] Champion loaded (JSON): {filename}")
+                logger.info(f"[LOAD] Champion loaded (JSON): {filename}")
             return model
         except Exception as e:
-            print(f"[ERROR] Cannot load {filename}: {e}")
-    else:
-        print(f"[WARN] File not found in models_champion/: {filename}")
+            logger.error(f"[ERROR] Cannot load {filename}: {e}")
     return None
 
 
-def load_best_model(prefix):
-    """Lấy model JSON có PnL cao nhất. Hỗ trợ cả 2 format: 'champions' và 'champions_by_stream'."""
+def get_active_trade_models() -> set:
+    """
+    Xác định danh sách các model/stream được tick chọn cho Live Trading.
+    Tự động chuẩn hóa cả tên đầy đủ (MB_m3_combo2_win_...) lẫn stream key (m3_combo2, a_allocator, m8_consensus).
+    """
+    config_path = "config/trade_champions.json"
+    if os.path.exists(config_path):
+        try:
+            with open(config_path, "r", encoding="utf-8") as f:
+                cfg = json.load(f)
+            selected = cfg.get("selected_models")
+            if isinstance(selected, list) and selected:
+                active_set = set(selected)
+                # Chuẩn hóa thêm stream key ngắn gọn cho từng model được tick
+                for s in selected:
+                    s_lower = str(s).lower()
+                    for mod in ["m1", "m2", "m3"]:
+                        for st in ["match2", "top2", "top3", "match3", "combo2"]:
+                            if f"{mod}_{st}" in s_lower:
+                                active_set.add(f"{mod}_{st}")
+                    if "allocator" in s_lower:
+                        active_set.add("a_allocator")
+                    if "consensus" in s_lower or "m8" in s_lower:
+                        active_set.add("m8_consensus")
+                return active_set
+        except Exception as e:
+            logger.warning(f"Lỗi đọc config/trade_champions.json: {e}")
+
+    # Fallback mặc định: Tự động chọn các model có PnL > 0 từ holdout_results
+    active_set = set()
+    holdout_path = "cache/holdout_results.json"
+    if os.path.exists(holdout_path):
+        try:
+            with open(holdout_path, "r", encoding="utf-8") as f:
+                h_data = json.load(f)
+            for champ in h_data.get("champions", []):
+                pnl = float(champ.get("pnl", champ.get("oos_pnl", champ.get("net_pnl", 0))))
+                name = champ.get("name", "")
+                if pnl > 0:
+                    active_set.add(name)
+                    for mod in ["m1", "m2", "m3"]:
+                        for st in ["match2", "top2", "top3", "match3", "combo2"]:
+                            if f"{mod}_{st}" in name.lower():
+                                active_set.add(f"{mod}_{st}")
+        except Exception:
+            pass
+
+    if not active_set:
+        active_set = {"m1_match2", "m2_match2", "m1_combo2", "m2_combo2", "a_allocator", "m8_consensus"}
+
+    return active_set
+
+
+def load_best_model(prefix, min_pnl: float = None):
+    """Lấy model JSON có PnL cao nhất theo danh sách được tick chọn. Hỗ trợ cả 2 format: 'champions' và 'champions_by_stream'."""
     holdout_path = "cache/holdout_results.json"
     if os.path.exists(holdout_path):
         try:
@@ -56,20 +114,37 @@ def load_best_model(prefix):
             
             for champ in candidates:
                 champ_name = champ.get("name", "")
+                champ_pnl = float(champ.get("pnl", champ.get("oos_pnl", 0)))
                 if prefix in champ_name:
+                    if min_pnl is not None and champ_pnl <= min_pnl:
+                        logger.info(f"[SELECTION-FILTER] Champion {champ_name} bi bo qua do PnL ({champ_pnl}) <= {min_pnl}")
+                        return None
                     top_champ_path = os.path.join("models_champion", champ_name)
                     if os.path.exists(top_champ_path):
+                        # SAFETY GATE: Kiểm tra xem candidate có đang trong pipeline chưa hoàn thành không
+                        try:
+                            from src.mlops.pipeline_state import is_champion_trade_ready, extract_champion_hash, _state_path
+                            c_hash = extract_champion_hash(top_champ_path)
+                            if os.path.exists(_state_path(c_hash)) and not is_champion_trade_ready(c_hash):
+                                logger.warning(f"[SAFETY GATE] Champion {champ_name} (hash={c_hash}) chưa hoàn tất post-promote pipeline -> bỏ qua, tìm candidate khác.")
+                                continue
+                        except Exception as gate_err:
+                            logger.warning(f"[SAFETY GATE] Lỗi kiểm tra trade ready (bỏ qua): {gate_err}")
+
                         model = xgb.Booster()
                         model.load_model(top_champ_path)
-                        print(f"[LOAD] Holdout champion loaded: {champ_name}")
+                        logger.info(f"[LOAD] Holdout champion loaded: {champ_name}")
                         return model
         except Exception as e:
-            print(f"[WARN] Cannot read holdout_results.json: {e}")
+            logger.warning(f"[WARN] Cannot read holdout_results.json: {e}")
 
     # Fallback: glob search by prefix pattern
     files = glob.glob(f"models_champion/*{prefix}*.json")
-    # Exclude non-model json files (_threshold, _encode_maps, _golden, _strategy, _pnl_report)
-    exclude_patterns = ["_threshold", "_encode_maps", "_golden", "_strategy", "_pnl_report"]
+    # Exclude non-model json files
+    exclude_patterns = [
+        "_threshold", "_encode_maps", "_golden", "_strategy", "_pnl_report",
+        "_audit", "_xai_importance", "_calibration", "_equity_curve", "_pca_encoder", "_oos_audit"
+    ]
     files = [f for f in files if not any(pat in f for pat in exclude_patterns)]
     if not files:
         files = glob.glob(f"models/*{prefix}*.json")
@@ -78,17 +153,51 @@ def load_best_model(prefix):
             return None
     
     def get_pnl(f):
+        # Ưu tiên đọc từ file json nếu có key oos_pnl
         try:
-            return int(f.split("_win_")[-1].split(".json")[0].split("_")[0])
-        except:
-            return -999999999
+            with open(f, "r", encoding="utf-8") as jf:
+                jdata = json.load(jf)
+                if "oos_pnl" in jdata:
+                    return float(jdata["oos_pnl"])
+                if "pnl" in jdata:
+                    return float(jdata["pnl"])
+        except Exception:
+            pass
+        # Fallback đọc từ tên file
+        try:
+            return float(f.split("_win_")[-1].split(".json")[0].split("_")[0])
+        except Exception:
+            return -999999999.0
             
-    best_file = max(files, key=get_pnl)
-    
-    model = xgb.Booster()
-    model.load_model(best_file)
-    print(f"[LOAD] Fallback by filename: {os.path.basename(best_file)}")
-    return model
+    # Lọc bỏ các file chưa trade-ready nếu có pipeline state
+    ready_files = []
+    for f in sorted(files, key=get_pnl, reverse=True):
+        try:
+            from src.mlops.pipeline_state import is_champion_trade_ready, extract_champion_hash, _state_path
+            f_hash = extract_champion_hash(f)
+            if os.path.exists(_state_path(f_hash)) and not is_champion_trade_ready(f_hash):
+                logger.warning(f"[SAFETY GATE] Fallback file {os.path.basename(f)} chưa trade ready -> bỏ qua.")
+                continue
+        except Exception:
+            pass
+        ready_files.append(f)
+
+    if not ready_files:
+        ready_files = files  # Fallback nếu không có file nào
+
+    for best_file in sorted(ready_files, key=get_pnl, reverse=True):
+        best_pnl = get_pnl(best_file)
+        if min_pnl is not None and best_pnl <= min_pnl:
+            logger.info(f"[SELECTION-FILTER] Model prefix {prefix} (file: {os.path.basename(best_file)}) bi bo qua do PnL ({best_pnl}) <= {min_pnl}")
+            continue
+        try:
+            model = xgb.Booster()
+            model.load_model(best_file)
+            logger.info(f"[LOAD] Fallback by filename: {os.path.basename(best_file)} (PnL: {best_pnl})")
+            return model
+        except Exception as e:
+            logger.warning(f"[LOAD] Cannot load candidate {best_file}: {e}")
+    return None
 
 def adapt_dmatrix_for_model(X: pd.DataFrame, model) -> xgb.DMatrix:
     """Adapter Pattern: Ánh xạ cấu trúc dữ liệu mới về chuẩn cũ"""
@@ -217,24 +326,30 @@ def _save_today_gate_status(model_key: str, status_record: dict):
         logger.warning(f"[CONFIDENCE-GATE] Không thể ghi today_confidence_status.json: {e}")
 
 def load_m1_m2_models():
-    """Load các mô hình M1, M2 từ Registry"""
+    """Load các mô hình M1, M2 theo danh sách tick chọn trong cấu hình (Mặc định bỏ tick các model lỗ)"""
     registry = ModelRegistry()
-    STREAMS = ["match2", "match3", "top2", "top3", "combo2"]
+    STREAMS = ["match2", "top2", "top3", "match3", "combo2"]
     MODULES = ["m1", "m2", "m3"]
+    active_selected = get_active_trade_models()
     
     loaded_models = {}
-    print("📥 Nạp các model từ ModelRegistry...")
+    print(f"📥 Nạp các model từ ModelRegistry (Active Selection: {len(active_selected)} models)...")
     for module in MODULES:
         for stream in STREAMS:
+            model_key = f"{module}_{stream}"
+            if active_selected and model_key not in active_selected:
+                logger.info(f"[SELECTION-FILTER] Model {model_key} đang ở trạng thái BỎ TICK (Unticked) -> Bỏ qua.")
+                continue
             model = registry.load_latest_model(module, stream)
             if model:
-                loaded_models[f"{module}_{stream}"] = model
-                print(f"✅ Đã nạp: {module}_{stream}")
+                loaded_models[model_key] = model
+                print(f"✅ Đã nạp: {model_key}")
                 
-    model_vip = load_best_model("xgb_vip_ensemble")
-    if model_vip and "m1_match2" not in loaded_models: 
-        loaded_models["m1_match2"] = model_vip
-        print("✅ Đã nạp Champion VIP Ensemble làm fallback cho m1_match2")
+    if ("m1_match2" in active_selected or not active_selected) and "m1_match2" not in loaded_models: 
+        model_vip = load_best_model("xgb_vip_ensemble")
+        if model_vip:
+            loaded_models["m1_match2"] = model_vip
+            print("✅ Đã nạp Champion VIP Ensemble làm fallback cho m1_match2")
         
     return loaded_models
 
@@ -243,9 +358,13 @@ def run_m3_on_the_fly():
     print("\n⚡ Đang chạy M3 On-The-Fly Inference...")
     m3_allocation = []
     try:
-        from src.strategy.inference_m3_top import run_top3_inference
-        # Inference engine mới (Unified 3-Digit Ranker)
+        from src.strategy.inference_m3_top import run_top3_inference, M3TopInference
+        # 1. Thử Unified 3-Digit Ranker
         m3_allocation = run_top3_inference()
+        # 2. Fallback to on-the-fly M3 top inference
+        if not m3_allocation:
+            bot = M3TopInference(region="MB")
+            m3_allocation = bot.generate_tomorrow_signals()
     except Exception as e:
         import traceback
         print(f"⚠️ M3 Error (bỏ qua): {e}")
@@ -307,6 +426,29 @@ def run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_
             except Exception:
                 current_X = pd.get_dummies(current_X).astype(float)
 
+            # S53-5: Tự động nạp PCA Encoder đi kèm Champion Model (nếu có)
+            pca_patterns = [
+                f"models_champion/*_{module_name}_{stream_name}_win_*_pca_encoder.pkl",
+                f"models_champion/*{module_name}*{stream_name}*win*_pca_encoder.pkl",
+            ]
+            pca_files = []
+            for pattern in pca_patterns:
+                pca_files.extend(glob.glob(pattern))
+            if pca_files:
+                def _pca_pnl(f):
+                    try: return int(f.split("_win_")[-1].split("_pca_encoder")[0].split("_")[0])
+                    except: return -999999
+                best_pca_file = max(pca_files, key=_pca_pnl)
+                try:
+                    import joblib
+                    pca_enc = joblib.load(best_pca_file)
+                    features_base = [c for c in current_X.columns if not c.startswith("pca_dim_")]
+                    pca_transformed = pca_enc.transform(current_X[features_base].fillna(0.0).values)
+                    for i in range(5):
+                        current_X[f"pca_dim_{i}"] = pca_transformed[:, i]
+                except Exception as _pca_err:
+                    logger.warning(f"[PCA LOAD] Không thể áp dụng PCA Encoder cho {model_key}: {_pca_err}")
+
             preds = None
             if hasattr(model, 'predict_proba'):
                 feats = getattr(model, "feature_names_in_", None)
@@ -366,95 +508,110 @@ def run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_
                 if p_abs > 0 and num_above_pabs == 0:
                     logger.warning(f"[CONFIDENCE-GATE] {model_key}: P_max={max_p:.4f} < P_abs={p_abs:.4f}. Agent PASS (không đủ tự tin, đứng ngoài).")
                     proba_dict[model_key] = {}
+                elif p_abs > 0:
+                    proba_dict[model_key] = {
+                        num: float(p) for num, p in zip(current_numbers, preds) if float(p) >= p_abs
+                    }
                 else:
                     proba_dict[model_key] = {
-                        num: float(p) for num, p in zip(current_numbers, preds) 
-                        if float(p) >= p_abs or p_abs == 0.0
+                        num: float(p) for num, p in zip(current_numbers, preds)
                     }
         except Exception as e:
             print(f"⚠️ Lỗi suy luận {model_key}: {e}")
     return proba_dict
 
-def run_allocator(proba_dict):
-    """Chạy suy luận A_Allocator (Vanguard WFO MultiOutputRegressor hoặc Legacy)"""
-    print("\n🔮 Đang chạy A_Allocator Inference...")
+def run_allocator(proba_dict, infer_date=None):
+    """Chạy suy luận A_Allocator 2.0 (Autonomous Swarm Commander - Sprint 51 & 52)"""
+    print("\n🔮 Đang chạy A_Allocator 2.0 Facade Inference...")
     a_proba = None
-    wfo_joblib = "cache/models/a_allocator_wfo.joblib"
-    champ_joblib = "models_champion/MB_allocator_match2_champion.joblib"
-    legacy_pkl = "cache/models/a_allocator.pkl"
     
-    # 1. Ưu tiên WFO Champion MultiOutputRegressor (Pipeline B Mới)
-    active_joblib = wfo_joblib if os.path.exists(wfo_joblib) else (champ_joblib if os.path.exists(champ_joblib) else None)
-    
-    if active_joblib:
-        try:
-            import joblib, numpy as np, pandas as pd
-            allocator_model = joblib.load(active_joblib)
-            
-            p_m1 = proba_dict.get("m1_match2", {})
-            p_m2 = proba_dict.get("m2_match2", {})
-            p_m3 = proba_dict.get("m3_match2", {})
-            p_t1 = proba_dict.get("m1_top2", {})
-            p_t2 = proba_dict.get("m2_top2", {})
-            p_t3 = proba_dict.get("m3_top2", {})
-            
-            all_numbers = sorted(list(set(p_m1.keys()) | set(p_m2.keys()) | set(p_m3.keys())))
-            if all_numbers:
-                from datetime import datetime
-                dow = datetime.now().weekday()
+    try:
+        from src.strategy.a_allocator import A_Allocator
+        import numpy as np
+        
+        allocator = A_Allocator(region="MB", bankroll_vnd=10_000_000.0)
+        
+        # Chuyển đổi proba_dict sang format model_predictions Dict[model_name -> np.ndarray(100,)]
+        model_preds = {}
+        for m_name, p_map in proba_dict.items():
+            if isinstance(p_map, dict):
+                arr = np.zeros(100, dtype=float)
+                for k, v in p_map.items():
+                    try:
+                        idx = int(k)
+                        if 0 <= idx < 100:
+                            arr[idx] = float(v)
+                    except Exception:
+                        pass
+                model_preds[m_name] = arr
                 
-                rows = []
-                for num in all_numbers:
-                    m1_m = p_m1.get(num, 0.0)
-                    m2_m = p_m2.get(num, 0.0)
-                    m3_m = p_m3.get(num, 0.0)
-                    m1_t = p_t1.get(num, 0.0)
-                    m2_t = p_t2.get(num, 0.0)
-                    m3_t = p_t3.get(num, 0.0)
-                    
-                    cons_m = (m1_m + m2_m + m3_m) / 3.0
-                    cons_t = (m1_t + m2_t + m3_t) / 3.0
-                    agree = int(m1_m > 0.5) + int(m2_m > 0.5) + int(m3_m > 0.5) + int(m1_t > 0.5) + int(m2_t > 0.5) + int(m3_t > 0.5)
-                    max_p = max(m1_m, m2_m, m3_m, m1_t, m2_t, m3_t)
-                    ev_m = (cons_m * 80 - (1 - cons_m) * 23) / 100.0
-                    ev_t = (cons_t * 700 - (1 - cons_t) * 10) / 700.0
-                    
-                    rows.append({
-                        "m1_match2_proba": m1_m, "m2_match2_proba": m2_m, "m3_match2_proba": m3_m,
-                        "m1_top2_proba": m1_t,   "m2_top2_proba": m2_t,   "m3_top2_proba": m3_t,
-                        "consensus_match2": cons_m, "consensus_top2": cons_t, "agreement_score": agree,
-                        "max_proba": max_p, "ev_match2": ev_m, "ev_top2": ev_t, "day_of_week": dow
-                    })
-                
-                df_infer = pd.DataFrame(rows)
-                preds = allocator_model.predict(df_infer)
-                
-                scores = {}
-                for idx, num in enumerate(all_numbers):
-                    pos_pnls = np.maximum(0, preds[idx])
-                    total_exp = float(np.sum(pos_pnls))
-                    scores[num] = total_exp
-                    
-                sorted_scores = dict(sorted(scores.items(), key=lambda x: x[1], reverse=True))
-                a_proba = sorted_scores
-                print(f"✅ WFO Champion Allocator loaded ({os.path.basename(active_joblib)}): Top pick = {list(a_proba.keys())[:3]}")
-        except Exception as e:
-            print(f"⚠️ WFO Champion Allocator infer thất bại ({e}), fallback sang Legacy...")
-            
-    # 2. Fallback sang Legacy A_Allocator pkl
-    if not a_proba and os.path.exists(legacy_pkl):
-        try:
-            from src.strategy.a_allocator import A_Allocator
-            import joblib
-            allocator = joblib.load(legacy_pkl)
-            p_m1 = proba_dict.get("m1_match2", {})
-            p_m2 = proba_dict.get("m2_match2", {})
-            p_m3 = proba_dict.get("m3_match2", {})
-            a_proba = allocator.allocate_capital("match2", p_m1, p_m2, p_m3)
-            print(f"✅ Legacy Allocator loaded: Top pick = {list(a_proba.keys())[:3] if a_proba else 'N/A'}")
-        except Exception as e:
-            print(f"Legacy Allocator load thất bại: {e}")
-            
+        alloc_res = allocator.allocate(
+            model_predictions=model_preds,
+            date=infer_date,
+            bankroll_vnd=10_000_000.0
+        )
+        
+        # Gom các số Top picks từ danh mục tối ưu 6 targets
+        top_picks = {}
+        targets = alloc_res.get("targets", {})
+        for t_key in ["top2", "match2", "cb2", "top3"]:
+            if t_key in targets:
+                t_alloc = targets[t_key]
+                orders = getattr(t_alloc, "orders", t_alloc.get("orders", []) if isinstance(t_alloc, dict) else [])
+                for o in orders:
+                    sel = o.get("selection", "")
+                    if isinstance(sel, list):
+                        sel = "-".join(sel)
+                    elif not sel:
+                        sel = str(o.get("number", ""))
+                    if sel:
+                        top_picks[str(sel)] = float(o.get("proba", 0.80))
+                        
+        if top_picks:
+            a_proba = top_picks
+            print(f"✅ A_Allocator 2.0 Facade hoàn tất ({len(top_picks)} mục tiêu): Top picks = {list(a_proba.keys())[:5]}")
+    except Exception as e:
+        print(f"⚠️ A_Allocator 2.0 Facade lỗi ({e}), fallback sang Legacy...")
+
+    # 2. Fallback sang WFO Champion MultiOutputRegressor / Legacy nếu cần
+    if not a_proba:
+        wfo_joblib = "cache/models/a_allocator_wfo.joblib"
+        champ_joblib = "models_champion/MB_allocator_match2_champion.joblib"
+        active_joblib = wfo_joblib if os.path.exists(wfo_joblib) else (champ_joblib if os.path.exists(champ_joblib) else None)
+        if active_joblib:
+            try:
+                import joblib, numpy as np, pandas as pd
+                allocator_model = joblib.load(active_joblib)
+                p_m1 = proba_dict.get("m1_match2", {})
+                p_m2 = proba_dict.get("m2_match2", {})
+                p_m3 = proba_dict.get("m3_match2", {})
+                p_t1 = proba_dict.get("m1_top2", {})
+                p_t2 = proba_dict.get("m2_top2", {})
+                p_t3 = proba_dict.get("m3_top2", {})
+                all_numbers = sorted(list(set(p_m1.keys()) | set(p_m2.keys()) | set(p_m3.keys())))
+                if all_numbers:
+                    rows = []
+                    for num in all_numbers:
+                        m1_m = p_m1.get(num, 0.0); m2_m = p_m2.get(num, 0.0); m3_m = p_m3.get(num, 0.0)
+                        m1_t = p_t1.get(num, 0.0); m2_t = p_t2.get(num, 0.0); m3_t = p_t3.get(num, 0.0)
+                        cons_m = (m1_m + m2_m + m3_m) / 3.0
+                        cons_t = (m1_t + m2_t + m3_t) / 3.0
+                        agree = int(m1_m > 0.5) + int(m2_m > 0.5) + int(m3_m > 0.5) + int(m1_t > 0.5) + int(m2_t > 0.5) + int(m3_t > 0.5)
+                        max_p = max(m1_m, m2_m, m3_m, m1_t, m2_t, m3_t)
+                        ev_m = (cons_m * 80 - (1 - cons_m) * 23) / 100.0
+                        ev_t = (cons_t * 700 - (1 - cons_t) * 10) / 700.0
+                        rows.append({
+                            "m1_match2_proba": m1_m, "m2_match2_proba": m2_m, "m3_match2_proba": m3_m,
+                            "m1_top2_proba": m1_t, "m2_top2_proba": m2_t, "m3_top2_proba": m3_t,
+                            "consensus_match2": cons_m, "consensus_top2": cons_t, "agreement_score": agree,
+                            "max_proba": max_p, "ev_match2": ev_m, "ev_top2": ev_t, "day_of_week": 0
+                        })
+                    preds = allocator_model.predict(pd.DataFrame(rows))
+                    scores = {num: float(np.sum(np.maximum(0, preds[idx]))) for idx, num in enumerate(all_numbers)}
+                    a_proba = dict(sorted(scores.items(), key=lambda x: x[1], reverse=True))
+            except Exception as e:
+                print(f"⚠️ WFO Champion Allocator fallback lỗi: {e}")
+
     if not a_proba:
         print("⚠️ Allocator chưa được train hoặc không có score — fallback m1_match2")
         a_proba = proba_dict.get("m1_match2", {})

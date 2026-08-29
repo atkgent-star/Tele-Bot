@@ -10,16 +10,11 @@ sys.stdout.reconfigure(encoding='utf-8')
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '../../')))
 from src.strategy.random_split_validator import PurgedTimeSeriesSplit
 
-PAYOUT_CONFIG = {
-    "MB": {
-        "match2_cost": 23000, "match2_payout": 80000,
-        "top2_cost": 1000, "top2_payout": 70000,
-    }
-}
+from src.strategy.evolutionary_gym import get_payout_config
 
 def evaluate_top_5():
     region = "MB"
-    config = PAYOUT_CONFIG["MB"]
+    config = get_payout_config(region, "offline")
     
     # Load data
     data_path = f"docs/data/m3_top_training_matrix_{region}.parquet"

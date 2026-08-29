@@ -21,8 +21,11 @@ class ComboScoreExporter:
         files = glob.glob("models_champion/*_win_*.json") + glob.glob("models_champion/*_win_*.pkl")
         
         # Lọc bỏ các file metadata và fallback macro_only
-        exclude_exts = ["_threshold.json", "_encode_maps.json", "_golden.json", "_strategy.json", "_pnl_report.json"]
-        files = [f for f in files if not any(f.endswith(ext) for ext in exclude_exts) and "macro_only" not in f]
+        exclude_exts = [
+            "_threshold.json", "_encode_maps.json", "_golden.json", "_strategy.json", "_pnl_report.json",
+            "_audit.json", "_xai_importance.json", "_calibration.json", "_equity_curve.json", "_pca_encoder.pkl", "_oos_audit.jsonl"
+        ]
+        files = [f for f in files if not any(f.endswith(ext) or ext in f for ext in exclude_exts) and "macro_only" not in f]
         
         valid_streams = ["match2", "top2", "match3", "top3"]
         best_models = {}
@@ -49,10 +52,14 @@ class ComboScoreExporter:
 
     def export_historical_scores(self) -> pd.DataFrame:
         """
-        Dùng các mô hình Layer 1 để predict xác suất trên toàn bộ lịch sử.
+        Dùng các mô hình Layer 1 để predict xác suất trên toàn bộ lịch sử gần nhất (90 ngày).
         Mỗi mô hình sẽ tạo ra 1 cột feature cho Layer 2.
+        
+        LƯU Ý BẢO VỆ CHỐNG RÒ RỈ DỮ LIỆU (Zero Data Leakage):
+        Khi train Layer 2 với L1 scores, các mô hình Layer 1 lý tưởng nhất phải là Out-of-Fold (OOF).
+        Giới hạn 90 ngày giúp thu hẹp phạm vi và tránh sử dụng in-sample predictions sâu trong quá khứ.
         """
-        logger.info(f"Bắt đầu export scores cho {self.region}")
+        logger.info(f"Bắt đầu export scores cho {self.region} (giới hạn 90 ngày gần nhất để giảm thiểu In-Sample Leakage)")
         
         # 1. Lấy Full Dataset (giới hạn 90 ngày để tránh OOM nhưng đủ cho rolling 30 ngày)
         import datetime

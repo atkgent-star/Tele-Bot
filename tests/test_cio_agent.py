@@ -1,12 +1,25 @@
 import pytest
 import os
 import json
+import shutil
+from pathlib import Path
 from datetime import datetime, timedelta
 from src.pipeline.cio_agent import CIOAgent, Directive
 
-def test_cio_agent_parse_audit(tmp_path):
+TEST_DIR = Path(".abi_cache/tmp/test_cio_agent")
+
+def setup_function():
+    if TEST_DIR.exists():
+        shutil.rmtree(TEST_DIR, ignore_errors=True)
+    TEST_DIR.mkdir(parents=True, exist_ok=True)
+
+def teardown_function():
+    if TEST_DIR.exists():
+        shutil.rmtree(TEST_DIR, ignore_errors=True)
+
+def test_cio_agent_parse_audit():
     """Test AC1: Ingest JSONL and validate schema"""
-    cache_dir = tmp_path / "cache"
+    cache_dir = TEST_DIR / "cache"
     os.makedirs(cache_dir, exist_ok=True)
     audit_file = cache_dir / "_oos_audit.jsonl"
     
@@ -34,16 +47,11 @@ def test_cio_agent_parse_audit(tmp_path):
     assert len(records) == 1
     assert records[0]["model_id"] == "m1"
 
-def test_cio_agent_directives(tmp_path):
+def test_cio_agent_directives():
     """Test V5-10.2: Rule Engine conditions"""
-    cache_dir = tmp_path / "cache"
+    cache_dir = TEST_DIR / "cache"
     os.makedirs(cache_dir, exist_ok=True)
     audit_file = cache_dir / "_oos_audit.jsonl"
-    
-    # m1: drift = (0.2 - 0.1) / 0.2 = 0.5 (> 30%) -> BENCH
-    # m2: drift = (0.2 - 0.16) / 0.2 = 0.2 (20%) -> RETRAIN
-    # m3: drift = (0.2 - 0.19) / 0.2 = 0.05 (5%) -> TUNE
-    # m4: drift = (0.2 - 0.22) / 0.2 = -0.1, win_streak = 6 -> AMPLIFY (PENDING)
     
     records = [
         {"date": "2026-07-03", "model_id": "m1", "val_pr_auc": 0.1, "baseline_pr_auc": 0.2, "win_streak": 0, "loss_streak": 0, "feature_mi_scores": {}},
@@ -67,13 +75,12 @@ def test_cio_agent_directives(tmp_path):
     assert d_dict["m4"].action == "AMPLIFY"
     assert d_dict["m4"].status == "PENDING_HUMAN"
 
-def test_cio_agent_conflict_resolution(tmp_path):
+def test_cio_agent_conflict_resolution():
     """Test Conflict Resolution with LifecycleManager"""
-    cache_dir = tmp_path / "cache"
+    cache_dir = TEST_DIR / "cache"
     os.makedirs(cache_dir, exist_ok=True)
     audit_file = cache_dir / "_oos_audit.jsonl"
     
-    # m1: drift = -0.1 (good), win_streak = 6. BUT loss_streak = 1 (Penalized).
     records = [
         {"date": "2026-07-03", "model_id": "m1", "val_pr_auc": 0.22, "baseline_pr_auc": 0.2, "win_streak": 6, "loss_streak": 1, "feature_mi_scores": {}},
     ]
@@ -84,26 +91,20 @@ def test_cio_agent_conflict_resolution(tmp_path):
     agent = CIOAgent(cache_dir=str(cache_dir), models_dir=str(cache_dir))
     directives = agent.analyze_and_dispatch()
     
-    # Since it's penalized by Lifecycle (loss_streak > 0), CIO MUST HOLD on AMPLIFY
     assert len(directives) == 0
 
-def test_cio_agent_hitl_timeout(tmp_path):
+def test_cio_agent_hitl_timeout():
     """Test HITL Timeout Policy"""
-    cache_dir = tmp_path / "cache"
+    cache_dir = TEST_DIR / "cache"
     os.makedirs(cache_dir, exist_ok=True)
     agent = CIOAgent(cache_dir=str(cache_dir), models_dir=str(cache_dir))
     
-    # Write a pending directive
     d = Directive("m1", "AMPLIFY", "reason", "PENDING_HUMAN")
-    # Simulate it was created 5 hours ago
     d.timestamp = (datetime.now() - timedelta(hours=5)).isoformat()
     
     agent._save_directives([d])
-    
-    # Try to approve it now
     agent.process_human_approval("m1", "AMPLIFY", True)
     
-    # Because it's older than 4 hours, it should be AUTO_HOLD, not APPROVED
     with open(agent.directives_log, "r") as f:
         history = json.load(f)
     

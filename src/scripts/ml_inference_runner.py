@@ -31,7 +31,7 @@ from src.pipeline.allocation import run_kelly_allocation
 from src.pipeline.db_persistence import save_all_signals_to_db
 from src.pipeline.notifications import send_formatted_telegram_report
 
-def main():
+def main(send_telegram: bool = True):
     print("="*60)
     print("🚀 KHỞI ĐỘNG ML INFERENCE RUNNER (UNIFIED ENGINE)")
     print("="*60)
@@ -60,8 +60,8 @@ def main():
         b2.fit()
         proba_dict = b2.calibrate(proba_dict)
         
-        # PHASE 4.5: A Allocator (Thay thế M4)
-        proba_dict = run_allocator(proba_dict)
+        # PHASE 4.5: A Allocator 2.0 (Autonomous Swarm Commander)
+        proba_dict = run_allocator(proba_dict, infer_date=infer_date)
     except Exception as e:
         import traceback
         print("EXCEPTION IN B2 OR ALLOCATOR:", e)
@@ -82,7 +82,8 @@ def main():
     m8_results = run_m8_phase(df_infer, day_data_numbers, infer_date)
     
     # PHASE 6: Gửi Telegram (Gửi sau khi đã chạy xong toàn bộ M8/Combo để hiển thị đủ)
-    send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_allocations, drawdown_warnings)
+    if send_telegram:
+        send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_allocations, drawdown_warnings)
     
     # Auto-trigger grading
     print("\n💯 Đang tự động chấm điểm cho các ngày có kết quả mới...")
@@ -92,6 +93,8 @@ def main():
         print(f"✅ Đã chấm điểm xong {graded_cnt} tín hiệu PENDING.")
     except Exception as e:
         print(f"❌ Lỗi khi tự động chấm điểm: {e}")
+
+run_inference = main
 
 if __name__ == "__main__":
     main()

@@ -222,12 +222,36 @@ class PartitionGuardedLoader:
             "blocks_definition": blocks
         }
         
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-        with open(output_path, 'w', encoding='utf-8') as f:
-            json.dump(manifest, f, indent=4, ensure_ascii=False)
+def get_vault_cutoff_date(manifest_path: str = "src/data/partition_manifest.json") -> str:
+    """
+    Single-Source-of-Truth cho Vault cutoff date (Sprint 53 - Task S53-6).
+    Luôn đọc từ partition_manifest.json — không tính lại bằng công thức riêng.
+    """
+    p = Path(manifest_path)
+    if not p.exists():
+        alt_p = Path(__file__).parent / "partition_manifest.json"
+        if alt_p.exists():
+            p = alt_p
+        else:
+            raise FileNotFoundError(f"Không tìm thấy manifest tại {manifest_path} hoặc {alt_p}")
             
-        return manifest
+    with open(p, "r", encoding="utf-8") as f:
+        manifest = json.load(f)
+        
+    vault_blocks = manifest.get("vault_holdout_blocks", [])
+    if not vault_blocks:
+        vault_blocks = manifest.get("vault_blocks", [])
+        
+    blocks_def = manifest.get("blocks_definition", {})
+    if vault_blocks and str(vault_blocks[0]) in blocks_def:
+        return blocks_def[str(vault_blocks[0])]["start"]
+        
+    if "vault_start_date" in manifest:
+        return manifest["vault_start_date"]
+        
+    raise ValueError("Không thể xác định vault_cutoff_date từ partition_manifest.json.")
 
 
 if __name__ == "__main__":
     PartitionGuardedLoader.generate_manifest()
+

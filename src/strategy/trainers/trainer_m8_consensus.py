@@ -28,6 +28,7 @@ from src.config.m8_constants import (
     M8_MODEL_PATH,
 )
 from src.pipeline.model_inference import load_champion_by_filename
+from src.mlops.caruana_ensemble_selector import CaruanaGreedySelector, EnsembleWeights
 
 
 class TrainerM8Consensus(BaseStreamTrainer):
@@ -36,6 +37,27 @@ class TrainerM8Consensus(BaseStreamTrainer):
 
     def __init__(self):
         super().__init__(stream_name="consensus", module_name="m8")
+
+    def compute_optimal_ensemble_weights(
+        self,
+        champion_oof_preds: dict,
+        y_true: np.ndarray,
+        use_bagging: bool = True,
+    ) -> EnsembleWeights:
+        """
+        Tính trọng số kết hợp tối ưu theo Caruana Greedy Selection (Phase 10).
+        champion_oof_preds: {stream_key: OOF_preds} — True OOF.
+        """
+        selector = CaruanaGreedySelector(n_iterations=25, loss_fn="brier")
+        if use_bagging and len(y_true) > 20:
+            weights = selector.select_bagged(champion_oof_preds, y_true, n_bags=5, frac=0.8)
+        else:
+            weights = selector.select(champion_oof_preds, y_true)
+
+        for m, w in zip(weights.model_names, weights.weights):
+            print(f"[M8-Caruana] {m}: w={w:.3f} (selected {weights.n_selected_per_model.get(m, 0)}/25)")
+        print(f"[M8-Caruana] Val Brier: {weights.val_loss_final:.6f}")
+        return weights
 
     # ─────────────────────────────────────────
     # STEP 1: Load data & build features (Sprint 50 Swarm Upgrade)

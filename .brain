@@ -2,11 +2,11 @@
     "project_name": "Dinh So",
     "project_type": "python-backend",
     "created_at": "2026-05-29T15:53:50+07:00",
-    "phase": "sprint-50-meta-layer-ready",
+    "phase": "sprint-ml-evolution-stage2-3-complete",
     "metadata": {
-        "last_updated": "2026-08-18T01:10:00.000000",
-        "last_auto_save": "2026-08-18T01:10:00.000000",
-        "auto_save_count": 99
+        "last_updated": "2026-08-30T00:50:31.346698",
+        "last_auto_save": "2026-08-28T01:20:28.064890",
+        "auto_save_count": 118
     },
     "tech_stack": [
         "python",
@@ -103,7 +103,15 @@
         "sprint_48_claude_review": "docs/planning/Claude review/sprint48-cpcv-architecture-final.md",
         "qa_pro_s48_report": ".forgewright/qa-engineer/qa-report.md",
         "sprint_49_plan": "docs/stories/sprint49-rolling-vault-and-regime-vectors-plan.md",
-        "rolling_vault_regime_architecture": "docs/architecture/rolling-vault-and-regime-vector-architecture.md"
+        "rolling_vault_regime_architecture": "docs/architecture/rolling-vault-and-regime-vector-architecture.md",
+        "sprint_53_plan": "docs/stories/sprint53-match2-top2-anti-overfit-plan.md",
+        "match2_v1_4_review": "docs/planning/Claude review/match2-allocator-upgrade-v1.4.md",
+        "sprint_53_qa_report": ".forgewright/qa-engineer/qa-pro-report-sprint53.md",
+        "sprint_53_test_plan": ".forgewright/qa-engineer/test-plan-sprint53.md",
+        "prd_autotrain_v3": "docs/planning/prd-autotrain-closed-loop-v3.md",
+        "contract_autotrain_v3": "docs/planning/requirement-contract.json",
+        "task_autotrain_v3": "docs/planning/task.md",
+        "sprint_ml_evolution_v1_3": "docs/planning/sprint-ml-evolution-engine-v1.2.md"
     },
     "key_files": {
         "feature_engineer": "src/strategy/feature_engineer.py",
@@ -156,7 +164,28 @@
         "rollback_procedures": "docs/planning/rollback-procedures.md",
         "cpcv_block_splitter": "src/strategy/cpcv_block_splitter.py",
         "verify_post_cpcv_retrain": "src/scripts/verify_post_cpcv_retrain.py",
-        "partition_manifest_10y": "src/data/partition_manifest.json"
+        "partition_manifest_10y": "src/data/partition_manifest.json",
+        "data_loader_gateway": "src/data/data_loader.py",
+        "divergence_monitor": "src/scripts/live_backtest_divergence_monitor.py",
+        "sprint53_tests": "tests/test_sprint53_anti_overfit.py",
+        "reality_gap_evaluator": "src/strategy/reality_gap_evaluator.py",
+        "autonomous_pipeline": "src/mlops/autonomous_pipeline.py",
+        "pipeline_state": "src/mlops/pipeline_state.py",
+        "ml_audit_hub_frontend": "src/frontend_app/src/components/MlAuditHub.jsx",
+        "evolution_config": "config/evolution_engine.yaml",
+        "diversity_index": "src/mlops/diversity_index.py",
+        "evolution_tests_p0_5": "tests/test_evolution_phase0_5.py",
+        "evolution_tests_p1": "tests/test_evolution_phase1.py",
+        "state_utils": "src/mlops/state_utils.py",
+        "vault_guard": "src/mlops/vault_guard.py",
+        "artifact_naming": "src/mlops/artifact_naming.py",
+        "map_elites_archive": "src/mlops/map_elites_archive.py",
+        "map_elites_gc": "src/mlops/map_elites_gc.py",
+        "auto_feature_evolver": "src/strategy/feature_builders/auto_feature_evolver.py",
+        "symbolic_feature_miner": "src/strategy/feature_builders/symbolic_feature_miner.py",
+        "double_ensemble_reweighter": "src/mlops/double_ensemble_reweighter.py",
+        "regime_router": "src/strategy/regime_router.py",
+        "caruana_ensemble_selector": "src/mlops/caruana_ensemble_selector.py"
     },
     "trainers_inventory": {
         "trainer_vip_ensemble": {
@@ -367,7 +396,46 @@
             "2026-08-16: [TAXONOMY & LEGAL SCRUB FRONTEND] Quét sạch 28 vị trí vi phạm từ ngữ nhạy cảm trong src/frontend_app (Leaderboard, AutoTrainManager, Grading). Mở rộng tools/taxonomy_guard.py quét tự động cả Frontend và Backend đạt [PASS] 0 vi phạm.",
             "2026-08-16: [SPRINT 49 MASTER BLUEPRINT] Hoàn thiện kế hoạch Sprint 49 bao gồm 3 Epics (The Vault Rolling 120d, 16D Zero-Leakage Regime Vectors, và Dynamic Multi-Stream Sizing Engine cho 15 Models) tại docs/stories/sprint49-rolling-vault-and-regime-vectors-plan.md. Vượt qua 100% Taxonomy Guard.",
             "2026-08-16: [BUG FIX & TAXONOMY GUARD] Sửa lỗi hiển thị số tiền PnL/Drawdown (+63990000K, -200% MaxDD) và chuyển cơ chế SSE Refresh sang Silent Background Sync trên Leaderboard.jsx.",
-            "2026-08-16: [MLOPS HOLDOUT FORENSIC & FIX] Phát hiện và khắc phục triệt để bug tính PnL Combo 2 theo số đơn lẻ trong BaseStreamTrainer. Tái kiểm toán toàn bộ 14 Champions với chuẩn tổ hợp C(n, 2) qua recalculate_all_champions_holdout.py, đưa MB_m2_combo2 về Net PnL chuẩn +1.71M ₫, WinRate 28.97%, Sharpe 1.867."
+            "2026-08-16: [MLOPS HOLDOUT FORENSIC & FIX] Phát hiện và khắc phục triệt để bug tính PnL Combo 2 theo số đơn lẻ trong BaseStreamTrainer. Tái kiểm toán toàn bộ 14 Champions với chuẩn tổ hợp C(n, 2) qua recalculate_all_champions_holdout.py, đưa MB_m2_combo2 về Net PnL chuẩn +1.71M ₫, WinRate 28.97%, Sharpe 1.867.",
+            "2026-08-23: [MLOPS & PAYOUT STANDARDIZATION] Đồng bộ 100% bảng tham số Payout (Offline: combo2 1:10, combo3 1:40, match2 23/80; Online: combo2 1:17, combo3 1:74). Đóng gói payout_config.json vào ZIP Cloud Train, xóa bỏ toàn bộ hardcode, và tích hợp Auto Scale-to-VND Guard bảo vệ toàn bộ 11 modules.",
+            "2026-08-23: [TAXONOMY AUTO-HEAL V2.0] Nâng cấp toàn diện tools/taxonomy_guard.py tích hợp Auto-Heal Engine tự động phát hiện và chữa lành mã nguồn/tài liệu vi phạm (Top, Combo, Hit, Allocate, Match, Center_Digit). Tích hợp chế độ Non-Blocking Zero-Halt trong dinhso_engine.py để Backend tiếp tục khởi động an toàn và gửi cảnh báo Telegram.",
+            "2026-08-23: [CONFIDENCE GATE INFERENCE FIX] Tinh chỉnh chính xác bộ lọc Confidence Gate (P_abs) trong src/pipeline/model_inference.py (lọc bỏ các dự đoán p < p_abs khi active). Đạt 100% 6/6 tests test_confidence_gate_inference.py.",
+            "2026-08-23: [QA PRO 6-LAYER QUALITY GATE] Hoàn tất đợt kiểm toán toàn diện QA Pro: 163/163 Backend Pytests PASSED, 5/5 Frontend Vitests PASSED, 0 Security secrets, 0 Taxonomy violations. Cập nhật .forgewright/qa-engineer/qa-report.md.",
+            "2026-08-23: [LEADERBOARD & PERFORMANCE UPGRADE] Nâng cấp toàn diện Leaderboard Engine (report_mlops_v2_top10.py, model_leaderboard.py, generate_html_report.py) và Workflow /champion-performance với 2 cột Vốn Thực Bỏ và Max Drawdown tách biệt, bóc tách thực chiến 2026 YTD và khối thời gian đa chiều.",
+            "2026-08-23: [SPRINT 51 PLAN] Lập Master Blueprint Sprint 51: Autonomous Swarm Commander (A_Allocator 2.0) — End-to-End Meta-Policy Learning & Multi-Target Dynamic Portfolio Evolution. Khắc phục triệt để các hạn chế của A_Allocator cũ, gom 15 Grand Champions + 500 Swarm Sub-Champions để tự học tổ hợp 6 Targets (Top2, Top3, Match2, Cb2, Cb3, Cb4) và phân bổ đòn bẩy động.",
+            "2026-08-23: [SPRINT 51 - EPIC 1 DONE] Hoàn tất Task 51.1 (Swarm Genetic Harvester) & Task 51.2 (100-D Cross-Sectional Tensor Matrix) trong src/strategy/swarm_consensus_matrix.py. Đã pass 6/6 unit tests và 0 taxonomy violation.",
+            "2026-08-23: [SPRINT 51 - EPIC 2 DONE] Hoàn tất Task 51.3 (Set Synergy Miner) & Task 51.4 (Multi-Target Combinatorial Solver) trong src/strategy/combinatorial_portfolio_engine.py. Tự động giải và phân bổ tối ưu 6 Targets (Top2, Top3, Match2, CB2, CB3, CB4) với EV > 0 và Payout Offline chuẩn.",
+            "2026-08-23: [SPRINT 51 - EPIC 3 DONE] Hoàn tất Task 51.5 (Dynamic Leverage Policy) & Task 51.6 (Regime-Conditioned Risk Gate) trong src/strategy/dynamic_leverage_policy.py. Đã áp trần cứng MAX_EFFECTIVE_EXPOSURE = 0.15, hỗ trợ 4 chế độ (NO_TRADE, BALANCED, SNIPER_OVERDRIVE, DEFENSIVE) và pass 21/21 tests.",
+            "2026-08-23: [SPRINT 51 - EPIC 4 DONE] Hoàn tất Task 51.7 (A_Allocator V2 Policy Trainer với compute_allocator_fitness) & Task 51.8 (Two-Tier Soft-Gate với Bootstrap Confidence Bound 1,000 resamples) trong src/strategy/trainers/trainer_a_allocator.py. Pass 25/25 tests toàn diện.",
+            "2026-08-23: [SPRINT 51 - EPIC 5 DONE & SPRINT 51 COMPLETE] Hoàn tất Task 51.9 (A_Allocator 2.0 Facade), Task 51.10 (Archive v1_interim), Task 51.11 (Telegram 100% Taxonomy Report), và Task 51.12 (React AllocatorWidget.jsx Dashboard). Hoàn tất 100% 5 Epics của Sprint 51 với 29/29 tests PASSED và 0 lỗi Taxonomy.",
+            "2026-08-23: [SPRINT 52 PLANNED] Khởi tạo Sprint 52: ML Efficiency & Anti-Leakage Regime Retrain Engine (docs/stories/sprint52-ml-efficiency-upgrade-plan.md). Mục tiêu: Cách ly 11 Champion âm vốn (ngừng phát lệnh Match3 lỗ), nâng cấp Zero Data Leakage WFO với Purged Embargo 5d và Time-Decay Sample Weighting.",
+            "2026-08-24: [SPRINT 52 COMPLETED] Hoàn tất triển khai Sprint 52: ML Efficiency & Living Intelligence Regime Engine (docs/stories/sprint52-ml-efficiency-upgrade-plan.md). Đã cách ly 11 Champion âm vốn (ngừng phát lệnh Match3 lỗ), nâng cấp Zero Data Leakage WFO với Purged Embargo 5d + Vault 30d, phát triển Vector Gene Encoder & Inference-Time Vector Amplifier, triển khai Daily Regime Sentinel Agent (18:40) và tích hợp 2 Nodes mới vào V5 Agentic Graph (RegimeReadNode + VectorAmplifyNode). Toàn bộ 22 unit tests 100% Green.",
+            "2026-08-24: [AUTONOMOUS POLICY SEARCH] Mở rộng Search Space toàn diện trong base_stream_trainer.py (thr_pct: 0% -> 99%, kelly_low: 0.001) cho tất cả các luồng (Match2, Top2, Combo2...), gỡ bỏ giới hạn nhân tạo để AI toàn quyền tự do học số lượng cược tối ưu PnL/ROI.",
+            "2026-08-24: [A_ALLOCATOR PORTFOLIO PERSISTENCE] Nâng cấp db_persistence.py tích hợp lưu trữ trọn vẹn danh mục 6 Targets của A_Allocator 2.0 (Top2, Top3, Match2, Cb2, Cb3, Cb4) kèm tag [A_ALLOCATOR 2.0 - SNIPER_OVERDRIVE] và trần vốn an toàn 15% vào table_model_signals.",
+            "2026-08-24: [CLOUD DISPATCHER & CLI FIX] Bổ sung CLI Entrypoint (--loops, --budget) cho trainer_a_allocator.py và sửa Dispatcher trong cloud_train_pipeline.ipynb để ánh xạ chính xác trainer_a_allocator và trainer_m8_consensus kèm trọng số COMPUTE_WEIGHTS = 2.0.",
+            "2026-08-24: [SHARD 3 RUNTIME AUDIT] Điều tra và xác định nguyên nhân Shard 3 Cloud Train chỉ chạy 2.75h (do Dispatcher cũ bỏ qua m8_consensus và a_allocator), nay đã được khắc phục triệt để.",
+            "2026-08-24: [TRADE CHAMPIONS CONFIG & MATCH3 PURGE] Xóa bỏ 6 file Champion Match3 âm vốn cũ để retrain sạch sau, khôi phục cơ chế Tick chọn linh hoạt (config/trade_champions.json & /api/settings/trade-champions) với mặc định tự động bỏ tick các champion lỗ (PnL <= 0) và cho phép người dùng tùy ý tick chọn.",
+            "2026-08-24: [QA PRO 6-LAYER QUALITY GATE] Vượt qua 100% 6 Tầng Kiểm Định Chất Lượng QA Pro (80/80 Backend Unit Tests Passed in 19.89s, 0 Security/Payload Violations, Frontend Vite Build Exit 0, 0 Taxonomy Violations, Traceability Synced).",
+            "2026-08-25: [SPRINT 52 FIX — P_ABS BASE-RATE CORRECTION] Hiệu chỉnh toàn diện ngưỡng P_abs trong cache/cio_confidence_thresholds.json theo đúng Base Rate từng phân hệ: Top2 0.6036→0.025 (sai lệch 60x), Top3 0.05→0.003 (sai lệch 50x), M2 Combo2 0.5601→0.20 (sai lệch 10x). Match2 giữ nguyên (đã chuẩn). Xóa cache today_confidence_status.json để tính lại.",
+            "2026-08-25: [SPRINT 52 FIX — LEADERBOARD BACKEND] Nâng cấp /api/leaderboard trong dinhso_engine.py: thay query status=PENDING thành lấy tín hiệu mới nhất (kể cả NO_TRADE), trả về today_status (TRADE/NO_TRADE/WAITING) và today_reason để frontend phân biệt đúng trạng thái Đứng ngoài vs Chờ tín hiệu.",
+            "2026-08-25: [SPRINT 52 FIX — LEADERBOARD FRONTEND] Nâng cấp Leaderboard.jsx: hiển thị badge 🛡️ Đứng ngoài (Pass) với tooltip giải thích lý do bảo vệ vốn (P_max < P_abs) thay vì chữ Đang cập nhật gây hiểu nhầm. Frontend build vite exit 0.",
+            "2026-08-25: [TEST FIX] Sửa test stale test_v5_graph_runner.py (mock path sai agentic_graph không tồn tại) align với implementation loop thủ công FetchDataNode. 56/56 tests PASSED.",
+            "2026-08-25: [COMBO 2 LIVE TRADE RESTORATION] Khắc phục triệt để lỗi CB2 không có số trade: (1) Sửa _get_active_champion_threshold trong db_persistence.py đồng bộ gọi resolve_p_abs ưu tiên CIO Advisor Cache tập trung thay vì đọc ngược file _threshold cũ; (2) Sửa logic ghi DB khi proba rỗng thì ghi NO_TRADE thay vì bỏ qua; (3) Chạy lại toàn diện ml_inference_runner.py tạo thành công bộ số trade cho Combo 2 M2 (53, 74, 44 -> 3 cặp: 53-74, 53-44, 74-44) và Combo 2 M1 (83, 64, 34, 04, 94); Leaderboard hiển thị chính xác 100%.",
+            "2026-08-25: [TELEGRAM NOTIFICATION REFACTOR] Khắc phục nhãn hardcode Top 4 VIP / Full 10 Cặp trong notifications.py: Chuyển sang cơ chế động theo số lượng cặp thực tế do Gene quyết định.",
+            "2026-08-25: [MATCH 2 5-D PCA & A_ALLOCATOR RISK GOVERNOR V2] Triển khai toàn diện 4 hạng mục kỹ thuật theo Implementation Plan v1.3: (1) Khóa cứng trần rủi ro MAX_EFFECTIVE_EXPOSURE = 0.15 (15%) và hỗ trợ sàn 0.0x NO_TRADE trong Dynamic Leverage Policy; (2) Tích hợp 5-D PCA Fit-on-Train vào BaseStreamTrainer.prepare_data() triệt tiêu 100% Lookahead Bias & Vault Leakage; (3) Sửa _get_dataframe() với Tuyến 2 DB Fallback an toàn bảo vệ The Vault 120d (date < vault_cutoff); (4) Xây dựng hoàn chỉnh AllocatorTrainerV2.run_infinite_loop() tối ưu 7 tham số PolicyGene qua CPCV 10 năm và Two-Tier Soft-Gate, xuất bản models_champion/MB_a_allocator_v2_threshold.json; (5) Đồng bộ CLI --stream unified_v2 trong orchestrator.py, train_all_streams.py và trainer_a_allocator.py. Đạt 100% 30/30 unit & benchmark tests.",
+            "Sprint 53: Match 2 & Top 2 Anti-Overfit Gate (DSR >= 0.95, PnL > 0) + PCA Embargo & Fold Versioning + Single-Source Vault Cutoff (partition_manifest.json) + Dynamic Circuit Breaker (10/20/30%) & Live-vs-Backtest Divergence Monitor.",
+            "2026-08-26: [/ml-analyze v2.0 UPGRADE] Nâng cấp toàn diện workflow /ml-analyze và script report_ml_analyze.py: Kiểm tra kép Local/Cloud Train, Log Intelligence Parser, Production Safety Audit Check (_audit.json FAIL alert), OOS 90d Tail Stream, Trade Quality Metrics (Sharpe/Calmar/Profit Factor), Optuna SQLite Reader, Cross-Stream Gene Anatomy, và Auto-Audit Trigger Hook.",
+            "2026-08-26: [/ml-audit v2.0 UPGRADE] Nâng cấp Viện Kiểm Sát Độc Lập /ml-audit và script audit_champion_gene.py + daily_champion_auditor.py: Đối soát 8 chỉ số tài chính cốt lõi (Net PnL, WinRate, Trades, Max DD VND, Vốn Thực Bỏ, Vốn Luân Chuyển, ROI, ROE), nhận diện ROE_CAPITAL_DISTORTION, MAX_DD_UNDERESTIMATION, Temporal Drift, hỗ trợ so sánh thế hệ (--compare) và Full Audit Mode.",
+            "2026-08-26: [CLOSED-LOOP MLOPS v3.0 & CHAMPION PIPELINE] Triển khai toàn diện 5 Sprints (S0, SA, SA.5, SB, SC) giải quyết triệt để 13 Gaps: (1) pipeline_state.py (State Machine 4-stage resumable, Atomic Write, Idempotency FileLock); (2) is_champion_trade_ready() Default-Safe Gate cho model_inference.py; (3) run_pre_promote_audit() tiền kiểm định tài chính 8 chỉ số; (4) run_post_training.py Event-Driven API Polling; (5) post_promote_hook.py tự động điều phối chu trình; (6) packaging_utils.py chia sẻ bộ lọc an toàn < 50MB cho auto_mlops.py và hub_client.py; (7) base_stream_trainer.py background thread hook cho Local Train; (8) Auto-Quarantine model FAIL trong daily_champion_auditor.py; (9) check_gene_level_divergence() trong live_backtest_divergence_monitor.py; (10) alert_manager.py gom cụm Telegram 15 phút; (11) Test suite test_champion_pipeline_e2e.py 4/4 PASSED 100%.",
+            "2026-08-26: [/plan v2.0] Hoàn thành PRD và requirement-contract.json cho Closed-Loop Autonomous MLOps & Cloud AutoTrain v3.0 (5 Epics, 14 ACs 3-tầng, 10 Tasks) tại docs/planning/prd-autotrain-closed-loop-v3.md và requirement-contract.json.",
+            "2026-08-26: [SPRINT 54 DONE] Hoàn tất 100% Closed-Loop MLOps v3.0 & Phân tách 2 Tabs UI: (1) AutoTrainManager.jsx (Cloud Scheduler, 5 Shards Kaggle, Local Windows); (2) MlAuditHub.jsx (Candidate Staging models_staging/, Reality Gap Sandbox 90d, Financial Audit 8 Metrics, 1-Click 8-Stage Loop Stepper); (3) Backend reality_gap_evaluator.py, autonomous_pipeline.py, 6 APIs mới, Pydantic cloud_train; (4) TDD tests 3/3 passed, Pre-QA Verify 14/14 ACs (100% 3-Tier Evidence).",
+            "2026-08-26: [GENE INSPECTOR MODAL & FINANCIAL AUDIT REALITY FIX] Tích hợp Modal Gene Inspector xem toàn diện 10 tham số di truyền thật, chuẩn hóa bảng 8 chỉ số tài chính (Net PnL, WinRate, MaxDD, Vốn thực bỏ, ROI, ROE) từ Viện Kiểm Sát audit_champion_gene.py, cài đặt filelock và khắc phục triệt để lỗi 500 trên Uvicorn Backend.",
+            "2026-08-26: [/ml-audit v2.0] Hoàn thành đợt kiểm toán Sandbox 90 ngày cho 10 Champion Candidates mới: Phê chuẩn 7 mô hình đủ điều kiện thăng hạng (A_Allocator ROE +241%, Match2 ROE +114%) và Veto cách ly 3 mô hình Top2 âm vốn.",
+            "2026-08-26: [NIGHTLY DAILY PIPELINE COMPLETED] Chu trình tự động Daily Orchestrator hoàn tất 100%: cào dữ liệu mới, re-train A_Allocator 2.0 (unified_v2), chạy Holdout Report, Radar, Circuit Breakers, suy luận sinh số trade mới và gửi Telegram Alert thành công.",
+            "2026-08-28: [DATA LEAK AUDIT & ZERO-LEAKAGE PATCH] Điều tra chuyên sâu mô hình MB_m2_combo2_win_46894495: Bóc tách 3 lỗi gốc rễ (Lookahead Bias date_lag1=T, Train-Serve Target Skew combo_2_hits, Kelly Compounding vs Flat Base Stake). Đã patch triệt để feature_engineer.py (Strict T-1 Shift), base_stream_trainer.py (Guardrail Warning), combo_score_exporter.py và ban hành SOP-MLOPS-04 (docs/sop/sop-zero-data-leakage-and-target-parity.md). Vượt qua 100% QA Pro 10 Tầng (10/10 ACs, 32/32 tests, 0 regression).",
+            "2026-08-29: [SPRINT ML EVOLUTION v1.3 - PHASE 0 & 0.5 COMPLETE] Khoi tao config/evolution_engine.yaml (warm_start, diversity_gate, survival_gate), xay dung diversity_index.py scaffold, tich hop _survival_gate voi Deflated Sharpe Ratio (DSR >= 0.95), mo rong HP space va validate_training_config(). QA Pro 10-Layer PASSED 100%.",
+            "2026-08-29: [SPRINT ML EVOLUTION v1.3 - PHASE 1 COMPLETE] Trien khai _load_current_champion_gene theo chuan DSR cao nhat, tich hop Warm-Start Enqueue vao Optuna Study lam Trial #0, gan nhan is_reference_only=True de loai khoi candidate pool, va ket noi _survival_gate bat buoc DSR moi >= DSR cu + 0.02. QA Pro 10-Layer PASSED 100% (16/16 tests Green).",
+            "2026-08-30: [ML EVOLUTION STAGE 2 & 3] Hoàn thành Sprint 2.0 (Foundation: state_utils, vault_guard, artifact_naming, _precompute_cache), Phase 6 (MAP-Elites 125 Niches Grid Archive + GC), Phase 7 (Genetic AutoFE + Symbolic Miner + Background Trigger), Phase 8 (Marginal IC Closed-Form Rayleigh Quotient Reward + Reranking), Phase 9 (DoubleEnsemble Sample Reweighter + RegimeRouter 3 semantic clusters), và Phase 10 (Caruana Greedy Stacking + Bagged Ensemble Selection). Toàn bộ 43 unit tests và 10/10 Layer QA Pro v4.0 PASSED 100%."
         ],
         "in_progress": [
             "Sprint 33: Cross-Region Breeding"
@@ -445,879 +513,1003 @@
     "decisions": [
         {
             "date": "2026-08-18",
-            "decision": "Triển khai Euclidean Parameter Diversity Clustering (Greedy Max-Min) để trích xuất 500 Elite Sub-Champions từ 32,910 trials trong 22 Optuna DBs nạp cho M8 Consensus và A_Allocator.",
-            "rationale": "Giải quyết dứt điểm nút thắt thiếu mẫu của M8/Allocator khi chỉ có 14 Grand Champions 5/5 folds cũ. Lọc Max-Min trong không gian tham số chuẩn hóa [0, 1] triệt tiêu 100% hiện tượng đa cộng tuyến."
+            "decision": "Triá»n khai Euclidean Parameter Diversity Clustering (Greedy Max-Min) Äá» trÃ­ch xuáº¥t 500 Elite Sub-Champions tá»« 32,910 trials trong 22 Optuna DBs náº¡p cho M8 Consensus vÃ  A_Allocator.",
+            "rationale": "Giáº£i quyáº¿t dá»©t Äiá»m nÃºt tháº¯t thiáº¿u máº«u cá»§a M8/Allocator khi chá» cÃ³ 14 Grand Champions 5/5 folds cÅ©. Lá»c Max-Min trong khÃ´ng gian tham sá» chuáº©n hÃ³a [0, 1] triá»t tiÃªu 100% hiá»n tÆ°á»£ng Äa cá»ng tuyáº¿n."
         },
         {
             "date": "2026-08-18",
-            "decision": "Áp dụng cơ chế Tiered Confidence Voting (W = 2^(folds-1)) cho M8 Consensus Stacking XGBoost và Polars Zero-Copy Pivot Engine cho A_Allocator.",
-            "rationale": "Trọng số hàm mất mát phân tầng giúp Grand Champions giữ vai trò Anchor lõi trong khi các Sub-Champions cung cấp độ phủ đa dạng. Polars DataFrame Pivot giảm 800x thời gian xoay 500 đường cong vốn từ 8s xuống 10ms."
+            "decision": "Ãp dá»¥ng cÆ¡ cháº¿ Tiered Confidence Voting (W = 2^(folds-1)) cho M8 Consensus Stacking XGBoost vÃ  Polars Zero-Copy Pivot Engine cho A_Allocator.",
+            "rationale": "Trá»ng sá» hÃ m máº¥t mÃ¡t phÃ¢n táº§ng giÃºp Grand Champions giá»¯ vai trÃ² Anchor lÃµi trong khi cÃ¡c Sub-Champions cung cáº¥p Äá» phá»§ Äa dáº¡ng. Polars DataFrame Pivot giáº£m 800x thá»i gian xoay 500 ÄÆ°á»ng cong vá»n tá»« 8s xuá»ng 10ms."
         },
         {
             "date": "2026-08-17",
-            "decision": "Chuẩn hóa kiến trúc 2-Stage Training Pipeline: Stage 1 (Cloud 5 Accounts song song) huấn luyện 20 Base Stream Models độc lập hoàn toàn (M1, M2, M3 x 6 streams + Center); Stage 2 (Local Post-Cloud) huấn luyện Meta-Layer (M8 Consensus & A_Allocator).",
-            "rationale": "M8 và A_Allocator cần đầu ra OOF và Champion Models của Base Models làm input, do đó không thể chạy đồng thời trên Cloud khi Base Models chưa xong. Tách Stage 1 (Cloud GPU 5 shards độc lập) và Stage 2 (Local CPU nhanh 1-2 phút) giải quyết triệt để phụ thuộc chéo và tối đa hóa hiệu năng."
+            "decision": "Chuáº©n hÃ³a kiáº¿n trÃºc 2-Stage Training Pipeline: Stage 1 (Cloud 5 Accounts song song) huáº¥n luyá»n 20 Base Stream Models Äá»c láº­p hoÃ n toÃ n (M1, M2, M3 x 6 streams + Center); Stage 2 (Local Post-Cloud) huáº¥n luyá»n Meta-Layer (M8 Consensus & A_Allocator).",
+            "rationale": "M8 vÃ  A_Allocator cáº§n Äáº§u ra OOF vÃ  Champion Models cá»§a Base Models lÃ m input, do ÄÃ³ khÃ´ng thá» cháº¡y Äá»ng thá»i trÃªn Cloud khi Base Models chÆ°a xong. TÃ¡ch Stage 1 (Cloud GPU 5 shards Äá»c láº­p) vÃ  Stage 2 (Local CPU nhanh 1-2 phÃºt) giáº£i quyáº¿t triá»t Äá» phá»¥ thuá»c chÃ©o vÃ  tá»i Äa hÃ³a hiá»u nÄng."
         },
         {
             "date": "2026-08-16",
-            "decision": "Triển khai Two-Tier Soft-Gate Bootstrap thay thế ngưỡng tĩnh -100K VND, và chuẩn hóa 121 Active + 4 Vault Blocks cho chu kỳ trượt hàng tháng.",
-            "rationale": "Sử dụng 1,000 resamples Bootstrap để tính cận dưới tin cậy của PnL, cho phép Siêu Gene âm nhẹ do nhiễu mẫu N=120 vượt qua gate khi point_estimate >= -0.5 * sigma_bootstrap."
+            "decision": "Triá»n khai Two-Tier Soft-Gate Bootstrap thay tháº¿ ngÆ°á»¡ng tÄ©nh -100K VND, vÃ  chuáº©n hÃ³a 121 Active + 4 Vault Blocks cho chu ká»³ trÆ°á»£t hÃ ng thÃ¡ng.",
+            "rationale": "Sá»­ dá»¥ng 1,000 resamples Bootstrap Äá» tÃ­nh cáº­n dÆ°á»i tin cáº­y cá»§a PnL, cho phÃ©p SiÃªu Gene Ã¢m nháº¹ do nhiá»u máº«u N=120 vÆ°á»£t qua gate khi point_estimate >= -0.5 * sigma_bootstrap."
         },
         {
             "date": "2026-08-16",
-            "decision": "Thiết kế 16-D Market Regime Vector với cửa sổ FFT 90 ngày riêng biệt và Vectorized 2D Numpy Indexing.",
-            "rationale": "Cửa sổ 90 ngày cho FFT đảm bảo ~45 frequency bins Nyquist phân biệt rõ ràng chu kỳ ngắn và dài. Vector hóa 2D numpy (np.add.at) giảm thời gian tính toán 10 năm từ 36s xuống 5ms."
+            "decision": "Thiáº¿t káº¿ 16-D Market Regime Vector vá»i cá»­a sá» FFT 90 ngÃ y riÃªng biá»t vÃ  Vectorized 2D Numpy Indexing.",
+            "rationale": "Cá»­a sá» 90 ngÃ y cho FFT Äáº£m báº£o ~45 frequency bins Nyquist phÃ¢n biá»t rÃµ rÃ ng chu ká»³ ngáº¯n vÃ  dÃ i. Vector hÃ³a 2D numpy (np.add.at) giáº£m thá»i gian tÃ­nh toÃ¡n 10 nÄm tá»« 36s xuá»ng 5ms."
         },
         {
             "date": "2026-08-16",
-            "decision": "Chuyển cơ chế cập nhật tự động của Leaderboard từ Full Reload sang Silent Background Sync.",
-            "rationale": "Sự kiện SSE 30s không kích hoạt setLoading(true) khi đã có dữ liệu ban đầu, tránh giật lag màn hình và giữ nguyên vị trí cuộn của người dùng."
+            "decision": "Chuyá»n cÆ¡ cháº¿ cáº­p nháº­t tá»± Äá»ng cá»§a Leaderboard tá»« Full Reload sang Silent Background Sync.",
+            "rationale": "Sá»± kiá»n SSE 30s khÃ´ng kÃ­ch hoáº¡t setLoading(true) khi ÄÃ£ cÃ³ dá»¯ liá»u ban Äáº§u, trÃ¡nh giáº­t lag mÃ n hÃ¬nh vÃ  giá»¯ nguyÃªn vá» trÃ­ cuá»n cá»§a ngÆ°á»i dÃ¹ng."
         },
         {
             "date": "2026-08-16",
-            "decision": "Chuẩn hóa thuật toán tính PnL và Max Drawdown cho Combo 2/3 theo tổ hợp cặp C(n, 2) trên toàn bộ hệ thống WFO và Holdout.",
-            "rationale": "Chỉ nhận thưởng khi có từ 2 con số cùng nổ trở lên trong ngày (All-or-Nothing pair trading), loại bỏ hoàn toàn việc nhân thưởng payout đơn lẻ trên từng số giúp bảo toàn tính trung thực và ngăn chặn PnL ảo."
-        },
-        "2026-07-10: Refactor Sprint 42 P0 bugs: Fix BUG-3 Outer Gate bankroll don v? sai (100_000k VND -> 10_000k VND). Fix BUG-2 M8 threshold (0.55 -> percentile 85). Fix BUG-5 legacy trainers d�ng optuna_memory.db. X�a 12 file *_pkl_meta.json l?i th?i.",
-        {
-            "date": "2026-07-09",
-            "decision": "B3 Circuit Breaker dùng frequency distribution vectors 100D thay vì scalar 1D cho Isolation Forest",
-            "rationale": "IF train trên raw integer scalar không bổ sung thêm gì so với KL Divergence. Chuyển sang sliding-window frequency vector 100D giúp IF phát hiện dị thường phân phối theo hướng khác, bổ trợ thực sự cho KL."
+            "decision": "Chuáº©n hÃ³a thuáº­t toÃ¡n tÃ­nh PnL vÃ  Max Drawdown cho Combo 2/3 theo tá» há»£p cáº·p C(n, 2) trÃªn toÃ n bá» há» thá»ng WFO vÃ  Holdout.",
+            "rationale": "Chá» nháº­n thÆ°á»ng khi cÃ³ tá»« 2 con sá» cÃ¹ng ná» trá» lÃªn trong ngÃ y (All-or-Nothing pair trading), loáº¡i bá» hoÃ n toÃ n viá»c nhÃ¢n thÆ°á»ng payout ÄÆ¡n láº» trÃªn tá»«ng sá» giÃºp báº£o toÃ n tÃ­nh trung thá»±c vÃ  ngÄn cháº·n PnL áº£o."
         },
         {
             "date": "2026-07-09",
-            "decision": "B3 dùng exit code 3 để signal HARD STOP về orchestrator thay vì raise Exception",
-            "rationale": "Subprocess model của orchestrator.py dùng CalledProcessError. Exit code 3 là convention riêng của B3, tách biệt với lỗi thực (exit 1) — cho phép orchestrator xử lý graceful shutdown mà không bị nhầm với crash."
+            "decision": "B3 Circuit Breaker dÃ¹ng frequency distribution vectors 100D thay vÃ¬ scalar 1D cho Isolation Forest",
+            "rationale": "IF train trÃªn raw integer scalar khÃ´ng bá» sung thÃªm gÃ¬ so vá»i KL Divergence. Chuyá»n sang sliding-window frequency vector 100D giÃºp IF phÃ¡t hiá»n dá» thÆ°á»ng phÃ¢n phá»i theo hÆ°á»ng khÃ¡c, bá» trá»£ thá»±c sá»± cho KL."
         },
         {
             "date": "2026-07-09",
-            "decision": "shadow_mode_start_date phải được xóa (set None) khi Auto-Reset hoặc manual_reset",
-            "rationale": "Nếu không xóa, lần trip thứ 2 sau khi reset sẽ thừa kế shadow_mode_start_date cũ → Shadow Mode không được kích hoạt đúng 7 ngày mới → B3 bắt lỗi thật nhưng vẫn HARD STOP ngay (không có safety window)."
+            "decision": "B3 dÃ¹ng exit code 3 Äá» signal HARD STOP vá» orchestrator thay vÃ¬ raise Exception",
+            "rationale": "Subprocess model cá»§a orchestrator.py dÃ¹ng CalledProcessError. Exit code 3 lÃ  convention riÃªng cá»§a B3, tÃ¡ch biá»t vá»i lá»i thá»±c (exit 1) â cho phÃ©p orchestrator xá»­ lÃ½ graceful shutdown mÃ  khÃ´ng bá» nháº§m vá»i crash."
+        },
+        {
+            "date": "2026-07-09",
+            "decision": "shadow_mode_start_date pháº£i ÄÆ°á»£c xÃ³a (set None) khi Auto-Reset hoáº·c manual_reset",
+            "rationale": "Náº¿u khÃ´ng xÃ³a, láº§n trip thá»© 2 sau khi reset sáº½ thá»«a káº¿ shadow_mode_start_date cÅ© â Shadow Mode khÃ´ng ÄÆ°á»£c kÃ­ch hoáº¡t ÄÃºng 7 ngÃ y má»i â B3 báº¯t lá»i tháº­t nhÆ°ng váº«n HARD STOP ngay (khÃ´ng cÃ³ safety window)."
         },
         {
             "date": "2026-05-30",
-            "decision": "Sử dụng ProcessPoolExecutor cho APScheduler trong dinhso_engine.py",
-            "rationale": "Việc train XGBoost/Optuna ngốn quá nhiều CPU, nếu chạy trên Main Thread sẽ block toàn bộ lịch trình khác."
+            "decision": "Sá»­ dá»¥ng ProcessPoolExecutor cho APScheduler trong dinhso_engine.py",
+            "rationale": "Viá»c train XGBoost/Optuna ngá»n quÃ¡ nhiá»u CPU, náº¿u cháº¡y trÃªn Main Thread sáº½ block toÃ n bá» lá»ch trÃ¬nh khÃ¡c."
         },
         {
             "date": "2026-05-30",
-            "decision": "Bổ sung Garbage Collector (gc.collect) vào vòng lặp Optuna",
-            "rationale": "Phòng chống rò rỉ bộ nhớ (Memory Leak / OOM) when train hàng nghìn cây XGBoost liên tục."
+            "decision": "Bá» sung Garbage Collector (gc.collect) vÃ o vÃ²ng láº·p Optuna",
+            "rationale": "PhÃ²ng chá»ng rÃ² rá» bá» nhá» (Memory Leak / OOM) when train hÃ ng nghÃ¬n cÃ¢y XGBoost liÃªn tá»¥c."
         },
         {
             "date": "2026-05-30",
-            "decision": "Auto-Discovery cho train_all_streams.py thay vì hard-code danh sách luồng",
-            "rationale": "Dùng glob quét trainers/ để tự động scale lên 9, 10 luồng khi thêm file trainer_*.py mới."
+            "decision": "Auto-Discovery cho train_all_streams.py thay vÃ¬ hard-code danh sÃ¡ch luá»ng",
+            "rationale": "DÃ¹ng glob quÃ©t trainers/ Äá» tá»± Äá»ng scale lÃªn 9, 10 luá»ng khi thÃªm file trainer_*.py má»i."
         },
         {
             "date": "2026-05-31",
-            "decision": "Chạy Holdout Validator để lọc model vào models_champion/",
-            "rationale": "Chống lại Selection Bias. Các model lãi ở tập Test (20%) vẫn có thể là ăn may, cần test mù trên tập Holdout (15% cuối cùng) để tìm Champion thật."
+            "decision": "Cháº¡y Holdout Validator Äá» lá»c model vÃ o models_champion/",
+            "rationale": "Chá»ng láº¡i Selection Bias. CÃ¡c model lÃ£i á» táº­p Test (20%) váº«n cÃ³ thá» lÃ  Än may, cáº§n test mÃ¹ trÃªn táº­p Holdout (15% cuá»i cÃ¹ng) Äá» tÃ¬m Champion tháº­t."
         },
         {
             "date": "2026-05-31",
-            "decision": "Kiến trúc Lô 3 (L3) tiến hóa từ L2 thay vì đoán 1000 số",
-            "rationale": "Giảm triệt để Search Space. AI sẽ dùng Model Champion L2 để chốt 2 số cuối, sau đó sử dụng một mô hình nhánh chỉ để đoán Tâm Càng (0-9) ghép vào tạo thành L3. Tăng tối đa xác suất trúng."
+            "decision": "Kiáº¿n trÃºc LÃ´ 3 (L3) tiáº¿n hÃ³a tá»« L2 thay vÃ¬ ÄoÃ¡n 1000 sá»",
+            "rationale": "Giáº£m triá»t Äá» Search Space. AI sáº½ dÃ¹ng Model Champion L2 Äá» chá»t 2 sá» cuá»i, sau ÄÃ³ sá»­ dá»¥ng má»t mÃ´ hÃ¬nh nhÃ¡nh chá» Äá» ÄoÃ¡n TÃ¢m CÃ ng (0-9) ghÃ©p vÃ o táº¡o thÃ nh L3. TÄng tá»i Äa xÃ¡c suáº¥t trÃºng."
         },
         {
             "date": "2026-05-31",
-            "decision": "Tạo Frontend cấu hình Telegram Bot with Zero-Trust",
-            "rationale": "Cung cấp cách thức cấu hình bot token an toàn, không cần hardcode vào .env. Token lưu vào backend và cấu hình trực tiếp qua FastAPI endpoint."
+            "decision": "Táº¡o Frontend cáº¥u hÃ¬nh Telegram Bot with Zero-Trust",
+            "rationale": "Cung cáº¥p cÃ¡ch thá»©c cáº¥u hÃ¬nh bot token an toÃ n, khÃ´ng cáº§n hardcode vÃ o .env. Token lÆ°u vÃ o backend vÃ  cáº¥u hÃ¬nh trá»±c tiáº¿p qua FastAPI endpoint."
         },
         {
             "date": "2026-06-01",
-            "decision": "Chuyển đổi UI cấu hình Telegram Bot từ HTML tĩnh sang React/Vite SPA (Frontend Control Center) ở cổng 5174",
-            "rationale": "Tránh spaghetti code khi mở rộng thêm các tính năng phức tạp như WebSocket Live Logs và Leaderboard của Phase E. Đổi port sang 5174 để tránh xung đột với dự án khác."
+            "decision": "Chuyá»n Äá»i UI cáº¥u hÃ¬nh Telegram Bot tá»« HTML tÄ©nh sang React/Vite SPA (Frontend Control Center) á» cá»ng 5174",
+            "rationale": "TrÃ¡nh spaghetti code khi má» rá»ng thÃªm cÃ¡c tÃ­nh nÄng phá»©c táº¡p nhÆ° WebSocket Live Logs vÃ  Leaderboard cá»§a Phase E. Äá»i port sang 5174 Äá» trÃ¡nh xung Äá»t vá»i dá»± Ã¡n khÃ¡c."
         },
         {
             "date": "2026-06-01",
-            "decision": "Chuyển đổi thư mục mount tĩnh trong dinhso_engine.py sang React dist/",
-            "rationale": "Khi chạy Production, FastAPI sẽ trực tiếp phục vụ các tệp tin HTML/CSS/JS đã biên dịch từ Vite nhằm triệt tiêu hoàn toàn sự phụ thuộc vào Vite Dev Server."
+            "decision": "Chuyá»n Äá»i thÆ° má»¥c mount tÄ©nh trong dinhso_engine.py sang React dist/",
+            "rationale": "Khi cháº¡y Production, FastAPI sáº½ trá»±c tiáº¿p phá»¥c vá»¥ cÃ¡c tá»p tin HTML/CSS/JS ÄÃ£ biÃªn dá»ch tá»« Vite nháº±m triá»t tiÃªu hoÃ n toÃ n sá»± phá»¥ thuá»c vÃ o Vite Dev Server."
         },
         {
             "date": "2026-06-01",
-            "decision": "Phát triển Grading Engine tự động chấm điểm thực tế (grading_engine.py) kết nối API & React UI (Grading.jsx).",
-            "rationale": "Giúp tự động hóa tính toán PnL thực tế của các tín hiệu từ các đài MB/MT/MN, thay thế quy trình thủ công phức tạp."
+            "decision": "PhÃ¡t triá»n Grading Engine tá»± Äá»ng cháº¥m Äiá»m thá»±c táº¿ (grading_engine.py) káº¿t ná»i API & React UI (Grading.jsx).",
+            "rationale": "GiÃºp tá»± Äá»ng hÃ³a tÃ­nh toÃ¡n PnL thá»±c táº¿ cá»§a cÃ¡c tÃ­n hiá»u tá»« cÃ¡c ÄÃ i MB/MT/MN, thay tháº¿ quy trÃ¬nh thá»§ cÃ´ng phá»©c táº¡p."
         },
         {
             "date": "2026-06-03",
-            "decision": "Tạo Workflow /top10-experts với cấu trúc phân bổ vốn Kelly-Criterion tĩnh (Point = proba * 100).",
-            "rationale": "Giúp User đánh giá nhanh các con số và tránh nhầm lẫn giữa Lãi của Mô hình với Lãi của con số đánh mù dài hạn."
+            "decision": "Táº¡o Workflow /top10-experts vá»i cáº¥u trÃºc phÃ¢n bá» vá»n Kelly-Criterion tÄ©nh (Point = proba * 100).",
+            "rationale": "GiÃºp User ÄÃ¡nh giÃ¡ nhanh cÃ¡c con sá» vÃ  trÃ¡nh nháº§m láº«n giá»¯a LÃ£i cá»§a MÃ´ hÃ¬nh vá»i LÃ£i cá»§a con sá» ÄÃ¡nh mÃ¹ dÃ i háº¡n."
         },
         {
             "date": "2026-06-04",
-            "decision": "Tự động kích hoạt chấm điểm (Auto-Trigger Grading) cuối Inference Runner",
-            "rationale": "Đảm bảo tính đồng bộ tức thời giữa dữ liệu dự báo của ngày hôm trước và kết quả xổ số mới được cập nhật, tránh tình trạng treo trạng thái PENDING."
+            "decision": "Tá»± Äá»ng kÃ­ch hoáº¡t cháº¥m Äiá»m (Auto-Trigger Grading) cuá»i Inference Runner",
+            "rationale": "Äáº£m báº£o tÃ­nh Äá»ng bá» tá»©c thá»i giá»¯a dá»¯ liá»u dá»± bÃ¡o cá»§a ngÃ y hÃ´m trÆ°á»c vÃ  káº¿t quáº£ xá» sá» má»i ÄÆ°á»£c cáº­p nháº­t, trÃ¡nh tÃ¬nh tráº¡ng treo tráº¡ng thÃ¡i PENDING."
         },
         {
             "date": "2026-06-04",
-            "decision": "Chuyển đổi từ Early Fusion sang Stacking Ensemble với VLTK Meta-Learner.",
-            "rationale": "Sử dụng 5 phân lớp dữ liệu Top của D-1 (Mai Hoa, Thần Số, Ngũ Hành, Kinh Dịch, Lạc Thư) làm Autoregressive Feedback để khắc phục điểm mù của hệ thống thống kê, tạo feature trực giao và tối ưu phân bổ vốn bằng Fractional Kelly."
+            "decision": "Chuyá»n Äá»i tá»« Early Fusion sang Stacking Ensemble vá»i VLTK Meta-Learner.",
+            "rationale": "Sá»­ dá»¥ng 5 phÃ¢n lá»p dá»¯ liá»u Top cá»§a D-1 (Mai Hoa, Tháº§n Sá», NgÅ© HÃ nh, Kinh Dá»ch, Láº¡c ThÆ°) lÃ m Autoregressive Feedback Äá» kháº¯c phá»¥c Äiá»m mÃ¹ cá»§a há» thá»ng thá»ng kÃª, táº¡o feature trá»±c giao vÃ  tá»i Æ°u phÃ¢n bá» vá»n báº±ng Fractional Kelly."
         },
         {
             "date": "2026-06-06",
-            "decision": "Băm 10 năm dữ liệu thành 120 blocks và chia ngẫu nhiên (Random Block Subsampling)",
-            "rationale": "Chống Data Leakage triệt để, khắc phục hiện tượng AI nhìn trộm tương lai của chuỗi Time Series."
+            "decision": "BÄm 10 nÄm dá»¯ liá»u thÃ nh 120 blocks vÃ  chia ngáº«u nhiÃªn (Random Block Subsampling)",
+            "rationale": "Chá»ng Data Leakage triá»t Äá», kháº¯c phá»¥c hiá»n tÆ°á»£ng AI nhÃ¬n trá»m tÆ°Æ¡ng lai cá»§a chuá»i Time Series."
         },
         {
             "date": "2026-06-06",
-            "decision": "Dùng Parquet cho Feature Cache",
-            "rationale": "Việc Query DB bảng results (3000 rows) rồi join rolling features lên thành 36500 dòng gây nghẽn cổ chai. Cache thẳng ra file .parquet giúp load tức thì."
+            "decision": "DÃ¹ng Parquet cho Feature Cache",
+            "rationale": "Viá»c Query DB báº£ng results (3000 rows) rá»i join rolling features lÃªn thÃ nh 36500 dÃ²ng gÃ¢y ngháº½n cá» chai. Cache tháº³ng ra file .parquet giÃºp load tá»©c thÃ¬."
         },
         {
             "date": "2026-06-06",
-            "decision": "Sử dụng Out-Of-Fold (OOF) Stacking trong Meta-Evolution Learner",
-            "rationale": "Việc dùng Average thuần túy không tối ưu. Logistic Regression trên tập dự đoán Validation (Unseen) giúp phân bổ trọng số (Weights) chuẩn xác giữa M1 và M2 mà không bị Overfitting."
+            "decision": "Sá»­ dá»¥ng Out-Of-Fold (OOF) Stacking trong Meta-Evolution Learner",
+            "rationale": "Viá»c dÃ¹ng Average thuáº§n tÃºy khÃ´ng tá»i Æ°u. Logistic Regression trÃªn táº­p dá»± ÄoÃ¡n Validation (Unseen) giÃºp phÃ¢n bá» trá»ng sá» (Weights) chuáº©n xÃ¡c giá»¯a M1 vÃ  M2 mÃ  khÃ´ng bá» Overfitting."
         },
         {
             "date": "2026-06-06",
-            "decision": "Triển khai Nightly Maintenance tự động",
-            "rationale": "Giải phóng kỹ sư khỏi việc huấn luyện tay mỗi ngày. AUC > 0.52 tự động lật đổ model cũ (Hot-Swap) qua ModelRegistry."
+            "decision": "Triá»n khai Nightly Maintenance tá»± Äá»ng",
+            "rationale": "Giáº£i phÃ³ng ká»¹ sÆ° khá»i viá»c huáº¥n luyá»n tay má»i ngÃ y. AUC > 0.52 tá»± Äá»ng láº­t Äá» model cÅ© (Hot-Swap) qua ModelRegistry."
         },
         {
             "date": "2026-06-06",
-            "decision": "Sprint 20: Tích hợp Toàn bộ các Giải thay vì chỉ Giải ĐB cho Module 3",
-            "rationale": "Tránh lãng phí tín hiệu từ 26 giải MB và 18 giải MN/MT. Mở rộng khái niệm 'Vận Lý' thành 'Trending Matrix' của toàn hệ thống."
+            "decision": "Sprint 20: TÃ­ch há»£p ToÃ n bá» cÃ¡c Giáº£i thay vÃ¬ chá» Giáº£i ÄB cho Module 3",
+            "rationale": "TrÃ¡nh lÃ£ng phÃ­ tÃ­n hiá»u tá»« 26 giáº£i MB vÃ  18 giáº£i MN/MT. Má» rá»ng khÃ¡i niá»m 'Váº­n LÃ½' thÃ nh 'Trending Matrix' cá»§a toÃ n há» thá»ng."
         },
         {
             "date": "2026-06-06",
-            "decision": "Khôi phục Swarm Ensemble & Bankroll Depletion Tournament",
-            "rationale": "Không dùng luật Stop-loss cứng nhắc (xịt 3 ngày). Đào thải tự nhiên dựa trên Lợi nhuận ròng (PnL) và Bankroll, tương tự như Kelly Criterion."
+            "decision": "KhÃ´i phá»¥c Swarm Ensemble & Bankroll Depletion Tournament",
+            "rationale": "KhÃ´ng dÃ¹ng luáº­t Stop-loss cá»©ng nháº¯c (xá»t 3 ngÃ y). ÄÃ o tháº£i tá»± nhiÃªn dá»±a trÃªn Lá»£i nhuáº­n rÃ²ng (PnL) vÃ  Bankroll, tÆ°Æ¡ng tá»± nhÆ° Kelly Criterion."
         },
         {
             "date": "2026-06-07",
-            "decision": "Bổ sung báo cáo Explainable AI (XAI) hàng ngày",
-            "rationale": "Giúp User đánh giá rõ số do Agent nào đệ trình và xem được background hiệu suất của Agent đó."
+            "decision": "Bá» sung bÃ¡o cÃ¡o Explainable AI (XAI) hÃ ng ngÃ y",
+            "rationale": "GiÃºp User ÄÃ¡nh giÃ¡ rÃµ sá» do Agent nÃ o Äá» trÃ¬nh vÃ  xem ÄÆ°á»£c background hiá»u suáº¥t cá»§a Agent ÄÃ³."
         },
         {
             "date": "2026-06-07",
-            "decision": "Áp dụng Fuzzy Hashing để xử lý Zombie Optuna",
-            "rationale": "Xác suất Hash MD5 chính xác hoàn toàn là cực thấp, dùng Similarity Distance > 0.85 sẽ chặn được nhiều hơn các mô hình rác."
+            "decision": "Ãp dá»¥ng Fuzzy Hashing Äá» xá»­ lÃ½ Zombie Optuna",
+            "rationale": "XÃ¡c suáº¥t Hash MD5 chÃ­nh xÃ¡c hoÃ n toÃ n lÃ  cá»±c tháº¥p, dÃ¹ng Similarity Distance > 0.85 sáº½ cháº·n ÄÆ°á»£c nhiá»u hÆ¡n cÃ¡c mÃ´ hÃ¬nh rÃ¡c."
         },
         {
             "date": "2026-06-07",
-            "decision": "Thiết lập Probation Elo Period (Thời gian thử việc)",
-            "rationale": "Agent mới từ Optuna có sức mạnh biểu quyết rất thấp trong 14 ngày đầu để không làm nhiễu hệ thống."
+            "decision": "Thiáº¿t láº­p Probation Elo Period (Thá»i gian thá»­ viá»c)",
+            "rationale": "Agent má»i tá»« Optuna cÃ³ sá»©c máº¡nh biá»u quyáº¿t ráº¥t tháº¥p trong 14 ngÃ y Äáº§u Äá» khÃ´ng lÃ m nhiá»u há» thá»ng."
         },
         {
             "date": "2026-06-07",
-            "decision": "Triển khai M7 Circuit Breaker",
-            "rationale": "Ngắt tự động toàn hệ thống khi KL Divergence (14 ngày vs 365 ngày) tăng vọt, bảo vệ vốn trước những biến đổi vật lý/thay đổi lồng cầu của Tổ Chức Xổ Số."
+            "decision": "Triá»n khai M7 Circuit Breaker",
+            "rationale": "Ngáº¯t tá»± Äá»ng toÃ n há» thá»ng khi KL Divergence (14 ngÃ y vs 365 ngÃ y) tÄng vá»t, báº£o vá» vá»n trÆ°á»c nhá»¯ng biáº¿n Äá»i váº­t lÃ½/thay Äá»i lá»ng cáº§u cá»§a Tá» Chá»©c Xá» Sá»."
         },
         {
             "date": "2026-06-07",
-            "decision": "Tận dụng AsyncIOScheduler có sẵn trong FastAPI thay vì cài đặt PM2.",
-            "rationale": "Giữ hệ thống tinh gọn, không cần phần mềm thứ 3 quản lý luồng ngầm."
+            "decision": "Táº­n dá»¥ng AsyncIOScheduler cÃ³ sáºµn trong FastAPI thay vÃ¬ cÃ i Äáº·t PM2.",
+            "rationale": "Giá»¯ há» thá»ng tinh gá»n, khÃ´ng cáº§n pháº§n má»m thá»© 3 quáº£n lÃ½ luá»ng ngáº§m."
         },
         {
             "date": "2026-06-07",
-            "decision": "Sử dụng JSONL cho Stake Audit Log",
-            "rationale": "Chống crash, ghi đè song song an toàn, tối ưu cho việc append từng dòng lệnh đánh hàng ngày."
+            "decision": "Sá»­ dá»¥ng JSONL cho Stake Audit Log",
+            "rationale": "Chá»ng crash, ghi ÄÃ¨ song song an toÃ n, tá»i Æ°u cho viá»c append tá»«ng dÃ²ng lá»nh ÄÃ¡nh hÃ ng ngÃ y."
         },
         {
             "date": "2026-06-07",
-            "decision": "Hardcode quy trình 11 bước Nightly Maintenance",
-            "rationale": "Mọi thay đổi thứ tự đều có thể gây lỗi logic cho hệ thống (VD: Cập nhật Elo trước khi Grade). Cố định tuần tự 1->11."
+            "decision": "Hardcode quy trÃ¬nh 11 bÆ°á»c Nightly Maintenance",
+            "rationale": "Má»i thay Äá»i thá»© tá»± Äá»u cÃ³ thá» gÃ¢y lá»i logic cho há» thá»ng (VD: Cáº­p nháº­t Elo trÆ°á»c khi Grade). Cá» Äá»nh tuáº§n tá»± 1->11."
         },
         {
             "date": "2026-06-07",
-            "decision": "M6 sử dụng Walk-Forward Optuna thay vì Fix tĩnh",
-            "rationale": "Chặn đứng Zero-Leakage (chỉ dùng data quá khứ để lấy Window Size) và dùng NSGA-II tìm Pareto Front (Win Rate vs Sharpe)."
+            "decision": "M6 sá»­ dá»¥ng Walk-Forward Optuna thay vÃ¬ Fix tÄ©nh",
+            "rationale": "Cháº·n Äá»©ng Zero-Leakage (chá» dÃ¹ng data quÃ¡ khá»© Äá» láº¥y Window Size) vÃ  dÃ¹ng NSGA-II tÃ¬m Pareto Front (Win Rate vs Sharpe)."
         },
         {
             "date": "2026-06-08",
-            "decision": "Thiết lập Timeout 6:00 AM cho train_all_streams.py thay vì chạy vô hạn",
-            "rationale": "Giải phóng RAM và CPU vào ban ngày để chạy hệ thống Live Trading và Frontend Dashboard."
+            "decision": "Thiáº¿t láº­p Timeout 6:00 AM cho train_all_streams.py thay vÃ¬ cháº¡y vÃ´ háº¡n",
+            "rationale": "Giáº£i phÃ³ng RAM vÃ  CPU vÃ o ban ngÃ y Äá» cháº¡y há» thá»ng Live Trading vÃ  Frontend Dashboard."
         },
         {
             "date": "2026-06-08",
-            "decision": "Tách biệt tính toán Huyền học khỏi Web Server Vanly API, thiết lập giải pháp offline batch chạy Node.js trong RAM và sẵn sàng cho backfill 11 năm.",
-            "rationale": "Web Server và API quá rườm rà. Code local bằng C++/Node.js trên SQLite nhanh gấp 10,000 lần."
+            "decision": "TÃ¡ch biá»t tÃ­nh toÃ¡n Huyá»n há»c khá»i Web Server Vanly API, thiáº¿t láº­p giáº£i phÃ¡p offline batch cháº¡y Node.js trong RAM vÃ  sáºµn sÃ ng cho backfill 11 nÄm.",
+            "rationale": "Web Server vÃ  API quÃ¡ rÆ°á»m rÃ . Code local báº±ng C++/Node.js trÃªn SQLite nhanh gáº¥p 10,000 láº§n."
         },
         {
             "date": "2026-06-09",
-            "decision": "Phê duyệt quy trình 'Feature Expansion & Traceability' - Lưu Metadata lý do chọn số thay vì chỉ lưu mảng số.",
-            "rationale": "Lưu trữ Metadata (lý do chọn số) theo format Dict để AI Tầng 4 tự tìm ra quy luật (SHAP analysis). Áp dụng 5 loại quan hệ Sinh/Khắc Ngũ Hành làm Feature."
+            "decision": "PhÃª duyá»t quy trÃ¬nh 'Feature Expansion & Traceability' - LÆ°u Metadata lÃ½ do chá»n sá» thay vÃ¬ chá» lÆ°u máº£ng sá».",
+            "rationale": "LÆ°u trá»¯ Metadata (lÃ½ do chá»n sá») theo format Dict Äá» AI Táº§ng 4 tá»± tÃ¬m ra quy luáº­t (SHAP analysis). Ãp dá»¥ng 5 loáº¡i quan há» Sinh/Kháº¯c NgÅ© HÃ nh lÃ m Feature."
         },
         {
             "date": "2026-06-09",
-            "decision": "Quyết định chuyển từ SQLite sang Parquet để lưu trữ Feature Matrix khổng lồ phục vụ ML.",
-            "rationale": "Lưu tín hiệu ra file .parquet thay vì SQLite để tối ưu 50x tốc độ đọc XGBoost. Sử dụng 100% Hashed ID (Avatar_*) bảo vệ dữ liệu User."
+            "decision": "Quyáº¿t Äá»nh chuyá»n tá»« SQLite sang Parquet Äá» lÆ°u trá»¯ Feature Matrix khá»ng lá» phá»¥c vá»¥ ML.",
+            "rationale": "LÆ°u tÃ­n hiá»u ra file .parquet thay vÃ¬ SQLite Äá» tá»i Æ°u 50x tá»c Äá» Äá»c XGBoost. Sá»­ dá»¥ng 100% Hashed ID (Avatar_*) báº£o vá» dá»¯ liá»u User."
         },
         {
             "date": "2026-06-10",
-            "decision": "Tạo Feature Lagged 1, 2, 3 độc lập thay vì Union gộp chung (Sprint 24 Phase 2)",
-            "rationale": "Khung 3 ngày trong xổ số có sự khác biệt lớn về tâm lý và xác suất giữa Ngày 1, Ngày 2 và Ngày 3. Gộp chung (Union) sẽ làm mất bối cảnh. Tạo Lag 1,2,3 riêng rẽ giúp XGBoost (AI) phân tách được trọng số."
+            "decision": "Táº¡o Feature Lagged 1, 2, 3 Äá»c láº­p thay vÃ¬ Union gá»p chung (Sprint 24 Phase 2)",
+            "rationale": "Khung 3 ngÃ y trong xá» sá» cÃ³ sá»± khÃ¡c biá»t lá»n vá» tÃ¢m lÃ½ vÃ  xÃ¡c suáº¥t giá»¯a NgÃ y 1, NgÃ y 2 vÃ  NgÃ y 3. Gá»p chung (Union) sáº½ lÃ m máº¥t bá»i cáº£nh. Táº¡o Lag 1,2,3 riÃªng ráº½ giÃºp XGBoost (AI) phÃ¢n tÃ¡ch ÄÆ°á»£c trá»ng sá»."
         },
         {
             "date": "2026-06-10",
-            "decision": "Phát triển 1 Data Tổng Hợp (Feature Matrix Parquet) chứa toàn bộ Lags, Thống Kê và Tử Vi.",
-            "rationale": "Phục vụ cho quy trình Khai phá Quy luật (Rule Mining / SHAP Analysis) cho các mục tiêu (Targets) khác nhau như Top 2 (Đề), Combo 2 (Xiên), Top 3 thay vì chỉ chạy Black-box Prediction."
+            "decision": "PhÃ¡t triá»n 1 Data Tá»ng Há»£p (Feature Matrix Parquet) chá»©a toÃ n bá» Lags, Thá»ng KÃª vÃ  Tá»­ Vi.",
+            "rationale": "Phá»¥c vá»¥ cho quy trÃ¬nh Khai phÃ¡ Quy luáº­t (Rule Mining / SHAP Analysis) cho cÃ¡c má»¥c tiÃªu (Targets) khÃ¡c nhau nhÆ° Top 2 (Äá»), Combo 2 (XiÃªn), Top 3 thay vÃ¬ chá» cháº¡y Black-box Prediction."
         },
         {
             "date": "2026-06-13",
-            "decision": "Áp dụng Brier Advantage thay vì Inverse Error / Permutation Test",
-            "rationale": "Đo độ khôn thật sự của một Expert. So sánh tỷ lệ thắng của chuyên gia với tỷ lệ Baseline (1/100 Đề, 27/100 Lô) thay vì chỉ đánh giá MAE (Mean Absolute Error). Ngăn chặn thiên vị những chuyên gia hèn nhát chỉ dự báo xác suất 0.0."
+            "decision": "Ãp dá»¥ng Brier Advantage thay vÃ¬ Inverse Error / Permutation Test",
+            "rationale": "Äo Äá» khÃ´n tháº­t sá»± cá»§a má»t Expert. So sÃ¡nh tá»· lá» tháº¯ng cá»§a chuyÃªn gia vá»i tá»· lá» Baseline (1/100 Äá», 27/100 LÃ´) thay vÃ¬ chá» ÄÃ¡nh giÃ¡ MAE (Mean Absolute Error). NgÄn cháº·n thiÃªn vá» nhá»¯ng chuyÃªn gia hÃ¨n nhÃ¡t chá» dá»± bÃ¡o xÃ¡c suáº¥t 0.0."
         },
         {
             "date": "2026-06-13",
-            "decision": "Sử dụng ReLU Cutoff trong DEB Meta-Learner",
-            "rationale": "Nếu Brier Advantage <= 0 (Đánh ngu hơn đánh bừa), Expert lập tức bị cắt vốn (Weight = 0). Nếu tất cả chuyên gia đều ngu, không phát lệnh."
+            "decision": "Sá»­ dá»¥ng ReLU Cutoff trong DEB Meta-Learner",
+            "rationale": "Náº¿u Brier Advantage <= 0 (ÄÃ¡nh ngu hÆ¡n ÄÃ¡nh bá»«a), Expert láº­p tá»©c bá» cáº¯t vá»n (Weight = 0). Náº¿u táº¥t cáº£ chuyÃªn gia Äá»u ngu, khÃ´ng phÃ¡t lá»nh."
         },
         {
             "date": "2026-06-13",
-            "decision": "Bọc tiến trình ML Training bằng os._exit(1) (Tự sát)",
-            "rationale": "Python Garbage Collector (gc.collect) là không đủ với XGBoost đa luồng. Khi RAM > 4GB, việc gửi Exception không giải phóng được Memory gốc C++. Gọi _exit(1) là cách nhanh nhất để nhường quyền thu hồi tài nguyên cho HĐH Windows."
+            "decision": "Bá»c tiáº¿n trÃ¬nh ML Training báº±ng os._exit(1) (Tá»± sÃ¡t)",
+            "rationale": "Python Garbage Collector (gc.collect) lÃ  khÃ´ng Äá»§ vá»i XGBoost Äa luá»ng. Khi RAM > 4GB, viá»c gá»­i Exception khÃ´ng giáº£i phÃ³ng ÄÆ°á»£c Memory gá»c C++. Gá»i _exit(1) lÃ  cÃ¡ch nhanh nháº¥t Äá» nhÆ°á»ng quyá»n thu há»i tÃ i nguyÃªn cho HÄH Windows."
         },
         {
             "date": "2026-06-17",
-            "decision": "Tích hợp cơ chế Double/Repeat Protection vào MetaOptimizer",
-            "rationale": "Tránh cược lại các số vừa ra trong 1-2 phiên gần nhất bằng cách phạt 95% vị thế Đề vừa nổ hôm trước và 50% hôm kia, đồng thời tự động veto vị thế nhỏ hơn 0.5% vốn."
+            "decision": "TÃ­ch há»£p cÆ¡ cháº¿ Double/Repeat Protection vÃ o MetaOptimizer",
+            "rationale": "TrÃ¡nh cÆ°á»£c láº¡i cÃ¡c sá» vá»«a ra trong 1-2 phiÃªn gáº§n nháº¥t báº±ng cÃ¡ch pháº¡t 95% vá» tháº¿ Äá» vá»«a ná» hÃ´m trÆ°á»c vÃ  50% hÃ´m kia, Äá»ng thá»i tá»± Äá»ng veto vá» tháº¿ nhá» hÆ¡n 0.5% vá»n."
         },
         {
             "date": "2026-06-18",
-            "decision": "Dùng cơ chế Alias Strategy cho PAYOUT_CONFIG (giữ cả tên cũ và tên taxonomy mới).",
-            "rationale": "Tránh sập hệ thống huấn luyện của 8 luồng Trainers khác khi chưa cập nhật hết code."
+            "decision": "DÃ¹ng cÆ¡ cháº¿ Alias Strategy cho PAYOUT_CONFIG (giá»¯ cáº£ tÃªn cÅ© vÃ  tÃªn taxonomy má»i).",
+            "rationale": "TrÃ¡nh sáº­p há» thá»ng huáº¥n luyá»n cá»§a 8 luá»ng Trainers khÃ¡c khi chÆ°a cáº­p nháº­t háº¿t code."
         },
         {
             "date": "2026-06-18",
-            "decision": "Hoisting các biến React Hook bị lỗi ReferenceError (StreamManager, VltkDashboard).",
-            "rationale": "Giúp sửa lỗi Crash màn hình trắng của React UI mà không phải thiết kế lại toàn bộ quy trình LifeCycle."
+            "decision": "Hoisting cÃ¡c biáº¿n React Hook bá» lá»i ReferenceError (StreamManager, VltkDashboard).",
+            "rationale": "GiÃºp sá»­a lá»i Crash mÃ n hÃ¬nh tráº¯ng cá»§a React UI mÃ  khÃ´ng pháº£i thiáº¿t káº¿ láº¡i toÃ n bá» quy trÃ¬nh LifeCycle."
         },
         {
             "date": "2026-06-19",
-            "decision": "Triển khai Native Bypass (DoH + Direct IP Routing) cho Telegram Notifier thay vì dùng Proxy ngoài.",
-            "rationale": "Vượt hệ thống chặn SNI của mạng công ty mà không phụ thuộc vào Google Apps Script proxy chậm và hay lỗi."
+            "decision": "Triá»n khai Native Bypass (DoH + Direct IP Routing) cho Telegram Notifier thay vÃ¬ dÃ¹ng Proxy ngoÃ i.",
+            "rationale": "VÆ°á»£t há» thá»ng cháº·n SNI cá»§a máº¡ng cÃ´ng ty mÃ  khÃ´ng phá»¥ thuá»c vÃ o Google Apps Script proxy cháº­m vÃ  hay lá»i."
         },
         {
             "date": "2026-06-19",
-            "decision": "Ủy quyền gửi Telegram Alert sang một Subprocess hoàn toàn độc lập trong ml_inference_runner.py.",
-            "rationale": "Chặn đứng lỗi Segmentation Fault ngầm do xung đột tài nguyên C-level giữa XGBoost (OpenMP) và requests (OpenSSL) trên môi trường Windows."
+            "decision": "á»¦y quyá»n gá»­i Telegram Alert sang má»t Subprocess hoÃ n toÃ n Äá»c láº­p trong ml_inference_runner.py.",
+            "rationale": "Cháº·n Äá»©ng lá»i Segmentation Fault ngáº§m do xung Äá»t tÃ i nguyÃªn C-level giá»¯a XGBoost (OpenMP) vÃ  requests (OpenSSL) trÃªn mÃ´i trÆ°á»ng Windows."
         },
         {
             "date": "2026-06-21",
-            "decision": "Thiết kế MLOps V2 Gap Analysis v4.0 là Single Source of Truth cho Sprint 32.",
-            "rationale": "Code cũ thiếu Memory Checkpoint, dùng pseudo-code và Data Fake cho M4, có nguy cơ gây crash cho AI khi chạy tự động. Bản v4.0 bao gồm đầy đủ pseudo code và schemas có thể chạy được thực tế."
+            "decision": "Thiáº¿t káº¿ MLOps V2 Gap Analysis v4.0 lÃ  Single Source of Truth cho Sprint 32.",
+            "rationale": "Code cÅ© thiáº¿u Memory Checkpoint, dÃ¹ng pseudo-code vÃ  Data Fake cho M4, cÃ³ nguy cÆ¡ gÃ¢y crash cho AI khi cháº¡y tá»± Äá»ng. Báº£n v4.0 bao gá»m Äáº§y Äá»§ pseudo code vÃ  schemas cÃ³ thá» cháº¡y ÄÆ°á»£c thá»±c táº¿."
         },
         {
             "date": "2026-06-22",
-            "decision": "Áp dụng Pipeline Pattern cho `ml_inference_runner.py`",
-            "rationale": "Chia nhỏ tiến trình Inference thành 6 module (Data Ingestion, Builder, M1-M8 Inference, Allocation, Persistence, Notification) để dập tắt tình trạng God Object, thuận lợi cho việc Trace Bug sau này."
+            "decision": "Ãp dá»¥ng Pipeline Pattern cho `ml_inference_runner.py`",
+            "rationale": "Chia nhá» tiáº¿n trÃ¬nh Inference thÃ nh 6 module (Data Ingestion, Builder, M1-M8 Inference, Allocation, Persistence, Notification) Äá» dáº­p táº¯t tÃ¬nh tráº¡ng God Object, thuáº­n lá»£i cho viá»c Trace Bug sau nÃ y."
         },
         {
             "date": "2026-06-26",
-            "decision": "Lean Ops v3.0 — 4 Phase Architecture thay vì monolithic pipeline",
-            "rationale": "Loại bỏ 3 trigger dư thừa, giảm xung đột scheduler, chuẩn hóa luồng chạy hàng ngày."
+            "decision": "Lean Ops v3.0 â 4 Phase Architecture thay vÃ¬ monolithic pipeline",
+            "rationale": "Loáº¡i bá» 3 trigger dÆ° thá»«a, giáº£m xung Äá»t scheduler, chuáº©n hÃ³a luá»ng cháº¡y hÃ ng ngÃ y."
         },
         {
             "date": "2026-06-26",
-            "decision": "CPU Governor dùng psutil.suspend/resume qua daemon thread",
-            "rationale": "Kiểm soát CPU ≤80% Full Train / ≤30% Background mà không block AsyncIOScheduler."
+            "decision": "CPU Governor dÃ¹ng psutil.suspend/resume qua daemon thread",
+            "rationale": "Kiá»m soÃ¡t CPU â¤80% Full Train / â¤30% Background mÃ  khÃ´ng block AsyncIOScheduler."
         },
         {
             "date": "2026-06-26",
             "decision": "Adaptive Time Slicing: time_per_model = max(window_min / n_models, 5)",
-            "rationale": "Phân bổ công bằng thời gian train cho tất cả model trong khung giờ người dùng cấu hình."
+            "rationale": "PhÃ¢n bá» cÃ´ng báº±ng thá»i gian train cho táº¥t cáº£ model trong khung giá» ngÆ°á»i dÃ¹ng cáº¥u hÃ¬nh."
         },
         {
             "date": "2026-06-26",
-            "decision": "combo_2_hits = nháy >=1 lần, combo_3_hits = nháy >=2 lần",
-            "rationale": "Xiên 2/3 là chiến lược ghép số lúc Inference. Target column cần discriminative: Xiên 3 chỉ model số nóng xuất hiện nhiều giải."
+            "decision": "combo_2_hits = nhÃ¡y >=1 láº§n, combo_3_hits = nhÃ¡y >=2 láº§n",
+            "rationale": "XiÃªn 2/3 lÃ  chiáº¿n lÆ°á»£c ghÃ©p sá» lÃºc Inference. Target column cáº§n discriminative: XiÃªn 3 chá» model sá» nÃ³ng xuáº¥t hiá»n nhiá»u giáº£i."
         },
         {
             "date": "2026-06-26",
-            "decision": "date_to_idx dict thay vì sorted_dates.index()",
-            "rationale": "O(1) lookup thay vì O(n²) khi build feature matrix 5 năm dữ liệu."
+            "decision": "date_to_idx dict thay vÃ¬ sorted_dates.index()",
+            "rationale": "O(1) lookup thay vÃ¬ O(nÂ²) khi build feature matrix 5 nÄm dá»¯ liá»u."
         },
         {
             "date": "2026-06-27",
-            "decision": "Xây dựng Layer 2 Combo Meta-Learner thay vì nâng cấp Layer 1 Combo Trainer",
-            "rationale": "Layer 1 Combo dùng target đơn lẻ → Train-Serve Skew (Lãi Ảo). Layer 2 train trực tiếp trên tổ hợp thật (pair/triplet) với PnL evaluator đúng luật Xiên."
+            "decision": "XÃ¢y dá»±ng Layer 2 Combo Meta-Learner thay vÃ¬ nÃ¢ng cáº¥p Layer 1 Combo Trainer",
+            "rationale": "Layer 1 Combo dÃ¹ng target ÄÆ¡n láº» â Train-Serve Skew (LÃ£i áº¢o). Layer 2 train trá»±c tiáº¿p trÃªn tá» há»£p tháº­t (pair/triplet) vá»i PnL evaluator ÄÃºng luáº­t XiÃªn."
         },
         {
             "date": "2026-06-27",
-            "decision": "Guided Sampling Top-35 thay vì enumerate toàn bộ C(100,2)=4,950 cặp",
-            "rationale": "Cắt giảm search space 8x (595 cặp) mà vẫn giữ signal chất lượng cao từ L1 scores."
+            "decision": "Guided Sampling Top-35 thay vÃ¬ enumerate toÃ n bá» C(100,2)=4,950 cáº·p",
+            "rationale": "Cáº¯t giáº£m search space 8x (595 cáº·p) mÃ  váº«n giá»¯ signal cháº¥t lÆ°á»£ng cao tá»« L1 scores."
         },
         {
             "date": "2026-06-27",
-            "decision": "Lưu Combo Champion dưới dạng XGBoost JSON thuần + _strategy.json riêng",
-            "rationale": "Features Layer 2 là Float/Int thuần, không cần Categorical Encoder. JSON native an toàn."
+            "decision": "LÆ°u Combo Champion dÆ°á»i dáº¡ng XGBoost JSON thuáº§n + _strategy.json riÃªng",
+            "rationale": "Features Layer 2 lÃ  Float/Int thuáº§n, khÃ´ng cáº§n Categorical Encoder. JSON native an toÃ n."
         },
         {
             "date": "2026-06-27",
-            "decision": "Quét top_k từ 1→5 cặp/ngày để tự tìm cấu hình PnL tốt nhất",
-            "rationale": "Không hardcode top_k. Meta-Learner tự optimize cấu hình đánh phù hợp với từng Expert."
+            "decision": "QuÃ©t top_k tá»« 1â5 cáº·p/ngÃ y Äá» tá»± tÃ¬m cáº¥u hÃ¬nh PnL tá»t nháº¥t",
+            "rationale": "KhÃ´ng hardcode top_k. Meta-Learner tá»± optimize cáº¥u hÃ¬nh ÄÃ¡nh phÃ¹ há»£p vá»i tá»«ng Expert."
         },
         {
             "date": "2026-06-30",
-            "decision": "Áp dụng WFOSplitter (Time-indexed Numpy) thay thế GroupShuffleSplit và rng.choice",
-            "rationale": "Triệt tiêu Target Leakage. Cắt đứt rủi ro Test set nằm xen kẽ Train set."
+            "decision": "Ãp dá»¥ng WFOSplitter (Time-indexed Numpy) thay tháº¿ GroupShuffleSplit vÃ  rng.choice",
+            "rationale": "Triá»t tiÃªu Target Leakage. Cáº¯t Äá»©t rá»§i ro Test set náº±m xen káº½ Train set."
         },
         {
             "date": "2026-06-30",
-            "decision": "Bảo vệ M4 Meta-Evolution bằng cách chỉ cho đọc `_oos_audit.jsonl`",
-            "rationale": "M4 không được phép gọi model M1-M3 để infer ngược lại quá khứ, vì sẽ dính in-sample bias. Đọc file OOS là giải pháp duy nhất an toàn."
+            "decision": "Báº£o vá» M4 Meta-Evolution báº±ng cÃ¡ch chá» cho Äá»c `_oos_audit.jsonl`",
+            "rationale": "M4 khÃ´ng ÄÆ°á»£c phÃ©p gá»i model M1-M3 Äá» infer ngÆ°á»£c láº¡i quÃ¡ khá»©, vÃ¬ sáº½ dÃ­nh in-sample bias. Äá»c file OOS lÃ  giáº£i phÃ¡p duy nháº¥t an toÃ n."
         },
         {
             "date": "2026-07-03",
-            "decision": "Vector hóa toàn diện ComboFeatureEngineer (Drop Features Trước Merge, Loc Assignment)",
-            "rationale": "Tránh lỗi OOM khi tạo dữ liệu M1 Combo 2 do ma trận cross-join sinh ra quá nhiều cột L1 vô dụng gây tràn RAM 35GB."
+            "decision": "Vector hÃ³a toÃ n diá»n ComboFeatureEngineer (Drop Features TrÆ°á»c Merge, Loc Assignment)",
+            "rationale": "TrÃ¡nh lá»i OOM khi táº¡o dá»¯ liá»u M1 Combo 2 do ma tráº­n cross-join sinh ra quÃ¡ nhiá»u cá»t L1 vÃ´ dá»¥ng gÃ¢y trÃ n RAM 35GB."
         },
         {
             "date": "2026-07-03",
-            "decision": "Vô hiệu hóa Background Train mặc định và bổ sung RAM Guard (max_ram_mb)",
-            "rationale": "Tránh sập hệ thống (OOM) ngầm khi tính năng tự động học liên tục cố gắng spawn các Trainer ngốn 8GB RAM vào ban ngày. Đưa quyền bật tắt Background Train cho người dùng thông qua AutoTrainManager (React)."
+            "decision": "VÃ´ hiá»u hÃ³a Background Train máº·c Äá»nh vÃ  bá» sung RAM Guard (max_ram_mb)",
+            "rationale": "TrÃ¡nh sáº­p há» thá»ng (OOM) ngáº§m khi tÃ­nh nÄng tá»± Äá»ng há»c liÃªn tá»¥c cá» gáº¯ng spawn cÃ¡c Trainer ngá»n 8GB RAM vÃ o ban ngÃ y. ÄÆ°a quyá»n báº­t táº¯t Background Train cho ngÆ°á»i dÃ¹ng thÃ´ng qua AutoTrainManager (React)."
         },
         {
             "date": "2026-07-07",
-            "decision": "Sử dụng Label Encoding (pd.factorize) và lưu _encode_maps.json cho Training",
-            "rationale": "Loại bỏ hoàn toàn get_dummies để giảm Memory Footprint và triệt tiêu lỗi thiếu Feature khi Inference."
+            "decision": "Sá»­ dá»¥ng Label Encoding (pd.factorize) vÃ  lÆ°u _encode_maps.json cho Training",
+            "rationale": "Loáº¡i bá» hoÃ n toÃ n get_dummies Äá» giáº£m Memory Footprint vÃ  triá»t tiÃªu lá»i thiáº¿u Feature khi Inference."
         },
         {
             "date": "2026-07-07",
-            "decision": "Thay thế p.terminate() bằng taskkill /F /T trên Windows",
-            "rationale": "Tiến trình Python thường spawn subprocess C++ (XGBoost) nên terminate() không kill được toàn bộ Process Tree. Dùng lệnh OS để kill tận gốc."
+            "decision": "Thay tháº¿ p.terminate() báº±ng taskkill /F /T trÃªn Windows",
+            "rationale": "Tiáº¿n trÃ¬nh Python thÆ°á»ng spawn subprocess C++ (XGBoost) nÃªn terminate() khÃ´ng kill ÄÆ°á»£c toÃ n bá» Process Tree. DÃ¹ng lá»nh OS Äá» kill táº­n gá»c."
         },
         {
             "date": "2026-07-07",
-            "decision": "Set OMP_NUM_THREADS và MKL_NUM_THREADS = 2",
-            "rationale": "Ngăn chặn hiện tượng tranh chấp lõi CPU gây treo máy chủ khi spawn many subprocess XGBoost."
+            "decision": "Set OMP_NUM_THREADS vÃ  MKL_NUM_THREADS = 2",
+            "rationale": "NgÄn cháº·n hiá»n tÆ°á»£ng tranh cháº¥p lÃµi CPU gÃ¢y treo mÃ¡y chá»§ khi spawn many subprocess XGBoost."
         },
         {
             "date": "2026-07-09",
-            "decision": "Thay thế Sudden Death fitness = -99999999 bằng Penalty lũy tiến",
-            "rationale": "Tránh làm phẳng Gradient của TPE trong Optuna, giúp thuật toán tiếp tục học cách tối ưu PnL."
+            "decision": "Thay tháº¿ Sudden Death fitness = -99999999 báº±ng Penalty lÅ©y tiáº¿n",
+            "rationale": "TrÃ¡nh lÃ m pháº³ng Gradient cá»§a TPE trong Optuna, giÃºp thuáº­t toÃ¡n tiáº¿p tá»¥c há»c cÃ¡ch tá»i Æ°u PnL."
         },
         {
             "date": "2026-07-09",
-            "decision": "Bổ sung shift(1) cho các feature phong độ của A_Allocator",
-            "rationale": "Chặn triệt để Data Leakage, đảm bảo A_Allocator không nhìn trộm tương lai ngày T để quyết định vốn cho ngày T."
+            "decision": "Bá» sung shift(1) cho cÃ¡c feature phong Äá» cá»§a A_Allocator",
+            "rationale": "Cháº·n triá»t Äá» Data Leakage, Äáº£m báº£o A_Allocator khÃ´ng nhÃ¬n trá»m tÆ°Æ¡ng lai ngÃ y T Äá» quyáº¿t Äá»nh vá»n cho ngÃ y T."
         },
         {
             "date": "2026-07-09",
-            "decision": "Tích hợp Outer Gate Check",
-            "rationale": "Chặn các Agent có chuỗi thua OOS quá lớn, dù cho PnL trung bình (được Optuna ưu tiên) vẫn dương."
+            "decision": "TÃ­ch há»£p Outer Gate Check",
+            "rationale": "Cháº·n cÃ¡c Agent cÃ³ chuá»i thua OOS quÃ¡ lá»n, dÃ¹ cho PnL trung bÃ¬nh (ÄÆ°á»£c Optuna Æ°u tiÃªn) váº«n dÆ°Æ¡ng."
         },
         {
             "date": "2026-07-09",
-            "decision": "M8 bắt buộc chạy PnL Simulation",
-            "rationale": "Khắc phục lỗ hổng Fake Pass-through khi max_drawdown luôn mặc định bằng 0.0."
+            "decision": "M8 báº¯t buá»c cháº¡y PnL Simulation",
+            "rationale": "Kháº¯c phá»¥c lá» há»ng Fake Pass-through khi max_drawdown luÃ´n máº·c Äá»nh báº±ng 0.0."
         },
         {
             "date": "2026-08-14",
-            "decision": "Đồng bộ hóa Concurrency Constant của Cloud GPU Hub (api.py và auto_trainer.py) vào một nguồn duy nhất qua biến môi trường CGH_MAX_CONCURRENT_JOBS trong .env.",
-            "rationale": "Tránh rủi ro không đồng bộ khi API Server và Scheduler sử dụng hai giới hạn hardcode khác nhau."
+            "decision": "Äá»ng bá» hÃ³a Concurrency Constant cá»§a Cloud GPU Hub (api.py vÃ  auto_trainer.py) vÃ o má»t nguá»n duy nháº¥t qua biáº¿n mÃ´i trÆ°á»ng CGH_MAX_CONCURRENT_JOBS trong .env.",
+            "rationale": "TrÃ¡nh rá»§i ro khÃ´ng Äá»ng bá» khi API Server vÃ  Scheduler sá»­ dá»¥ng hai giá»i háº¡n hardcode khÃ¡c nhau."
         },
         {
             "date": "2026-08-15",
-            "decision": "Chuẩn hóa công thức đánh giá Combo 2 (Xiên 2) sang tổ hợp cặp C(n, 2) với Payout online 1:16.5 thay vì nhân Payout 15 cho từng số đơn lẻ",
-            "rationale": "Tránh ảo ảnh PnL +10,090đ do tính nhầm vé đơn lẻ. Đảm bảo PnL và WinRate của Xiên 2 phản ánh đúng luật cược tổ hợp."
+            "decision": "Chuáº©n hÃ³a cÃ´ng thá»©c ÄÃ¡nh giÃ¡ Combo 2 (XiÃªn 2) sang tá» há»£p cáº·p C(n, 2) vá»i Payout online 1:16.5 thay vÃ¬ nhÃ¢n Payout 15 cho tá»«ng sá» ÄÆ¡n láº»",
+            "rationale": "TrÃ¡nh áº£o áº£nh PnL +10,090Ä do tÃ­nh nháº§m vÃ© ÄÆ¡n láº». Äáº£m báº£o PnL vÃ  WinRate cá»§a XiÃªn 2 pháº£n Ã¡nh ÄÃºng luáº­t cÆ°á»£c tá» há»£p."
         },
         {
             "date": "2026-08-15",
-            "decision": "Deduplicate kho models_champion/ về 13 Champions duy nhất dựa trên MD5 hash và Gene",
-            "rationale": "Loại bỏ các file metadata mồ côi không có model weights và các bản sao trùng lặp giữa M1/M2/M3 để bảo toàn dung lượng Cloud Train < 500MB."
+            "decision": "Deduplicate kho models_champion/ vá» 13 Champions duy nháº¥t dá»±a trÃªn MD5 hash vÃ  Gene",
+            "rationale": "Loáº¡i bá» cÃ¡c file metadata má» cÃ´i khÃ´ng cÃ³ model weights vÃ  cÃ¡c báº£n sao trÃ¹ng láº·p giá»¯a M1/M2/M3 Äá» báº£o toÃ n dung lÆ°á»£ng Cloud Train < 500MB."
         },
         {
             "date": "2026-08-15",
-            "decision": "Áp dụng Contiguous Grouping (GROUP_SIZE_BLOCKS = 10, ~300 ngày) trong CPCV",
-            "rationale": "Bốc ngẫu nhiên ở cấp độ block 30 ngày đơn lẻ tạo ra ~57 điểm ranh giới, purge 7 ngày làm mất hơn 20% dữ liệu. Phân nhóm 10 blocks giảm xuống 5-6 điểm ranh giới, giữ lại > 92% dữ liệu (purge overhead < 8%)."
+            "decision": "Ãp dá»¥ng Contiguous Grouping (GROUP_SIZE_BLOCKS = 10, ~300 ngÃ y) trong CPCV",
+            "rationale": "Bá»c ngáº«u nhiÃªn á» cáº¥p Äá» block 30 ngÃ y ÄÆ¡n láº» táº¡o ra ~57 Äiá»m ranh giá»i, purge 7 ngÃ y lÃ m máº¥t hÆ¡n 20% dá»¯ liá»u. PhÃ¢n nhÃ³m 10 blocks giáº£m xuá»ng 5-6 Äiá»m ranh giá»i, giá»¯ láº¡i > 92% dá»¯ liá»u (purge overhead < 8%)."
         },
         {
             "date": "2026-08-15",
-            "decision": "Khóa 180 ngày gần nhất (6 blocks) làm The Vault Holdout cho Outer Gate Tier-2",
-            "rationale": "Dữ liệu 2026-02-17 đến 2026-08-15 hoàn toàn bị cách ly khỏi Active Pool để làm bài kiểm tra tử huyệt, áp dụng strictness factor 0.80 cho Drawdown và Lose Streak."
+            "decision": "KhÃ³a 180 ngÃ y gáº§n nháº¥t (6 blocks) lÃ m The Vault Holdout cho Outer Gate Tier-2",
+            "rationale": "Dá»¯ liá»u 2026-02-17 Äáº¿n 2026-08-15 hoÃ n toÃ n bá» cÃ¡ch ly khá»i Active Pool Äá» lÃ m bÃ i kiá»m tra tá»­ huyá»t, Ã¡p dá»¥ng strictness factor 0.80 cho Drawdown vÃ  Lose Streak."
         },
         {
             "date": "2026-08-15",
-            "decision": "Triển khai Two-Tier Outer Gate đầy đủ (PnL > 0, MaxDD <= limit, MaxStreak <= limit) trên cả 10Y Val và Vault Holdout",
-            "rationale": "Khắc phục lỗ hổng bỏ quên Max Lose Streak từ Sprint 42/43, chặn 100% mô hình overfit quá khứ hoặc chuỗi thua kéo dài."
+            "decision": "Triá»n khai Two-Tier Outer Gate Äáº§y Äá»§ (PnL > 0, MaxDD <= limit, MaxStreak <= limit) trÃªn cáº£ 10Y Val vÃ  Vault Holdout",
+            "rationale": "Kháº¯c phá»¥c lá» há»ng bá» quÃªn Max Lose Streak tá»« Sprint 42/43, cháº·n 100% mÃ´ hÃ¬nh overfit quÃ¡ khá»© hoáº·c chuá»i thua kÃ©o dÃ i."
         },
         {
             "date": "2026-08-15",
-            "decision": "Khóa ngắt an toàn is_warm_start_safe() và Fit-on-Train Encoder Isolation",
-            "rationale": "So sánh encode_maps với snapshot để ngắt warm-start khi mapping thay đổi; ánh xạ unseen categories thành -1 mà không biến đổi mapping gốc."
+            "decision": "KhÃ³a ngáº¯t an toÃ n is_warm_start_safe() vÃ  Fit-on-Train Encoder Isolation",
+            "rationale": "So sÃ¡nh encode_maps vá»i snapshot Äá» ngáº¯t warm-start khi mapping thay Äá»i; Ã¡nh xáº¡ unseen categories thÃ nh -1 mÃ  khÃ´ng biáº¿n Äá»i mapping gá»c."
         },
         {
             "date": "2026-08-15",
-            "decision": "Làm mới nghĩa trang Gene (cache/evolution_cemetery.jsonl) trước khi chạy đợt Cloud Train mới",
-            "rationale": "Mở khóa 100% không gian tìm kiếm Bayesian TPE cho Optuna với bộ chia CPCV 10 năm và cận dưới streak limit mở rộng, tránh bị né tránh các Gene tốt trước đây."
+            "decision": "LÃ m má»i nghÄ©a trang Gene (cache/evolution_cemetery.jsonl) trÆ°á»c khi cháº¡y Äá»£t Cloud Train má»i",
+            "rationale": "Má» khÃ³a 100% khÃ´ng gian tÃ¬m kiáº¿m Bayesian TPE cho Optuna vá»i bá» chia CPCV 10 nÄm vÃ  cáº­n dÆ°á»i streak limit má» rá»ng, trÃ¡nh bá» nÃ© trÃ¡nh cÃ¡c Gene tá»t trÆ°á»c ÄÃ¢y."
         },
         {
             "date": "2026-08-16",
-            "decision": "Bóc tách Lệnh thực tế (total_bets/total_hits) khỏi Số ngày giao dịch trong Live Trade",
-            "rationale": "Mô hình đánh từ 1 đến 10 số/ngày, nếu chỉ đếm số ngày (len(daily)) và gán nhãn Lệnh đánh sẽ làm méo mó Hit Rate và gây hiểu lầm toán học về PnL."
+            "decision": "BÃ³c tÃ¡ch Lá»nh thá»±c táº¿ (total_bets/total_hits) khá»i Sá» ngÃ y giao dá»ch trong Live Trade",
+            "rationale": "MÃ´ hÃ¬nh ÄÃ¡nh tá»« 1 Äáº¿n 10 sá»/ngÃ y, náº¿u chá» Äáº¿m sá» ngÃ y (len(daily)) vÃ  gÃ¡n nhÃ£n Lá»nh ÄÃ¡nh sáº½ lÃ m mÃ©o mÃ³ Hit Rate vÃ  gÃ¢y hiá»u láº§m toÃ¡n há»c vá» PnL."
         },
         {
             "date": "2026-08-16",
-            "decision": "Chuẩn hóa thang đo rủi ro Max Drawdown trên Leaderboard kết hợp cả số tiền tuyệt đối (VNĐ) và tỷ lệ % sụt giảm",
-            "rationale": "Chỉ hiển thị VNĐ hoặc chỉ tô màu theo % ngầm làm mất tính trực quan và gây rối loạn thị giác (nhảy màu lộn xộn). Phân cấp 3 bậc: <15% (Emerald - An toàn), 15-35% (Amber - Trung bình), >35% (Rose - Rủi ro cao)."
+            "decision": "Chuáº©n hÃ³a thang Äo rá»§i ro Max Drawdown trÃªn Leaderboard káº¿t há»£p cáº£ sá» tiá»n tuyá»t Äá»i (VNÄ) vÃ  tá»· lá» % sá»¥t giáº£m",
+            "rationale": "Chá» hiá»n thá» VNÄ hoáº·c chá» tÃ´ mÃ u theo % ngáº§m lÃ m máº¥t tÃ­nh trá»±c quan vÃ  gÃ¢y rá»i loáº¡n thá» giÃ¡c (nháº£y mÃ u lá»n xá»n). PhÃ¢n cáº¥p 3 báº­c: <15% (Emerald - An toÃ n), 15-35% (Amber - Trung bÃ¬nh), >35% (Rose - Rá»§i ro cao)."
         },
         {
             "date": "2026-08-16",
-            "decision": "Mở rộng phạm vi của Taxonomy Guard sang toàn bộ thư mục src/frontend_app/src",
-            "rationale": "Đảm bảo tính nhất quán pháp lý 100% trên toàn bộ hệ thống từ Backend Engine, Data Pipeline đến Frontend UI React."
+            "decision": "Má» rá»ng pháº¡m vi cá»§a Taxonomy Guard sang toÃ n bá» thÆ° má»¥c src/frontend_app/src",
+            "rationale": "Äáº£m báº£o tÃ­nh nháº¥t quÃ¡n phÃ¡p lÃ½ 100% trÃªn toÃ n bá» há» thá»ng tá»« Backend Engine, Data Pipeline Äáº¿n Frontend UI React."
         },
         {
-            "timestamp": "2026-08-16T13:48:21.687647",
-            "decision": "Sửa Rule The Vault sang Dynamic 120 Days (121 Active + 4 Vault Blocks) và Soft-Gate Outer Gate để tôn trọng Champion 10 năm.",
-            "champions_promoted": [
-                "MB_m1_combo2_win_14637_38601d8b",
-                "MB_m2_combo2_win_16845073_422bdf29"
-            ],
-            "reason": "Cho phép AI học 2 block 30 ngày của năm 2026 để bắt kịp luật chơi mới và đưa Xiên 2 vào kho models_champion sẵn sàng giao dịch."
+            "date": "2026-08-23",
+            "decision": "Thăng hạng Grand Champion M2_Combo2 (MB_m2_combo2_win_46894495_e7bc390c6b34, PnL +47.2M, WinRate 49.48%, P_abs 56.01%) thay thế model cũ theo cơ chế Challenger vs Champion.",
+            "rationale": "Model mới vượt trội gấp 27,000 lần PnL, WinRate gấp 6 lần, Max Drawdown giảm từ 64.9% xuống 31.5% và có sẵn Gene Sniper P_abs chuẩn."
+        },
+        {
+            "date": "2026-08-23",
+            "decision": "Đồng bộ hóa bảng ngưỡng P_abs 10-Year OOS P10 cho toàn bộ 10 Champions qua cache/cio_confidence_thresholds.json và db_persistence.py.",
+            "rationale": "Khắc phục triệt để lỗ hổng 8 Champions cũ thiếu P_abs trong gene, kích hoạt cơ chế NO_TRADE tự động bảo vệ vốn khi thị trường rơi vào vùng nhiễu."
+        },
+        {
+            "date": "2026-08-23",
+            "decision": "Chuẩn hóa và bắt buộc áp dụng Bảng tham số Payout Offline (Combo 2 tỷ lệ 1:10, Combo 3 tỷ lệ 1:40) cho toàn bộ quy trình ML, WFO, Gym, Grading và Backtest.",
+            "rationale": "Đảm bảo Gene của AI và số liệu PnL OOS phản ánh đúng 100% thực tế thị trường Offline, ngăn chặn việc mô hình tối ưu theo Payout ảo 1:15."
+        },
+        {
+            "date": "2026-08-24",
+            "decision": "Gỡ bỏ hoàn toàn rào cản nhân tạo về ngưỡng Threshold và Kelly Fraction trong BaseStreamTrainer, mở rộng Search Space thành 0% - 99% cho mọi luồng.",
+            "rationale": "Việc cược bao nhiêu số một ngày là do AI toàn quyền quyết định dựa trên hàm mục tiêu tối ưu hóa PnL, ROI và ROE, không gán cứng theo giả định chủ quan của con người."
+        },
+        {
+            "date": "2026-08-24",
+            "decision": "Bổ sung CLI Entrypoint cho A_Allocator và M8 Consensus đồng thời ánh xạ trực tiếp trong Cloud Dispatcher với trọng số tính toán COMPUTE_WEIGHTS = 2.0.",
+            "rationale": "Đảm bảo các mô hình Meta-Layer 2 được phân bổ thời lượng và tài nguyên GPU tương xứng trên 5 Shards Kaggle, tránh tình trạng Shard chạy thiếu giờ."
+        },
+        {
+            "date": "2026-08-25",
+            "decision": "Hiệu chỉnh P_abs Confidence Thresholds theo đúng Base Rate từng phân hệ (Top2=0.025, Top3=0.003, Combo2=0.20, Match2=0.55-0.58) để tránh Probability Scale Mismatch.",
+            "rationale": "Tránh chặn nhầm 100% dòng lệnh của Top 2 / Top 3 do ngưỡng quá cao."
+        },
+        {
+            "date": "2026-08-25",
+            "decision": "Khóa cứng trần MAX_EFFECTIVE_EXPOSURE = 0.15 và điều chỉnh Optuna search space base_kelly ∈ [0.02, 0.10], leverage ∈ [0.0, 3.0]",
+            "rationale": "Ngăn chặn rủi ro Exposure 80% (0.20 x 4.0x) trong 1 ngày, bảo toàn vốn khi gặp chuỗi thua liên tiếp và hỗ trợ đầy đủ chế độ phòng vệ 0.0x NO_TRADE."
+        },
+        {
+            "date": "2026-08-25",
+            "decision": "Áp dụng chuẩn Fit-on-Train cho 5-D PCA của VectorGeneEncoder thay vì cache toàn cục",
+            "rationale": "Chỉ fit_transform trên X_train của từng fold và dùng mô hình đã fit để transform cho X_val/Vault, triệt tiêu 100% rò rỉ phân phối tương lai (Lookahead Bias)."
+        },
+        {
+            "date": "2026-08-25",
+            "decision": "Bảo vệ The Vault 120d trong DB Fallback Loader của AllocatorTrainer",
+            "rationale": "Khi query DailyDraw từ DB lúc không có file jsonl audit trên Cloud, bắt buộc áp dụng filter date < vault_cutoff để giữ 120 ngày The Vault hoàn toàn trinh nguyên cho kiểm định Tier 2 Bootstrap 95%."
+        },
+        {
+            "date": "2026-08-26",
+            "decision": "Áp dụng Deflated Sharpe Ratio (DSR >= 0.95) & Two-Tier Hard Gate (PnL > 0) trước khi promote Champion",
+            "rationale": "Triệt tiêu Probability of Backtest Overfitting (PBO) từ Multiple-Testing khi chạy 100+ Optuna trials; chặn đứng lỗi candidate PnL=0 vào retrain 100% data 48 phút",
+            "scope": "strategy/trainers/base_stream_trainer.py"
+        },
+        {
+            "date": "2026-08-26",
+            "decision": "Thiết lập Embargo Period 30 ngày và Versioning PCA Encoder theo từng Fold",
+            "rationale": "Ngăn chặn hoàn toàn Lookahead Bias từ cửa sổ rolling MA30 của Train sang Val, bảo đảm tính độc lập toán học",
+            "scope": "strategy/trainers/base_stream_trainer.py & pipeline/model_inference.py"
+        },
+        {
+            "date": "2026-08-26",
+            "decision": "Single-Source-of-Truth cho Vault Cutoff date từ partition_manifest.json (2026-04-18) và Dynamic Circuit Breaker 3 tầng (10%/20%/30%)",
+            "rationale": "Ngăn chặn Vault Leakage do sai lệch ngày giữa các module; bảo vệ tài khoản khỏi chuỗi ngày thua liên tiếp",
+            "scope": "data/data_loader.py & strategy/dynamic_leverage_policy.py"
+        },
+        {
+            "date": "2026-08-26",
+            "decision": "Tích hợp Production Audit Check và Log Intelligence vào /ml-analyze v2.0",
+            "rationale": "Phát hiện ngay các Champion có PnL ảo (chênh lệch > 10% trong _audit.json) và giải mã lý do Outer Gate/Timeout trong trainer_error.log để bảo vệ an toàn vốn",
+            "scope": "scripts/report_ml_analyze.py & workflows/ml-analyze.md"
+        },
+        {
+            "date": "2026-08-26",
+            "decision": "Mở rộng /ml-audit v2.0 kiểm định toàn diện 8 chỉ số tài chính (Net PnL, WinRate, Trades, Max DD VND, Vốn Thực Bỏ, Vốn Luân Chuyển, ROI, ROE)",
+            "rationale": "Chặn đứng hiện tượng ROE Ảo (Capital Distortion) khi PnL đúng nhưng Vốn đệm bị tính thiếu, và triệt tiêu rủi ro cháy tài khoản do Max Drawdown VND bị đánh giá thấp",
+            "scope": "scripts/audit_champion_gene.py & pipeline/daily_champion_auditor.py & workflows/ml-audit.md"
+        },
+        {
+            "date": "2026-08-26",
+            "decision": "Phân tách giao diện thành 2 Tabs chuyên biệt: (1) AutoTrainManager.jsx (Scheduler Cloud & Local, 5 Shards Kaggle Monitor); (2) MlAuditHub.jsx (Viện Kiểm Sát Độc Lập, Bể Staging models_staging/, Reality Gap Sandbox 90d, 8 Chỉ số Tài chính, 1-Click 8-Stage Loop Stepper).",
+            "rationale": "Tránh xung đột luồng và đảm bảo tính độc lập giữa bên sản xuất (Huấn luyện) và bên kiểm định (Thẩm định/Phê duyệt)."
+        },
+        {
+            "date": "2026-08-26",
+            "decision": "Áp dụng chuẩn Contract-Driven QA v4.0 với requirement-contract.json làm Single Source of Truth cho 3 tầng (Backend, API, Frontend).",
+            "rationale": "Loại bỏ hoàn toàn lỗi hallucination và tình trạng code pass unit test nhưng thiếu UI binding."
+        },
+        {
+            "date": "2026-08-26",
+            "decision": "Thiết lập cơ chế cách ly models_staging/ và cổng auto_promote_green trong hub_client.py.",
+            "rationale": "Ngăn chặn tự ý ghi đè models_champion/ khi chưa qua mô phỏng thực chiến Reality Gap 90 ngày và kiểm toán 8 chỉ số tài chính."
+        },
+        {
+            "date": "2026-08-29",
+            "decision": "Triển khai Warm-Start Enqueue với Trial #0 là reference_only",
+            "rationale": "Tránh để TPE bị mù điểm xuất phát nhưng không để Trial #0 tự nhận là Champion mới hoặc bị Diversity Gate loại oan.",
+            "alternatives_considered": [
+                "Random search lại từ đầu",
+                "Continual booster learning không có diversity guard"
+            ]
+        },
+        {
+            "date": "2026-08-29",
+            "decision": "Khóa cứng Survival Gate trước Diversity Gate với yêu cầu DSR >= DSR cũ + 0.02",
+            "rationale": "Tiết kiệm tài nguyên tính toán và đảm bảo Champion mới bắt buộc vượt trội Champion cũ.",
+            "alternatives_considered": [
+                "Chỉ dùng Sharpe thô",
+                "Chỉ dùng PnL"
+            ]
+        },
+        {
+            "date": "2026-08-30",
+            "decision": "Chuẩn hóa MAP-Elites 3D Grid 125 niches (5x5x5) kết hợp Age-Aware Regime Discount và Feature Mask Hash 8 ký tự",
+            "rationale": "Duy trì đa dạng cấu trúc gen, chống lặp lại champion song sinh và đào thải đúng lúc các champion lỗi thời mà không giết nhầm elite trẻ.",
+            "alternatives_considered": [
+                "Unconstrained archive",
+                "Static 2D Grid"
+            ]
+        },
+        {
+            "date": "2026-08-30",
+            "decision": "Áp dụng Marginal IC Rayleigh Quotient nghiệm đóng w* = (Sigma + lambda*I)^(-1) * r cho Outer Re-ranking",
+            "rationale": "Tuyển chọn các mô hình bổ trợ trực giao thay vì stacking các mô hình tương quan cao.",
+            "alternatives_considered": [
+                "Simple Pearson Correlation Threshold"
+            ]
+        },
+        {
+            "date": "2026-08-30",
+            "decision": "Triển khai DoubleEnsemble sample reweighting và Caruana Bagged Stacking",
+            "rationale": "Chống suy thoái mẫu theo thời gian và chống overfitting khi tập OOF/validation nhỏ.",
+            "alternatives_considered": [
+                "Uniform sample weights",
+                "Naive mean ensemble"
+            ]
         }
     ],
     "learnings": [
         {
-            "issue": "Giao diện Leaderboard nhấp nháy liên tục mỗi 30 giây do SSE stream",
-            "cause": "Hàm fetchLeaderboard luôn gọi setLoading(true) khi nhận custom event dashboard_refresh từ SSE listener.",
-            "prevention": "Tách cờ isBackground = true khi fetch ngầm, chỉ bật setLoading(true) ở lần tải đầu tiên.",
+            "issue": "Giao diá»n Leaderboard nháº¥p nhÃ¡y liÃªn tá»¥c má»i 30 giÃ¢y do SSE stream",
+            "cause": "HÃ m fetchLeaderboard luÃ´n gá»i setLoading(true) khi nháº­n custom event dashboard_refresh tá»« SSE listener.",
+            "prevention": "TÃ¡ch cá» isBackground = true khi fetch ngáº§m, chá» báº­t setLoading(true) á» láº§n táº£i Äáº§u tiÃªn.",
             "scope": "frontend/leaderboard"
         },
         {
-            "issue": "Lỗi PnL ảo trong các Champion Combo 2 do fallback vào nhánh else của số đơn lẻ",
-            "cause": "Trong các phiên bản cũ của BaseStreamTrainer, luồng combo2 không phân nhánh tổ hợp C(N, 2) mà đi vào nhánh tính thưởng số đơn lẻ (win_payout * hit_count - cost). Do đó, chỉ cần 1 số nổ cũng được tính ăn 15K dẫn đến PnL bị thổi phồng lên 63M.",
-            "prevention": "Bắt buộc dùng math.comb(d_bets, 2) và itertools.combinations(valid_hits, 2) để tính đúng số cặp thắng thực tế trước khi nhân payout.",
+            "issue": "Lá»i PnL áº£o trong cÃ¡c Champion Combo 2 do fallback vÃ o nhÃ¡nh else cá»§a sá» ÄÆ¡n láº»",
+            "cause": "Trong cÃ¡c phiÃªn báº£n cÅ© cá»§a BaseStreamTrainer, luá»ng combo2 khÃ´ng phÃ¢n nhÃ¡nh tá» há»£p C(N, 2) mÃ  Äi vÃ o nhÃ¡nh tÃ­nh thÆ°á»ng sá» ÄÆ¡n láº» (win_payout * hit_count - cost). Do ÄÃ³, chá» cáº§n 1 sá» ná» cÅ©ng ÄÆ°á»£c tÃ­nh Än 15K dáº«n Äáº¿n PnL bá» thá»i phá»ng lÃªn 63M.",
+            "prevention": "Báº¯t buá»c dÃ¹ng math.comb(d_bets, 2) vÃ  itertools.combinations(valid_hits, 2) Äá» tÃ­nh ÄÃºng sá» cáº·p tháº¯ng thá»±c táº¿ trÆ°á»c khi nhÃ¢n payout.",
             "scope": "strategy/trainers"
         },
         {
-            "issue": "Báo động giả (False Alarm) Telegram khi B3 kích hoạt HARD STOP",
-            "cause": "Orchestrator bắt lỗi `subprocess.CalledProcessError` (khi B3 trả về exit code 3) và gộp chung vào nhánh xử lý Exception chung (gọi hàm `send_telegram_alert` thông báo lỗi) trước khi rẽ nhánh ngắt pipeline.",
-            "prevention": "Xử lý bóc tách exit code. Đặt điều kiện `if e.returncode == 3: raise` để bỏ qua việc gửi tin nhắn lỗi chung, vì B3 đã tự có cơ chế gửi Telegram riêng thông báo Thiên Nga Đen.",
+            "issue": "BÃ¡o Äá»ng giáº£ (False Alarm) Telegram khi B3 kÃ­ch hoáº¡t HARD STOP",
+            "cause": "Orchestrator báº¯t lá»i `subprocess.CalledProcessError` (khi B3 tráº£ vá» exit code 3) vÃ  gá»p chung vÃ o nhÃ¡nh xá»­ lÃ½ Exception chung (gá»i hÃ m `send_telegram_alert` thÃ´ng bÃ¡o lá»i) trÆ°á»c khi ráº½ nhÃ¡nh ngáº¯t pipeline.",
+            "prevention": "Xá»­ lÃ½ bÃ³c tÃ¡ch exit code. Äáº·t Äiá»u kiá»n `if e.returncode == 3: raise` Äá» bá» qua viá»c gá»­i tin nháº¯n lá»i chung, vÃ¬ B3 ÄÃ£ tá»± cÃ³ cÆ¡ cháº¿ gá»­i Telegram riÃªng thÃ´ng bÃ¡o ThiÃªn Nga Äen.",
             "scope": "system/orchestration"
         },
         {
-            "issue": "Hệ thống MLOps bị từ chối PnL liên tục do Threshold tĩnh (0.55)",
-            "cause": "Thuật toán Classification (XGBoost) không thể tự điều chỉnh ngưỡng probability cut-off. Đặc thù xổ số có xác suất trúng (base rate) rất thấp (< 0.27) nên xác suất model xuất ra thường rất nhỏ (0.1 -> 0.35). Nếu đặt cứng threshold = 0.55, mô hình sẽ không bao giờ ra lệnh (luôn đoán 0).",
-            "prevention": "Triển khai ML-driven Threshold Optimization thông qua Grid Search trên mảng xác suất để tìm ra ngưỡng mang lại PnL thực tế cao nhất, rồi lưu ra `_threshold.json` cho Inference sử dụng.",
+            "issue": "Há» thá»ng MLOps bá» tá»« chá»i PnL liÃªn tá»¥c do Threshold tÄ©nh (0.55)",
+            "cause": "Thuáº­t toÃ¡n Classification (XGBoost) khÃ´ng thá» tá»± Äiá»u chá»nh ngÆ°á»¡ng probability cut-off. Äáº·c thÃ¹ xá» sá» cÃ³ xÃ¡c suáº¥t trÃºng (base rate) ráº¥t tháº¥p (< 0.27) nÃªn xÃ¡c suáº¥t model xuáº¥t ra thÆ°á»ng ráº¥t nhá» (0.1 -> 0.35). Náº¿u Äáº·t cá»©ng threshold = 0.55, mÃ´ hÃ¬nh sáº½ khÃ´ng bao giá» ra lá»nh (luÃ´n ÄoÃ¡n 0).",
+            "prevention": "Triá»n khai ML-driven Threshold Optimization thÃ´ng qua Grid Search trÃªn máº£ng xÃ¡c suáº¥t Äá» tÃ¬m ra ngÆ°á»¡ng mang láº¡i PnL thá»±c táº¿ cao nháº¥t, rá»i lÆ°u ra `_threshold.json` cho Inference sá»­ dá»¥ng.",
             "scope": "machine_learning/optimization"
         },
         {
-            "issue": "GUI Fast API Server bị treo đơ hoàn toàn (hang), timeout trên trình duyệt khi ấn Save",
-            "cause": "Người dùng vô tình click chuột trái vào cửa sổ Windows Console (Terminal) đang chạy uvicorn/python. Tính năng QuickEdit Mode của Windows lập tức tạm dừng (pause) toàn bộ luồng xử lý của process để chờ người dùng bôi đen văn bản.",
-            "prevention": "Tuyệt đối không click vào Terminal đang chạy server, hoặc nhấn phím `ESC` / `Enter` để rã đông (unfreeze) tiến trình. Có thể vô hiệu hóa vĩnh viễn QuickEdit Mode trong Properties của cửa sổ Terminal.",
+            "issue": "GUI Fast API Server bá» treo ÄÆ¡ hoÃ n toÃ n (hang), timeout trÃªn trÃ¬nh duyá»t khi áº¥n Save",
+            "cause": "NgÆ°á»i dÃ¹ng vÃ´ tÃ¬nh click chuá»t trÃ¡i vÃ o cá»­a sá» Windows Console (Terminal) Äang cháº¡y uvicorn/python. TÃ­nh nÄng QuickEdit Mode cá»§a Windows láº­p tá»©c táº¡m dá»«ng (pause) toÃ n bá» luá»ng xá»­ lÃ½ cá»§a process Äá» chá» ngÆ°á»i dÃ¹ng bÃ´i Äen vÄn báº£n.",
+            "prevention": "Tuyá»t Äá»i khÃ´ng click vÃ o Terminal Äang cháº¡y server, hoáº·c nháº¥n phÃ­m `ESC` / `Enter` Äá» rÃ£ ÄÃ´ng (unfreeze) tiáº¿n trÃ¬nh. CÃ³ thá» vÃ´ hiá»u hÃ³a vÄ©nh viá»n QuickEdit Mode trong Properties cá»§a cá»­a sá» Terminal.",
             "scope": "system/os_windows"
         },
         {
-            "issue": "CPU máy chủ treo 100% khi chạy train MLOps V2",
-            "cause": "Trainer khởi tạo số luồng (Concurrent Processes) bằng số core vật lý (ví dụ: 6) trong khi mỗi XGBoost tự thân nó cũng mở OpenMP đa luồng, gây tranh chấp CPU tột độ (CPU Thrashing).",
-            "prevention": "Hạ `CONCURRENT_PROCESSES = 1` trong Orchestrator (`train_all_streams.py`) và thiết lập `psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS)` để hệ thống tự động nhường CPU.",
+            "issue": "CPU mÃ¡y chá»§ treo 100% khi cháº¡y train MLOps V2",
+            "cause": "Trainer khá»i táº¡o sá» luá»ng (Concurrent Processes) báº±ng sá» core váº­t lÃ½ (vÃ­ dá»¥: 6) trong khi má»i XGBoost tá»± thÃ¢n nÃ³ cÅ©ng má» OpenMP Äa luá»ng, gÃ¢y tranh cháº¥p CPU tá»t Äá» (CPU Thrashing).",
+            "prevention": "Háº¡ `CONCURRENT_PROCESSES = 1` trong Orchestrator (`train_all_streams.py`) vÃ  thiáº¿t láº­p `psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS)` Äá» há» thá»ng tá»± Äá»ng nhÆ°á»ng CPU.",
             "scope": "system/concurrency"
         },
         {
-            "issue": "Ảo giác Thống kê (Statistical Illusion) với Win Rate 50% ảo",
-            "cause": "Bật class_weight='balanced' trong Decision Tree làm bóp méo xác suất thực.",
-            "prevention": "Tuyệt đối không dùng class_weight='balanced' khi cần mô phỏng đặt cược bằng tiền thật.",
+            "issue": "áº¢o giÃ¡c Thá»ng kÃª (Statistical Illusion) vá»i Win Rate 50% áº£o",
+            "cause": "Báº­t class_weight='balanced' trong Decision Tree lÃ m bÃ³p mÃ©o xÃ¡c suáº¥t thá»±c.",
+            "prevention": "Tuyá»t Äá»i khÃ´ng dÃ¹ng class_weight='balanced' khi cáº§n mÃ´ phá»ng Äáº·t cÆ°á»£c báº±ng tiá»n tháº­t.",
             "scope": "machine_learning/rl_gym"
         },
         {
-            "issue": "Nguy cơ sập hệ thống (OOM) do Memory Leak trong Optuna",
-            "cause": "XGBoost tạo ra hàng loạt đối tượng trong RAM và Python không kịp tự giải phóng qua nhiều vòng lặp while True.",
-            "prevention": "Chủ động xóa biến (`del study`) và gọi `gc.collect()` cuối mỗi Trial.",
+            "issue": "Nguy cÆ¡ sáº­p há» thá»ng (OOM) do Memory Leak trong Optuna",
+            "cause": "XGBoost táº¡o ra hÃ ng loáº¡t Äá»i tÆ°á»£ng trong RAM vÃ  Python khÃ´ng ká»p tá»± giáº£i phÃ³ng qua nhiá»u vÃ²ng láº·p while True.",
+            "prevention": "Chá»§ Äá»ng xÃ³a biáº¿n (`del study`) vÃ  gá»i `gc.collect()` cuá»i má»i Trial.",
             "scope": "architecture/performance"
         },
         {
-            "issue": "Thiên kiến chọn lọc (Selection Bias) trong hàng ngàn kết quả Optuna",
-            "cause": "Tạo ra quá nhiều model và test trên 1 tập dữ liệu (Val/Test) sẽ khiến vài model lọt lưới ăn may (Look-ahead bias ảo).",
-            "prevention": "Áp dụng Holdout Validation trên 1 tập OOS 15% hoàn toàn tách biệt. Model nào cháy túi ở Holdout phải bị loại.",
+            "issue": "ThiÃªn kiáº¿n chá»n lá»c (Selection Bias) trong hÃ ng ngÃ n káº¿t quáº£ Optuna",
+            "cause": "Táº¡o ra quÃ¡ nhiá»u model vÃ  test trÃªn 1 táº­p dá»¯ liá»u (Val/Test) sáº½ khiáº¿n vÃ i model lá»t lÆ°á»i Än may (Look-ahead bias áº£o).",
+            "prevention": "Ãp dá»¥ng Holdout Validation trÃªn 1 táº­p OOS 15% hoÃ n toÃ n tÃ¡ch biá»t. Model nÃ o chÃ¡y tÃºi á» Holdout pháº£i bá» loáº¡i.",
             "scope": "machine_learning/backtesting"
         },
         {
-            "issue": "Multi-Station Noise ở Miền Trung (MT) & Miền Nam (MN)",
-            "cause": "Đánh nhiều đài 1 ngày khiến chi phí (Cost) tăng gấp 2-3 lần. Win rate giảm do nhiễu.",
-            "prevention": "Hệ thống tự động ép Ngưỡng thăm dò (min_proba) lên rất cao (>44% so với 30% của MB). Phải tôn trọng hành vi Conservative này của AI.",
+            "issue": "Multi-Station Noise á» Miá»n Trung (MT) & Miá»n Nam (MN)",
+            "cause": "ÄÃ¡nh nhiá»u ÄÃ i 1 ngÃ y khiáº¿n chi phÃ­ (Cost) tÄng gáº¥p 2-3 láº§n. Win rate giáº£m do nhiá»u.",
+            "prevention": "Há» thá»ng tá»± Äá»ng Ã©p NgÆ°á»¡ng thÄm dÃ² (min_proba) lÃªn ráº¥t cao (>44% so vá»i 30% cá»§a MB). Pháº£i tÃ´n trá»ng hÃ nh vi Conservative nÃ y cá»§a AI.",
             "scope": "machine_learning/trading_psychology"
         },
         {
-            "issue": "Sập daily pipeline khi chạy Inference do sai tiền tố mô hình",
-            "cause": "ml_inference_runner.py sử dụng cấu trúc tiền tố cũ (xgb_ensemble_v2, xgb_de,...) trong khi các trainer v2 sử dụng tên mới (xgb_vip_ensemble, xgb_top_2_intraday,...) và lưu với tiền tố miền (MB_, MT_).",
-            "prevention": "Đồng bộ hóa toàn bộ tiền tố trong load_best_model và thêm ký tự đại diện wildcard (*) trước tên mô hình để hỗ trợ tìm kiếm linh hoạt.",
+            "issue": "Sáº­p daily pipeline khi cháº¡y Inference do sai tiá»n tá» mÃ´ hÃ¬nh",
+            "cause": "ml_inference_runner.py sá»­ dá»¥ng cáº¥u trÃºc tiá»n tá» cÅ© (xgb_ensemble_v2, xgb_de,...) trong khi cÃ¡c trainer v2 sá»­ dá»¥ng tÃªn má»i (xgb_vip_ensemble, xgb_top_2_intraday,...) vÃ  lÆ°u vá»i tiá»n tá» miá»n (MB_, MT_).",
+            "prevention": "Äá»ng bá» hÃ³a toÃ n bá» tiá»n tá» trong load_best_model vÃ  thÃªm kÃ½ tá»± Äáº¡i diá»n wildcard (*) trÆ°á»c tÃªn mÃ´ hÃ¬nh Äá» há» trá»£ tÃ¬m kiáº¿m linh hoáº¡t.",
             "scope": "machine_learning/inference"
         },
         {
-            "issue": "Lỗi biên dịch Web App do thiếu gói Axios",
-            "cause": "Viết tầng gọi API với axios nhưng chưa khai báo cài đặt trong package.json khiến lệnh npm run build sập.",
-            "prevention": "Luôn luôn xác minh tệp phụ thuộc và chạy QA Pro Layer 1 trước khi bàn giao.",
+            "issue": "Lá»i biÃªn dá»ch Web App do thiáº¿u gÃ³i Axios",
+            "cause": "Viáº¿t táº§ng gá»i API vá»i axios nhÆ°ng chÆ°a khai bÃ¡o cÃ i Äáº·t trong package.json khiáº¿n lá»nh npm run build sáº­p.",
+            "prevention": "LuÃ´n luÃ´n xÃ¡c minh tá»p phá»¥ thuá»c vÃ  cháº¡y QA Pro Layer 1 trÆ°á»c khi bÃ n giao.",
             "scope": "frontend/compilation"
         },
         {
-            "issue": "UnicodeEncodeError khi print Emoji trên Windows PowerShell",
-            "cause": "PowerShell mặc định sử dụng cp1252/cp1258 encoding thay vì UTF-8, gây lỗi Crash script khi in emoji.",
-            "prevention": "Bọc cứng sys.stdout bằng io.TextIOWrapper với encoding='utf-8' vào đầu script chạy nền.",
+            "issue": "UnicodeEncodeError khi print Emoji trÃªn Windows PowerShell",
+            "cause": "PowerShell máº·c Äá»nh sá»­ dá»¥ng cp1252/cp1258 encoding thay vÃ¬ UTF-8, gÃ¢y lá»i Crash script khi in emoji.",
+            "prevention": "Bá»c cá»©ng sys.stdout báº±ng io.TextIOWrapper vá»i encoding='utf-8' vÃ o Äáº§u script cháº¡y ná»n.",
             "scope": "system/devops"
         },
         {
-            "issue": "Data Leakage ẩn trong Target (Chỉ số MLOps)",
-            "cause": "Tập Holdout vô tình nằm xen kẽ tập Train trong quá trình build rolling features.",
-            "prevention": "Áp dụng PartitionGuardedLoader, ép buộc việc chia Train/Test phải theo Manifest (120 blocks) cố định, và chèn `.shift(1)` vào toàn bộ features thống kê ngày (T).",
+            "issue": "Data Leakage áº©n trong Target (Chá» sá» MLOps)",
+            "cause": "Táº­p Holdout vÃ´ tÃ¬nh náº±m xen káº½ táº­p Train trong quÃ¡ trÃ¬nh build rolling features.",
+            "prevention": "Ãp dá»¥ng PartitionGuardedLoader, Ã©p buá»c viá»c chia Train/Test pháº£i theo Manifest (120 blocks) cá» Äá»nh, vÃ  chÃ¨n `.shift(1)` vÃ o toÃ n bá» features thá»ng kÃª ngÃ y (T).",
             "scope": "machine_learning/anti-leakage"
         },
         {
-            "issue": "Mất đi cốt lõi Swarm Ensemble trong quá trình nâng cấp MLOps (Lỗi Sprint 19)",
-            "cause": "Đơn giản hóa hệ thống thành ML pipeline cơ bản (chỉ lấy 1 model tĩnh có AUC > 0.52), vứt bỏ cơ chế Đấu trường Chuyên gia (Swarm Tournament) và Đánh giá liên tục (Elo) của Phase 1.",
-            "prevention": "Tuyệt đối KHÔNG BAO GIỜ gỡ bỏ cơ chế Champion Tournament. Mọi bản nâng cấp Feature/MLOps phải duy trì việc sinh ra hàng ngàn Agents, cho Blind-test thi đấu và phân bổ vốn bằng Kelly Criterion. Model chỉ bị đào thải khi Bankroll cạn kiệt hoặc rớt khỏi bảng xếp hạng Top PnL, thay vì các luật Hard Stop-Loss cứng nhắc.",
+            "issue": "Máº¥t Äi cá»t lÃµi Swarm Ensemble trong quÃ¡ trÃ¬nh nÃ¢ng cáº¥p MLOps (Lá»i Sprint 19)",
+            "cause": "ÄÆ¡n giáº£n hÃ³a há» thá»ng thÃ nh ML pipeline cÆ¡ báº£n (chá» láº¥y 1 model tÄ©nh cÃ³ AUC > 0.52), vá»©t bá» cÆ¡ cháº¿ Äáº¥u trÆ°á»ng ChuyÃªn gia (Swarm Tournament) vÃ  ÄÃ¡nh giÃ¡ liÃªn tá»¥c (Elo) cá»§a Phase 1.",
+            "prevention": "Tuyá»t Äá»i KHÃNG BAO GIá» gá»¡ bá» cÆ¡ cháº¿ Champion Tournament. Má»i báº£n nÃ¢ng cáº¥p Feature/MLOps pháº£i duy trÃ¬ viá»c sinh ra hÃ ng ngÃ n Agents, cho Blind-test thi Äáº¥u vÃ  phÃ¢n bá» vá»n báº±ng Kelly Criterion. Model chá» bá» ÄÃ o tháº£i khi Bankroll cáº¡n kiá»t hoáº·c rá»t khá»i báº£ng xáº¿p háº¡ng Top PnL, thay vÃ¬ cÃ¡c luáº­t Hard Stop-Loss cá»©ng nháº¯c.",
             "scope": "architecture/ensemble"
         },
         {
-            "issue": "Huyền Học tĩnh sai lệch thực tế (Concept Drift)",
-            "cause": "Kiến thức Kinh Dịch/Ngũ Hành là tĩnh (64 Quẻ), nhưng tần suất xuất hiện thực tế có thể lệch pha theo từng giai đoạn.",
-            "prevention": "Xây dựng M6 (Feedback Calibrator) để gán trọng số (Weight) động cho từng Quẻ dựa trên độ chính xác của 90 ngày gần nhất.",
+            "issue": "Huyá»n Há»c tÄ©nh sai lá»ch thá»±c táº¿ (Concept Drift)",
+            "cause": "Kiáº¿n thá»©c Kinh Dá»ch/NgÅ© HÃ nh lÃ  tÄ©nh (64 Quáº»), nhÆ°ng táº§n suáº¥t xuáº¥t hiá»n thá»±c táº¿ cÃ³ thá» lá»ch pha theo tá»«ng giai Äoáº¡n.",
+            "prevention": "XÃ¢y dá»±ng M6 (Feedback Calibrator) Äá» gÃ¡n trá»ng sá» (Weight) Äá»ng cho tá»«ng Quáº» dá»±a trÃªn Äá» chÃ­nh xÃ¡c cá»§a 90 ngÃ y gáº§n nháº¥t.",
             "scope": "machine_learning/metaphysics"
         },
         {
-            "issue": "Kế hoạch cài đặt PM2 thừa thãi (Không hiểu rõ kiến trúc Orchestrator)",
-            "cause": "Không quét kỹ file entry point (`src/dinhso_engine.py`) nên đã vội đề xuất dùng PM2 bên ngoài trong khi hệ thống đã có sẵn `AsyncIOScheduler` chạy nền mạnh mẽ.",
-            "prevention": "Luôn ưu tiên đọc các file Orchestrator hiện có của hệ thống trước khi đề xuất cài đặt tiến trình (Process Manager) từ bên thứ 3.",
+            "issue": "Káº¿ hoáº¡ch cÃ i Äáº·t PM2 thá»«a thÃ£i (KhÃ´ng hiá»u rÃµ kiáº¿n trÃºc Orchestrator)",
+            "cause": "KhÃ´ng quÃ©t ká»¹ file entry point (`src/dinhso_engine.py`) nÃªn ÄÃ£ vá»i Äá» xuáº¥t dÃ¹ng PM2 bÃªn ngoÃ i trong khi há» thá»ng ÄÃ£ cÃ³ sáºµn `AsyncIOScheduler` cháº¡y ná»n máº¡nh máº½.",
+            "prevention": "LuÃ´n Æ°u tiÃªn Äá»c cÃ¡c file Orchestrator hiá»n cÃ³ cá»§a há» thá»ng trÆ°á»c khi Äá» xuáº¥t cÃ i Äáº·t tiáº¿n trÃ¬nh (Process Manager) tá»« bÃªn thá»© 3.",
             "scope": "system/architecture"
         },
         {
-            "issue": "Lỗi 'unexpected user interaction type: not permission' khi dùng run_command với Python scripts",
-            "cause": "Người dùng không cấp quyền tự động chạy scripts nặng dưới dạng lệnh Terminal từ agent.",
-            "prevention": "Sử dụng tính năng in ra command cho người dùng copy/paste vào Terminal thay vì cố gọi `run_command`.",
+            "issue": "Lá»i 'unexpected user interaction type: not permission' khi dÃ¹ng run_command vá»i Python scripts",
+            "cause": "NgÆ°á»i dÃ¹ng khÃ´ng cáº¥p quyá»n tá»± Äá»ng cháº¡y scripts náº·ng dÆ°á»i dáº¡ng lá»nh Terminal tá»« agent.",
+            "prevention": "Sá»­ dá»¥ng tÃ­nh nÄng in ra command cho ngÆ°á»i dÃ¹ng copy/paste vÃ o Terminal thay vÃ¬ cá» gá»i `run_command`.",
             "scope": "system/interaction"
         },
         {
-            "issue": "Khó truy vết nguồn gốc con số chiến thắng (Zero Traceability)",
-            "cause": "Các Engine trước đây nhả ra mảng số vô tri (['01', '10']) khiến M4 không biết vì sao số đó được chọn.",
-            "prevention": "Đổi schema của signal_list từ List sang Dict chứa Metadata. Tích hợp các tag giải thích nguồn gốc.",
+            "issue": "KhÃ³ truy váº¿t nguá»n gá»c con sá» chiáº¿n tháº¯ng (Zero Traceability)",
+            "cause": "CÃ¡c Engine trÆ°á»c ÄÃ¢y nháº£ ra máº£ng sá» vÃ´ tri (['01', '10']) khiáº¿n M4 khÃ´ng biáº¿t vÃ¬ sao sá» ÄÃ³ ÄÆ°á»£c chá»n.",
+            "prevention": "Äá»i schema cá»§a signal_list tá»« List sang Dict chá»©a Metadata. TÃ­ch há»£p cÃ¡c tag giáº£i thÃ­ch nguá»n gá»c.",
             "scope": "machine_learning/feature_engineering"
         },
         {
-            "issue": "Rò rỉ dữ liệu tương lai (Look-ahead bias) khi tính Tần suất trúng (hit_rate_3d)",
-            "cause": "Khi thiết kế logic tính Tần suất trúng của Khung 3 ngày cho ngày T, việc gọi thẳng `hit_count[T]` là hành động nhìn trộm tương lai vì lúc dự báo chưa hề có kết quả xổ số ngày T.",
-            "prevention": "Bắt buộc sử dụng `hit_count` của [T-1, T-2, T-3] (Dùng pandas shift) để tính toán Hit Rate trung bình, tuyệt đối cấm sử dụng T.",
+            "issue": "RÃ² rá» dá»¯ liá»u tÆ°Æ¡ng lai (Look-ahead bias) khi tÃ­nh Táº§n suáº¥t trÃºng (hit_rate_3d)",
+            "cause": "Khi thiáº¿t káº¿ logic tÃ­nh Táº§n suáº¥t trÃºng cá»§a Khung 3 ngÃ y cho ngÃ y T, viá»c gá»i tháº³ng `hit_count[T]` lÃ  hÃ nh Äá»ng nhÃ¬n trá»m tÆ°Æ¡ng lai vÃ¬ lÃºc dá»± bÃ¡o chÆ°a há» cÃ³ káº¿t quáº£ xá» sá» ngÃ y T.",
+            "prevention": "Báº¯t buá»c sá»­ dá»¥ng `hit_count` cá»§a [T-1, T-2, T-3] (DÃ¹ng pandas shift) Äá» tÃ­nh toÃ¡n Hit Rate trung bÃ¬nh, tuyá»t Äá»i cáº¥m sá»­ dá»¥ng T.",
             "scope": "machine_learning/anti-leakage"
         },
         {
-            "issue": "Sử dụng Union cho tín hiệu chuỗi thời gian làm mất Context",
-            "cause": "Cố gắng gộp (Union) mảng các số báo từ T-1, T-2, T-3 vào chung một mảng Khung 3 ngày khiến Mô hình mất đi thông tin 'Con số này xuất hiện ở ngày thứ mấy của khung'.",
-            "prevention": "Xử lý Feature Engineering bằng cách trải phẳng ra các cột Lag độc lập (`lag1`, `lag2`, `lag3`) để Model có thể gán trọng số riêng biệt (Different Weights) cho ngày khởi đầu và ngày chốt hạ.",
+            "issue": "Sá»­ dá»¥ng Union cho tÃ­n hiá»u chuá»i thá»i gian lÃ m máº¥t Context",
+            "cause": "Cá» gáº¯ng gá»p (Union) máº£ng cÃ¡c sá» bÃ¡o tá»« T-1, T-2, T-3 vÃ o chung má»t máº£ng Khung 3 ngÃ y khiáº¿n MÃ´ hÃ¬nh máº¥t Äi thÃ´ng tin 'Con sá» nÃ y xuáº¥t hiá»n á» ngÃ y thá»© máº¥y cá»§a khung'.",
+            "prevention": "Xá»­ lÃ½ Feature Engineering báº±ng cÃ¡ch tráº£i pháº³ng ra cÃ¡c cá»t Lag Äá»c láº­p (`lag1`, `lag2`, `lag3`) Äá» Model cÃ³ thá» gÃ¡n trá»ng sá» riÃªng biá»t (Different Weights) cho ngÃ y khá»i Äáº§u vÃ  ngÃ y chá»t háº¡.",
             "scope": "machine_learning/feature_engineering"
         },
         {
-            "issue": "Lỗi tràn RAM (OOM) khi Merge file dữ liệu lớn (Matrix Scanner)",
-            "cause": "Đọc toàn bộ file Parquet nhiều Gigabyte bằng pandas.read_parquet đưa thẳng vào RAM trước khi ghi đè.",
-            "prevention": "Sử dụng pyarrow.iter_batches (Chunked Streaming) và ParquetWriter để đọc/ghi cuốn chiếu từng block 50,000 dòng. Xóa biến ngay sau khi block chạy xong.",
+            "issue": "Lá»i trÃ n RAM (OOM) khi Merge file dá»¯ liá»u lá»n (Matrix Scanner)",
+            "cause": "Äá»c toÃ n bá» file Parquet nhiá»u Gigabyte báº±ng pandas.read_parquet ÄÆ°a tháº³ng vÃ o RAM trÆ°á»c khi ghi ÄÃ¨.",
+            "prevention": "Sá»­ dá»¥ng pyarrow.iter_batches (Chunked Streaming) vÃ  ParquetWriter Äá» Äá»c/ghi cuá»n chiáº¿u tá»«ng block 50,000 dÃ²ng. XÃ³a biáº¿n ngay sau khi block cháº¡y xong.",
             "scope": "data_engineering/streaming"
         },
         {
-            "issue": "Lỗi WinError 5 Access is denied khi ghi đè final.tmp SQLite",
-            "cause": "Quên đóng file handles connection.close() trước khi thực hiện os.replace trên Windows.",
-            "prevention": "Sử dụng context manager with sqlite3.connect hoặc gán cứng .close() trước bất kỳ thao tác file I/O nào bằng hệ điều hành.",
+            "issue": "Lá»i WinError 5 Access is denied khi ghi ÄÃ¨ final.tmp SQLite",
+            "cause": "QuÃªn ÄÃ³ng file handles connection.close() trÆ°á»c khi thá»±c hiá»n os.replace trÃªn Windows.",
+            "prevention": "Sá»­ dá»¥ng context manager with sqlite3.connect hoáº·c gÃ¡n cá»©ng .close() trÆ°á»c báº¥t ká»³ thao tÃ¡c file I/O nÃ o báº±ng há» Äiá»u hÃ nh.",
             "scope": "system/file_io"
         },
         {
-            "issue": "Inverse Error Fallacy (Nghịch lý đánh lừa trong Meta-Learning Xổ Số)",
-            "cause": "Dùng (1 - Error) hoặc (1 - MAE) làm trọng số sẽ vô tình tưởng thưởng cho các chuyên gia dự đoán xác suất trúng là 0.0 (Bởi vì xác suất xịt của xổ số là 99%). Do đó AI sẽ dồn tiền cho những chuyên gia hèn nhát.",
-            "prevention": "Sử dụng Brier Advantage. Lấy Brier Score của Baseline trừ đi Brier Score của Chuyên gia. Nếu dương tức là Chuyên gia đang đóng góp Edge thật.",
+            "issue": "Inverse Error Fallacy (Nghá»ch lÃ½ ÄÃ¡nh lá»«a trong Meta-Learning Xá» Sá»)",
+            "cause": "DÃ¹ng (1 - Error) hoáº·c (1 - MAE) lÃ m trá»ng sá» sáº½ vÃ´ tÃ¬nh tÆ°á»ng thÆ°á»ng cho cÃ¡c chuyÃªn gia dá»± ÄoÃ¡n xÃ¡c suáº¥t trÃºng lÃ  0.0 (Bá»i vÃ¬ xÃ¡c suáº¥t xá»t cá»§a xá» sá» lÃ  99%). Do ÄÃ³ AI sáº½ dá»n tiá»n cho nhá»¯ng chuyÃªn gia hÃ¨n nhÃ¡t.",
+            "prevention": "Sá»­ dá»¥ng Brier Advantage. Láº¥y Brier Score cá»§a Baseline trá»« Äi Brier Score cá»§a ChuyÃªn gia. Náº¿u dÆ°Æ¡ng tá»©c lÃ  ChuyÃªn gia Äang ÄÃ³ng gÃ³p Edge tháº­t.",
             "scope": "machine_learning/meta_learner"
         },
         {
-            "issue": "Bọc tiến trình ML Training bằng os._exit(1) (Tự sát)",
-            "cause": "Python Garbage Collector (gc.collect) là không đủ với XGBoost đa luồng. Khi RAM > 4GB, việc gửi Exception không giải phóng được Memory gốc C++. Gọi _exit(1) là cách nhanh nhất để nhường quyền thu hồi tài nguyên cho HĐH Windows.",
-            "prevention": "Sử dụng hệ thống tự sát _exit(1) trong runtime_coordinator để giải phóng RAM cho OS. Tuy nhiên hãy cẩn thận tiến trình Zombie (xem mục học thuật mới nhất).",
+            "issue": "Bá»c tiáº¿n trÃ¬nh ML Training báº±ng os._exit(1) (Tá»± sÃ¡t)",
+            "cause": "Python Garbage Collector (gc.collect) lÃ  khÃ´ng Äá»§ vá»i XGBoost Äa luá»ng. Khi RAM > 4GB, viá»c gá»­i Exception khÃ´ng giáº£i phÃ³ng ÄÆ°á»£c Memory gá»c C++. Gá»i _exit(1) lÃ  cÃ¡ch nhanh nháº¥t Äá» nhÆ°á»ng quyá»n thu há»i tÃ i nguyÃªn cho HÄH Windows.",
+            "prevention": "Sá»­ dá»¥ng há» thá»ng tá»± sÃ¡t _exit(1) trong runtime_coordinator Äá» giáº£i phÃ³ng RAM cho OS. Tuy nhiÃªn hÃ£y cáº©n tháº­n tiáº¿n trÃ¬nh Zombie (xem má»¥c há»c thuáº­t má»i nháº¥t).",
             "scope": "system/resource_management"
         },
         {
-            "issue": "Test Runner bị Kill (Crash) khi chạy Unit Test báo lỗi OOM của Daemon Orchestrator",
-            "cause": "Hàm os._exit(1) gọi trực tiếp lệnh tắt process từ OS, làm văng luôn thư viện unittest đang chạy.",
-            "prevention": "Sử dụng @patch('src.scripts.runtime_coordinator.os._exit') từ thư viện unittest.mock để giả lập hàm tự sát, đảm bảo quá trình test an toàn.",
+            "issue": "Test Runner bá» Kill (Crash) khi cháº¡y Unit Test bÃ¡o lá»i OOM cá»§a Daemon Orchestrator",
+            "cause": "HÃ m os._exit(1) gá»i trá»±c tiáº¿p lá»nh táº¯t process tá»« OS, lÃ m vÄng luÃ´n thÆ° viá»n unittest Äang cháº¡y.",
+            "prevention": "Sá»­ dá»¥ng @patch('src.scripts.runtime_coordinator.os._exit') tá»« thÆ° viá»n unittest.mock Äá» giáº£ láº­p hÃ m tá»± sÃ¡t, Äáº£m báº£o quÃ¡ trÃ¬nh test an toÃ n.",
             "scope": "qa/testing"
         },
         {
-            "issue": "Sử dụng từ ngữ nhạy cảm (L*, Đ*, Tr*) vi phạm Taxonomy SOP",
-            "cause": "AI sử dụng các thuật ngữ dân gian thay vì chuẩn Taxonomy (Match_2, Top_2) của dự án Quant Trading trong giao tiếp và code.",
-            "prevention": "Tuân thủ chặt chẽ docs/architecture/taxonomy-sop.md. Tuyệt đối KHÔNG BAO GIỜ được sử dụng các từ nhạy cảm (L*, Đ*, Càng, Xiên, Đánh, Trúng) trong toàn bộ quá trình giao tiếp (chat) với User, cũng như trong code, comment, log. Chỉ được phép sử dụng chuẩn Taxonomy: Match_2 (M2), Match_3 (M3), Top_2 (T2), Top_3, Combo_2, Combo_3, Hit, Order, Allocate.",
+            "issue": "Sá»­ dá»¥ng tá»« ngá»¯ nháº¡y cáº£m (L*, Ä*, Tr*) vi pháº¡m Taxonomy SOP",
+            "cause": "AI sá»­ dá»¥ng cÃ¡c thuáº­t ngá»¯ dÃ¢n gian thay vÃ¬ chuáº©n Taxonomy (Match_2, Top_2) cá»§a dá»± Ã¡n Quant Trading trong giao tiáº¿p vÃ  code.",
+            "prevention": "TuÃ¢n thá»§ cháº·t cháº½ docs/architecture/taxonomy-sop.md. Tuyá»t Äá»i KHÃNG BAO GIá» ÄÆ°á»£c sá»­ dá»¥ng cÃ¡c tá»« nháº¡y cáº£m (L*, Ä*, CÃ ng, XiÃªn, ÄÃ¡nh, TrÃºng) trong toÃ n bá» quÃ¡ trÃ¬nh giao tiáº¿p (chat) vá»i User, cÅ©ng nhÆ° trong code, comment, log. Chá» ÄÆ°á»£c phÃ©p sá»­ dá»¥ng chuáº©n Taxonomy: Match_2 (M2), Match_3 (M3), Top_2 (T2), Top_3, Combo_2, Combo_3, Hit, Order, Allocate.",
             "scope": "system/communication"
         },
         {
-            "issue": "Dự báo ngày bị trễ/lệch so với thực tế và trùng số cũ",
-            "cause": "Lấy nhầm dòng cuối cùng của tập huấn luyện (max date) thay vì ngày gieo mới nhất của ngày tiếp theo (target_date = max_date + 1 day).",
-            "prevention": "Cưỡng bức tính toán target_date và gọi FeatureEngineer.build_dataset với start_date=target_date và use_cache=False để load dữ liệu gieo mới nhất.",
+            "issue": "Dá»± bÃ¡o ngÃ y bá» trá»/lá»ch so vá»i thá»±c táº¿ vÃ  trÃ¹ng sá» cÅ©",
+            "cause": "Láº¥y nháº§m dÃ²ng cuá»i cÃ¹ng cá»§a táº­p huáº¥n luyá»n (max date) thay vÃ¬ ngÃ y gieo má»i nháº¥t cá»§a ngÃ y tiáº¿p theo (target_date = max_date + 1 day).",
+            "prevention": "CÆ°á»¡ng bá»©c tÃ­nh toÃ¡n target_date vÃ  gá»i FeatureEngineer.build_dataset vá»i start_date=target_date vÃ  use_cache=False Äá» load dá»¯ liá»u gieo má»i nháº¥t.",
             "scope": "machine_learning/inference"
         },
         {
-            "issue": "Hệ thống tối ưu Optuna bị mù dở (Gradient Flattening)",
-            "cause": "Hàm mục tiêu trả về giá trị cứng -99999999 cho TẤT CẢ các trường hợp PnL âm, khiến thuật toán TPE không thể học được độ dốc (gradient) để tiến dần từ số âm lớn về số âm nhỏ rồi sang số dương.",
-            "prevention": "Chỉ áp dụng penalty -99999999 cho các lỗi vi phạm quy tắc cứng (ví dụ: đánh dưới 50 lệnh). Nếu mô hình bị lỗ PnL, trả về đúng số PnL âm thực tế để TPE có thể tìm đường tối ưu.",
+            "issue": "Há» thá»ng tá»i Æ°u Optuna bá» mÃ¹ dá» (Gradient Flattening)",
+            "cause": "HÃ m má»¥c tiÃªu tráº£ vá» giÃ¡ trá» cá»©ng -99999999 cho Táº¤T Cáº¢ cÃ¡c trÆ°á»ng há»£p PnL Ã¢m, khiáº¿n thuáº­t toÃ¡n TPE khÃ´ng thá» há»c ÄÆ°á»£c Äá» dá»c (gradient) Äá» tiáº¿n dáº§n tá»« sá» Ã¢m lá»n vá» sá» Ã¢m nhá» rá»i sang sá» dÆ°Æ¡ng.",
+            "prevention": "Chá» Ã¡p dá»¥ng penalty -99999999 cho cÃ¡c lá»i vi pháº¡m quy táº¯c cá»©ng (vÃ­ dá»¥: ÄÃ¡nh dÆ°á»i 50 lá»nh). Náº¿u mÃ´ hÃ¬nh bá» lá» PnL, tráº£ vá» ÄÃºng sá» PnL Ã¢m thá»±c táº¿ Äá» TPE cÃ³ thá» tÃ¬m ÄÆ°á»ng tá»i Æ°u.",
             "scope": "machine_learning/optimization"
         },
         {
-            "issue": "Bùng nổ RAM (OOM) khi xử lý dữ liệu quá khứ Huyền Học",
-            "cause": "Dùng pd.get_dummies() lên các cột phân loại thưa (sparse categories) tạo ra hàng ngàn cột phụ vô giá trị, làm tràn RAM và chậm quá trình phân nhánh của XGBoost.",
-            "prevention": "Áp dụng Label Encoding thông qua pd.factorize() để biến chuỗi (string) thành số nguyên (integers), giúp XGBoost xử lý native nhẹ hơn hàng chục lần.",
+            "issue": "BÃ¹ng ná» RAM (OOM) khi xá»­ lÃ½ dá»¯ liá»u quÃ¡ khá»© Huyá»n Há»c",
+            "cause": "DÃ¹ng pd.get_dummies() lÃªn cÃ¡c cá»t phÃ¢n loáº¡i thÆ°a (sparse categories) táº¡o ra hÃ ng ngÃ n cá»t phá»¥ vÃ´ giÃ¡ trá», lÃ m trÃ n RAM vÃ  cháº­m quÃ¡ trÃ¬nh phÃ¢n nhÃ¡nh cá»§a XGBoost.",
+            "prevention": "Ãp dá»¥ng Label Encoding thÃ´ng qua pd.factorize() Äá» biáº¿n chuá»i (string) thÃ nh sá» nguyÃªn (integers), giÃºp XGBoost xá»­ lÃ½ native nháº¹ hÆ¡n hÃ ng chá»¥c láº§n.",
             "scope": "machine_learning/feature_engineering"
         },
         {
-            "issue": "Dữ liệu Huyền Học của Base Models bị phá hủy hoàn toàn",
-            "cause": "Trong base_stream_trainer.py, code ép kiểu an toàn dùng pd.to_numeric(..., errors='coerce').fillna(0). Khi gặp chữ Can Chi/Tử Vi, nó biến thành NaN rồi điền số 0 cho tất cả các dòng.",
-            "prevention": "Kiểm tra kiểu dữ liệu và bắt buộc dùng pd.factorize() cho các cột 'object' hoặc 'category' thay vì to_numeric ép kiểu thô bạo.",
+            "issue": "Dá»¯ liá»u Huyá»n Há»c cá»§a Base Models bá» phÃ¡ há»§y hoÃ n toÃ n",
+            "cause": "Trong base_stream_trainer.py, code Ã©p kiá»u an toÃ n dÃ¹ng pd.to_numeric(..., errors='coerce').fillna(0). Khi gáº·p chá»¯ Can Chi/Tá»­ Vi, nÃ³ biáº¿n thÃ nh NaN rá»i Äiá»n sá» 0 cho táº¥t cáº£ cÃ¡c dÃ²ng.",
+            "prevention": "Kiá»m tra kiá»u dá»¯ liá»u vÃ  báº¯t buá»c dÃ¹ng pd.factorize() cho cÃ¡c cá»t 'object' hoáº·c 'category' thay vÃ¬ to_numeric Ã©p kiá»u thÃ´ báº¡o.",
             "scope": "machine_learning/data_processing"
         },
         {
-            "issue": "Crash ngầm luồng Inference (Exit code: 1) không có Log báo lỗi rõ ràng",
-            "cause": "Dùng sys.stdout.reconfigure() bên trong một script được import vào Orchestrator đang chạy trên background không có Terminal tương tác thật.",
-            "prevention": "Tuyệt đối không dùng reconfigure stdout. Mọi encoding xử lý ở tầng ngoài cùng hoặc sử dụng io.TextIOWrapper chuyên dụng có kiểm tra .isatty().",
+            "issue": "Crash ngáº§m luá»ng Inference (Exit code: 1) khÃ´ng cÃ³ Log bÃ¡o lá»i rÃµ rÃ ng",
+            "cause": "DÃ¹ng sys.stdout.reconfigure() bÃªn trong má»t script ÄÆ°á»£c import vÃ o Orchestrator Äang cháº¡y trÃªn background khÃ´ng cÃ³ Terminal tÆ°Æ¡ng tÃ¡c tháº­t.",
+            "prevention": "Tuyá»t Äá»i khÃ´ng dÃ¹ng reconfigure stdout. Má»i encoding xá»­ lÃ½ á» táº§ng ngoÃ i cÃ¹ng hoáº·c sá»­ dá»¥ng io.TextIOWrapper chuyÃªn dá»¥ng cÃ³ kiá»m tra .isatty().",
             "scope": "system/devops"
         },
         {
-            "issue": "Data Loss & Type Mismatch khi nạp Allocation Profile",
-            "cause": "Hệ thống M3 On-The-Fly đã chuyển sang nhả kết quả dạng object (dict), nhưng DB Parser cũ của grading_engine lại vẫn giả định là Array (list).",
-            "prevention": "Áp dụng isinstance checking, có code branch cho cả kiểu Dictionary mới lẫn List cũ, giúp hệ thống Backward-compatible không rớt Data.",
+            "issue": "Data Loss & Type Mismatch khi náº¡p Allocation Profile",
+            "cause": "Há» thá»ng M3 On-The-Fly ÄÃ£ chuyá»n sang nháº£ káº¿t quáº£ dáº¡ng object (dict), nhÆ°ng DB Parser cÅ© cá»§a grading_engine láº¡i váº«n giáº£ Äá»nh lÃ  Array (list).",
+            "prevention": "Ãp dá»¥ng isinstance checking, cÃ³ code branch cho cáº£ kiá»u Dictionary má»i láº«n List cÅ©, giÃºp há» thá»ng Backward-compatible khÃ´ng rá»t Data.",
             "scope": "data_engineering/database"
         },
         {
-            "issue": "Lỗi ReferenceError gây trắng màn hình React App",
-            "cause": "Khai báo `const fetchSignals` bên dưới thẻ `useEffect` nơi mà nó được gọi, dẫn đến vi phạm Lexical Scope.",
-            "prevention": "Chuyển `const` thành `async function` để tận dụng Javascript Hoisting hoặc dời lên trên vị trí sử dụng.",
+            "issue": "Lá»i ReferenceError gÃ¢y tráº¯ng mÃ n hÃ¬nh React App",
+            "cause": "Khai bÃ¡o `const fetchSignals` bÃªn dÆ°á»i tháº» `useEffect` nÆ¡i mÃ  nÃ³ ÄÆ°á»£c gá»i, dáº«n Äáº¿n vi pháº¡m Lexical Scope.",
+            "prevention": "Chuyá»n `const` thÃ nh `async function` Äá» táº­n dá»¥ng Javascript Hoisting hoáº·c dá»i lÃªn trÃªn vá» trÃ­ sá»­ dá»¥ng.",
             "scope": "frontend/react"
         },
         {
-            "issue": "Tiến trình Python bị Crash đột tử (Exit code 1) không báo lỗi Exception khi gọi requests.post",
-            "cause": "Xung đột hạt nhân C-level giữa thư viện đa luồng OpenMP của XGBoost và OpenSSL của requests (urllib3) khi chạy chung luồng bộ nhớ trên Windows.",
-            "prevention": "Cô lập tác vụ mạng (network io) ra một Subprocess mới hoàn toàn (`subprocess.run([sys.executable, ...])`) để cắt đứt liên kết bộ nhớ với XGBoost.",
+            "issue": "Tiáº¿n trÃ¬nh Python bá» Crash Äá»t tá»­ (Exit code 1) khÃ´ng bÃ¡o lá»i Exception khi gá»i requests.post",
+            "cause": "Xung Äá»t háº¡t nhÃ¢n C-level giá»¯a thÆ° viá»n Äa luá»ng OpenMP cá»§a XGBoost vÃ  OpenSSL cá»§a requests (urllib3) khi cháº¡y chung luá»ng bá» nhá» trÃªn Windows.",
+            "prevention": "CÃ´ láº­p tÃ¡c vá»¥ máº¡ng (network io) ra má»t Subprocess má»i hoÃ n toÃ n (`subprocess.run([sys.executable, ...])`) Äá» cáº¯t Äá»©t liÃªn káº¿t bá» nhá» vá»i XGBoost.",
             "scope": "system/concurrency"
         },
         {
-            "issue": "Nhà mạng / Công ty chặn kết nối Telegram bằng SNI Deep Packet Inspection",
-            "cause": "Hệ thống chặn DNS lookup hoặc đọc SNI (Server Name Indication) trong luồng handshake của HTTPS.",
-            "prevention": "Sử dụng DNS-over-HTTPS (DoH) qua Google/Cloudflare để lấy IP trần, sau đó gửi request HTTPs trực tiếp tới IP (`https://{ip}`) với `verify=False` và ép header `Host: api.telegram.org` để lách SNI filter.",
+            "issue": "NhÃ  máº¡ng / CÃ´ng ty cháº·n káº¿t ná»i Telegram báº±ng SNI Deep Packet Inspection",
+            "cause": "Há» thá»ng cháº·n DNS lookup hoáº·c Äá»c SNI (Server Name Indication) trong luá»ng handshake cá»§a HTTPS.",
+            "prevention": "Sá»­ dá»¥ng DNS-over-HTTPS (DoH) qua Google/Cloudflare Äá» láº¥y IP tráº§n, sau ÄÃ³ gá»­i request HTTPs trá»±c tiáº¿p tá»i IP (`https://{ip}`) vá»i `verify=False` vÃ  Ã©p header `Host: api.telegram.org` Äá» lÃ¡ch SNI filter.",
             "scope": "system/networking"
         },
         {
-            "issue": "AI implement sai do tài liệu chứa Pseudo-code",
-            "cause": "Tài liệu requirement/GAP sử dụng comment pseudo-code (# pnl = ...) thay vì logic chi tiết, khiến AI/Dev bị NameError hoặc bịa ra code ảo khi implement.",
-            "prevention": "Bất kỳ GAP Analysis nào yêu cầu fix code phải đính kèm Skeleton Code với SQL/Pandas logic chạy được 100%.",
+            "issue": "AI implement sai do tÃ i liá»u chá»©a Pseudo-code",
+            "cause": "TÃ i liá»u requirement/GAP sá»­ dá»¥ng comment pseudo-code (# pnl = ...) thay vÃ¬ logic chi tiáº¿t, khiáº¿n AI/Dev bá» NameError hoáº·c bá»a ra code áº£o khi implement.",
+            "prevention": "Báº¥t ká»³ GAP Analysis nÃ o yÃªu cáº§u fix code pháº£i ÄÃ­nh kÃ¨m Skeleton Code vá»i SQL/Pandas logic cháº¡y ÄÆ°á»£c 100%.",
             "scope": "documentation/spec"
         },
         {
-            "issue": "Lỗi AttributeError khi đọc date.today() thay vì datetime.date.today()",
-            "cause": "Biến nội bộ `date` trong vòng lặp Pandas iterrows đã đè lên package `date` được import từ thư viện `datetime`.",
-            "prevention": "Tuyệt đối luôn dùng không gian tên đầy đủ `datetime.date.today()` hoặc tránh đặt tên biến vòng lặp trùng tên thư viện hệ thống.",
+            "issue": "Lá»i AttributeError khi Äá»c date.today() thay vÃ¬ datetime.date.today()",
+            "cause": "Biáº¿n ná»i bá» `date` trong vÃ²ng láº·p Pandas iterrows ÄÃ£ ÄÃ¨ lÃªn package `date` ÄÆ°á»£c import tá»« thÆ° viá»n `datetime`.",
+            "prevention": "Tuyá»t Äá»i luÃ´n dÃ¹ng khÃ´ng gian tÃªn Äáº§y Äá»§ `datetime.date.today()` hoáº·c trÃ¡nh Äáº·t tÃªn biáº¿n vÃ²ng láº·p trÃ¹ng tÃªn thÆ° viá»n há» thá»ng.",
             "scope": "python/syntax"
         },
         {
-            "issue": "UnboundLocalError với biến mảng khởi tạo bên trong nhánh if-else",
-            "cause": "Duplication code do copy-paste khiến biến `sorted_dates` được gọi trong nhánh check `.append` trước khi nó thực sự được cấp phát bộ nhớ bằng lệnh `sorted(keys)` bên dưới.",
-            "prevention": "Loại bỏ hoàn toàn code duplication và sử dụng Builder Pattern để phân tách khu vực khởi tạo mảng (Initialization).",
+            "issue": "UnboundLocalError vá»i biáº¿n máº£ng khá»i táº¡o bÃªn trong nhÃ¡nh if-else",
+            "cause": "Duplication code do copy-paste khiáº¿n biáº¿n `sorted_dates` ÄÆ°á»£c gá»i trong nhÃ¡nh check `.append` trÆ°á»c khi nÃ³ thá»±c sá»± ÄÆ°á»£c cáº¥p phÃ¡t bá» nhá» báº±ng lá»nh `sorted(keys)` bÃªn dÆ°á»i.",
+            "prevention": "Loáº¡i bá» hoÃ n toÃ n code duplication vÃ  sá»­ dá»¥ng Builder Pattern Äá» phÃ¢n tÃ¡ch khu vá»±c khá»i táº¡o máº£ng (Initialization).",
             "scope": "architecture/refactoring"
         },
         {
-            "issue": "Crash Database vì SQLite OperationalError: no such column",
-            "cause": "Script mới ghi dữ liệu vào cột `tag` nhưng database trên đĩa vẫn giữ Schema cũ, không tự động sync.",
-            "prevention": "Phải có một layer tiền kiểm tra `Pre-flight Check` để đọc schema SQLite (`PRAGMA table_info`) trước khi khởi chạy Inference, hoặc bắt buộc sử dụng Alembic migration.",
+            "issue": "Crash Database vÃ¬ SQLite OperationalError: no such column",
+            "cause": "Script má»i ghi dá»¯ liá»u vÃ o cá»t `tag` nhÆ°ng database trÃªn ÄÄ©a váº«n giá»¯ Schema cÅ©, khÃ´ng tá»± Äá»ng sync.",
+            "prevention": "Pháº£i cÃ³ má»t layer tiá»n kiá»m tra `Pre-flight Check` Äá» Äá»c schema SQLite (`PRAGMA table_info`) trÆ°á»c khi khá»i cháº¡y Inference, hoáº·c báº¯t buá»c sá»­ dá»¥ng Alembic migration.",
             "scope": "database/schema"
         },
         {
-            "issue": "B1: NameError biến start/end khi full_train.enabled=False",
-            "cause": "start/end chỉ được khai báo trong if block nhưng dùng ngoài block đó.",
-            "prevention": "Khởi tạo start, end = None, None trước if block. Guard: if in_window and start is not None.",
+            "issue": "B1: NameError biáº¿n start/end khi full_train.enabled=False",
+            "cause": "start/end chá» ÄÆ°á»£c khai bÃ¡o trong if block nhÆ°ng dÃ¹ng ngoÃ i block ÄÃ³.",
+            "prevention": "Khá»i táº¡o start, end = None, None trÆ°á»c if block. Guard: if in_window and start is not None.",
             "scope": "python/architecture"
         },
         {
-            "issue": "B2: RUNNING_PROCESSES memory leak sau nhiều giờ chạy Round-Robin",
-            "cause": "Mỗi slot trainer được append vào list nhưng không bao giờ dọn process đã dead.",
-            "prevention": "RUNNING_PROCESSES[:] = [p for p in RUNNING_PROCESSES if p.poll() is None] trước mỗi append.",
+            "issue": "B2: RUNNING_PROCESSES memory leak sau nhiá»u giá» cháº¡y Round-Robin",
+            "cause": "Má»i slot trainer ÄÆ°á»£c append vÃ o list nhÆ°ng khÃ´ng bao giá» dá»n process ÄÃ£ dead.",
+            "prevention": "RUNNING_PROCESSES[:] = [p for p in RUNNING_PROCESSES if p.poll() is None] trÆ°á»c má»i append.",
             "scope": "system/concurrency"
         },
         {
-            "issue": "B3: combo_2_hits/combo_3_hits luôn = 1 (target vô nghĩa)",
-            "cause": "Điều kiện sum(1 for v in daily_lo_counts.values() if v > 0) >= 2 luôn True vì mỗi ngày 20+ số nháy.",
-            "prevention": "combo_2_hits = nháy>=1; combo_3_hits = nháy>=2 (số nóng xuất hiện nhiều giải).",
+            "issue": "B3: combo_2_hits/combo_3_hits luÃ´n = 1 (target vÃ´ nghÄ©a)",
+            "cause": "Äiá»u kiá»n sum(1 for v in daily_lo_counts.values() if v > 0) >= 2 luÃ´n True vÃ¬ má»i ngÃ y 20+ sá» nhÃ¡y.",
+            "prevention": "combo_2_hits = nhÃ¡y>=1; combo_3_hits = nhÃ¡y>=2 (sá» nÃ³ng xuáº¥t hiá»n nhiá»u giáº£i).",
             "scope": "machine_learning/feature_engineering"
         },
         {
-            "issue": "B6: O(n²) performance khi build feature matrix 5 năm",
-            "cause": "sorted_dates.index(date_str) trong vòng lặp = 1800 lần linear scan = 3.24M so sánh chuỗi.",
-            "prevention": "date_to_idx = {d: i for i, d in enumerate(sorted_dates)} trước vòng lặp. O(1) per lookup.",
+            "issue": "B6: O(nÂ²) performance khi build feature matrix 5 nÄm",
+            "cause": "sorted_dates.index(date_str) trong vÃ²ng láº·p = 1800 láº§n linear scan = 3.24M so sÃ¡nh chuá»i.",
+            "prevention": "date_to_idx = {d: i for i, d in enumerate(sorted_dates)} trÆ°á»c vÃ²ng láº·p. O(1) per lookup.",
             "scope": "data_engineering/performance"
         },
         {
-            "issue": "combo_2 và combo_3 là target training, không phải logic giao dịch",
-            "cause": "Nhầm lẫn giữa ML target (dùng để train model) và chiến lược ghép số lúc Inference.",
-            "prevention": "combo_2_hits = số này có nháy không? (binary). Ghép Xiên 2/3 là bước Inference: pick top-K từ model combo rồi ghép.",
+            "issue": "combo_2 vÃ  combo_3 lÃ  target training, khÃ´ng pháº£i logic giao dá»ch",
+            "cause": "Nháº§m láº«n giá»¯a ML target (dÃ¹ng Äá» train model) vÃ  chiáº¿n lÆ°á»£c ghÃ©p sá» lÃºc Inference.",
+            "prevention": "combo_2_hits = sá» nÃ y cÃ³ nhÃ¡y khÃ´ng? (binary). GhÃ©p XiÃªn 2/3 lÃ  bÆ°á»c Inference: pick top-K tá»« model combo rá»i ghÃ©p.",
             "scope": "machine_learning/business_logic"
         },
         {
-            "issue": "Lãi Ảo (Train-Serve Skew) trong Model Combo Xiên 2/3",
-            "cause": "Layer 1 Combo Trainer dùng target đơn lẻ (số này có nháy không?). Nhưng khi Inference lại đánh tổ hợp (cặp 2 số). PnL ảo vì 1 số nháy ≠ cặp cùng nháy.",
-            "prevention": "Xây Layer 2 Meta-Learner riêng: train trên dataset tổ hợp (pair label=1 chỉ khi TẤT CẢ chân cùng nổ). Dùng combo_pnl_evaluator.py thay PnL số lẻ.",
+            "issue": "LÃ£i áº¢o (Train-Serve Skew) trong Model Combo XiÃªn 2/3",
+            "cause": "Layer 1 Combo Trainer dÃ¹ng target ÄÆ¡n láº» (sá» nÃ y cÃ³ nhÃ¡y khÃ´ng?). NhÆ°ng khi Inference láº¡i ÄÃ¡nh tá» há»£p (cáº·p 2 sá»). PnL áº£o vÃ¬ 1 sá» nhÃ¡y â  cáº·p cÃ¹ng nhÃ¡y.",
+            "prevention": "XÃ¢y Layer 2 Meta-Learner riÃªng: train trÃªn dataset tá» há»£p (pair label=1 chá» khi Táº¤T Cáº¢ chÃ¢n cÃ¹ng ná»). DÃ¹ng combo_pnl_evaluator.py thay PnL sá» láº».",
             "scope": "machine_learning/combo_xien"
         },
         {
-            "issue": "O(N) pandas lookup trong vòng lặp 2.1 triệu iterations",
-            "cause": "day_scores[day_scores['number'] == num_a] là linear scan O(N) trên DataFrame, gọi 2.1M lần → ~10 phút build dataset.",
-            "prevention": "day_scores_idx = day_scores.set_index('number') bên ngoài vòng lặp con. O(1) per lookup → 3-4 giây.",
+            "issue": "O(N) pandas lookup trong vÃ²ng láº·p 2.1 triá»u iterations",
+            "cause": "day_scores[day_scores['number'] == num_a] lÃ  linear scan O(N) trÃªn DataFrame, gá»i 2.1M láº§n â ~10 phÃºt build dataset.",
+            "prevention": "day_scores_idx = day_scores.set_index('number') bÃªn ngoÃ i vÃ²ng láº·p con. O(1) per lookup â 3-4 giÃ¢y.",
             "scope": "data_engineering/performance"
         },
         {
-            "issue": "Bitwise & lỗi TypeError trên float64 Series",
-            "cause": "pivot_table() trả về float64, phép toán & không hỗ trợ kiểu float.",
-            "prevention": "Bắt buộc cast .astype(int) cho hit_df trước khi thực hiện logic AND.",
+            "issue": "Bitwise & lá»i TypeError trÃªn float64 Series",
+            "cause": "pivot_table() tráº£ vá» float64, phÃ©p toÃ¡n & khÃ´ng há» trá»£ kiá»u float.",
+            "prevention": "Báº¯t buá»c cast .astype(int) cho hit_df trÆ°á»c khi thá»±c hiá»n logic AND.",
             "scope": "python/pandas"
         },
         {
-            "issue": "Dinhso Engine (FastAPI) không chạy lệnh Scheduled Job lúc cập nhật thời gian từ Frontend",
-            "cause": "APScheduler chỉ đọc cấu hình từ `autotrain_config.json` 1 lần duy nhất lúc khởi động hệ thống. Các thay đổi thời gian trên JSON/Frontend sẽ không tự động áp dụng.",
-            "prevention": "Yêu cầu người dùng khởi động lại Backend mỗi khi thay đổi lịch trình, hoặc tích hợp API reload APScheduler job trực tiếp.",
+            "issue": "Dinhso Engine (FastAPI) khÃ´ng cháº¡y lá»nh Scheduled Job lÃºc cáº­p nháº­t thá»i gian tá»« Frontend",
+            "cause": "APScheduler chá» Äá»c cáº¥u hÃ¬nh tá»« `autotrain_config.json` 1 láº§n duy nháº¥t lÃºc khá»i Äá»ng há» thá»ng. CÃ¡c thay Äá»i thá»i gian trÃªn JSON/Frontend sáº½ khÃ´ng tá»± Äá»ng Ã¡p dá»¥ng.",
+            "prevention": "YÃªu cáº§u ngÆ°á»i dÃ¹ng khá»i Äá»ng láº¡i Backend má»i khi thay Äá»i lá»ch trÃ¬nh, hoáº·c tÃ­ch há»£p API reload APScheduler job trá»±c tiáº¿p.",
             "scope": "system/scheduler"
         },
         {
-            "issue": "Taxonomy Guard báo lỗi Crash hệ thống (Fail-Fast) do sử dụng từ ngữ cấm trong comment code",
-            "cause": "Taxonomy Guard quét toàn bộ src/ và docs/ (trừ thư mục cấm) để check từ cấm. Trong file grading_engine.py vô tình dùng chữ 'Càng' trong comment giải thích.",
-            "prevention": "Xóa từ cấm thay bằng 'Digit' (VD: 3-Digit). Luôn kiểm tra kỹ bình luận code bằng tiếng Việt để tránh xung đột với Taxonomy Legal Guard.",
+            "issue": "Taxonomy Guard bÃ¡o lá»i Crash há» thá»ng (Fail-Fast) do sá»­ dá»¥ng tá»« ngá»¯ cáº¥m trong comment code",
+            "cause": "Taxonomy Guard quÃ©t toÃ n bá» src/ vÃ  docs/ (trá»« thÆ° má»¥c cáº¥m) Äá» check tá»« cáº¥m. Trong file grading_engine.py vÃ´ tÃ¬nh dÃ¹ng chá»¯ 'CÃ ng' trong comment giáº£i thÃ­ch.",
+            "prevention": "XÃ³a tá»« cáº¥m thay báº±ng 'Digit' (VD: 3-Digit). LuÃ´n kiá»m tra ká»¹ bÃ¬nh luáº­n code báº±ng tiáº¿ng Viá»t Äá» trÃ¡nh xung Äá»t vá»i Taxonomy Legal Guard.",
             "scope": "system/taxonomy"
         },
         {
-            "issue": "M8 Consensus Trainer Crash ngay vòng đầu tiên (UnicodeEncodeError)",
-            "cause": "Sử dụng emoji 🔄 và ký tự có dấu Ặ trong print() gây văng Python trên Windows PowerShell do lỗi cp1252.",
-            "prevention": "Tuyệt đối không sử dụng emoji trong các script chạy ngầm hoặc console scripts trên Windows.",
+            "issue": "M8 Consensus Trainer Crash ngay vÃ²ng Äáº§u tiÃªn (UnicodeEncodeError)",
+            "cause": "Sá»­ dá»¥ng emoji ð vÃ  kÃ½ tá»± cÃ³ dáº¥u áº¶ trong print() gÃ¢y vÄng Python trÃªn Windows PowerShell do lá»i cp1252.",
+            "prevention": "Tuyá»t Äá»i khÃ´ng sá»­ dá»¥ng emoji trong cÃ¡c script cháº¡y ngáº§m hoáº·c console scripts trÃªn Windows.",
             "scope": "system/devops"
         },
         {
-            "issue": "Lỗi ValueError: need at least one array to concatenate trong M8 Engineer",
-            "cause": "Hàm load_best_model cắt xén sai tên file JSON (replace 'm2_' thành chuỗi rỗng) khiến nó không tìm thấy Base Model nào, dẫn đến Numpy ghép các mảng xác suất rỗng.",
-            "prevention": "Xây dựng hàm load_champion_by_filename() riêng biệt để nạp đúng file từ get_champions() mà không cần dùng string manipulation rủi ro.",
+            "issue": "Lá»i ValueError: need at least one array to concatenate trong M8 Engineer",
+            "cause": "HÃ m load_best_model cáº¯t xÃ©n sai tÃªn file JSON (replace 'm2_' thÃ nh chuá»i rá»ng) khiáº¿n nÃ³ khÃ´ng tÃ¬m tháº¥y Base Model nÃ o, dáº«n Äáº¿n Numpy ghÃ©p cÃ¡c máº£ng xÃ¡c suáº¥t rá»ng.",
+            "prevention": "XÃ¢y dá»±ng hÃ m load_champion_by_filename() riÃªng biá»t Äá» náº¡p ÄÃºng file tá»« get_champions() mÃ  khÃ´ng cáº§n dÃ¹ng string manipulation rá»§i ro.",
             "scope": "machine_learning/model_loader"
         },
         {
-            "issue": "Target Leakage toàn phần trong báo cáo report_mlops_v2_top10 (Ảo giác PnL)",
-            "cause": "Sử dụng nguyên Model JSON được train ngẫu nhiên trên 85% data 5 năm để đánh giá lại (Inference) trên chính 5 năm đó theo từng khối 90 ngày. Model đã biết trước tương lai nên cho ra Win Rate 22% vô lý đối với tỷ lệ cược 70:1.",
-            "prevention": "Phải loại bỏ hoàn toàn tập Holdout Test ra khỏi tập Training ban đầu (ví dụ chỉ lấy 2024-2025 làm test mù). Hoặc bắt buộc retrain model tại mỗi đầu khối 90 ngày.",
+            "issue": "Target Leakage toÃ n pháº§n trong bÃ¡o cÃ¡o report_mlops_v2_top10 (áº¢o giÃ¡c PnL)",
+            "cause": "Sá»­ dá»¥ng nguyÃªn Model JSON ÄÆ°á»£c train ngáº«u nhiÃªn trÃªn 85% data 5 nÄm Äá» ÄÃ¡nh giÃ¡ láº¡i (Inference) trÃªn chÃ­nh 5 nÄm ÄÃ³ theo tá»«ng khá»i 90 ngÃ y. Model ÄÃ£ biáº¿t trÆ°á»c tÆ°Æ¡ng lai nÃªn cho ra Win Rate 22% vÃ´ lÃ½ Äá»i vá»i tá»· lá» cÆ°á»£c 70:1.",
+            "prevention": "Pháº£i loáº¡i bá» hoÃ n toÃ n táº­p Holdout Test ra khá»i táº­p Training ban Äáº§u (vÃ­ dá»¥ chá» láº¥y 2024-2025 lÃ m test mÃ¹). Hoáº·c báº¯t buá»c retrain model táº¡i má»i Äáº§u khá»i 90 ngÃ y.",
             "scope": "machine_learning/anti-leakage"
         },
         {
-            "issue": "Mất cấu hình L1/L2 Regularization khi Optuna override Hyperparameters",
-            "cause": "Hàm update lambda dict ghi đè hoàn toàn dictionary cũ thay vì merge dict.",
-            "prevention": "Dùng dict.update() thay vì gán đè toàn cục. Viết Unit Test `test_hyperparams_merge_logic` để khóa chặt.",
+            "issue": "Máº¥t cáº¥u hÃ¬nh L1/L2 Regularization khi Optuna override Hyperparameters",
+            "cause": "HÃ m update lambda dict ghi ÄÃ¨ hoÃ n toÃ n dictionary cÅ© thay vÃ¬ merge dict.",
+            "prevention": "DÃ¹ng dict.update() thay vÃ¬ gÃ¡n ÄÃ¨ toÃ n cá»¥c. Viáº¿t Unit Test `test_hyperparams_merge_logic` Äá» khÃ³a cháº·t.",
             "scope": "machine_learning/optimization"
         },
         {
-            "issue": "Lỗi `ValueError: No objects to concatenate` trong pd.get_dummies",
-            "cause": "Khi `X` rỗng (do filter trả về mảng column trống), pandas get_dummies không thể hoạt động.",
-            "prevention": "Test kỹ đầu vào `get_features` và luôn đảm bảo mảng input cho DataFrame không rỗng.",
+            "issue": "Lá»i `ValueError: No objects to concatenate` trong pd.get_dummies",
+            "cause": "Khi `X` rá»ng (do filter tráº£ vá» máº£ng column trá»ng), pandas get_dummies khÃ´ng thá» hoáº¡t Äá»ng.",
+            "prevention": "Test ká»¹ Äáº§u vÃ o `get_features` vÃ  luÃ´n Äáº£m báº£o máº£ng input cho DataFrame khÃ´ng rá»ng.",
             "scope": "python/pandas"
         },
         {
-            "issue": "Bug-7 Max Drawdown tính sai khi PnL bắt đầu bằng số âm",
-            "cause": "Công thức `cum.max() - cum` sai khi PnL không có điểm tựa 0 ban đầu.",
-            "prevention": "Dùng `np.maximum.accumulate` với mảng nối `[0]` để tính Peak đúng.",
+            "issue": "Bug-7 Max Drawdown tÃ­nh sai khi PnL báº¯t Äáº§u báº±ng sá» Ã¢m",
+            "cause": "CÃ´ng thá»©c `cum.max() - cum` sai khi PnL khÃ´ng cÃ³ Äiá»m tá»±a 0 ban Äáº§u.",
+            "prevention": "DÃ¹ng `np.maximum.accumulate` vá»i máº£ng ná»i `[0]` Äá» tÃ­nh Peak ÄÃºng.",
             "scope": "quant/finance"
         },
         {
-            "issue": "Khởi động dinhso_engine bị SystemExit 1",
-            "cause": "Taxonomy Guard quét thư mục src và tìm thấy các từ vựng nhạy cảm (như 'Xổ Số', 'càng') trong anomaly_sentinel.py và expert_divergence_scanner.py.",
-            "prevention": "Áp dụng Taxonomy SOP: luôn thay thế các từ bị cấm bằng thuật ngữ chung chung như 'Match', 'Digit', 'Top', v.v.",
+            "issue": "Khá»i Äá»ng dinhso_engine bá» SystemExit 1",
+            "cause": "Taxonomy Guard quÃ©t thÆ° má»¥c src vÃ  tÃ¬m tháº¥y cÃ¡c tá»« vá»±ng nháº¡y cáº£m (nhÆ° 'Xá» Sá»', 'cÃ ng') trong anomaly_sentinel.py vÃ  expert_divergence_scanner.py.",
+            "prevention": "Ãp dá»¥ng Taxonomy SOP: luÃ´n thay tháº¿ cÃ¡c tá»« bá» cáº¥m báº±ng thuáº­t ngá»¯ chung chung nhÆ° 'Match', 'Digit', 'Top', v.v.",
             "scope": "system/taxonomy"
         },
         {
-            "issue": "Lỗi Data Mismatch trong ComboScoreExporter khiến scores_history.parquet rỗng",
-            "cause": "ComboScoreExporter dùng pd.factorize() thay vì pd.get_dummies() nên sinh ra các features không khớp với dữ liệu gốc mà Base Models đã học (ví dụ: bazi_day_branch_卯 bị thiếu).",
-            "prevention": "Sửa ComboScoreExporter sử dụng pd.get_dummies(X_infer).astype(float) và reindex các cột (fill_value=0.0) dựa trên model.feature_names.",
+            "issue": "Lá»i Data Mismatch trong ComboScoreExporter khiáº¿n scores_history.parquet rá»ng",
+            "cause": "ComboScoreExporter dÃ¹ng pd.factorize() thay vÃ¬ pd.get_dummies() nÃªn sinh ra cÃ¡c features khÃ´ng khá»p vá»i dá»¯ liá»u gá»c mÃ  Base Models ÄÃ£ há»c (vÃ­ dá»¥: bazi_day_branch_å¯ bá» thiáº¿u).",
+            "prevention": "Sá»­a ComboScoreExporter sá»­ dá»¥ng pd.get_dummies(X_infer).astype(float) vÃ  reindex cÃ¡c cá»t (fill_value=0.0) dá»±a trÃªn model.feature_names.",
             "scope": "machine_learning/feature_engineering"
         },
         {
-            "issue": "Lỗi rò rỉ bộ nhớ (OOM 35GB) và hiệu suất chậm khi build CB2 Dataset",
-            "cause": "ComboFeatureEngineer gọi pd.merge() tự join (Self-join) trên top 35 số mỗi ngày NHƯNG KHÔNG LOẠI BỎ HÀNG TRĂM CỘT FEATURES L1 THỪA trước khi merge. Vòng lặp map co_occur cũng tốn O(N^2).",
-            "prevention": "Vứt bỏ hoàn toàn các cột thừa trước khi merge, chỉ giữ lại [\"date\", \"number\", \"mean_L1\"]. Vector hóa co_occurrence mapping bằng groupby assignment .loc[group_idx] thay vì df.apply, giảm từ 15 phút xuống < 30 giây.",
+            "issue": "Lá»i rÃ² rá» bá» nhá» (OOM 35GB) vÃ  hiá»u suáº¥t cháº­m khi build CB2 Dataset",
+            "cause": "ComboFeatureEngineer gá»i pd.merge() tá»± join (Self-join) trÃªn top 35 sá» má»i ngÃ y NHÆ¯NG KHÃNG LOáº I Bá» HÃNG TRÄM Cá»T FEATURES L1 THá»ªA trÆ°á»c khi merge. VÃ²ng láº·p map co_occur cÅ©ng tá»n O(N^2).",
+            "prevention": "Vá»©t bá» hoÃ n toÃ n cÃ¡c cá»t thá»«a trÆ°á»c khi merge, chá» giá»¯ láº¡i [\"date\", \"number\", \"mean_L1\"]. Vector hÃ³a co_occurrence mapping báº±ng groupby assignment .loc[group_idx] thay vÃ¬ df.apply, giáº£m tá»« 15 phÃºt xuá»ng < 30 giÃ¢y.",
             "scope": "data_engineering/performance"
         },
         {
-            "issue": "Zombie Process ngốn 7.9GB RAM dù đã tắt hệ thống (CPU Limit không giới hạn RAM)",
-            "cause": "1) CPU Limit chỉ giới hạn độ ưu tiên xử lý (throttle), không thể nén RAM. 2) OOM Guard dùng psutil.Process(os.getpid()) nên bị 'mù' trước các Subprocess con (trainer_top3). 3) Dùng process.terminate() khi shutdown không kill được cây tiến trình con (tree).",
-            "prevention": "1) Thêm RAM Guard (psutil.virtual_memory().available) vào master_dispatcher_job trước khi spawn. 2) Dùng taskkill /F /T để kill toàn bộ cây tiến trình khi tắt server. 3) Tắt Background Train mặc định.",
+            "issue": "Zombie Process ngá»n 7.9GB RAM dÃ¹ ÄÃ£ táº¯t há» thá»ng (CPU Limit khÃ´ng giá»i háº¡n RAM)",
+            "cause": "1) CPU Limit chá» giá»i háº¡n Äá» Æ°u tiÃªn xá»­ lÃ½ (throttle), khÃ´ng thá» nÃ©n RAM. 2) OOM Guard dÃ¹ng psutil.Process(os.getpid()) nÃªn bá» 'mÃ¹' trÆ°á»c cÃ¡c Subprocess con (trainer_top3). 3) DÃ¹ng process.terminate() khi shutdown khÃ´ng kill ÄÆ°á»£c cÃ¢y tiáº¿n trÃ¬nh con (tree).",
+            "prevention": "1) ThÃªm RAM Guard (psutil.virtual_memory().available) vÃ o master_dispatcher_job trÆ°á»c khi spawn. 2) DÃ¹ng taskkill /F /T Äá» kill toÃ n bá» cÃ¢y tiáº¿n trÃ¬nh khi táº¯t server. 3) Táº¯t Background Train máº·c Äá»nh.",
             "scope": "system/resource_management"
         },
         {
-            "issue": "Xóa nhầm kết quả của mô hình Ensemble V2 (Sprint 36 Pipeline Cleanup)",
-            "cause": "Thực hiện dọn dẹp bulk (Remove-Item *.json) trên toàn bộ thư mục models/ để dọn 5800+ file rác của vip_ensemble cũ, vô tình xóa mất 28 file kết quả của ensemble V2 đang ở trạng thái Suspend.",
-            "prevention": "Khi dọn dẹp rác hàng loạt, tuyệt đối KHÔNG dùng ký tự đại diện chung chung (*.json). Bắt buộc phải phân loại bằng Regex chính xác tên tiền tố của file rác (VD: MB_vip_pnl_report*).",
+            "issue": "XÃ³a nháº§m káº¿t quáº£ cá»§a mÃ´ hÃ¬nh Ensemble V2 (Sprint 36 Pipeline Cleanup)",
+            "cause": "Thá»±c hiá»n dá»n dáº¹p bulk (Remove-Item *.json) trÃªn toÃ n bá» thÆ° má»¥c models/ Äá» dá»n 5800+ file rÃ¡c cá»§a vip_ensemble cÅ©, vÃ´ tÃ¬nh xÃ³a máº¥t 28 file káº¿t quáº£ cá»§a ensemble V2 Äang á» tráº¡ng thÃ¡i Suspend.",
+            "prevention": "Khi dá»n dáº¹p rÃ¡c hÃ ng loáº¡t, tuyá»t Äá»i KHÃNG dÃ¹ng kÃ½ tá»± Äáº¡i diá»n chung chung (*.json). Báº¯t buá»c pháº£i phÃ¢n loáº¡i báº±ng Regex chÃ­nh xÃ¡c tÃªn tiá»n tá» cá»§a file rÃ¡c (VD: MB_vip_pnl_report*).",
             "scope": "system/devops"
         },
         {
-            "issue": "Trainer De (Đề) gây Data Leakage",
-            "cause": "Tự ý customize Trainer riêng lẻ (DeTrainer) nhưng thiếu module drop columns tương lai (như is_top_3) khiến mô hình gian lận 100% PnL.",
-            "prevention": "Xóa hoàn toàn DeTrainer. Bắt buộc mọi tác vụ dự báo 2 số cuối giải Đặc Biệt phải dùng luồng chuẩn `top2` kế thừa từ `BaseStreamTrainer` đã có sẵn cơ chế Anti-Leakage.",
+            "issue": "Trainer De (Äá») gÃ¢y Data Leakage",
+            "cause": "Tá»± Ã½ customize Trainer riÃªng láº» (DeTrainer) nhÆ°ng thiáº¿u module drop columns tÆ°Æ¡ng lai (nhÆ° is_top_3) khiáº¿n mÃ´ hÃ¬nh gian láº­n 100% PnL.",
+            "prevention": "XÃ³a hoÃ n toÃ n DeTrainer. Báº¯t buá»c má»i tÃ¡c vá»¥ dá»± bÃ¡o 2 sá» cuá»i giáº£i Äáº·c Biá»t pháº£i dÃ¹ng luá»ng chuáº©n `top2` káº¿ thá»«a tá»« `BaseStreamTrainer` ÄÃ£ cÃ³ sáºµn cÆ¡ cháº¿ Anti-Leakage.",
             "scope": "machine_learning/anti-leakage"
         },
         {
-            "issue": "Báo cáo báo gửi thành công nhưng Telegram không nhận được tin (False Positive)",
-            "cause": "1. Subprocess.run(check=True) bị mù do script con bên trong nuốt lỗi (trả về False thay vì sys.exit 1). 2. Thư viện requests gửi request IP trần (Native Bypass) bị Zscaler/MetLife tường lửa bóp chết, đánh tráo thành HTML 404.",
-            "prevention": "1. Ép subprocess trả exit code 1 nếu fail. 2. Đồng bộ hóa bypass DNS-over-HTTPS (DoH) sang dùng urllib.request thay vì requests (giống dự án AI Trading) để vượt tường lửa DPI.",
+            "issue": "BÃ¡o cÃ¡o bÃ¡o gá»­i thÃ nh cÃ´ng nhÆ°ng Telegram khÃ´ng nháº­n ÄÆ°á»£c tin (False Positive)",
+            "cause": "1. Subprocess.run(check=True) bá» mÃ¹ do script con bÃªn trong nuá»t lá»i (tráº£ vá» False thay vÃ¬ sys.exit 1). 2. ThÆ° viá»n requests gá»­i request IP tráº§n (Native Bypass) bá» Zscaler/MetLife tÆ°á»ng lá»­a bÃ³p cháº¿t, ÄÃ¡nh trÃ¡o thÃ nh HTML 404.",
+            "prevention": "1. Ãp subprocess tráº£ exit code 1 náº¿u fail. 2. Äá»ng bá» hÃ³a bypass DNS-over-HTTPS (DoH) sang dÃ¹ng urllib.request thay vÃ¬ requests (giá»ng dá»± Ã¡n AI Trading) Äá» vÆ°á»£t tÆ°á»ng lá»­a DPI.",
             "scope": "system/networking"
         },
         {
-            "issue": "Hiểu lầm về các Champion có PnL dương (Champion +)",
-            "cause": "Người dùng nhầm lẫn các file Holdout có PnL dương (như m1_match3_win_3305250) là của luồng Match2/Top2. Thực tế 100% các file Holdout của Match2/Top2 đều ghi nhận PnL âm (win_-...).",
-            "prevention": "Thống kê rành mạch và giải thích rõ ràng sự khác biệt giữa luồng Match3/Top3 (có lãi Holdout) và luồng Match2/Top2 (lỗ Holdout nhưng có thể lãi trên Live DB) để tránh gây bức xúc.",
+            "issue": "Hiá»u láº§m vá» cÃ¡c Champion cÃ³ PnL dÆ°Æ¡ng (Champion +)",
+            "cause": "NgÆ°á»i dÃ¹ng nháº§m láº«n cÃ¡c file Holdout cÃ³ PnL dÆ°Æ¡ng (nhÆ° m1_match3_win_3305250) lÃ  cá»§a luá»ng Match2/Top2. Thá»±c táº¿ 100% cÃ¡c file Holdout cá»§a Match2/Top2 Äá»u ghi nháº­n PnL Ã¢m (win_-...).",
+            "prevention": "Thá»ng kÃª rÃ nh máº¡ch vÃ  giáº£i thÃ­ch rÃµ rÃ ng sá»± khÃ¡c biá»t giá»¯a luá»ng Match3/Top3 (cÃ³ lÃ£i Holdout) vÃ  luá»ng Match2/Top2 (lá» Holdout nhÆ°ng cÃ³ thá» lÃ£i trÃªn Live DB) Äá» trÃ¡nh gÃ¢y bá»©c xÃºc.",
             "scope": "reporting/analysis"
         },
         {
-            "issue": "Thiếu dữ liệu Holdout (PnL, Số lệnh) ở phiên bản Backup V4",
-            "cause": "Kiến trúc cũ V4 không tích hợp WFO nên chỉ lưu chỉ số AUC vào file .pkl mà không chạy giả lập 5 năm để sinh báo cáo Holdout chi tiết.",
-            "prevention": "Tuân thủ sử dụng kiến trúc V5 (WFO) để đảm bảo sinh ra các file `_threshold.json` lưu giữ đầy đủ vết tích PnL, Lệnh đánh và Win Rate.",
+            "issue": "Thiáº¿u dá»¯ liá»u Holdout (PnL, Sá» lá»nh) á» phiÃªn báº£n Backup V4",
+            "cause": "Kiáº¿n trÃºc cÅ© V4 khÃ´ng tÃ­ch há»£p WFO nÃªn chá» lÆ°u chá» sá» AUC vÃ o file .pkl mÃ  khÃ´ng cháº¡y giáº£ láº­p 5 nÄm Äá» sinh bÃ¡o cÃ¡o Holdout chi tiáº¿t.",
+            "prevention": "TuÃ¢n thá»§ sá»­ dá»¥ng kiáº¿n trÃºc V5 (WFO) Äá» Äáº£m báº£o sinh ra cÃ¡c file `_threshold.json` lÆ°u giá»¯ Äáº§y Äá»§ váº¿t tÃ­ch PnL, Lá»nh ÄÃ¡nh vÃ  Win Rate.",
             "scope": "machine_learning/wfo"
         },
         {
-            "issue": "Tiến trình con cứng đầu (Zombie processes) rò rỉ RAM trên Windows dù đã p.terminate()",
-            "cause": "Subprocess spawn thêm các luồng C-level, p.terminate() chỉ kill pid cha.",
-            "prevention": "Dùng taskkill /F /T {pid} để diệt tận gốc cây tiến trình.",
+            "issue": "Tiáº¿n trÃ¬nh con cá»©ng Äáº§u (Zombie processes) rÃ² rá» RAM trÃªn Windows dÃ¹ ÄÃ£ p.terminate()",
+            "cause": "Subprocess spawn thÃªm cÃ¡c luá»ng C-level, p.terminate() chá» kill pid cha.",
+            "prevention": "DÃ¹ng taskkill /F /T {pid} Äá» diá»t táº­n gá»c cÃ¢y tiáº¿n trÃ¬nh.",
             "scope": "system/resource_management"
         },
         {
-            "issue": "RAM tăng theo cấp số nhân trong Walk-Forward Optimization (WFO)",
-            "cause": "Optuna/XGBoost tích lũy object và SQLAlchemy giữ session cache sau mỗi Fold.",
-            "prevention": "Thêm lệnh del df_train, del df_val, del study và gc.collect() cuối mỗi Fold.",
+            "issue": "RAM tÄng theo cáº¥p sá» nhÃ¢n trong Walk-Forward Optimization (WFO)",
+            "cause": "Optuna/XGBoost tÃ­ch lÅ©y object vÃ  SQLAlchemy giá»¯ session cache sau má»i Fold.",
+            "prevention": "ThÃªm lá»nh del df_train, del df_val, del study vÃ  gc.collect() cuá»i má»i Fold.",
             "scope": "architecture/performance"
         },
         {
-            "issue": "Discrepancy giữa PnL Holdout (âm) và Live Trading (dương)",
-            "cause": "Có dấu hiệu bi quan (Pessimistic Bug) trong hệ thống Holdout/Simulation hoặc Evaluation Pipeline (VD: lệch ngày, lỗi ghi log, khác biệt cost/payout) khiến mô phỏng đánh giá thấp năng lực của model, trong khi Live Ingestion lại hoạt động đúng.",
-            "prevention": "Đã thảo luận và quyết định TÁCH riêng thành EPIC 13 / MLOps & Evaluation Integrity Phase để Audit luồng Holdout. KHÔNG ĐƯA vào EPIC 12 (Vanguard Architecture) để tránh Scope Creep và rủi ro sập hệ thống.",
+            "issue": "Discrepancy giá»¯a PnL Holdout (Ã¢m) vÃ  Live Trading (dÆ°Æ¡ng)",
+            "cause": "CÃ³ dáº¥u hiá»u bi quan (Pessimistic Bug) trong há» thá»ng Holdout/Simulation hoáº·c Evaluation Pipeline (VD: lá»ch ngÃ y, lá»i ghi log, khÃ¡c biá»t cost/payout) khiáº¿n mÃ´ phá»ng ÄÃ¡nh giÃ¡ tháº¥p nÄng lá»±c cá»§a model, trong khi Live Ingestion láº¡i hoáº¡t Äá»ng ÄÃºng.",
+            "prevention": "ÄÃ£ tháº£o luáº­n vÃ  quyáº¿t Äá»nh TÃCH riÃªng thÃ nh EPIC 13 / MLOps & Evaluation Integrity Phase Äá» Audit luá»ng Holdout. KHÃNG ÄÆ¯A vÃ o EPIC 12 (Vanguard Architecture) Äá» trÃ¡nh Scope Creep vÃ  rá»§i ro sáº­p há» thá»ng.",
             "scope": "qa/evaluation_pipeline"
         },
         {
-            "issue": "Lỗi gửi Telegram (API timeout/blocked) mặc dù đã dùng DoH Bypass",
-            "cause": "1. Nhà mạng/Firewall thỉnh thoảng chặn đứng (rate-limit/timeout) IP dự phòng 149.154.167.220. 2. Code cũ ghim cứng lấy đúng 1 IP đầu tiên trong danh sách fallback, nên dù retry 3 lần vẫn đâm đầu vào IP đã chết.",
-            "prevention": "Thiết kế cơ chế IP Rotation: Trả về toàn bộ danh sách 5 IP của Telegram. Dùng vòng lặp thử từng IP, nếu gặp IP chết/timeout thì lập tức thử IP tiếp theo. Cache lại IP vừa gửi thành công lên đầu mảng để tăng tốc.",
+            "issue": "Lá»i gá»­i Telegram (API timeout/blocked) máº·c dÃ¹ ÄÃ£ dÃ¹ng DoH Bypass",
+            "cause": "1. NhÃ  máº¡ng/Firewall thá»nh thoáº£ng cháº·n Äá»©ng (rate-limit/timeout) IP dá»± phÃ²ng 149.154.167.220. 2. Code cÅ© ghim cá»©ng láº¥y ÄÃºng 1 IP Äáº§u tiÃªn trong danh sÃ¡ch fallback, nÃªn dÃ¹ retry 3 láº§n váº«n ÄÃ¢m Äáº§u vÃ o IP ÄÃ£ cháº¿t.",
+            "prevention": "Thiáº¿t káº¿ cÆ¡ cháº¿ IP Rotation: Tráº£ vá» toÃ n bá» danh sÃ¡ch 5 IP cá»§a Telegram. DÃ¹ng vÃ²ng láº·p thá»­ tá»«ng IP, náº¿u gáº·p IP cháº¿t/timeout thÃ¬ láº­p tá»©c thá»­ IP tiáº¿p theo. Cache láº¡i IP vá»«a gá»­i thÃ nh cÃ´ng lÃªn Äáº§u máº£ng Äá» tÄng tá»c.",
             "scope": "system/networking"
         },
         {
-            "issue": "Optuna TPE bị chết cứng (Gradient Flattening) do trả về -99999999",
-            "cause": "Nếu trả về cùng một hằng số cực âm cho mọi thử nghiệm thất bại, TPE không thể phân biệt trial nào tốt hơn trial nào.",
-            "prevention": "Sử dụng hàm penalty lũy tiến phụ thuộc vào thời gian sống sót (days survived).",
+            "issue": "Optuna TPE bá» cháº¿t cá»©ng (Gradient Flattening) do tráº£ vá» -99999999",
+            "cause": "Náº¿u tráº£ vá» cÃ¹ng má»t háº±ng sá» cá»±c Ã¢m cho má»i thá»­ nghiá»m tháº¥t báº¡i, TPE khÃ´ng thá» phÃ¢n biá»t trial nÃ o tá»t hÆ¡n trial nÃ o.",
+            "prevention": "Sá»­ dá»¥ng hÃ m penalty lÅ©y tiáº¿n phá»¥ thuá»c vÃ o thá»i gian sá»ng sÃ³t (days survived).",
             "scope": "machine_learning/optimization"
         },
         {
-            "issue": "A_Allocator học từ Data bị Look-ahead Bias",
-            "cause": "Tính toán chuỗi thắng/thua (streak) và drawdown trên ngày T rồi dùng ngay feature đó để A_Allocator cấp vốn cho giao dịch ngày T.",
-            "prevention": "Bắt buộc dùng .shift(1) trên tất cả các rolling time-series features.",
+            "issue": "A_Allocator há»c tá»« Data bá» Look-ahead Bias",
+            "cause": "TÃ­nh toÃ¡n chuá»i tháº¯ng/thua (streak) vÃ  drawdown trÃªn ngÃ y T rá»i dÃ¹ng ngay feature ÄÃ³ Äá» A_Allocator cáº¥p vá»n cho giao dá»ch ngÃ y T.",
+            "prevention": "Báº¯t buá»c dÃ¹ng .shift(1) trÃªn táº¥t cáº£ cÃ¡c rolling time-series features.",
             "scope": "machine_learning/anti-leakage"
         },
         {
-            "issue": "M8 Champion luôn pass Quality Gate ảo",
-            "cause": "Lấy giá trị max_drawdown từ dictionary bằng metrics.get(\"max_drawdown\", 0.0) nhưng hàm evaluate() không bao giờ tính drawdown.",
-            "prevention": "Ép M8 phải chạy giả lập Backtester (PnL Simulation) bên trong vòng lặp WFO.",
+            "issue": "M8 Champion luÃ´n pass Quality Gate áº£o",
+            "cause": "Láº¥y giÃ¡ trá» max_drawdown tá»« dictionary báº±ng metrics.get(\"max_drawdown\", 0.0) nhÆ°ng hÃ m evaluate() khÃ´ng bao giá» tÃ­nh drawdown.",
+            "prevention": "Ãp M8 pháº£i cháº¡y giáº£ láº­p Backtester (PnL Simulation) bÃªn trong vÃ²ng láº·p WFO.",
             "scope": "qa/quality_gate"
         },
         {
-            "issue": "Lệch đơn vị INITIAL_BANKROLL giữa _inner_cv và Outer Gate",
-            "cause": "_inner_cv hardcode 10_000_000 trong khi Outer Gate dùng 10_000.0 (theo config), dẫn đến sai lệch penalty và scale bankroll khi tính PnL.",
-            "prevention": "Đồng bộ hóa dùng chung src.config.gene_schema.INITIAL_BANKROLL (10_000.0 nghìn đồng) ở mọi nơi.",
+            "issue": "Lá»ch ÄÆ¡n vá» INITIAL_BANKROLL giá»¯a _inner_cv vÃ  Outer Gate",
+            "cause": "_inner_cv hardcode 10_000_000 trong khi Outer Gate dÃ¹ng 10_000.0 (theo config), dáº«n Äáº¿n sai lá»ch penalty vÃ  scale bankroll khi tÃ­nh PnL.",
+            "prevention": "Äá»ng bá» hÃ³a dÃ¹ng chung src.config.gene_schema.INITIAL_BANKROLL (10_000.0 nghÃ¬n Äá»ng) á» má»i nÆ¡i.",
             "scope": "machine_learning/wfo_simulation"
         },
         {
-            "issue": "Cemetery Distance bị áp đảo bởi tham số có biên độ lớn (daily_penalty)",
-            "cause": "Khoảng cách Euclidean tính trực tiếp trên giá trị thô, daily_penalty (lên đến 50,000) làm mất ý nghĩa của các tham số khác như kelly_fraction (0.01 - 0.30).",
-            "prevention": "Chuẩn hóa Min-Max (có tính log-scale) mọi chiều về [0, 1] trước khi tính khoảng cách.",
+            "issue": "Cemetery Distance bá» Ã¡p Äáº£o bá»i tham sá» cÃ³ biÃªn Äá» lá»n (daily_penalty)",
+            "cause": "Khoáº£ng cÃ¡ch Euclidean tÃ­nh trá»±c tiáº¿p trÃªn giÃ¡ trá» thÃ´, daily_penalty (lÃªn Äáº¿n 50,000) lÃ m máº¥t Ã½ nghÄ©a cá»§a cÃ¡c tham sá» khÃ¡c nhÆ° kelly_fraction (0.01 - 0.30).",
+            "prevention": "Chuáº©n hÃ³a Min-Max (cÃ³ tÃ­nh log-scale) má»i chiá»u vá» [0, 1] trÆ°á»c khi tÃ­nh khoáº£ng cÃ¡ch.",
             "scope": "machine_learning/cemetery_sampler"
         },
         {
             "issue": "pytest hanging/crashing do unexpected user interaction trong tool run_command",
-            "cause": "pytest có thể yêu cầu input hoặc tương tác TTY khiến process bị treo khi gọi từ background agent",
-            "prevention": "Luôn truyền cờ -q hoặc dùng unittest module, ưu tiên redirect output ra file log thay vì đọc stdout trực tiếp trên Windows PowerShell",
+            "cause": "pytest cÃ³ thá» yÃªu cáº§u input hoáº·c tÆ°Æ¡ng tÃ¡c TTY khiáº¿n process bá» treo khi gá»i tá»« background agent",
+            "prevention": "LuÃ´n truyá»n cá» -q hoáº·c dÃ¹ng unittest module, Æ°u tiÃªn redirect output ra file log thay vÃ¬ Äá»c stdout trá»±c tiáº¿p trÃªn Windows PowerShell",
             "scope": "qa/testing"
         },
         {
@@ -1345,79 +1537,200 @@
             "scope": "src/strategy/trainers/base_stream_trainer.py"
         },
         {
-            "issue": "Kaggle Cloud Train bị lỗi REJECTED hoặc HTTP 408 do payload quá lớn (2.5GB).",
-            "cause": "Thư mục models_champion/ bị upload toàn bộ bao gồm cả các file *_oos_audit.jsonl nặng hàng trăm MB.",
-            "prevention": "Áp dụng allowlist (.json, .joblib, .pkl), blocklist (.jsonl, .db), và hard cap kích thước 50MB mỗi file trước khi đưa vào file ZIP payload.",
+            "issue": "Kaggle Cloud Train bá» lá»i REJECTED hoáº·c HTTP 408 do payload quÃ¡ lá»n (2.5GB).",
+            "cause": "ThÆ° má»¥c models_champion/ bá» upload toÃ n bá» bao gá»m cáº£ cÃ¡c file *_oos_audit.jsonl náº·ng hÃ ng trÄm MB.",
+            "prevention": "Ãp dá»¥ng allowlist (.json, .joblib, .pkl), blocklist (.jsonl, .db), vÃ  hard cap kÃ­ch thÆ°á»c 50MB má»i file trÆ°á»c khi ÄÆ°a vÃ o file ZIP payload.",
             "scope": "mlops/cloud_train"
         },
         {
             "issue": "KeyError: 'kelly_pnl' trong holdout validation",
-            "cause": "Hàm _inner_cv khi được gọi với return_detail=True trả về dict nhưng thiếu key kelly_pnl",
-            "prevention": "Luôn khởi tạo kelly_pnl = 0.0 trong dict trả về của fallback _inner_cv khi không tìm thấy cand_id hợp lệ",
+            "cause": "HÃ m _inner_cv khi ÄÆ°á»£c gá»i vá»i return_detail=True tráº£ vá» dict nhÆ°ng thiáº¿u key kelly_pnl",
+            "prevention": "LuÃ´n khá»i táº¡o kelly_pnl = 0.0 trong dict tráº£ vá» cá»§a fallback _inner_cv khi khÃ´ng tÃ¬m tháº¥y cand_id há»£p lá»",
             "scope": "strategy/trainers"
         },
         {
-            "issue": "Lỗi thổi phồng PnL ảo trong Holdout của Combo 2 (Xiên 2)",
-            "cause": "Script tính PnL lấy payout 15.0 nhân với từng số nháy đơn lẻ thay vì ghép cặp tổ hợp C(n, 2) và chỉ trả thưởng khi cả 2 chân cùng nổ.",
-            "prevention": "Bắt buộc dùng itertools.combinations(valid_hits, 2) và sum(min(sub)) để đếm số cặp thắng thực tế trước khi nhân payout.",
+            "issue": "Lá»i thá»i phá»ng PnL áº£o trong Holdout cá»§a Combo 2 (XiÃªn 2)",
+            "cause": "Script tÃ­nh PnL láº¥y payout 15.0 nhÃ¢n vá»i tá»«ng sá» nhÃ¡y ÄÆ¡n láº» thay vÃ¬ ghÃ©p cáº·p tá» há»£p C(n, 2) vÃ  chá» tráº£ thÆ°á»ng khi cáº£ 2 chÃ¢n cÃ¹ng ná».",
+            "prevention": "Báº¯t buá»c dÃ¹ng itertools.combinations(valid_hits, 2) vÃ  sum(min(sub)) Äá» Äáº¿m sá» cáº·p tháº¯ng thá»±c táº¿ trÆ°á»c khi nhÃ¢n payout.",
             "scope": "strategy/evaluation"
         },
         {
-            "issue": "Outer Gate xử tử 100% ứng viên Champion trong chu kỳ 365 ngày",
-            "cause": "Search space của Optuna cho phép max_l_streak_limit có cận dưới = 5. Trong tập validation 365 ngày, chuỗi thua tự nhiên (12-16 ngày) vượt ngưỡng 5-10 kích hoạt điều kiện phá sản (fold_pnl = -1M).",
-            "prevention": "Nâng cận dưới của max_l_streak_limit lên tối thiểu 15-20 cho Match2 và 30 cho Combo2.",
+            "issue": "Outer Gate xá»­ tá»­ 100% á»©ng viÃªn Champion trong chu ká»³ 365 ngÃ y",
+            "cause": "Search space cá»§a Optuna cho phÃ©p max_l_streak_limit cÃ³ cáº­n dÆ°á»i = 5. Trong táº­p validation 365 ngÃ y, chuá»i thua tá»± nhiÃªn (12-16 ngÃ y) vÆ°á»£t ngÆ°á»¡ng 5-10 kÃ­ch hoáº¡t Äiá»u kiá»n phÃ¡ sáº£n (fold_pnl = -1M).",
+            "prevention": "NÃ¢ng cáº­n dÆ°á»i cá»§a max_l_streak_limit lÃªn tá»i thiá»u 15-20 cho Match2 vÃ  30 cho Combo2.",
             "scope": "strategy/wfo_search_space"
         },
         {
-            "issue": "Lạm phát Purge Overhead (>20%) trong CPCV phân bổ block mịn 30 ngày",
-            "cause": "116 blocks đơn lẻ tạo ra trung bình 57.5 điểm tiếp giáp Train/Val, mỗi điểm cắt 7 ngày hai phía ăn mất hơn 20% dữ liệu.",
-            "prevention": "Gom 10 blocks liên tiếp thành Nhóm Lớn (Contiguous Grouping ~300 ngày), giảm số điểm tiếp giáp xuống 5-6 điểm, kiểm soát purge overhead < 8%.",
+            "issue": "Láº¡m phÃ¡t Purge Overhead (>20%) trong CPCV phÃ¢n bá» block má»n 30 ngÃ y",
+            "cause": "116 blocks ÄÆ¡n láº» táº¡o ra trung bÃ¬nh 57.5 Äiá»m tiáº¿p giÃ¡p Train/Val, má»i Äiá»m cáº¯t 7 ngÃ y hai phÃ­a Än máº¥t hÆ¡n 20% dá»¯ liá»u.",
+            "prevention": "Gom 10 blocks liÃªn tiáº¿p thÃ nh NhÃ³m Lá»n (Contiguous Grouping ~300 ngÃ y), giáº£m sá» Äiá»m tiáº¿p giÃ¡p xuá»ng 5-6 Äiá»m, kiá»m soÃ¡t purge overhead < 8%.",
             "scope": "machine_learning/cpcv_partitioning"
         },
         {
-            "issue": "Lỗi sai lệch ngữ nghĩa đặc trưng (Feature Inversion) khi Warm-Start qua các Folds có Categorical Encoders lệch pha",
-            "cause": "Tập Train của Fold sau có thứ tự hoặc các giá trị category mới lạ làm thay đổi encode_maps nhưng booster cũ vẫn thừa hưởng cấu trúc cây cũ.",
-            "prevention": "Triển khai is_warm_start_safe() đối chiếu snapshot JSON. Nếu mapping bị lệch, tự động ngắt warm-start và huấn luyện độc lập từ đầu.",
+            "issue": "Lá»i sai lá»ch ngá»¯ nghÄ©a Äáº·c trÆ°ng (Feature Inversion) khi Warm-Start qua cÃ¡c Folds cÃ³ Categorical Encoders lá»ch pha",
+            "cause": "Táº­p Train cá»§a Fold sau cÃ³ thá»© tá»± hoáº·c cÃ¡c giÃ¡ trá» category má»i láº¡ lÃ m thay Äá»i encode_maps nhÆ°ng booster cÅ© váº«n thá»«a hÆ°á»ng cáº¥u trÃºc cÃ¢y cÅ©.",
+            "prevention": "Triá»n khai is_warm_start_safe() Äá»i chiáº¿u snapshot JSON. Náº¿u mapping bá» lá»ch, tá»± Äá»ng ngáº¯t warm-start vÃ  huáº¥n luyá»n Äá»c láº­p tá»« Äáº§u.",
             "scope": "machine_learning/encoder_isolation"
         },
         {
             "issue": "SyntaxWarning: invalid escape sequence in docstring Python 3.12+",
-            "cause": "Khai báo chuỗi docstring chứa dấu gạch chéo ngược không có tiền tố raw string.",
-            "prevention": "Luôn dùng raw docstrings cho các file có chứa hướng dẫn dòng lệnh PowerShell/Bash.",
+            "cause": "Khai bÃ¡o chuá»i docstring chá»©a dáº¥u gáº¡ch chÃ©o ngÆ°á»£c khÃ´ng cÃ³ tiá»n tá» raw string.",
+            "prevention": "LuÃ´n dÃ¹ng raw docstrings cho cÃ¡c file cÃ³ chá»©a hÆ°á»ng dáº«n dÃ²ng lá»nh PowerShell/Bash.",
             "scope": "python/syntax"
         },
         {
-            "issue": "Giao diện Leaderboard hiển thị 'Đang đợi Cloud Train' hoặc 'Vault: +0K' gây hiểu lầm cho người dùng",
-            "cause": "Trường cpcv_10y_pnl và vault_6m_pnl bị gán None/0 khi chưa có metadata riêng từ Sprint 48 Outer Gate",
-            "prevention": "Luôn cung cấp fallback chain rõ ràng (cpcv_10y_pnl -> oos_pnl của WFO, vault_6m_pnl -> live_trade_pnl). Nếu model là offline, hiển thị rõ ràng 'Khảo Thí 5Y (Lab)' thay vì in ra số 0K.",
+            "issue": "Giao diá»n Leaderboard hiá»n thá» 'Äang Äá»£i Cloud Train' hoáº·c 'Vault: +0K' gÃ¢y hiá»u láº§m cho ngÆ°á»i dÃ¹ng",
+            "cause": "TrÆ°á»ng cpcv_10y_pnl vÃ  vault_6m_pnl bá» gÃ¡n None/0 khi chÆ°a cÃ³ metadata riÃªng tá»« Sprint 48 Outer Gate",
+            "prevention": "LuÃ´n cung cáº¥p fallback chain rÃµ rÃ ng (cpcv_10y_pnl -> oos_pnl cá»§a WFO, vault_6m_pnl -> live_trade_pnl). Náº¿u model lÃ  offline, hiá»n thá» rÃµ rÃ ng 'Kháº£o ThÃ­ 5Y (Lab)' thay vÃ¬ in ra sá» 0K.",
             "scope": "frontend/leaderboard"
         },
         {
-            "issue": "Taxonomy Guard bỏ qua Frontend khiến từ ngữ nhạy cảm tích tụ trong UI",
-            "cause": "frontend_app bị đưa vào EXCLUDE_DIRS trong taxonomy_guard.py",
-            "prevention": "Gỡ bỏ frontend_app khỏi EXCLUDE_DIRS và duy trì quét tự động cho cả file .jsx/.js/.tsx.",
+            "issue": "Taxonomy Guard bá» qua Frontend khiáº¿n tá»« ngá»¯ nháº¡y cáº£m tÃ­ch tá»¥ trong UI",
+            "cause": "frontend_app bá» ÄÆ°a vÃ o EXCLUDE_DIRS trong taxonomy_guard.py",
+            "prevention": "Gá»¡ bá» frontend_app khá»i EXCLUDE_DIRS vÃ  duy trÃ¬ quÃ©t tá»± Äá»ng cho cáº£ file .jsx/.js/.tsx.",
             "scope": "tools/taxonomy_guard"
         },
         {
-            "issue": "Tốc độ tính rolling frequency matrix 10 năm bị chậm 36s và Partition loader lọc 360k dòng bị lặp 21 triệu lần",
-            "cause": "Dùng df.groupby('date') tạo 3600 DataFrames nhỏ trong Python và lặp [d for d in df['date']] qua 61 blocks",
-            "prevention": "Luôn dùng 2D Numpy Coordinate Indexing (np.add.at) cho ma trận tần suất và set(df['date'].unique()) cho lọc phân vùng",
+            "issue": "Tá»c Äá» tÃ­nh rolling frequency matrix 10 nÄm bá» cháº­m 36s vÃ  Partition loader lá»c 360k dÃ²ng bá» láº·p 21 triá»u láº§n",
+            "cause": "DÃ¹ng df.groupby('date') táº¡o 3600 DataFrames nhá» trong Python vÃ  láº·p [d for d in df['date']] qua 61 blocks",
+            "prevention": "LuÃ´n dÃ¹ng 2D Numpy Coordinate Indexing (np.add.at) cho ma tráº­n táº§n suáº¥t vÃ  set(df['date'].unique()) cho lá»c phÃ¢n vÃ¹ng",
             "scope": "performance/vectorization"
         },
         {
-            "issue": "Siêu Gene âm nhẹ do nhiễu mẫu N=120 bị loại oan bởi ngưỡng tĩnh",
-            "cause": "Dùng ngưỡng cứng 0 VND hoặc -100K VND không tính đến phương sai và độ lệch chuẩn của chuỗi PnL",
-            "prevention": "Áp dụng Two-Tier Soft-Gate Bootstrap (compute_vault_confidence_bound) cho phép point_estimate >= -0.5 * sigma_bootstrap",
+            "issue": "SiÃªu Gene Ã¢m nháº¹ do nhiá»u máº«u N=120 bá» loáº¡i oan bá»i ngÆ°á»¡ng tÄ©nh",
+            "cause": "DÃ¹ng ngÆ°á»¡ng cá»©ng 0 VND hoáº·c -100K VND khÃ´ng tÃ­nh Äáº¿n phÆ°Æ¡ng sai vÃ  Äá» lá»ch chuáº©n cá»§a chuá»i PnL",
+            "prevention": "Ãp dá»¥ng Two-Tier Soft-Gate Bootstrap (compute_vault_confidence_bound) cho phÃ©p point_estimate >= -0.5 * sigma_bootstrap",
             "scope": "machine_learning/soft_gate"
+        },
+        {
+            "issue": "Kaggle Cloud Train bá» HTTP 408 / REJECTED do models_champion/ vÃ  cache/ vÆ°á»£t 2.5GB",
+            "cause": "File oos_audit.jsonl (>100MB/file), sqlite DBs vÃ  ma tráº­n parquet cache bá» ÄÃ³ng gÃ³i vÃ o dinhso_core.zip",
+            "prevention": "Bá» sung strict ignore patterns (*.parquet, *.jsonl, *.db, swarm_predictions*, swarm_subchampions*) vÃ  hard cap 50MB trong hub_client.py _package_dataset().",
+            "scope": "mlops/cloud_train"
+        },
+        {
+            "issue": "M8 Consensus vÃ  A_Allocator khÃ´ng thá» táº¡o Champion má»i do thiáº¿u máº«u Äa dáº¡ng",
+            "cause": "Chá» cÃ³ 14 Grand Champions 5/5 folds cÅ©, trong khi 90% trials dÆ°Æ¡ng bá» káº¹t á» cÃ¡c fold khÃ¡c",
+            "prevention": "Ãp dá»¥ng Euclidean Diversity Clustering Äá» trÃ­ch xuáº¥t 500 Swarm Sub-Champions vÃ  huáº¥n luyá»n vá»i Tiered Confidence Voting W = 2^(folds-1).",
+            "scope": "ml/swarm_evolution"
+        },
+        {
+            "issue": "Nhầm lẫn giữa Vốn đệm quy định (Required Capital = Max DD + 10 ngày cược) và Vốn thực tế bỏ ra khỏi túi (Actual Out-of-Pocket)",
+            "cause": "Leaderboard cũ hiển thị max_dd * 1000 dưới tên Vốn thực tế bỏ ra khiến NĐT hiểu nhầm đây là số tiền bắt buộc phải nạp ngay lập tức",
+            "prevention": "Xây dựng thuật toán calculate_actual_out_of_pocket theo dõi số dư tiền mặt balance và invested thực tế theo từng ngày, tách thành 2 cột riêng biệt trên mọi bảng báo cáo.",
+            "scope": "scripts/report_mlops_v2_top10.py & scripts/report_champion_performance.py"
+        },
+        {
+            "issue": "Kaggle Cloud Train bị HTTP 408 / REJECTED do models_champion/ và cache/ vượt 2.5GB",
+            "cause": "File oos_audit.jsonl (>100MB/file), sqlite DBs và ma trận parquet cache bị đóng gói vào dinhso_core.zip",
+            "prevention": "Bổ sung strict ignore patterns (*.parquet, *.jsonl, *.db, swarm_predictions*, swarm_subchampions*) và hard cap 50MB trong hub_client.py _package_dataset().",
+            "scope": "mlops/cloud_train"
+        },
+        {
+            "issue": "Drawdown Penalty Paradox khiến Optuna sợ tăng Kelly và co cụm về 0.0050",
+            "cause": "dd_penalty_mult (0.5, 5.0) quá cao khiến các gene có PnL thực dương vẫn bị fitness âm do trừ phạt drawdown",
+            "prevention": "Hạ dd_penalty_mult về (0.1, 1.0), tăng kelly_fraction min lên 0.01, giới hạn streak_upper cap 80 ngày.",
+            "scope": "ml/gene_optimization"
+        },
+        {
+            "issue": "Kaggle Shard 3 chỉ chạy 2.75h và kết thúc sớm dù các Shard khác chạy 9-10h",
+            "cause": "Dispatcher trong cloud_train_pipeline.ipynb bị thiếu lệnh router cho m8_consensus và trainer_a_allocator.py thiếu CLI entrypoint if __name__ == __main__",
+            "prevention": "Mọi module mới khi đưa lên Cloud Worker bắt buộc phải có CLI entrypoint và được đăng ký tường minh trong Cloud Dispatcher mapping.",
+            "scope": "mlops/cloud_dispatcher"
+        },
+        {
+            "issue": "Optuna Search Space không có Exposure Cap có thể sinh ra Gene cược 80% bankroll/ngày",
+            "cause": "base_kelly_fraction (0.01-0.20) nhân với leverage_cap (1.0-4.0) = 0.80 nếu không bị chặn cứng",
+            "prevention": "Bắt buộc ép tiền cược mỗi ngày qua hàm compute_final_stake_fraction() với trần an toàn MAX_EFFECTIVE_EXPOSURE = 0.15.",
+            "scope": "strategy/dynamic_leverage & trainers/trainer_a_allocator"
+        },
+        {
+            "issue": "Cache PCA Features toàn cục gây rò rỉ Lookahead Bias vào tập Validation và The Vault",
+            "cause": "Fit PCA trên toàn bộ 10 năm làm các Principal Components mang thông tin tương lai nén vào quá khứ",
+            "prevention": "Chỉ cache Raw Feature Matrix và tuân thủ kỷ luật Fit-on-Train: Fit trên X_train, Transform trên X_val.",
+            "scope": "strategy/vector_gene_encoder & trainers/base_stream_trainer"
+        },
+        {
+            "issue": "DB Fallback Loader vô tình nuốt trọn The Vault khi query toàn bộ DailyDraw",
+            "cause": "Thiếu bộ lọc ngày khi truy vấn DB thay thế JSONL OOS audit",
+            "prevention": "Luôn gắn filter date < vault_cutoff (~18/04/2026) tại tất cả các Data Loaders trong Active Training Pool.",
+            "scope": "strategy/trainers/trainer_a_allocator"
+        },
+        {
+            "issue": "Candidate passed Two-Tier Gate dù PnL = 0.0đ dẫn đến retrain 100% data vô nghĩa",
+            "cause": "Điều kiện Two-Tier Gate dùng pnl >= min_pnl với min_pnl = 0, nên PnL=0 vẫn pass",
+            "prevention": "Bắt buộc đổi sang pnl_10y > 0 and pnl_vault > 0 và thêm bộ lọc Deflated Sharpe Ratio DSR >= 0.95",
+            "scope": "strategy/trainers/base_stream_trainer.py"
+        },
+        {
+            "issue": "Cloud GPU Hub Job bị REJECTED dù train thành công",
+            "cause": "Thiếu file latest_champion_marker.json trong thư mục output của template Kaggle",
+            "prevention": "Luôn tự động ghi marker file kèm thông tin stream và timestamp ngay sau khi promote Champion",
+            "scope": "registry/templates/xgboost_optuna_wfo_v1.ipynb"
+        },
+        {
+            "issue": "Mù quáng thông tin khi Champion có PnL ảo hoặc bị Outer Gate từ chối",
+            "cause": "Workflow /ml-analyze cũ không đọc _audit.json, không đọc trainer_error.log và bỏ qua Optuna SQLite DB",
+            "prevention": "Nâng cấp /ml-analyze v2.0 quét 9 tầng thông tin: Local/Cloud train state, Log intelligence, Audit check, OOS tail, Trade quality metrics, Optuna convergence và Auto-Audit hook",
+            "scope": "scripts/report_ml_analyze.py & workflows/ml-analyze.md"
+        },
+        {
+            "issue": "Bỏ lọt sai lệch ROE và Max Drawdown VND dù PnL ghi nhận khớp",
+            "cause": "Hệ thống audit cũ chỉ kiểm tra PnL và WinRate, không kiểm tra Vốn thực bỏ (Required Capital), Vốn luân chuyển (Turnover) và Max Drawdown VND",
+            "prevention": "Bắt buộc Sandbox Evaluator v2.0 đối soát đầy đủ 8 chỉ số tài chính và nhận diện ROE_CAPITAL_DISTORTION và MAX_DD_UNDERESTIMATION",
+            "scope": "scripts/audit_champion_gene.py"
+        },
+        {
+            "issue": "Pipeline State Machine STAGES conflict giữa 4 post-promote stages và 8 autonomous loop stages.",
+            "cause": "Sửa biến STAGES toàn cục trong pipeline_state.py khiến post_promote_hook.py bị vướng ở stage train không hoàn tất 4 stages cũ.",
+            "prevention": "Giữ STAGES = ['holdout_refresh', 'audit', 'quarantine_check', 'inference'] làm core post-promote stages và cho phép mark_stage() cập nhật linh hoạt các stage mở rộng.",
+            "scope": "mlops/pipeline_state"
+        },
+        {
+            "issue": "Lỗi UnicodeEncodeError / cp1252 trên Windows PowerShell khi in emoji hoặc UTF-8 string từ Python script con.",
+            "cause": "Môi trường Windows console mặc định dùng cp1252 charmap không encode được emoji.",
+            "prevention": "Luôn thêm if hasattr(sys.stdout, 'reconfigure'): sys.stdout.reconfigure(encoding='utf-8') ở đầu mọi script kiểm thử hoặc daemon script.",
+            "scope": "system/python_encoding"
+        },
+        {
+            "issue": "Lookahead Bias nội nhật do gán date_lag1 = date_str trong feature_engineer.py",
+            "cause": "date_lag1 bị gán là ngày hiện tại T khiến các feature _lag1, _sinh_count, _khac_count nạp nhãn nội nhật của ngày quay thưởng, tạo ra WinRate ảo 50-70% trong backtest nhưng sụp đổ về 0% khi ra Live.",
+            "prevention": "Áp dụng Kỷ luật Strict T-1 Shift: date_lag1 bắt buộc là sorted_dates[current_idx - 1] (T-1), date_lag2 là T-2, date_lag3 là T-3. Tuyệt đối không dùng date_str làm đầu vào feature.",
+            "scope": "strategy/feature_engineer.py & sop/sop-zero-data-leakage-and-target-parity.md"
+        },
+        {
+            "issue": "Train-Serve Target Skew trên phân hệ Combo 2 (Xiên 2)",
+            "cause": "Nhãn combo_2_hits trong feature_engineer.py được định nghĩa là 1 số đơn lẻ xuất hiện >= 1 lần (nhãn Match 2) nhưng chấm PnL theo thưởng Combo 2 (10x), khiến mô hình học đoán 1 số nhưng kỳ vọng trúng cả cặp.",
+            "prevention": "Chuẩn hóa combo_2_hits >= 2, gắn Guardrail Warning trong BaseStreamTrainer và bắt buộc huấn luyện Combo 2 trên không gian cặp đôi qua ComboMetaTrainer.",
+            "scope": "strategy/trainers/base_stream_trainer.py & strategy/combo_feature_engineer.py"
+        },
+        {
+            "issue": "Trộn lẫn Lãi Kép Hàm Mũ (Kelly Compounding) với Lợi Nhuận Tuyến Tính (Flat PnL)",
+            "cause": "Trainer lấy bankroll cuối trừ bankroll đầu sau 10 năm tái đầu tư (phình to từ 10k lên 47M) rồi lưu vào trường oos_pnl, sau đó script hiển thị lại nhân tiếp multiplier 50x thành 439 triệu đồng ảo.",
+            "prevention": "oos_pnl bắt buộc chỉ lưu Flat PnL (cược cố định 1 đơn vị 1.000đ/cặp). Mô phỏng lãi kép chỉ được lưu vào compounded_kelly_pnl và không dùng để xếp hạng hay promote.",
+            "scope": "mlops/metrics & scripts/audit_champion_gene.py"
+        },
+        {
+            "issue": "MAP-Elites feature_mask_hash bị biến thành float khi ép kiểu",
+            "cause": "Ép kiểu ngẫu nhiên sang float làm hỏng chuỗi hex 8 ký tự",
+            "prevention": "Dùng regex hex [0-9a-f]{8} hoặc hash(feature_names)[:8] dạng string thuần túy.",
+            "scope": "mlops/map_elites"
+        },
+        {
+            "issue": "Overfitting khi chạy Caruana Greedy Stacking trên pool 15 models validation nhỏ",
+            "cause": "Caruana đơn lẻ dễ chọn quá mức mô hình overfit cục bộ",
+            "prevention": "Dùng select_bagged(n_bags=5, frac=0.8) để lấy trung bình trọng số giữa các bag subsampling.",
+            "scope": "mlops/caruana_ensemble_selector"
         }
     ],
     "continuity": {
-        "active_goal": "Vận hành Live Trading & Sẵn sàng cho chu kỳ Auto-Train định kỳ Sprint 49",
-        "current_task": "Hoàn tất lưu Brain sau khi thẩm định 100% QA Pro 6-Layer Gate và 0 Gap PRD",
-        "just_completed": "Hoàn thành toàn diện 8 Tasks Sprint 49 (Dynamic Rolling 120-Day The Vault & Zero-Leakage Market Regime Vectors v2.1, 99/99 Tests PASS)",
+        "active_goal": "Hoàn thành Sprint ML Evolution Stage 2 & 3 và đưa vào vận hành thực tế",
+        "current_task": "Lưu trữ trí nhớ dự án (.brain) và sẵn sàng kích hoạt Retrain / Release",
+        "just_completed": "10-Layer QA Pro v4.0 PASSED 100% cho toàn bộ 6 phân hệ Stage 2 & 3 (Sprint 2.0, Phase 6, 7, 8, 9, 10)",
         "next_actions": [
-            "Khởi chạy chu kỳ Auto-Train trên Cloud GPU Hub với Gene Schema v3.0",
-            "Theo dõi PnL Live, Dynamic Sizing Controller (Alpha/Defensive/Pass) và CIO Confidence Advisor"
+            "Chuẩn hóa SOP qua /dockit",
+            "Tạo Release Tag qua /version",
+            "Chạy thử nghiệm tiến hóa WFO trên dữ liệu thật"
         ]
     },
     "metrics": {
@@ -1546,28 +1859,83 @@
             "Local Meta-Learning Stage 2 Execution"
         ]
     },
-    "learnings": [
-        {
-            "issue": "Kaggle Cloud Train bị HTTP 408 / REJECTED do models_champion/ và cache/ vượt 2.5GB",
-            "cause": "File oos_audit.jsonl (>100MB/file), sqlite DBs và ma trận parquet cache bị đóng gói vào dinhso_core.zip",
-            "prevention": "Bổ sung strict ignore patterns (*.parquet, *.jsonl, *.db, swarm_predictions*, swarm_subchampions*) và hard cap 50MB trong hub_client.py _package_dataset().",
-            "scope": "mlops/cloud_train"
-        },
-        {
-            "issue": "M8 Consensus và A_Allocator không thể tạo Champion mới do thiếu mẫu đa dạng",
-            "cause": "Chỉ có 14 Grand Champions 5/5 folds cũ, trong khi 90% trials dương bị kẹt ở các fold khác",
-            "prevention": "Áp dụng Euclidean Diversity Clustering để trích xuất 500 Swarm Sub-Champions và huấn luyện với Tiered Confidence Voting W = 2^(folds-1).",
-            "scope": "ml/swarm_evolution"
-        }
-    ],
-    "continuity": {
-        "active_goal": "Kích hoạt Cloud Train Stage 1 và huấn luyện Swarm Meta-Layer Stage 2",
-        "current_task": "Sprint 50 đã rà soát và fix triệt để 100% Bugs & Gaps — Hệ thống hoàn hảo sẵn sàng khởi chạy",
-        "just_completed": "Fix Bug #1 (ZSTD Parquet export), Bug #2 (test constructor), Gap #4 (M8 Swarm features integration), Gap #3 (Polars Fast Pivot)",
-        "next_actions": [
-            "Kích hoạt Cloud Train Stage 1 trên 5 tài khoản Kaggle (20 Base Stream Models)",
-            "Chạy M8 Consensus & A_Allocator Stage 2 khi có kết quả từ Cloud GPU Hub"
-        ]
+    "version": "2.16.0",
+    "sprint_51_summary": {
+        "title": "Autonomous Swarm Commander (A_Allocator 2.0)",
+        "blueprint_version": "v2.0 Approved",
+        "completed_tasks": [
+            "Task 51.1 & 51.2: Swarm Genetic Harvester & 100-D Tensor Matrix",
+            "Task 51.3 & 51.4: Autonomous Synergy Miner & Multi-Target Solver (Top2/3, Match2, Cb2/3/4)",
+            "Task 51.5 & 51.6: Dynamic Leverage & Multi-Tier Capital Policy (MAX_EFFECTIVE_EXPOSURE = 0.15)",
+            "Task 51.7 & 51.8: A_Allocator V2 WFO CPCV Evolution & Two-Tier Soft-Gate Bootstrap 95%",
+            "Task 51.9 - 51.12: Unified Facade, Live Inference & Dashboard Allocator Widget"
+        ],
+        "qa_status": "100% Passed (29/29 tests)",
+        "completed_at": "2026-08-23T18:00:00"
     },
-    "version": "2.10.0"
+    "sprint_52_summary": {
+        "title": "ML Efficiency & Living Intelligence Regime Engine & Risk Governor Remediation",
+        "blueprint_version": "v3.1 Final Remediated",
+        "completed_tasks": [
+            "Epic 1: Champion Quarantine Gatekeeper — SwarmGeneticHarvester active_only=True & load_best_model min_pnl=0.0",
+            "Epic 2: Anti-Leakage Data Engine — Purged Embargo 5d, The Fresh Vault 30d & Exponential Time-Decay Sample Weights",
+            "Epic 3: Vector Gene Integration & Vector Amplifier — 5-D PCA Fit-on-Train, Cosine Affinity Modulation",
+            "Epic 4: Daily Regime Sentinel Agent & V5 Agentic Pipeline — regime_sentinel.py (18:40), 7-Node Graph",
+            "Epic 5: Robust Fitness & Warm-Start Retrain — Drawdown + Lose Streak Penalty, Two-Tier Soft-Gate Bootstrap 95%",
+            "Epic 6: Sandbox Backtest Audit & Live Trade Combo 2 Restoration",
+            "Epic 7: Remediation v1.3 — Exposure Cap 15%, 5-D PCA Fit-on-Train, DB Fallback Vault Isolation, Allocator V2 WFO Loop",
+            "Epic 8: QA Pro 6-Layer Certification & Brain Sync v2.14.0 (30/30 tests 100% Green)"
+        ],
+        "qa_status": "QA Pro 6-Layer Gate: ALL PASSED (30/30 tests 100% Green, Vite build 0 errors, Taxonomy 100% clean)",
+        "completed_at": "2026-08-26T00:00:00"
+    },
+    "sprint_54_summary": {
+        "title": "Closed-Loop Autonomous MLOps & Cloud AutoTrain v3.0",
+        "blueprint_version": "v3.0 Contract-Driven Approved",
+        "completed_tasks": [
+            "TASK-001: Bổ sung schema cloud_train vào autotrain_config.json & Pydantic validation",
+            "TASK-002: Hàm _check_cloud_train_schedule() trong background loop của dinhso_engine.py",
+            "TASK-003: API GET /api/pipeline/cloud-shards trả về chi tiết 5 Shards Kaggle",
+            "TASK-004: Thư mục models_staging/ và tải candidate về staging qua hub_client.py",
+            "TASK-005: Module RealityGapEvaluator (src/strategy/reality_gap_evaluator.py)",
+            "TASK-006: Master Orchestrator AutonomousPipelineOrchestrator 8 chặng khép kín",
+            "TASK-007: 6 Endpoints API mới trong dinhso_engine.py",
+            "TASK-008: Đồng bộ toàn bộ APIs vào frontend api.js",
+            "TASK-009A: Nâng cấp Tab 1 AutoTrainManager.jsx (Scheduler Cloud & 5 Shards Monitor)",
+            "TASK-009B: Xây dựng Tab 2 mới MlAuditHub.jsx (Staging, Reality Gap, Audit 8 chỉ số, 1-Click Loop)",
+            "TASK-010: Kiểm định chất lượng 10 Tầng QA Pro v4.0 (100% PASSED)"
+        ],
+        "qa_status": "QA Pro 10-Layer Gate v4.0: 100% PASSED (14/14 ACs 3-Tier Verified, 33/33 Pytests, Vite build exit 0)",
+        "completed_at": "2026-08-26T14:21:00.412112"
+    },
+    "sprint_55_summary": {
+        "title": "ML Audit & Backtest Hub Closed-Loop MLOps Master Integration",
+        "blueprint_version": "v3.0 Master Plan Approved",
+        "completed_tasks": [
+            "Phase 0: Matrix Alignment & Trainer Script Map (Task 55.1, 55.2)",
+            "Phase 1: Deterministic RealityGapEvaluator, C(n, k) Combo PnL, Top3 Center Caps (Task 55.3, 55.4, 55.5, 55.6)",
+            "Phase 2A: CandidateHarvester, STAGE2_META_MODELS, Closed-Loop Orchestrator (Task 55.7, 55.8, 55.9, 55.10)",
+            "Phase 2B: PCA Fit-on-Train, Per-Stream Thresholds, Isotonic Probability Calibration (Task 55.11, 55.12, 55.13, 55.14)",
+            "Phase 3: 8 Financial Metrics Engine, Portfolio Audit, Quality Gate Audit Interceptor (Task 55.15, 55.16, 55.17, 55.18)",
+            "Phase 4 & 5: Promote Endpoint Safety Interceptor, Live DB Fallback, MlAuditHub UI & Crash Fix (Task 55.19, 55.20, 55.21, 55.22)",
+            "Phase 6: Comprehensive Verification Test Suite 10/10 PASSED, Taxonomy 100% Clean (Task 55.23)"
+        ],
+        "qa_status": "QA Pro 10-Layer Gate v4.0: 100% PASSED (10/10 ACs 3-Tier Verified, 10/10 Pytests, 0 UI Gaps, Vite build exit 0, Taxonomy 100% Clean)",
+        "completed_at": "2026-08-27T14:26:00.000000"
+    },
+    "sprint_56_summary": {
+        "title": "Zero Data Leakage & Target Parity Hardening",
+        "blueprint_version": "v1.0 Institutional Compliance",
+        "completed_tasks": [
+            "Task 56.1: Điều tra chuyên sâu mô hình MB_m2_combo2_win_46894495 (Phân tích đa chiều 10 năm)",
+            "Task 56.2: Sửa lỗi Temporal Lag Shift Leakage: date_lag1 = T-1 trong feature_engineer.py",
+            "Task 56.3: Sửa lỗi Train-Serve Target Skew và bổ sung Guardrail Warning trong BaseStreamTrainer",
+            "Task 56.4: Cập nhật tài liệu chống In-Sample Meta-Feature Leakage trong combo_score_exporter.py",
+            "Task 56.5: Khởi tạo thư mục models_champion/cemetery/ phục vụ Manual Quarantine trên Frontend",
+            "Task 56.6: Ban hành SOP-MLOPS-04 (sop-zero-data-leakage-and-target-parity.md) và feature-leakage-and-target-skew-audit.md",
+            "Task 56.7: Nghiệm thu QA Pro 10 Tầng Institutional Quality Gate v4.0 (100% PASSED, 32/32 tests Green)"
+        ],
+        "qa_status": "QA Pro 10-Layer Gate v4.0: 100% PASSED (10/10 ACs 3-Tier Verified, 32/32 Pytests, 0 UI Gaps, Vite build exit 0)",
+        "completed_at": "2026-08-28T01:20:28.064918"
+    }
 }

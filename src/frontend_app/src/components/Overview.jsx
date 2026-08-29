@@ -3,6 +3,7 @@ import { Activity, Database, Zap, TrendingUp, Sparkles, ShieldAlert, AlertTriang
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { getLatestPredictions, getGradingHistory, getSystemDefenses, getSystemStats, getConfidenceStatus } from '../services/api';
 import { useChampions } from '../contexts/ChampionContext';
+import AllocatorWidget from './AllocatorWidget';
 
 export default function Overview() {
   const [predictions, setPredictions] = useState([]);
@@ -102,9 +103,9 @@ export default function Overview() {
   // Helper để lấy cấu hình hiển thị phân hệ đẹp và nhất quán
   const getModelCardStyle = (modelName = '') => {
     const name = modelName.toLowerCase();
-    if (name.includes('a_allocator')) {
+    if (name.includes('a_allocator') || name.includes('allocator')) {
       return {
-        displayName: 'A_Allocator (Vanguard)',
+        displayName: 'A_Allocator 2.0 (Swarm Commander)',
         borderBg: 'border-amber-500/30 bg-amber-500/5',
         textColor: 'text-amber-400',
         badgeBg: 'bg-amber-500/10 text-amber-300'
@@ -285,26 +286,39 @@ export default function Overview() {
                       <div className="mt-1">
                         <div className="flex items-center justify-between mb-1.5 text-xs text-gray-400">
                           <span>
-                            {(p.model_name || '').toLowerCase().includes('combo2') 
+                            {(p.model_name || '').toLowerCase().includes('combo2') || (p.model_name || '').toLowerCase().includes('cb2')
                               ? 'Cặp Combo 2 Ra Đòn:' 
+                              : (p.model_name || '').toLowerCase().includes('allocator')
+                              ? `Dàn Phân Bổ (${numbers.length}):`
                               : `Dàn số (${numbers.length}):`}
                           </span>
                         </div>
                         <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pr-1">
                           {(() => {
                             const isCb2 = (p.model_name || '').toLowerCase().includes('combo2') || (p.model_name || '').toLowerCase().includes('cb2');
-                            if (isCb2 && numbers.length >= 2) {
-                              const pairs = [];
-                              for (let i = 0; i < numbers.length; i++) {
-                                for (let j = i + 1; j < numbers.length; j++) {
-                                  pairs.push(`${String(numbers[i]).padStart(2, '0')}-${String(numbers[j]).padStart(2, '0')}`);
-                                }
+                            if (isCb2 && numbers.length >= 1) {
+                              // Nếu numbers đã là chuỗi cặp dạng "34-94"
+                              if (numbers.some(n => typeof n === 'string' && n.includes('-'))) {
+                                return numbers.map((pair, i) => (
+                                  <span key={i} className={`text-xs font-bold ${style.textColor} bg-[#121214] px-2 py-1 rounded border border-[#2e2e36] shadow-sm font-mono`}>
+                                    [{pair}]
+                                  </span>
+                                ));
                               }
-                              return pairs.map((pair, i) => (
-                                <span key={i} className={`text-xs font-bold ${style.textColor} bg-[#121214] px-2 py-1 rounded border border-[#2e2e36] shadow-sm font-mono`}>
-                                  [{pair}]
-                                </span>
-                              ));
+                              // Nếu là danh sách số thô, sinh cặp
+                              if (numbers.length >= 2) {
+                                const pairs = [];
+                                for (let i = 0; i < numbers.length; i++) {
+                                  for (let j = i + 1; j < numbers.length; j++) {
+                                    pairs.push(`${String(numbers[i]).padStart(2, '0')}-${String(numbers[j]).padStart(2, '0')}`);
+                                  }
+                                }
+                                return pairs.map((pair, i) => (
+                                  <span key={i} className={`text-xs font-bold ${style.textColor} bg-[#121214] px-2 py-1 rounded border border-[#2e2e36] shadow-sm font-mono`}>
+                                    [{pair}]
+                                  </span>
+                                ));
+                              }
                             }
                             return numbers.map((num, i) => {
                               const displayNum = typeof num === 'object' ? (num.numbers ? num.numbers.join(', ') : JSON.stringify(num)) : num;
@@ -326,6 +340,11 @@ export default function Overview() {
           </div>
         );
       })()}
+
+      {/* A_Allocator 2.0 Portfolio & Capital Allocation Master Plan */}
+      <div className="bg-[#1a1a1f] p-6 rounded-xl border border-[#2e2e36] shadow-sm">
+        <AllocatorWidget />
+      </div>
 
       {/* Main Chart */}
       <div className="bg-[#1a1a1f] p-6 rounded-xl border border-[#2e2e36]">

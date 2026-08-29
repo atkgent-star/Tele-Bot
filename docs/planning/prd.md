@@ -15,6 +15,8 @@ tags: [prd, planning]
 > **[CẬP NHẬT 2026-06-06]**: Lấp lỗ hổng Kiến trúc 3 Module VLTK Meta-Learner MLOps v2.0. Chi tiết xem tại: [vltk-mlops-architecture.md](../stories/vltk-mlops-architecture.md)
 > **[CẬP NHẬT 2026-06-13]**: Sprint 27 — PolyWeather Integration (DEB Meta-Learner, DinhSo Risk Gate, Daemon Orchestrator). Xem chi tiết tại: [sprint-27-polyweather-integration-plan.md](../stories/sprint-27-polyweather-integration-plan.md)
 > **[CẬP NHẬT 2026-07-02]**: V5 Agentic Trading — Lên kế hoạch cho các Module ML nâng cao (Epic 2, 3, 4, 5, 8, 9, 10). PRD chi tiết: [v5-agentic-prd.md](v5-agentic-prd.md)
+> **[CẬP NHẬT 2026-08-23]**: Sprint 51 — Autonomous Swarm Commander (A_Allocator 2.0 Facade & Multi-Target Portfolio Engine). Xem chi tiết tại: [sprint51-a-allocator-evolution-plan.md](../stories/sprint51-a-allocator-evolution-plan.md)
+> **[CẬP NHẬT 2026-08-24]**: Sprint 52 — Living Intelligence Regime Engine & Quarantine Gatekeeper (Zero Data Leakage Vault 30d, 7-Node V5 Graph, Vector Amplifier). Kiến trúc chi tiết: [living-intelligence-regime-architecture.md](../architecture/living-intelligence-regime-architecture.md) | SOP: [daily-regime-sentinel-sop.md](../architecture/daily-regime-sentinel-sop.md) | Kế hoạch: [sprint52-ml-efficiency-upgrade-plan.md](../stories/sprint52-ml-efficiency-upgrade-plan.md)
 ## 1. Feature Overview (English - For AI Agent)
 **Feature Name**: DestinyQuant Core Engine
 **Goal**: Build a Backtest and ML system to predict random number sequences (Sequence, Crypto hashes) using Metaphysics algorithms (Mai Hoa, Bát Tự).

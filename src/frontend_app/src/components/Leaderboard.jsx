@@ -20,38 +20,46 @@ import {
   DollarSign, 
   Flame,
   CheckCircle2,
-  Clock
+  Clock,
+  AlertTriangle,
+  ShieldAlert,
+  Scale,
+  Shield,
+  XCircle
 } from 'lucide-react';
 import { getLeaderboard } from '../services/api';
 import Plot from 'react-plotly.js';
 import PrudexRadarChart from './PrudexRadarChart';
 import XAIReport from './XAIReport';
 import { useChampions } from '../contexts/ChampionContext';
+import ChampionSelector from './ChampionSelector';
 
 // --- Formatters & Utilities ---
 const formatVND = (amount) => {
   return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);
 };
 
-const formatModelDisplayName = (name) => {
-  if (!name) return '—';
-  let cleaned = name.replace(/^champion_\d+_/, '').replace(/_win_-?\d+(_[a-f0-9]+)?$/, '');
-  // Human readable stream names
-  if (cleaned.includes('m1_match2')) return 'Match 2 (M1)';
-  if (cleaned.includes('m2_match2')) return 'Match 2 (M2)';
-  if (cleaned.includes('m3_match2')) return 'Match 2 (M3)';
-  if (cleaned.includes('m1_combo2')) return 'Combo 2 (M1)';
-  if (cleaned.includes('m2_combo2')) return 'Combo 2 (M2)';
-  if (cleaned.includes('m2_top2')) return 'Top 2 (M2)';
-  if (cleaned.includes('m1_top2')) return 'Top 2 (M1)';
-  if (cleaned.includes('m3_top2')) return 'Top 2 (M3)';
-  if (cleaned.includes('m1_top3')) return 'Top 3 (M1)';
-  if (cleaned.includes('m1_match3')) return 'Match 3 (M1)';
-  if (cleaned.includes('vip_ensemble')) return 'VIP Ensemble Meta';
-
-  return cleaned;
+const getStreamBadge = (name) => {
+  if (!name) return null;
+  const lower = name.toLowerCase();
+  if (lower.includes('a_allocator')) return { label: 'A_Allocator', color: 'bg-yellow-500/20 text-yellow-300 border-yellow-500/40' };
+  if (lower.includes('m8_consensus')) return { label: 'M8 Consensus', color: 'bg-purple-500/20 text-purple-300 border-purple-500/40' };
+  if (lower.includes('m1_combo2')) return { label: 'M1 Combo 2', color: 'bg-blue-500/20 text-blue-300 border-blue-500/40' };
+  if (lower.includes('m2_combo2')) return { label: 'M2 Combo 2', color: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40' };
+  if (lower.includes('m3_combo2')) return { label: 'M3 Combo 2', color: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40' };
+  if (lower.includes('combo2')) return { label: 'Combo 2', color: 'bg-blue-500/20 text-blue-300 border-blue-500/40' };
+  if (lower.includes('m1_match2')) return { label: 'M1 Match 2', color: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' };
+  if (lower.includes('m2_match2')) return { label: 'M2 Match 2', color: 'bg-teal-500/20 text-teal-300 border-teal-500/40' };
+  if (lower.includes('m3_match2')) return { label: 'M3 Match 2', color: 'bg-green-500/20 text-green-300 border-green-500/40' };
+  if (lower.includes('match2')) return { label: 'Match 2', color: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' };
+  if (lower.includes('top2')) return { label: 'Top 2', color: 'bg-amber-500/20 text-amber-300 border-amber-500/40' };
+  if (lower.includes('top3')) return { label: 'Top 3', color: 'bg-rose-500/20 text-rose-300 border-rose-500/40' };
+  return null;
 };
 
+const formatModelDisplayName = (name) => {
+  return name || '—';
+};
 
 const handleDownloadCSV = (champ) => {
   if (!champ.daily_pnl_series || champ.daily_pnl_series.length === 0) {
@@ -101,7 +109,7 @@ const getRankBadge = (rank) => {
   );
 };
 
-// Hàm format tiền tệ thông minh (VNĐ / K / M / Tỷ)
+// Hàm format tiền tệ thông minh (VNĐ / M / Tỷ)
 export const formatPnLDisplay = (val, showSign = true) => {
   if (val === undefined || val === null) return '—';
   const num = Number(val);
@@ -110,41 +118,39 @@ export const formatPnLDisplay = (val, showSign = true) => {
   const abs = Math.abs(num);
   
   if (abs >= 1_000_000_000) {
-    return `${sign}${(abs / 1_000_000_000).toFixed(2)} Tỷ ₫`;
+    return `${sign}${(abs / 1_000_000_000).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Tỷ ₫`;
   }
   if (abs >= 1_000_000) {
-    return `${sign}${(abs / 1_000_000).toFixed(2)}M ₫`;
+    return `${sign}${(abs / 1_000_000).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}M ₫`;
   }
-  if (abs >= 100_000) {
-    return `${sign}${(abs / 1_000).toFixed(0)}K ₫`;
-  }
-  if (abs >= 1_000) {
-    return `${sign}${(abs / 1_000).toFixed(1)}K ₫`;
-  }
-  return `${sign}${abs.toFixed(0)}K ₫`;
+  return `${sign}${Math.round(abs).toLocaleString('vi-VN')} ₫`;
 };
 
 // Chuẩn hóa màu sắc Drawdown theo % rủi ro khoa học
 const getDrawdownRiskInfo = (champ) => {
   const rawDd = champ.threshold_meta?.max_dd ?? champ.max_dd;
-  const maxDdVal = Number(champ.max_drawdown || 0);
-  const capital = Number(champ.actual_capital_required || 20000000);
+  let maxDdVal = Number(champ.max_drawdown_vnd || champ.max_drawdown || 0);
+  if (maxDdVal > 0 && maxDdVal < 100000) {
+    maxDdVal *= 1000;
+  }
   
+  const baseCapital = 20000000;
   let ddPct = 0;
-  if (rawDd !== undefined && rawDd > 0) {
-    ddPct = rawDd > 1.0 ? rawDd : rawDd * 100.0;
-  } else if (maxDdVal > 0 && capital > 0) {
-    ddPct = (maxDdVal / capital) * 100.0;
-    if (ddPct > 100) ddPct = (maxDdVal / 10000.0);
+  if (rawDd !== undefined && rawDd > 0 && rawDd <= 1.0) {
+    ddPct = rawDd * 100.0;
+  } else if (maxDdVal > 0) {
+    ddPct = Math.min(100.0, (maxDdVal / baseCapital) * 100.0);
   }
   
   let ddLabel = '';
-  if (maxDdVal >= 1_000_000) {
-    ddLabel = `${(maxDdVal / 1_000_000).toFixed(1)}M ₫`;
+  if (maxDdVal >= 1_000_000_000) {
+    ddLabel = `${(maxDdVal / 1_000_000_000).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Tỷ ₫`;
+  } else if (maxDdVal >= 1_000_000) {
+    ddLabel = `${(maxDdVal / 1_000_000).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}M ₫`;
   } else if (maxDdVal >= 1_000) {
-    ddLabel = `${(maxDdVal / 1_000).toFixed(0)}K ₫`;
+    ddLabel = `${(maxDdVal / 1_000).toLocaleString('vi-VN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}K ₫`;
   } else {
-    ddLabel = `${maxDdVal} ₫`;
+    ddLabel = `${maxDdVal.toLocaleString('vi-VN')} ₫`;
   }
   
   const displayLabel = `${ddLabel} (-${ddPct.toFixed(1)}%)`;
@@ -178,8 +184,13 @@ const getDrawdownRiskInfo = (champ) => {
 function ChampionRow({ champ, idx, isExpanded, onToggleExpand }) {
   const rank = champ.rank || (idx + 1);
   const pnlPositive = (champ.net_pnl || 0) >= 0;
-  const isLive = Boolean(champ.is_live_active || (champ.live_trade_15d && champ.live_trade_15d.n_days > 0));
+  const isLive = Boolean(champ.is_live_active || (champ.live_trade_15d && (champ.live_trade_15d.n_bets > 0 || champ.live_trade_15d.n_days > 0)));
+  const liveDisplayDays = champ.live_trade_15d?.n_days > 0 ? champ.live_trade_15d.n_days : 30;
   const ddInfo = getDrawdownRiskInfo(champ);
+  const audit = champ.audit || {};
+  const isAuditFail = audit.status === 'FAIL' || audit.production_safe === false;
+  const isAuditPass = audit.status === 'PASS' && audit.production_safe;
+  const regimeDecay = champ.regime_decay_90d || {};
 
   // Memoize equity curve data
   const equityData = useMemo(() => {
@@ -201,7 +212,7 @@ function ChampionRow({ champ, idx, isExpanded, onToggleExpand }) {
         onClick={onToggleExpand}
         className={`border-b border-[#252530] transition-all duration-200 cursor-pointer ${
           isExpanded ? 'bg-[#1e1e27]' : 'hover:bg-[#1a1a23]'
-        }`}
+        } ${isAuditFail ? 'opacity-85' : ''}`}
       >
         {/* Cột 1: Hạng */}
         <td className="px-4 py-3.5">
@@ -214,9 +225,46 @@ function ChampionRow({ champ, idx, isExpanded, onToggleExpand }) {
         <td className="px-4 py-3.5">
           <div className="flex flex-col gap-1">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-semibold text-gray-100 text-sm tracking-wide">
-                {formatModelDisplayName(champ.name)}
+              <span className="font-bold text-gray-100 text-sm tracking-wide font-mono select-all">
+                {champ.name}
               </span>
+              {(() => {
+                const badge = getStreamBadge(champ.name);
+                return badge ? (
+                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${badge.color}`}>
+                    {badge.label}
+                  </span>
+                ) : null;
+              })()}
+
+              {/* 1. Audit Shield Badge */}
+              {isAuditPass && (
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 shadow-sm" title="Đã qua kiểm toán độc lập /ml-audit (Sai số ≤ 5%) — An toàn phát lệnh 100%">
+                  <ShieldCheck size={10} className="text-emerald-400" />
+                  Certified
+                </span>
+              )}
+              {isAuditFail && (
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-500/20 border border-rose-500/40 text-rose-300 shadow-sm" title={`⚠️ Cảnh báo kiểm toán: Lệch PnL ${audit.pnl_diff_pct}% so với Sandbox Backtest — Đã tự động cách ly`}>
+                  <AlertTriangle size={10} className="text-rose-400" />
+                  Quarantined {audit.pnl_diff_pct !== null && `(${audit.pnl_diff_pct}%)`}
+                </span>
+              )}
+              {(!audit.has_audit || audit.status === 'UNCHECKED') && (
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-medium bg-amber-500/10 border border-amber-500/30 text-amber-300" title="Chưa chạy Sandbox Backtest độc lập">
+                  <Clock size={10} className="text-amber-400" />
+                  Unverified
+                </span>
+              )}
+
+              {/* 2. Regime Decay Badge */}
+              {regimeDecay.regime_decay_warning && (
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-orange-500/15 border border-orange-500/30 text-orange-300" title={`Cảnh báo suy thoái phong độ 90 ngày gần nhất: ${formatPnLDisplay(regimeDecay.recent_pnl)}`}>
+                  <TrendingDown size={10} className="text-orange-400" />
+                  Decay 90D
+                </span>
+              )}
+
               {(champ.cpcv_certified || champ.threshold_meta?.cpcv_certified) && (
                 <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-purple-500/15 border border-purple-500/40 text-purple-300">
                   CPCV 10Y
@@ -231,7 +279,7 @@ function ChampionRow({ champ, idx, isExpanded, onToggleExpand }) {
               {isLive ? (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                  Live {champ.live_trade_15d?.n_days || 28} ngày
+                  Live {liveDisplayDays} ngày
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-blue-500/10 text-blue-400 border border-blue-500/20">
@@ -257,20 +305,20 @@ function ChampionRow({ champ, idx, isExpanded, onToggleExpand }) {
           </div>
         </td>
 
-        {/* Cột 4: Thực Chiến (Live Trade) */}
+        {/* Cột 4: Thực Chiến (Live Trade 30d) */}
         <td className="px-4 py-3.5 text-right">
-          {isLive && champ.live_trade_15d ? (
+          {isLive && (champ.live_trade_30d || champ.live_trade_15d) ? (
             <div className="flex flex-col items-end">
               <span className={`font-mono font-bold text-xs ${
-                champ.live_trade_15d.pnl >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                (champ.live_trade_30d?.pnl ?? champ.live_trade_15d?.pnl ?? 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'
               }`}>
-                {champ.live_trade_15d.n_bets > 0 
-                  ? formatPnLDisplay(champ.live_trade_15d.pnl) 
-                  : '+0K ₫'}
+                {(champ.live_trade_30d?.n_bets ?? champ.live_trade_15d?.n_bets) > 0 
+                  ? formatPnLDisplay(champ.live_trade_30d?.pnl ?? champ.live_trade_15d?.pnl) 
+                  : '+0 ₫'}
               </span>
               <span className="text-[11px] text-emerald-500/80 font-mono">
-                {champ.live_trade_15d.n_bets > 0 
-                  ? `Hit ${champ.live_trade_15d.win_rate}% (${champ.live_trade_15d.n_wins}/${champ.live_trade_15d.n_bets})`
+                {(champ.live_trade_30d?.n_bets ?? champ.live_trade_15d?.n_bets) > 0 
+                  ? `Hit ${(champ.live_trade_30d?.win_rate ?? champ.live_trade_15d?.win_rate)}% (${champ.live_trade_30d?.n_wins ?? champ.live_trade_15d?.n_wins}/${champ.live_trade_30d?.n_bets ?? champ.live_trade_15d?.n_bets})`
                   : 'Sẵn sàng phiên tối nay'}
               </span>
             </div>
@@ -316,10 +364,26 @@ function ChampionRow({ champ, idx, isExpanded, onToggleExpand }) {
         <td className="px-4 py-3.5">
           {(() => {
             const nums = champ.numbers || [];
+            const todayStatus = champ.today_status || (nums.length > 0 ? 'TRADE' : 'WAITING');
+            const todayReason = champ.today_reason || '';
+
             if (nums.length === 0) {
+              if (todayStatus === 'NO_TRADE') {
+                return (
+                  <div className="flex justify-center">
+                    <span
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-indigo-900/40 border border-indigo-500/40 text-indigo-300 text-xs font-semibold cursor-default select-none hover:bg-indigo-900/60 transition-all"
+                      title={todayReason || 'Model chủ động đứng ngoài bảo vệ vốn — Kỷ luật gene'}
+                    >
+                      <span className="text-sm">🛡️</span>
+                      Đứng ngoài (Pass)
+                    </span>
+                  </div>
+                );
+              }
               return (
                 <div className="flex justify-center">
-                  <span className="text-gray-600 text-xs italic">Đang cập nhật</span>
+                  <span className="text-gray-600 text-xs italic">Đang chờ...</span>
                 </div>
               );
             }
@@ -327,7 +391,7 @@ function ChampionRow({ champ, idx, isExpanded, onToggleExpand }) {
             const nameLower = (champ.name || '').toLowerCase();
             const streamLower = (champ.stream_type || '').toLowerCase();
             const isCombo2 = nameLower.includes('combo2') || nameLower.includes('cb2') || streamLower.includes('combo2') || streamLower.includes('cb2');
-            const isCombo3 = nameLower.includes('combo3') || nameLower.includes('cb3') || streamLower.includes('combo3') || streamLower.includes('cb3');
+            const isCombo3 = nameLower.includes('combo3') || nameLower.includes('cb3') || streamLower.includes('combo3') || streamLower.includes('combo3');
 
             if (isCombo2) {
               const pairs = [];
@@ -395,8 +459,6 @@ function ChampionRow({ champ, idx, isExpanded, onToggleExpand }) {
           })()}
         </td>
 
-
-
         {/* Cột 9: Nút mở rộng */}
         <td className="px-2 py-3.5 text-center text-gray-500">
           {isExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
@@ -415,7 +477,19 @@ function ChampionRow({ champ, idx, isExpanded, onToggleExpand }) {
                     <Sparkles size={18} />
                   </div>
                   <div>
-                    <h4 className="text-base font-bold text-gray-100">{champ.name}</h4>
+                    <div className="flex items-center gap-2">
+                      <h4 className="text-base font-bold text-gray-100">{champ.name}</h4>
+                      {isAuditPass && (
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                          ✓ PRODUCTION CERTIFIED
+                        </span>
+                      )}
+                      {isAuditFail && (
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">
+                          ⚠ QUARANTINED (PnL Mismatch)
+                        </span>
+                      )}
+                    </div>
                     <p className="text-xs text-gray-400">Kiến trúc: {champ.model_type || 'WFO Machine Learning'} • Khung thời gian: {champ.date_range || '5 Năm Lịch Sử'}</p>
                   </div>
                 </div>
@@ -430,6 +504,21 @@ function ChampionRow({ champ, idx, isExpanded, onToggleExpand }) {
                   </button>
                 </div>
               </div>
+
+              {/* Cảnh báo kiểm toán nếu Audit FAIL */}
+              {isAuditFail && (
+                <div className="p-3 bg-rose-500/10 rounded-xl border border-rose-500/30 flex items-center gap-3 text-xs text-rose-300">
+                  <AlertTriangle size={20} className="text-rose-400 shrink-0" />
+                  <div>
+                    <span className="font-bold uppercase tracking-wider text-[11px] text-rose-400 block mb-0.5">
+                      ⚠️ Cảnh Báo Viện Kiểm Sát (/ml-audit): Phát hiện sai lệch PnL {audit.pnl_diff_pct}%
+                    </span>
+                    <span>
+                      PnL ghi nhận ({formatPnLDisplay(audit.recorded_pnl ?? champ.net_pnl)}) bị lệch lớn so với kết quả Sandbox Backtest độc lập ({formatPnLDisplay(audit.audited_pnl)}). Model này đã được tự động gắn cờ <strong className="text-rose-200">QUARANTINED</strong> để bảo vệ an toàn vốn và không được phát lệnh Live.
+                    </span>
+                  </div>
+                </div>
+              )}
 
               {/* Banner Chi Tiết Toàn Bộ Cặp Combo / Số Chốt Hôm Nay */}
               {champ.numbers && champ.numbers.length > 0 && (
@@ -497,55 +586,70 @@ function ChampionRow({ champ, idx, isExpanded, onToggleExpand }) {
                   </div>
                 </div>
 
-                {/* Khối 2: Khảo Thí 10 Năm (Holdout / CPCV) */}
+                {/* Khối 2: Viện Kiểm Sát & 8 Chỉ Số (/ml-audit) */}
                 <div className="col-span-1 bg-[#171720] p-4 rounded-xl border border-[#262633]">
                   <div className="flex items-center justify-between mb-3">
-                    <h5 className="text-xs font-bold text-blue-400 uppercase tracking-wider flex items-center gap-1.5">
-                      <ShieldCheck size={14} />
-                      Khảo Thí Lịch Sử (Holdout)
+                    <h5 className="text-xs font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+                      <Scale size={14} />
+                      Viện Kiểm Sát (/ml-audit)
                     </h5>
-                    {(champ.cpcv_certified || champ.threshold_meta?.cpcv_certified) && (
-                      <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/30">
-                        Two-Tier Gate
+                    {isAuditPass ? (
+                      <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                        PASS (≤5%)
+                      </span>
+                    ) : isAuditFail ? (
+                      <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30">
+                        FAIL ({audit.pnl_diff_pct}%)
+                      </span>
+                    ) : (
+                      <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                        UNVERIFIED
                       </span>
                     )}
                   </div>
 
-                  <div className="space-y-2.5 text-xs text-gray-300">
+                  <div className="space-y-2 text-xs text-gray-300">
                     <div className="flex justify-between py-1 border-b border-[#252530]">
-                      <span className="text-gray-400">PnL Lịch Sử:</span>
-                      <span className="font-mono font-bold text-purple-300">
-                        {formatPnLDisplay(champ.wfo_holdout_pnl ?? champ.net_pnl)}
+                      <span className="text-gray-400">PnL Kiểm Toán Thực:</span>
+                      <span className={`font-mono font-bold ${(audit.audited_pnl ?? champ.net_pnl ?? 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                        {formatPnLDisplay(audit.audited_pnl ?? champ.net_pnl)}
                       </span>
+                    </div>
 
-                    </div>
                     <div className="flex justify-between py-1 border-b border-[#252530]">
-                      <span className="text-gray-400">Vốn Thực Tế Cần:</span>
+                      <span className="text-gray-400">PnL Ghi Nhận JSON:</span>
+                      <span className="font-mono text-gray-400">
+                        {formatPnLDisplay(audit.recorded_pnl ?? champ.net_pnl)}
+                      </span>
+                    </div>
+
+                    <div className="flex justify-between py-1 border-b border-[#252530]">
+                      <span className="text-gray-400">Vốn Thực Bỏ Cần:</span>
                       <span className="font-mono text-rose-400 font-semibold">
-                        {champ.actual_capital_required ? formatVND(champ.actual_capital_required) : 'N/A'}
+                        {audit.audited_metrics?.actual_invested_capital ? formatVND(audit.audited_metrics.actual_invested_capital) : (champ.actual_capital_required ? formatVND(champ.actual_capital_required) : 'N/A')}
                       </span>
                     </div>
+
                     <div className="flex justify-between py-1 border-b border-[#252530]">
-                      <span className="text-gray-400">Lệnh Phân Bổ / Số Hit:</span>
-                      <span className="font-mono font-semibold text-gray-200">
-                        {champ.n_bets || 0} / {champ.n_wins || 0} ({champ.win_rate || 0}%)
+                      <span className="text-gray-400">Tỷ Suất ROE Thực:</span>
+                      <span className="font-mono font-bold text-purple-300">
+                        {audit.audited_metrics?.roi_on_required_capital_pct ? `${audit.audited_metrics.roi_on_required_capital_pct}%` : `${champ.roe || 0}%`}
                       </span>
                     </div>
+
+                    {/* Regime Decay 90D */}
                     <div className="flex justify-between py-1 border-b border-[#252530]">
-                      <span className="text-gray-400">Lệnh TB / Ngày:</span>
-                      <span className="font-mono text-gray-300">{champ.avg_bets_per_day || '—'}</span>
-                    </div>
-                    <div className="flex justify-between py-1 border-b border-[#252530]">
-                      <span className="text-gray-400">Chuỗi Thắng / Thua Max:</span>
-                      <span className="font-mono">
-                        <span className="text-emerald-400 font-bold">{champ.max_win_streak || 0}W</span>
-                        <span className="text-gray-600 mx-1">/</span>
-                        <span className="text-rose-400 font-bold">{champ.max_lose_streak || 0}L</span>
+                      <span className="text-gray-400">Phong Độ 90D Gần Nhất:</span>
+                      <span className={`font-mono font-semibold ${regimeDecay.recent_pnl >= 0 ? 'text-emerald-400' : 'text-orange-400'}`}>
+                        {formatPnLDisplay(regimeDecay.recent_pnl)} {regimeDecay.regime_decay_warning && '(Decay ⚠)'}
                       </span>
                     </div>
+
                     <div className="flex justify-between py-1">
-                      <span className="text-gray-400">Lần Thắng Gần Nhất:</span>
-                      <span className="font-mono text-emerald-400 font-medium">{champ.last_win_date || 'N/A'}</span>
+                      <span className="text-gray-400">Trạng Thái Cấp Vốn:</span>
+                      <span className={`font-mono font-bold ${isAuditPass ? 'text-emerald-400' : isAuditFail ? 'text-rose-400' : 'text-amber-400'}`}>
+                        {isAuditPass ? '🟢 Cấp Vốn Live' : isAuditFail ? '🔴 Bị Cách Ly' : '🟡 Cần Audit'}
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -678,6 +782,7 @@ export default function Leaderboard() {
   const [statusFilter, setStatusFilter] = useState('ALL'); // ALL, LIVE, HOLDOUT
   const [sortBy, setSortBy] = useState('NET_PNL'); // NET_PNL, PRUDEX, WIN_RATE, MIN_DD
   const [searchQuery, setSearchQuery] = useState('');
+  const [showChampionSelector, setShowChampionSelector] = useState(false);
 
   // Champion visibility context
   const { setAllChampions, isVisible } = useChampions();
@@ -721,21 +826,27 @@ export default function Leaderboard() {
   // Filtered & Sorted Champions
   const processedChampions = useMemo(() => {
     return allChampions
+      .filter(c => isVisible(c.name)) // Ẩn/Hiện theo cấu hình từ ChampionSelector
       .filter(c => {
-        // Stream Filter
-
+        // BUG-4 FIX: Stream Filter — thêm ALLOCATOR tab
         if (selectedStream === 'ALL') return true;
         const name = (c.name || '').toLowerCase();
+        const stream = (c.stream_type || '').toLowerCase();
         if (selectedStream === 'MATCH2') return name.includes('match2');
         if (selectedStream === 'TOP2') return name.includes('top2');
         if (selectedStream === 'COMBO2') return name.includes('combo2') || name.includes('combo');
         if (selectedStream === 'TOP3_MATCH3') return name.includes('top3') || name.includes('match3');
+        if (selectedStream === 'ALLOCATOR') return name.includes('allocator') || stream.includes('allocator');
         return true;
       })
       .filter(c => {
-        // Status Filter
+        // Status Filter — Tích hợp /ml-audit & /ml-analyze
         if (statusFilter === 'ALL') return true;
         const isLive = Boolean(c.is_live_active || (c.live_trade_15d && c.live_trade_15d.n_days > 0));
+        const isCertified = c.audit?.status === 'PASS' && c.audit?.production_safe;
+        const isQuarantined = c.audit?.status === 'FAIL' || c.audit?.production_safe === false;
+        if (statusFilter === 'CERTIFIED') return isCertified;
+        if (statusFilter === 'QUARANTINED') return isQuarantined;
         if (statusFilter === 'LIVE') return isLive;
         if (statusFilter === 'HOLDOUT') return !isLive;
         return true;
@@ -751,6 +862,13 @@ export default function Leaderboard() {
         );
       })
       .sort((a, b) => {
+        // SAFETY GATE: Đẩy các model Quarantined / Fail Audit xuống dưới các model Certified / Safe
+        const aQuarantined = a.audit?.status === 'FAIL' || a.audit?.production_safe === false;
+        const bQuarantined = b.audit?.status === 'FAIL' || b.audit?.production_safe === false;
+        if (aQuarantined !== bQuarantined) {
+          return aQuarantined ? 1 : -1;
+        }
+
         // Sort Rules
         if (sortBy === 'NET_PNL') return (b.net_pnl || 0) - (a.net_pnl || 0);
         if (sortBy === 'PRUDEX') return (b.prudex_score || 0) - (a.prudex_score || 0);
@@ -763,6 +881,8 @@ export default function Leaderboard() {
   // Overall KPI Metrics
   const kpis = useMemo(() => {
     const totalChamps = allChampions.length;
+    const certifiedChamps = allChampions.filter(c => c.audit?.status === 'PASS' && c.audit?.production_safe);
+    const quarantinedChamps = allChampions.filter(c => c.audit?.status === 'FAIL' || c.audit?.production_safe === false);
     const liveChamps = allChampions.filter(c => c.is_live_active || (c.live_trade_15d && c.live_trade_15d.n_days > 0));
     const totalLivePnl = liveChamps.reduce((sum, c) => sum + (c.live_trade_15d?.pnl || 0), 0);
     const topChamp = allChampions[0] || null;
@@ -770,6 +890,8 @@ export default function Leaderboard() {
 
     return {
       totalChamps,
+      certifiedCount: certifiedChamps.length,
+      quarantinedCount: quarantinedChamps.length,
       liveCount: liveChamps.length,
       totalLivePnl,
       topChamp,
@@ -804,16 +926,30 @@ export default function Leaderboard() {
             </div>
             <div>
               <h2 className="text-xl font-extrabold text-gray-100 tracking-tight">Bảng Xếp Hạng AI Champions</h2>
-              <p className="text-xs text-gray-400">Kho vũ khí định lượng • Chuẩn hóa Khảo Thí 10 Năm CPCV & Giao Dịch Thực Chiến</p>
+              <p className="text-xs text-gray-400">Kho vũ khí định lượng • Tích hợp Khiên Kiểm Toán Độc Lập /ml-audit & Radar Regime Decay</p>
             </div>
           </div>
 
-          {data.date && (
-            <div className="flex items-center gap-2 text-xs text-gray-400 bg-[#171720] border border-[#2a2a38] px-3.5 py-1.5 rounded-full">
-              <Calendar size={13} className="text-purple-400" />
-              <span>Kỳ đối soát: <strong className="text-gray-200">{data.date}</strong></span>
-            </div>
-          )}
+          <div className="flex items-center gap-3 flex-wrap">
+            <button
+              onClick={() => setShowChampionSelector(true)}
+              className="flex items-center gap-2 px-3.5 py-1.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white rounded-xl text-xs font-bold shadow-md shadow-purple-600/20 transition-all border border-purple-400/30"
+              title="Mở trung tâm quản lý hiển thị và kích hoạt Live Trade cho từng Champion"
+            >
+              <SlidersHorizontal size={14} />
+              <span>Quản Lý Champions</span>
+              <span className="bg-purple-900/70 px-2 py-0.5 rounded-full text-[11px] border border-purple-400/30 font-mono">
+                {allChampions.filter(c => isVisible(c.name)).length}/{allChampions.length}
+              </span>
+            </button>
+
+            {data.date && (
+              <div className="flex items-center gap-2 text-xs text-gray-400 bg-[#171720] border border-[#2a2a38] px-3.5 py-1.5 rounded-full">
+                <Calendar size={13} className="text-purple-400" />
+                <span>Kỳ đối soát: <strong className="text-gray-200">{data.date}</strong></span>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* 4 Thẻ KPI Tóm Tắt */}
@@ -835,11 +971,26 @@ export default function Leaderboard() {
 
           <div className="bg-[#171720] p-4 rounded-xl border border-[#252533] flex items-center gap-3.5">
             <div className="p-3 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+              <ShieldCheck size={20} />
+            </div>
+            <div>
+              <p className="text-[11px] text-gray-400 font-medium">Khiên Kiểm Toán (/ml-audit)</p>
+              <p className="text-base font-extrabold text-emerald-400 font-mono">
+                {kpis.certifiedCount} <span className="text-xs font-normal text-gray-400">Certified</span>
+              </p>
+              <p className="text-xs text-rose-400/90 font-mono mt-0.5">
+                {kpis.quarantinedCount} models bị cách ly
+              </p>
+            </div>
+          </div>
+
+          <div className="bg-[#171720] p-4 rounded-xl border border-[#252533] flex items-center gap-3.5">
+            <div className="p-3 rounded-lg bg-blue-500/15 text-blue-400 border border-blue-500/30">
               <Flame size={20} />
             </div>
             <div>
               <p className="text-[11px] text-gray-400 font-medium">Thực Chiến Live</p>
-              <p className="text-base font-extrabold text-emerald-400 font-mono">
+              <p className="text-base font-extrabold text-blue-400 font-mono">
                 {kpis.liveCount} <span className="text-xs font-normal text-gray-400">mô hình</span>
               </p>
               <p className={`text-xs font-mono font-semibold mt-0.5 ${kpis.totalLivePnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
@@ -849,31 +1000,16 @@ export default function Leaderboard() {
           </div>
 
           <div className="bg-[#171720] p-4 rounded-xl border border-[#252533] flex items-center gap-3.5">
-            <div className="p-3 rounded-lg bg-blue-500/15 text-blue-400 border border-blue-500/30">
+            <div className="p-3 rounded-lg bg-purple-500/15 text-purple-400 border border-purple-500/30">
               <Layers size={20} />
             </div>
             <div>
-              <p className="text-[11px] text-gray-400 font-medium">Kho Khảo Thí (Holdout)</p>
-              <p className="text-base font-extrabold text-blue-400 font-mono">
+              <p className="text-[11px] text-gray-400 font-medium">Kho Khảo Thí Tổng Hợp</p>
+              <p className="text-base font-extrabold text-purple-300 font-mono">
                 {kpis.totalChamps} <span className="text-xs font-normal text-gray-400">Champions</span>
               </p>
-              <p className="text-xs text-blue-300/80 font-mono mt-0.5">
-                Chuẩn hóa WFO 5Y - 10Y
-              </p>
-            </div>
-          </div>
-
-          <div className="bg-[#171720] p-4 rounded-xl border border-[#252533] flex items-center gap-3.5">
-            <div className="p-3 rounded-lg bg-purple-500/15 text-purple-400 border border-purple-500/30">
-              <ShieldCheck size={20} />
-            </div>
-            <div>
-              <p className="text-[11px] text-gray-400 font-medium">Vốn An Toàn Tối Đa</p>
-              <p className="text-base font-extrabold text-purple-300 font-mono">
-                {formatVND(kpis.maxReqCapital)}
-              </p>
               <p className="text-xs text-purple-400/80 mt-0.5">
-                Bảo vệ Drawdown 99%
+                Vốn max: {formatVND(kpis.maxReqCapital)}
               </p>
             </div>
           </div>
@@ -890,9 +1026,9 @@ export default function Leaderboard() {
               { id: 'MATCH2', label: 'Match 2 (2D Density)' },
               { id: 'TOP2', label: 'Top 2 (Tail 2D)' },
               { id: 'COMBO2', label: 'Combo 2 (Pair Trading)' },
-              { id: 'TOP3_MATCH3', label: 'Top 3 / Match 3 (3D Pool)' }
+              { id: 'TOP3_MATCH3', label: 'Top 3 / Match 3 (3D Pool)' },
+              { id: 'ALLOCATOR', label: '⚡ A_Allocator' }  // BUG-4 FIX: Tab riêng cho Allocator
             ].map(tab => (
-
               <button
                 key={tab.id}
                 onClick={() => setSelectedStream(tab.id)}
@@ -919,13 +1055,15 @@ export default function Leaderboard() {
           </div>
         </div>
 
-        {/* Hàng 2: Trạng thái Live/Holdout + Sắp Xếp */}
+        {/* Hàng 2: Trạng thái Live/Holdout/Certified/Quarantined + Sắp Xếp */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#22222d] text-xs">
-          <div className="flex items-center gap-2">
-            <span className="text-gray-500">Trạng thái:</span>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="text-gray-500 mr-1">Bộ lọc:</span>
             {[
               { id: 'ALL', label: 'Tất Cả' },
+              { id: 'CERTIFIED', label: '🛡️ Đạt Chuẩn Live (PASS)' },
               { id: 'LIVE', label: '🟢 Đang Live' },
+              { id: 'QUARANTINED', label: '⚠️ Bị Cách Ly (Audit Fail)' },
               { id: 'HOLDOUT', label: '🧪 Nghiên Cứu (Holdout)' }
             ].map(s => (
               <button
@@ -976,7 +1114,7 @@ export default function Leaderboard() {
                 <th className="px-4 py-3.5 w-16">Hạng</th>
                 <th className="px-4 py-3.5">Mô Hình / Phân Hệ</th>
                 <th className="px-4 py-3.5 text-right">Khảo Thí (WFO)</th>
-                <th className="px-4 py-3.5 text-right">Thực Chiến (Live)</th>
+                <th className="px-4 py-3.5 text-right">Thực Chiến (Live 30d)</th>
                 <th className="px-4 py-3.5 text-right">Tổng Net PnL</th>
                 <th className="px-4 py-3.5 text-center">Quản Trị Rủi Ro (Max DD)</th>
                 <th className="px-4 py-3.5 text-center">PRUDEX</th>
@@ -1035,6 +1173,11 @@ export default function Leaderboard() {
           </p>
         )}
       </div>
+
+      {/* 5. Modal Quản Lý & Lựa Chọn Champions */}
+      {showChampionSelector && (
+        <ChampionSelector onClose={() => setShowChampionSelector(false)} />
+      )}
     </div>
   );
 }

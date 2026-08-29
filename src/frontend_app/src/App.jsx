@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { LayoutDashboard, Settings, Activity, Trophy, Target, Sparkles, ShieldAlert, Ghost, Bot, PieChart, SlidersHorizontal } from 'lucide-react';
+import { LayoutDashboard, Settings, Activity, Trophy, Target, Sparkles, ShieldAlert, Ghost, Bot, PieChart, SlidersHorizontal, Scale } from 'lucide-react';
 import Overview from './components/Overview';
 import StreamManager from './components/StreamManager';
 import Leaderboard from './components/Leaderboard';
@@ -10,6 +10,7 @@ import VltkDashboard from './components/VltkDashboard';
 import DefensiveGuards from './components/DefensiveGuards';
 import SwarmGraveyard from './components/SwarmGraveyard';
 import AutoTrainManager from './components/AutoTrainManager';
+import MlAuditHub from './components/MlAuditHub';
 import ChampionSelector from './components/ChampionSelector';
 import { ChampionProvider } from './contexts/ChampionContext';
 
@@ -72,6 +73,7 @@ function App() {
       case 'allocator':   return <AllocatorWidget />;
       case 'leaderboard': return <Leaderboard />;
       case 'autotrain':   return <AutoTrainManager />;
+      case 'audit_hub':   return <MlAuditHub />;
       case 'graveyard':   return <SwarmGraveyard />;
       case 'oracle':      return <VltkDashboard />;
       case 'guards':      return <DefensiveGuards />;

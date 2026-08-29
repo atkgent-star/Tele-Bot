@@ -128,7 +128,6 @@ class M3TopInference:
         
         # Inject number context cho HierarchicalWrapper (fix Silent Bug: trước đây chỉ dùng Macro)
         if hasattr(model, 'set_predict_context'):
-            import numpy as np
             model.set_predict_context(np.array(numbers, dtype=int))
         
         probas = model.predict_proba(X_today)[:, 1]
@@ -230,7 +229,20 @@ def run_top3_inference(date: str = None, top_k: int = 6) -> list:
 
     # 1. Hàm helper để load model mới nhất
     def load_latest(pattern):
-        files = [f for f in glob.glob(pattern) if "threshold" not in f and "encode_maps" not in f]
+        non_model_suffixes = [
+            "_threshold.json",
+            "_audit.json",
+            "_xai_importance.json",
+            "_calibration.json",
+            "_encode_maps.json",
+            "_equity_curve.json",
+            "_golden.json",
+            "_strategy.json",
+            "_pnl_report.json",
+            "_oos_audit.jsonl",
+            "_pca_encoder.pkl"
+        ]
+        files = [f for f in glob.glob(pattern) if not any(f.endswith(sfx) or sfx in f for sfx in non_model_suffixes)]
         if not files: return None, None
         
         def _get_pnl(f):
@@ -242,10 +254,14 @@ def run_top3_inference(date: str = None, top_k: int = 6) -> list:
                 return -999999
                 
         files = sorted(files, key=_get_pnl, reverse=True)
-        best_file = files[0]
-        model = xgb.Booster()
-        model.load_model(best_file)
-        return model, best_file
+        for best_file in files:
+            try:
+                model = xgb.Booster()
+                model.load_model(best_file)
+                return model, best_file
+            except Exception as e:
+                logger.warning(f"[InferenceM3] Lỗi nạp model {best_file}: {e}")
+        return None, None
 
     # Load 4 models
     c_top3_model, c_top3_file = load_latest("models_champion/MB_*_center_top3_win_*.json")

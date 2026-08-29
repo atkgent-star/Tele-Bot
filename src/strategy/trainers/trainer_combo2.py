@@ -1,3 +1,9 @@
+import os
+import sys
+
+# Đảm bảo root directory luôn nằm trong sys.path
+sys.path.insert(0, os.path.abspath('.'))
+
 import pandas as pd
 from typing import Tuple
 from src.strategy.trainers.base_stream_trainer import BaseStreamTrainer

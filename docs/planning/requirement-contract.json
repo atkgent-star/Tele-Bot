@@ -1,0 +1,511 @@
+{
+  "sprint_id": "sprint-ml-evolution-stage2-foundation-phase6-phase7-phase8-phase9-phase10",
+  "generated_at": "2026-08-30T00:34:20+07:00",
+  "plan_source": "docs/planning/sprint-ml-evolution-stage2-final-v1.2.md",
+  "features": [
+    {
+      "feature_id": "FEAT-EVO-201",
+      "name": "State Utils: Atomic Write & Multi-Process File Lock",
+      "epic": "Sprint-2.0-Foundation",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-EVO-001",
+          "description": "atomic_write ghi JSON an toàn qua file tạm và os.replace, dọn dẹp file tmp khi lỗi",
+          "backend_evidence": {
+            "source_file": "src/mlops/state_utils.py",
+            "grep_pattern": "def atomic_write"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-EVO-002",
+          "description": "file_lock hỗ trợ khóa file đa tiến trình Windows/Linux chống race condition",
+          "backend_evidence": {
+            "source_file": "src/mlops/state_utils.py",
+            "grep_pattern": "def file_lock"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-EVO-202",
+      "name": "Vault Guard: Zero Data Leakage Runtime Assertion",
+      "epic": "Sprint-2.0-Foundation",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-EVO-003",
+          "description": "assert_active_pool_only chặn cứng runtime khi tập ngày chạm tới vault_cutoff_date",
+          "backend_evidence": {
+            "source_file": "src/mlops/vault_guard.py",
+            "grep_pattern": "def assert_active_pool_only"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-EVO-203",
+      "name": "Artifact Naming & Feature Mask Hash Traceability",
+      "epic": "Sprint-2.0-Foundation",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-EVO-004",
+          "description": "compute_feature_mask_hash sinh hash 8 ký tự hex chuẩn từ danh sách feature groups",
+          "backend_evidence": {
+            "source_file": "src/mlops/artifact_naming.py",
+            "grep_pattern": "def compute_feature_mask_hash"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-EVO-005",
+          "description": "champion_artifact_path chuẩn hóa format đường dẫn model, encoder, threshold",
+          "backend_evidence": {
+            "source_file": "src/mlops/artifact_naming.py",
+            "grep_pattern": "def champion_artifact_path"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-EVO-204",
+      "name": "Precomputed Active Pool Predictions Cache",
+      "epic": "Sprint-2.0-Foundation",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-EVO-006",
+          "description": "BaseStreamTrainer có method _precompute_existing_champion_predictions và khởi tạo cache trước WFO loop",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/base_stream_trainer.py",
+            "grep_pattern": "def _precompute_existing_champion_predictions"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-EVO-601",
+      "name": "MAP-Elites 3D Grid Archive (125 Behavioral Niches)",
+      "epic": "Phase-6-MAP-Elites",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-EVO-007",
+          "description": "MapElitesArchive cài đặt 3D Grid 125 ô (n_bins=5), atomic write và age-aware regime discount",
+          "backend_evidence": {
+            "source_file": "src/mlops/map_elites_archive.py",
+            "grep_pattern": "class MapElitesArchive"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-EVO-602",
+      "name": "MAP-Elites Trainer Hook & Promotion Integration",
+      "epic": "Phase-6-MAP-Elites",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-EVO-008",
+          "description": "base_stream_trainer.py hook MAP-Elites sau save_res thành công, tính đúng avg_daily_bets, temporal_corr và feature_mask_hash",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/base_stream_trainer.py",
+            "grep_pattern": "MapElitesArchive"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-EVO-603",
+      "name": "MAP-Elites Orphaned Champion Garbage Collector",
+      "epic": "Phase-6-MAP-Elites",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-EVO-009",
+          "description": "gc_orphaned_champions quét models_champion và di chuyển an toàn sang models_champion_archive",
+          "backend_evidence": {
+            "source_file": "src/mlops/map_elites_gc.py",
+            "grep_pattern": "def gc_orphaned_champions"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-EVO-604",
+      "name": "Evolution Engine Config Activation",
+      "epic": "Phase-6-MAP-Elites",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-EVO-010",
+          "description": "evolution_engine.yaml kích hoạt map_elites.enabled: true với n_cells: 125 và archive_type: grid",
+          "backend_evidence": {
+            "source_file": "config/evolution_engine.yaml",
+            "grep_pattern": "enabled: true"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-EVO-701",
+      "name": "Genetic AutoFE Non-Linear Interaction Evolver",
+      "epic": "Phase-7-AutoFE",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-EVO-011",
+          "description": "AutoFeatureEvolver có method discover_features với assert_active_pool_only và Walk-Forward Guard",
+          "backend_evidence": {
+            "source_file": "src/strategy/feature_builders/auto_feature_evolver.py",
+            "grep_pattern": "def discover_features"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-EVO-702",
+      "name": "Symbolic Feature Miner with Active Pool Isolation",
+      "epic": "Phase-7-AutoFE",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-EVO-012",
+          "description": "SymbolicFeatureMiner khai phá công thức toán học với assert_active_pool_only bảo vệ Vault",
+          "backend_evidence": {
+            "source_file": "src/strategy/feature_builders/symbolic_feature_miner.py",
+            "grep_pattern": "def mine_formulas"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-EVO-703",
+      "name": "AutoFE Background Trigger & Persisted Timestamp",
+      "epic": "Phase-7-AutoFE",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-EVO-013",
+          "description": "base_stream_trainer.py kích hoạt AutoFE qua subprocess.Popen và lưu timestamp autofe_last_run với file_lock",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/base_stream_trainer.py",
+            "grep_pattern": "AutoFE Trigger"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-EVO-704",
+      "name": "AutoFE Configuration in Engine Yaml",
+      "epic": "Phase-7-AutoFE",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-EVO-014",
+          "description": "evolution_engine.yaml có block autofe với trigger_days: 28 và min_diversity_threshold: 0.30",
+          "backend_evidence": {
+            "source_file": "config/evolution_engine.yaml",
+            "grep_pattern": "autofe:"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-EVO-801",
+      "name": "Marginal IC Closed-Form Rayleigh Quotient Reward",
+      "epic": "Phase-8-Marginal-IC",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-EVO-015",
+          "description": "_compute_marginal_ic_reward tính toán mức đóng góp biên IC dựa trên ma trận hiệp phương sai của pool",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/base_stream_trainer.py",
+            "grep_pattern": "def _compute_marginal_ic_reward"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-EVO-802",
+      "name": "Marginal IC Outer Filtered Re-Ranking & TOP_K Cap",
+      "epic": "Phase-8-Marginal-IC",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-EVO-016",
+          "description": "base_stream_trainer.py re-rank filtered_candidates theo Blended Score và áp dụng trần TOP_K_AFTER_RERANK",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/base_stream_trainer.py",
+            "grep_pattern": "Marginal IC Re-Ranking"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-EVO-803",
+      "name": "Marginal IC Configuration in Engine Yaml",
+      "epic": "Phase-8-Marginal-IC",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-EVO-017",
+          "description": "evolution_engine.yaml có block marginal_ic với alpha_ic_weight: 0.0 và top_k_after_rerank: 5",
+          "backend_evidence": {
+            "source_file": "config/evolution_engine.yaml",
+            "grep_pattern": "marginal_ic:"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-EVO-901",
+      "name": "DoubleEnsemble Sample Reweighter & Artifact Serialization",
+      "epic": "Phase-9-DoubleEnsemble",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-EVO-018",
+          "description": "DoubleEnsembleSampleReweighter và predict_double_ensemble tổng hợp dự báo từ 6 sub-models và serialize chuẩn định danh H5",
+          "backend_evidence": {
+            "source_file": "src/mlops/double_ensemble_reweighter.py",
+            "grep_pattern": "def predict_double_ensemble"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-EVO-902",
+      "name": "RegimeRouter Semantic Labeling & Vault Isolation",
+      "epic": "Phase-9-DoubleEnsemble",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-EVO-019",
+          "description": "RegimeRouter cài đặt _label_clusters với nhãn ngữ nghĩa và assert_active_pool_only bảo vệ The Vault trong fit()",
+          "backend_evidence": {
+            "source_file": "src/strategy/regime_router.py",
+            "grep_pattern": "def _label_clusters"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-EVO-903",
+      "name": "Trainer DoubleEnsemble Builder with Vault Guard Assertion",
+      "epic": "Phase-9-DoubleEnsemble",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-EVO-020",
+          "description": "base_stream_trainer.py có method _build_xgb_with_double_ensemble với assert_active_pool_only bảo vệ The Vault",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/base_stream_trainer.py",
+            "grep_pattern": "def _build_xgb_with_double_ensemble"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-EVO-1001",
+      "name": "Caruana Greedy Ensemble Selection & Bagging",
+      "epic": "Phase-10-Caruana-Stacking",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-EVO-021",
+          "description": "CaruanaGreedySelector hỗ trợ select() và select_bagged() tối ưu hóa Brier loss và giảm overfit",
+          "backend_evidence": {
+            "source_file": "src/mlops/caruana_ensemble_selector.py",
+            "grep_pattern": "class CaruanaGreedySelector"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-EVO-022",
+          "description": "CasuanaGreedySelector alias hỗ trợ tương thích ngược chống lỗi chính tả",
+          "backend_evidence": {
+            "source_file": "src/mlops/caruana_ensemble_selector.py",
+            "grep_pattern": "CasuanaGreedySelector = CaruanaGreedySelector"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-EVO-1002",
+      "name": "Trainer M8 Consensus Caruana Weight Optimization",
+      "epic": "Phase-10-Caruana-Stacking",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-EVO-023",
+          "description": "TrainerM8Consensus có method compute_optimal_ensemble_weights tích hợp Caruana selector",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/trainer_m8_consensus.py",
+            "grep_pattern": "def compute_optimal_ensemble_weights"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-EVO-1003",
+      "name": "Trainer A Allocator Caruana Portfolio Weighting",
+      "epic": "Phase-10-Caruana-Stacking",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-EVO-024",
+          "description": "AllocatorTrainer có method compute_caruana_portfolio_weights tích hợp Caruana selector",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/trainer_a_allocator.py",
+            "grep_pattern": "def compute_caruana_portfolio_weights"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    }
+  ]
+}

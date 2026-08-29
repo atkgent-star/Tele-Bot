@@ -1,0 +1,42 @@
+# ====================================================================
+# DinhSo ML Evolution Engine Configuration (v1.3)
+# ====================================================================
+
+warm_start:
+  enabled: true
+  n_startup_trials: 15        # Uu tien da dang -- KHONG giam < 10 trong 3 thang dau
+
+diversity_gate:
+  enabled: true
+  corr_threshold: 0.85
+  validation_window_days: 60  # Active Pool window -- KHONG phai Vault (Bao ve Vault Isolation)
+
+survival_gate:
+  min_dsr: 0.95               # Deflated Sharpe Ratio toi thieu (Bailey & Lopez de Prado)
+  min_improvement_dsr: 0.02   # Champion moi phai vuot Champion cu toi thieu +2% DSR
+
+continual_learning:
+  enabled: false              # MUTUALLY EXCLUSIVE voi diversity_gate (Config Guard bao ve)
+
+map_elites:
+  enabled: true               # Kích hoạt Giai đoạn 2 (pyribs 3D Behavioral Grid 125 niches)
+  archive_type: "grid"
+  n_bins: 5
+  n_cells: 125
+  discount_alpha: 0.95
+  behavior_dims:
+    - "trade_frequency"
+    - "max_drawdown"
+    - "temporal_corr"
+
+autofe:
+  enabled: false              # Tắt mặc định an toàn, bật khi kích hoạt Genetic Feature Discovery
+  trigger_days: 28            # Trigger 4 tuần/lần
+  min_diversity_threshold: 0.30 # Hoặc khi diversity index giảm < 0.30
+
+marginal_ic:
+  alpha_ic_weight: 0.0        # Trọng số Marginal IC Reward (mặc định 0 = TẮT an toàn, 0.3 khi kích hoạt)
+  top_k_after_rerank: 5       # Trần số lượng candidate sau re-ranking chuyển vào Outer Gate
+
+
+

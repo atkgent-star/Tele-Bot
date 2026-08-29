@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Cpu, BarChart2, Target, DollarSign, Loader2, AlertCircle } from 'lucide-react';
+import { Cpu, BarChart2, Target, DollarSign, Loader2, AlertCircle, ShieldAlert, Zap, Award, Layers } from 'lucide-react';
 import { getAllocatorStatus } from '../services/api';
 
 export default function AllocatorWidget() {
@@ -30,7 +30,7 @@ export default function AllocatorWidget() {
   if (loading) return (
     <div className="flex items-center gap-3 justify-center h-40 text-gray-500">
       <Loader2 size={18} className="animate-spin text-yellow-400" />
-      <span className="text-sm">Đang tải A_Allocator...</span>
+      <span className="text-sm">Đang tải A_Allocator 2.0...</span>
     </div>
   );
 
@@ -40,98 +40,142 @@ export default function AllocatorWidget() {
     </div>
   );
 
-  const allocations = data?.allocations || [];
-  const final = data?.final_decision || null;
-  const drawdown = data?.drawdown_pct ?? 100;
+  const stance = data?.stance || { mode: 'BALANCED', leverage_multiplier: 1.0 };
+  const mode = stance.mode || 'BALANCED';
+  const leverage = stance.leverage_multiplier ?? 1.0;
+  const targets = data?.targets || {};
+  const totalCost = data?.total_portfolio_cost ?? 0;
+  const budgetCeiling = data?.budget_ceiling_vnd ?? 1500000;
+  const expectedRoi = data?.portfolio_roi ?? 0;
+
+  const isNoTrade = mode === 'NO_TRADE';
+  const isOverdrive = mode === 'SNIPER_OVERDRIVE';
 
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="flex items-center gap-3">
-        <Cpu className="text-yellow-400" size={22} />
-        <div>
-          <h2 className="text-xl font-bold text-gray-100">A_Allocator / M8</h2>
-          <p className="text-xs text-gray-500">Swarm Oracle — Phân bổ vốn Kelly</p>
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <Cpu className="text-yellow-400" size={22} />
+          <div>
+            <h2 className="text-xl font-bold text-gray-100 flex items-center gap-2">
+              A_Allocator 2.0
+              <span className="text-[10px] px-2 py-0.5 rounded bg-yellow-400/10 text-yellow-400 border border-yellow-400/20 font-mono">
+                AUTONOMOUS
+              </span>
+            </h2>
+            <p className="text-xs text-gray-500">Portfolio Commander — 6-Target Combinatorial Solver</p>
+          </div>
+        </div>
+
+        {/* Stance Badge */}
+        <div className={`px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1.5 border ${
+          isNoTrade
+            ? 'bg-red-500/10 text-red-400 border-red-500/30'
+            : isOverdrive
+            ? 'bg-yellow-400/10 text-yellow-400 border-yellow-400/30 animate-pulse'
+            : 'bg-blue-500/10 text-blue-400 border-blue-500/30'
+        }`}>
+          {isNoTrade ? <ShieldAlert size={14} /> : isOverdrive ? <Zap size={14} /> : <Target size={14} />}
+          <span>{mode} ({leverage.toFixed(1)}x)</span>
         </div>
       </div>
 
-      {/* Kelly Allocation Bars */}
-      {allocations.length > 0 ? (
-        <div className="bg-[#1a1a1f] border border-[#2e2e36] rounded-xl p-5 space-y-4">
-          <div className="flex items-center gap-2 mb-2">
-            <BarChart2 size={14} className="text-gray-400" />
-            <span className="text-sm font-semibold text-gray-300">Phân Bổ Vốn Kelly</span>
+      {/* Portfolio Overview Summary Card */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div className="bg-[#1a1a1f] border border-[#2e2e36] rounded-xl p-3.5">
+          <div className="text-[11px] text-gray-400 font-medium">Tổng Vốn Phân Bổ</div>
+          <div className="text-base font-bold text-gray-100 mt-1 font-mono">
+            {totalCost.toLocaleString('vi-VN')} ₫
           </div>
-          {allocations.map((a, i) => (
-            <div key={i} className="space-y-1">
-              <div className="flex justify-between text-xs">
-                <span className="text-gray-400 font-mono truncate max-w-[200px]" title={a.model}>
-                  {a.model?.replace(/^champion_\d+_/, '').replace(/_win_\d+$/, '') || `Model #${i+1}`}
-                </span>
-                <span className={`font-bold ${i === 0 ? 'text-yellow-400' : i === 1 ? 'text-blue-400' : 'text-gray-300'}`}>
-                  {a.pct}%
-                </span>
-              </div>
-              <div className="w-full h-1.5 bg-[#2e2e36] rounded-full overflow-hidden">
-                <div
-                  className={`h-full rounded-full transition-all duration-700 ${i === 0 ? 'bg-yellow-400' : i === 1 ? 'bg-blue-400' : 'bg-gray-500'}`}
-                  style={{ width: `${a.pct}%` }}
-                />
-              </div>
-            </div>
-          ))}
+        </div>
+
+        <div className="bg-[#1a1a1f] border border-[#2e2e36] rounded-xl p-3.5">
+          <div className="text-[11px] text-gray-400 font-medium">Trần An Toàn (15% Cap)</div>
+          <div className="text-base font-bold text-yellow-400 mt-1 font-mono">
+            {budgetCeiling.toLocaleString('vi-VN')} ₫
+          </div>
+        </div>
+
+        <div className="bg-[#1a1a1f] border border-[#2e2e36] rounded-xl p-3.5">
+          <div className="text-[11px] text-gray-400 font-medium">Lợi Nhuận Kỳ Vọng</div>
+          <div className={`text-base font-bold mt-1 font-mono ${expectedRoi >= 0 ? 'text-green-400' : 'text-red-400'}`}>
+            {expectedRoi >= 0 ? `+${expectedRoi.toFixed(1)}%` : `${expectedRoi.toFixed(1)}%`}
+          </div>
+        </div>
+
+        <div className="bg-[#1a1a1f] border border-[#2e2e36] rounded-xl p-3.5">
+          <div className="text-[11px] text-gray-400 font-medium">Số Targets Kích Hoạt</div>
+          <div className="text-base font-bold text-blue-400 mt-1 font-mono">
+            {isNoTrade ? '0 / 6' : `${Object.keys(targets).length} / 6`}
+          </div>
+        </div>
+      </div>
+
+      {/* 6 Targets Grid */}
+      {isNoTrade ? (
+        <div className="bg-[#1a1a1f] border border-red-500/20 rounded-xl p-6 text-center space-y-2">
+          <ShieldAlert size={32} className="text-red-400 mx-auto" />
+          <div className="text-sm font-bold text-red-300">TRẠNG THÁI: ĐỨNG NGOÀI BẢO TOÀN VỐN (NO_TRADE)</div>
+          <div className="text-xs text-gray-400 max-w-md mx-auto">
+            Hệ thống kích hoạt cơ chế Cash Defense do phát hiện độ phân kỳ cao hoặc điều kiện thị trường không thuận lợi.
+          </div>
         </div>
       ) : (
-        <div className="bg-[#1a1a1f] border border-[#2e2e36] rounded-xl p-5 text-center text-gray-600 text-sm">
-          Chưa có lệnh phân bổ nào trong ngày hôm nay.
-        </div>
-      )}
-
-      {/* Final Decision */}
-      {final && (
-        <div className={`bg-[#1a1a1f] border rounded-xl p-5 ${
-          final.action === 'BET' ? 'border-yellow-500/30' : 'border-gray-600/30'
-        }`}>
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2">
-              <Target size={16} className="text-yellow-400" />
-              <span className="text-sm font-semibold text-gray-300">Quyết Định Chốt Hôm Nay</span>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+          {/* Target: Top2 */}
+          <div className="bg-[#1a1a1f] border border-[#2e2e36] rounded-xl p-4 space-y-2.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-bold text-yellow-400 flex items-center gap-1.5">
+                <Award size={14} /> Top2
+              </span>
+              <span className="text-gray-500 font-mono">1:70</span>
             </div>
-            <span className={`text-xs font-bold px-3 py-1 rounded-full ${
-              final.action === 'BET'
-                ? 'bg-yellow-500/20 text-yellow-300 border border-yellow-500/30'
-                : 'bg-gray-600/20 text-gray-400 border border-gray-600/30'
-            }`}>
-              {final.action === 'BET' ? '⚡ BET' : '👀 OBSERVE'}
-            </span>
+            <div className="text-xs text-gray-300 font-mono space-y-1">
+              {targets.top2?.orders?.slice(0, 3).map((o, idx) => (
+                <div key={idx} className="flex justify-between">
+                  <span className="text-yellow-300 font-bold">{o.selection}</span>
+                  <span className="text-gray-400">{o.cost_vnd?.toLocaleString('vi-VN')} ₫</span>
+                </div>
+              )) || <div className="text-gray-500 text-[11px]">Không có lệnh</div>}
+            </div>
           </div>
 
-          <div className="flex items-center gap-6">
-            {/* Target Number */}
-            <div className="text-center">
-              <div className="text-4xl font-black text-red-400 bg-[#121214] border border-red-500/50 w-16 h-16 flex items-center justify-center rounded-xl">
-                {String(final.number).padStart(2, '0')}
-              </div>
-              <div className="text-xs text-gray-500 mt-1">Tín hiệu phân bổ</div>
+          {/* Target: Top3 */}
+          <div className="bg-[#1a1a1f] border border-[#2e2e36] rounded-xl p-4 space-y-2.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-bold text-purple-400 flex items-center gap-1.5">
+                <Target size={14} /> Top3
+              </span>
+              <span className="text-gray-500 font-mono">1:400</span>
             </div>
+            <div className="text-xs text-gray-300 font-mono">
+              {targets.top3?.orders?.length > 0 ? (
+                <div className="space-y-1">
+                  <div className="text-purple-300 font-semibold">{targets.top3.orders.length} Vé (10 Tâm Số)</div>
+                  <div className="text-gray-400 text-[11px] truncate">
+                    {targets.top3.orders.slice(0, 4).map(o => o.selection).join(', ')}...
+                  </div>
+                </div>
+              ) : <div className="text-gray-500 text-[11px]">Không có lệnh</div>}
+            </div>
+          </div>
 
-            {/* Details */}
-            <div className="flex flex-col gap-1 text-xs">
-              <div className="flex gap-2 items-center">
-                <span className="text-gray-500">Vùng:</span>
-                <span className="text-gray-200 font-semibold">{final.region || 'MB'}</span>
-              </div>
-              <div className="flex gap-2 items-center">
-                <span className="text-gray-500">Độ tin:</span>
-                <span className="text-purple-400 font-bold">{final.confidence?.toFixed(1)}%</span>
-              </div>
-              <div className="flex gap-2 items-center">
-                <DollarSign size={12} className="text-gray-500" />
-                <span className="text-gray-500">Drawdown còn lại:</span>
-                <span className={`font-bold ${drawdown > 50 ? 'text-green-400' : drawdown > 20 ? 'text-yellow-400' : 'text-red-400'}`}>
-                  {drawdown}%
-                </span>
-              </div>
+          {/* Target: Match2 */}
+          <div className="bg-[#1a1a1f] border border-[#2e2e36] rounded-xl p-4 space-y-2.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-bold text-blue-400 flex items-center gap-1.5">
+                <Layers size={14} /> Match2
+              </span>
+              <span className="text-gray-500 font-mono">23:80</span>
+            </div>
+            <div className="text-xs text-gray-300 font-mono space-y-1">
+              {targets.match2?.orders?.slice(0, 3).map((o, idx) => (
+                <div key={idx} className="flex justify-between">
+                  <span className="text-blue-300 font-bold">{o.selection} ({o.contracts} HĐ)</span>
+                  <span className="text-gray-400">{o.cost_vnd?.toLocaleString('vi-VN')} ₫</span>
+                </div>
+              )) || <div className="text-gray-500 text-[11px]">Không có lệnh</div>}
             </div>
           </div>
         </div>

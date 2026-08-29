@@ -1,23 +1,10 @@
 """
-daily_champion_auditor.py
-=========================
-Daemon tu dong kiem tra Champion moi va chay Audit hang ngay.
-
-Che do hoat dong:
-1. WATCH MODE (--watch): Theo doi thu muc models_champion/ real-time.
-   Khi co *_threshold.json moi -> tu dong audit luon.
-2. DAILY MODE (--daily): Chay mot lan, audit tat ca Champions moi tu ngay hom qua.
-   Dung de lich trinh voi Task Scheduler Windows hoac cron job.
-
-Usage:
-    # Chay daemon theo doi (real-time)
-    python -m src.pipeline.daily_champion_auditor --watch
-
-    # Chay kiem tra mot lan (dung voi scheduler)
-    python -m src.pipeline.daily_champion_auditor --daily
-
-    # Kiem tra bao nhieu champion moi tu N gio truoc
-    python -m src.pipeline.daily_champion_auditor --daily --since-hours 24
+daily_champion_auditor.py — Automated Daily Champion Auditor Daemon (v2.0)
+==========================================================================
+Daemon tự động giám sát thư mục models_champion/ và kích hoạt bài kiểm toán độc lập:
+1. WATCH MODE (--watch): Theo dõi real-time, phát hiện *_threshold.json mới -> audit ngay.
+2. DAILY MODE (--daily): Chạy kiểm tra các Champion mới trong 24h qua (tích hợp Scheduler).
+3. FULL MODE (--full): Audit toàn bộ kho vũ khí Champions sau các vòng Cloud Train lớn.
 """
 
 import sys
@@ -34,9 +21,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT))
 
-if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8")
-
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [AUDITOR] %(message)s",
@@ -47,13 +31,24 @@ logger = logging.getLogger("champion_auditor")
 CHAMPION_DIR    = ROOT / "models_champion"
 AUDIT_LOG       = ROOT / "docs" / "reports" / "auto_audit.log"
 AUDIT_STATE     = ROOT / ".abi_cache" / "tmp" / "auditor_state.json"
-POLL_INTERVAL   = 60   # giay: check thu muc moi bao nhieu giay (Watch mode)
+POLL_INTERVAL   = 60   # giây (trong Watch mode)
+
+
+def safe_print(*args, **kwargs):
+    """In ra stdout an toan tren Windows / Linux."""
+    try:
+        print(*args, **kwargs)
+    except UnicodeEncodeError:
+        text = " ".join(str(a) for a in args)
+        clean_text = text.encode("ascii", "replace").decode("ascii")
+        print(clean_text, **kwargs)
+
 
 # -----------------------------------------------------------------------
-# State Management: Track cac file da audit roi
+# State Management
 # -----------------------------------------------------------------------
 def load_state() -> dict:
-    """Load danh sach cac file da duoc audit truoc do."""
+    """Tải danh sách các model đã được kiểm toán trước đó."""
     AUDIT_STATE.parent.mkdir(parents=True, exist_ok=True)
     if AUDIT_STATE.exists():
         try:
@@ -64,18 +59,15 @@ def load_state() -> dict:
 
 
 def save_state(state: dict):
-    """Luu state."""
-    AUDIT_STATE.write_text(json.dumps(state, indent=2), encoding="utf-8")
+    """Lưu trạng thái kiểm toán."""
+    AUDIT_STATE.write_text(json.dumps(state, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
 # -----------------------------------------------------------------------
-# Core: Chay audit cho 1 model qua subprocess
+# Core Audit Execution
 # -----------------------------------------------------------------------
 def run_audit_for_model(model_name: str) -> dict:
-    """
-    Goi script audit_champion_gene.py cho model_name.
-    Returns: {"status": "OK/FAIL/ERROR", "output": "..."}
-    """
+    """Gọi script audit_champion_gene cho 1 model."""
     cmd = [
         sys.executable, "-m", "src.scripts.audit_champion_gene",
         "--model", model_name, "--save"
@@ -84,22 +76,19 @@ def run_audit_for_model(model_name: str) -> dict:
         result = subprocess.run(
             cmd, cwd=str(ROOT),
             capture_output=True, text=True, timeout=120,
-            encoding="utf-8"
+            encoding="utf-8", errors="replace"
         )
-        output = result.stdout + result.stderr
+        output = (result.stdout or "") + (result.stderr or "")
         status = "OK" if result.returncode == 0 else "ERROR"
         return {"status": status, "output": output, "returncode": result.returncode}
     except subprocess.TimeoutExpired:
-        return {"status": "TIMEOUT", "output": "Audit bi timeout sau 120 giay", "returncode": -1}
+        return {"status": "TIMEOUT", "output": "Audit bị timeout sau 120 giây", "returncode": -1}
     except Exception as e:
         return {"status": "ERROR", "output": str(e), "returncode": -1}
 
 
-# -----------------------------------------------------------------------
-# Core: Doc ket qua audit tu file JSON (do audit script tao ra)
-# -----------------------------------------------------------------------
 def read_audit_result(model_name: str) -> dict:
-    """Doc file _audit.json cua model sau khi audit xong."""
+    """Đọc file _audit.json sau khi audit xong."""
     audit_file = CHAMPION_DIR / f"{model_name}_audit.json"
     if audit_file.exists():
         try:
@@ -110,22 +99,19 @@ def read_audit_result(model_name: str) -> dict:
 
 
 # -----------------------------------------------------------------------
-# Telegram Alert
+# Telegram Alert & Notifications
 # -----------------------------------------------------------------------
 def send_telegram_alert(message: str):
-    """Gui canh bao qua Telegram neu co ket qua FAIL."""
+    """Gửi cảnh báo Telegram nếu có Champion vi phạm an toàn tài chính."""
     try:
         from src.pipeline.notifications import send_telegram_message
-        send_telegram_message(f"[CHAMPION AUDITOR]\n{message}")
+        send_telegram_message(f"🚨 [CHAMPION AUDITOR ALARM]\n{message}")
     except Exception as e:
-        logger.warning(f"Khong gui duoc Telegram: {e}")
+        logger.warning(f"Không gửi được Telegram: {e}")
 
 
-# -----------------------------------------------------------------------
-# Log Writer
-# -----------------------------------------------------------------------
 def write_log(model_name: str, status: str, details: str):
-    """Them 1 dong vao file auto_audit.log."""
+    """Ghi log vào file docs/reports/auto_audit.log."""
     AUDIT_LOG.parent.mkdir(parents=True, exist_ok=True)
     timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     line = f"[{timestamp}] [{status}] {model_name} — {details}\n"
@@ -135,81 +121,99 @@ def write_log(model_name: str, status: str, details: str):
 
 
 # -----------------------------------------------------------------------
-# Main Logic: Process new champions
+# Champion Processing Logic
 # -----------------------------------------------------------------------
 def find_new_champions(since_dt: datetime, audited_set: set) -> list:
-    """Tim tat ca file *_threshold.json moi hon since_dt va chua duoc audit."""
+    """Tìm tất cả file threshold mới hơn since_dt và chưa được kiểm toán."""
     new_files = []
     for f in CHAMPION_DIR.glob("*_threshold.json"):
-        # Khong phai audit file
         if "_audit" in f.name:
             continue
         model_name = f.name.replace("_threshold.json", "")
-        # Check: chua audit hoac file moi hon since_dt
         mtime = datetime.fromtimestamp(f.stat().st_mtime)
         if model_name not in audited_set or mtime > since_dt:
             new_files.append((model_name, mtime))
 
-    # Sort theo thoi gian tao (moi nhat truoc)
     new_files.sort(key=lambda x: x[1], reverse=True)
     return new_files
 
 
+def _quarantine_model(model_name: str):
+    """Bỏ tick model khỏi config/trade_champions.json và lưu lý do cách ly."""
+    config_path = ROOT / "config" / "trade_champions.json"
+    if not config_path.exists():
+        return
+    try:
+        with open(config_path, "r", encoding="utf-8") as f:
+            cfg = json.load(f)
+        selected = cfg.get("selected_models", [])
+        if model_name in selected:
+            selected.remove(model_name)
+        cfg["selected_models"] = selected
+        cfg.setdefault("quarantined", []).append({
+            "model": model_name,
+            "quarantined_at": datetime.now().isoformat(),
+            "reason": "daily_audit_fail"
+        })
+        # Atomic write
+        tmp_file = str(config_path) + ".tmp"
+        with open(tmp_file, "w", encoding="utf-8") as f:
+            json.dump(cfg, f, indent=2, ensure_ascii=False)
+        os.replace(tmp_file, str(config_path))
+        logger.warning(f"[QUARANTINE] Model {model_name} đã bị bỏ tick tự động khỏi trade_champions.json")
+    except Exception as e:
+        logger.error(f"[QUARANTINE] Lỗi khi cách ly model {model_name}: {e}")
+
+
 def process_champion(model_name: str) -> str:
-    """
-    Xu ly 1 Champion: chay audit -> doc ket qua -> alert neu FAIL.
-    Returns: "PASS" / "WARN" / "FAIL" / "SKIP" / "ERROR"
-    """
-    logger.info(f"Auditing: {model_name}")
+    """Xử lý kiểm toán 1 Champion model."""
+    logger.info(f"Đang kiểm toán: {model_name}")
     run_result = run_audit_for_model(model_name)
 
     if run_result["status"] in ("TIMEOUT", "ERROR"):
         write_log(model_name, "ERROR", run_result["output"][:200])
         return "ERROR"
 
-    # Doc ket qua tu file JSON
     audit_data = read_audit_result(model_name)
     status = audit_data.get("status", "UNKNOWN")
     max_diff = audit_data.get("max_diff_pct", 0)
     bugs = audit_data.get("bug_patterns", [])
-    prod_safe = audit_data.get("production_safe", True)
+    prod_safe = audit_data.get("production_safe", False)
+    rec = audit_data.get("recorded", {})
+    aud = audit_data.get("audited", {})
 
-    # Log
     detail = f"Diff={max_diff:.1f}% | ProductionSafe={prod_safe}"
     if bugs:
         detail += f" | Bugs: {'; '.join(bugs)}"
     write_log(model_name, status, detail)
 
-    # Alert neu FAIL
+    # Cảnh báo khẩn nếu FAIL
     if status == "FAIL":
         alert_msg = (
-            f"CHAMPION AUDIT FAIL!\n"
-            f"Model: {model_name}\n"
-            f"Max Diff: {max_diff:.1f}%\n"
-            f"Bug patterns: {', '.join(bugs) if bugs else 'Unknown'}\n"
-            f"ProductionSafe: FALSE\n"
-            f"Action: /debug {model_name}"
+            f"❌ CHAMPION AUDIT FAILED!\n"
+            f"• Model: {model_name}\n"
+            f"• PnL: Recorded={rec.get('pnl', 0):,.0f}đ vs Audited={aud.get('pnl', 0):,.0f}đ\n"
+            f"• ROE: Recorded={rec.get('roi_on_required_capital_pct', 0):.1f}% vs Audited={aud.get('roi_on_required_capital_pct', 0):.1f}%\n"
+            f"• Max DD VND: {aud.get('max_drawdown_vnd', 0):,.0f}đ\n"
+            f"• Cảnh báo: {', '.join(bugs) if bugs else 'Sai lệch vượt ngưỡng an toàn'}\n"
+            f"• Trạng thái: ĐÃ CÁCH LY KHỎI PRODUCTION (Gỡ tick trade_champions.json)"
         )
         send_telegram_alert(alert_msg)
-        logger.warning(f"[FAIL] {model_name} — ALERT SENT")
+        _quarantine_model(model_name)
+        logger.warning(f"[FAIL] {model_name} — Đã gửi cảnh báo Telegram & cách ly.")
 
     elif status == "WARN":
-        logger.warning(f"[WARN] {model_name} — Diff cao ({max_diff:.1f}%), can xem xet")
+        logger.warning(f"[WARN] {model_name} — Lệch ({max_diff:.1f}%), cần theo dõi thêm")
 
     return status
 
 
 # -----------------------------------------------------------------------
-# Watch Mode: Polling loop
+# Modes: Watch, Daily, Full
 # -----------------------------------------------------------------------
 def run_watch_mode(poll_interval: int = POLL_INTERVAL):
-    """
-    Theo doi thu muc models_champion/ lien tuc.
-    Cu poll_interval giay kiem tra 1 lan.
-    """
-    logger.info(f"[WATCH MODE] Bat dau theo doi: {CHAMPION_DIR}")
-    logger.info(f"[WATCH MODE] Poll interval: {poll_interval}s | Log: {AUDIT_LOG}")
-
+    """Giám sát thư mục models_champion liên tục (real-time daemon)."""
+    logger.info(f"[WATCH MODE] Bắt đầu theo dõi thư mục: {CHAMPION_DIR}")
     state = load_state()
     audited_set = set(state.get("audited_files", []))
     since_dt = datetime.now() - timedelta(seconds=poll_interval * 2)
@@ -217,99 +221,93 @@ def run_watch_mode(poll_interval: int = POLL_INTERVAL):
     while True:
         try:
             new_champions = find_new_champions(since_dt, audited_set)
-
             if new_champions:
-                logger.info(f"[WATCH] Tim thay {len(new_champions)} Champion moi/chua audit")
-                for model_name, mtime in new_champions:
-                    result_status = process_champion(model_name)
+                logger.info(f"[WATCH] Phát hiện {len(new_champions)} Champion mới cần kiểm toán...")
+                for model_name, _ in new_champions:
+                    process_champion(model_name)
                     audited_set.add(model_name)
                     state["audited_files"] = list(audited_set)
                     state["last_run"] = datetime.now().isoformat()
                     save_state(state)
 
-            # Truot cua so thoi gian
             since_dt = datetime.now() - timedelta(seconds=poll_interval + 5)
             time.sleep(poll_interval)
-
         except KeyboardInterrupt:
-            logger.info("[WATCH] Nhan Ctrl+C, dang thoat...")
+            logger.info("[WATCH] Đã dừng daemon.")
             break
         except Exception as e:
-            logger.error(f"[WATCH] Loi vong lap: {e}")
+            logger.error(f"[WATCH] Lỗi vòng lặp: {e}")
             time.sleep(30)
 
 
-# -----------------------------------------------------------------------
-# Daily Mode: Chay mot lan tat ca models moi
-# -----------------------------------------------------------------------
 def run_daily_mode(since_hours: int = 25):
-    """
-    Chay mot lan, audit tat ca Champions moi tu since_hours gio truoc.
-    Dung de chay voi Windows Task Scheduler hoac cron.
-    """
-    logger.info(f"[DAILY MODE] Audit Champions moi trong {since_hours}h qua...")
-    AUDIT_LOG.parent.mkdir(parents=True, exist_ok=True)
-
-    state     = load_state()
+    """Kiểm tra 1 lần các Champion mới trong N giờ qua."""
+    logger.info(f"[DAILY MODE] Kiểm toán các Champion trong {since_hours} giờ qua...")
+    state = load_state()
     audited_set = set(state.get("audited_files", []))
-    since_dt  = datetime.now() - timedelta(hours=since_hours)
+    since_dt = datetime.now() - timedelta(hours=since_hours)
 
     new_champions = find_new_champions(since_dt, audited_set)
-
     if not new_champions:
-        logger.info("[DAILY] Khong co Champion moi nao can audit.")
-        write_log("SYSTEM", "INFO", f"Daily audit: Khong co champion moi trong {since_hours}h qua")
+        logger.info("[DAILY] Không có Champion mới nào cần kiểm toán.")
+        write_log("SYSTEM", "INFO", f"Daily audit: Không có Champion mới trong {since_hours}h qua")
         return
 
-    logger.info(f"[DAILY] Se audit {len(new_champions)} models...")
     summary = {"PASS": 0, "WARN": 0, "FAIL": 0, "SKIP": 0, "ERROR": 0}
-
-    for model_name, mtime in new_champions:
-        result_status = process_champion(model_name)
-        summary[result_status] = summary.get(result_status, 0) + 1
+    for model_name, _ in new_champions:
+        res = process_champion(model_name)
+        summary[res] = summary.get(res, 0) + 1
         audited_set.add(model_name)
 
-    # Luu state
     state["audited_files"] = list(audited_set)
     state["last_run"] = datetime.now().isoformat()
     save_state(state)
 
-    # Tong ket
     summary_str = " | ".join(f"{k}={v}" for k, v in summary.items() if v > 0)
-    write_log("SYSTEM", "SUMMARY", f"Daily audit xong: {summary_str}")
-    logger.info(f"[DAILY] Hoan thanh: {summary_str}")
+    write_log("SYSTEM", "SUMMARY", f"Daily audit hoàn tất: {summary_str}")
+    logger.info(f"[DAILY] Hoàn tất: {summary_str}")
 
-    if summary.get("FAIL", 0) > 0:
-        send_telegram_alert(
-            f"Daily Champion Audit: {summary.get('FAIL', 0)} model FAIL!\n"
-            f"Tong ket: {summary_str}\n"
-            f"Xem chi tiet: {AUDIT_LOG}"
-        )
+
+def run_full_mode():
+    """Kiểm toán toàn bộ kho vũ khí Champions."""
+    logger.info("[FULL MODE] Bắt đầu kiểm toán toàn bộ Champions...")
+    all_files = list(CHAMPION_DIR.glob("*_threshold.json"))
+    summary = {"PASS": 0, "WARN": 0, "FAIL": 0, "SKIP": 0, "ERROR": 0}
+    state = load_state()
+    audited_set = set(state.get("audited_files", []))
+
+    for f in all_files:
+        model_name = f.name.replace("_threshold.json", "")
+        res = process_champion(model_name)
+        summary[res] = summary.get(res, 0) + 1
+        audited_set.add(model_name)
+
+    state["audited_files"] = list(audited_set)
+    state["last_run"] = datetime.now().isoformat()
+    save_state(state)
+
+    summary_str = " | ".join(f"{k}={v}" for k, v in summary.items() if v > 0)
+    logger.info(f"[FULL] Hoàn tất kiểm toán toàn bộ: {summary_str}")
 
 
 # -----------------------------------------------------------------------
-# Entry Point
+# CLI Entry Point
 # -----------------------------------------------------------------------
 def main():
-    parser = argparse.ArgumentParser(description="Daily Champion Auditor Daemon — DinhSo")
+    parser = argparse.ArgumentParser(description="Daily Champion Auditor Daemon (v2.0)")
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--watch", action="store_true",
-                       help="Che do theo doi real-time (daemon, chay lien tuc)")
-    group.add_argument("--daily", action="store_true",
-                       help="Chay kiem tra 1 lan (dung voi scheduler)")
-    parser.add_argument("--since-hours", type=int, default=25,
-                        help="Thoi gian look-back tinh gio (mac dinh: 25h)")
-    parser.add_argument("--poll", type=int, default=POLL_INTERVAL,
-                        help=f"Khoang cach poll (giay) trong Watch Mode (mac dinh: {POLL_INTERVAL}s)")
+    group.add_argument("--watch", action="store_true", help="Chạy chế độ Daemon giám sát liên tục")
+    group.add_argument("--daily", action="store_true", help="Chạy 1 lần theo lịch trình hàng ngày")
+    group.add_argument("--full", action="store_true", help="Kiểm toán toàn bộ Champions trong thư mục")
+    parser.add_argument("--since-hours", type=int, default=25, help="Thời gian lookback (giờ) cho Daily mode")
+    parser.add_argument("--poll", type=int, default=POLL_INTERVAL, help="Chu kỳ poll (giây) cho Watch mode")
     args = parser.parse_args()
 
     if args.watch:
         run_watch_mode(poll_interval=args.poll)
-    elif args.daily:
-        run_daily_mode(since_hours=args.since_hours)
+    elif args.full:
+        run_full_mode()
     else:
-        # Mac dinh: Daily mode
-        logger.info("Khong chi ro mode, dung Daily mode mac dinh...")
         run_daily_mode(since_hours=args.since_hours)
 
 

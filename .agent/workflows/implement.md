@@ -1,5 +1,5 @@
 ---
-description: Triển Khai Code - Developer Agent Mode
+description: Triển Khai Code - Developer Agent Mode (v2.0 — Contract-Driven Implementation)
 ---
 
 # /implement - Triển Khai Implementation
@@ -45,16 +45,89 @@ Khác với việc "đập code lung tung", workflow này đảm bảo:
 
 ## 📋 Quy Trình Thực Hiện
 
-### Bước 1: Load Story Context
+### 🔴 Bước 0: REALITY AUDIT — ĐỌC CODE THẬT TRƯỚC KHI IMPLEMENT (BẮT BUỘC)
+
+> **Bài học Sprint 42**: Toàn bộ các fix "đã chốt trên giấy" (`use_autoencoder=False`, `primary_threshold=0.32`, điểm thắng ảo `+5.0 pts`) đều **chưa từng chạm vào code thật** dù DoD trong plan đã tick `[x]`. Bước này ngăn chặn tái diễn.
+
+Agent PHẢI thực hiện trước khi viết bất kỳ dòng code nào:
+
+1. **Đọc code thật** của tất cả các file sẽ bị modify bằng `view_file` (không đọc plan cũ).
+2. **Trích xuất dẫn chứng thực tế** cho mỗi file: `[Tên file, Dòng X-Y]: <đoạn code thật liên quan đến task>`.
+3. **So sánh với DoD**: Với mỗi tiêu chí trong Definition of Done của story, xác nhận trạng thái hiện tại của code:
+   - `✅ ĐÃ ĐÚ NG` — code thật đã thỏa mãn tiêu chí này (không cần sửa).
+   - `❌ CẦN SỬA` — code thật CHƯA thỏa mãn, cần sửa, đây là phạm vi thực sự.
+   - `⚠️ KHÔNG RÕ` — cần kiểm tra thêm trước khi implement.
+4. **Với dự án Quant ML**, bắt buộc kiểm tra thêm 4 invariants sau:
+   ```
+   [ ] automl_worker.py: use_autoencoder = ? [True/False]
+   [ ] automl_engine.py: primary_threshold lower_bound = ? [giá trị]
+   [ ] backtest_simulator.py: có "trade_raw_pts = 5.0" không? [Có/Không]
+   [ ] automl_worker.py: bundle.autoencoder được serialize không? [Có/Không]
+   ```
+5. **Chỉ tiếp tục implement sau khi** báo cáo Reality Audit đã được viết ra rõ ràng trong chat.
+
+> **Lưu ý**: Nếu Reality Audit phát hiện một phần DoD đã thỏa mãn → chỉ implement phần còn thiếu. Không rewrite code đang hoạt động đúng (Rule 2: Chỉ sửa những gì được yêu cầu).
+
+---
+
+### 🟡 Bước 0.5: CONTRACT LOAD — NẠP REQUIREMENT-CONTRACT.JSON (MỚI — BẮT BUỘC)
+
+> **Đây là "khử bắt đầu" của mọi sprint**. Không có contract = lập trình theo cảm tính = tất yếu bỏ sót tầng UI hoặc tầng API.
+
+Agent PHẢI thực hiện ngay sau Bước 0:
+
+1. **Đọc `docs/planning/requirement-contract.json`** bằng `view_file`.
+   - Nếu KHÔNG tồn tại → DừNG, báo: `⚠️ CONTRACT MISSING. Yêu cầu chạy /plan trước để tạo requirement-contract.json.`
+
+2. **Xây dựng bảng TASK MASTER** từ contract — format bắt buộc phải in ra chat:
+
+```
+📌 CONTRACT TASK MASTER — [sprint-id]
+┌────────────────────────────────────────────────────────────────────┐
+│ AC-ID │ Mô tả │ ║ Backend │ API │ Frontend ║ Status │
+├────────────────────────────────────────────────────────────────────┤
+│ AC-001 │ Bật/tắt Cloud Train │ ║ config#cloud_train.enabled │ POST /config │ cloud_train.enabled in JSX ║ [ ] │
+│ AC-002 │ Tự động hẹn giờ Cloud │ ║ _check_cloud_train_schedule() │ - │ - ║ [ ] │
+└────────────────────────────────────────────────────────────────────┘
+```
+
+3. **Duyệt qua từng AC**, check xem cần implement những tầng nào:
+   - `backend_evidence.grep_pattern` có trong file chưa? → Nếu chưa: đầu việc Backend.
+   - `api_evidence.endpoint` đã có trong engine chưa? → Nếu chưa: đầu việc API.
+   - `frontend_evidence.jsx_pattern` có trong JSX chưa? → Nếu chưa: đầu việc Frontend.
+
+4. Ghi lại kết quả pre-check để tránh duplicate work.
+
+### Bước 1: Load Story Context + 3-TIER IMPLEMENTATION ORDER (Nâng cấp)
 
 AI tự động load:
 ```
-✓ Story file: docs/stories/005-invoice-bulk-creation-api.md
-✓ Architecture: docs/architecture/*
+✓ Contract file:    docs/planning/requirement-contract.json  ← NGUỒN SỰ THẬT (Load trước tiên)
+✓ Story file:       docs/stories/[sprint-id].md
+✓ Architecture:     docs/architecture/*
 ✓ Coding Standards: docs/architecture/coding-standards.md
-✓ Database Schema: docs/architecture/database-schema.md
-✓ API Spec: docs/architecture/api-specification.md
 ```
+
+**QUY TẮc THỨ TỰ IMPLEMENT 3 TẦNG (BẨT BUỘC):**
+
+```
+╔══════════════════════════════════════════════════════════════╗
+║ TẦNG 1: BACKEND ENGINE                                          ║
+║  → Thêm config key / function vào Python file                    ║
+║  → Verify: grep_pattern có trong source_file sau khi viết       ║
+╠══════════════════════════════════════════════════════════════╣
+║ TẦNG 2: API ENDPOINT                                             ║
+║  → Đăng ký route trong dinhso_engine.py hoặc routes file        ║
+║  → Verify: endpoint có trong engine sau khi viết                 ║
+╠══════════════════════════════════════════════════════════════╣
+║ TẦNG 3: FRONTEND UI CONTROL                                      ║
+║  → Thêm JSX control, import API function vào component            ║
+║  → Verify: jsx_pattern + api_import_required có trong JSX file   ║
+║  → Build test: npm run build → exit 0                            ║
+╚══════════════════════════════════════════════════════════════╝
+```
+
+> ❌ **CẤM NHẢY SANG TẦNG TIẾP KHI TẦNG HIỆN TẠI CHƯ A VERIFY**: Implement Backend xong phải grep chứng minh pattern tồn tại mới được chuyển sang API. Implement API xong phải thấy endpoint trong engine mới được chuyển sang Frontend.
 
 ### Bước 2: Implement Theo TDD (Test-Driven Development)
 
@@ -327,23 +400,120 @@ describe('POST /v1/invoices/bulk', () => {
 });
 ```
 
-## ✅ Tiêu Chí Hoàn Thành
+## ✅ Tiêu Chí Hoàn Thành (v2.0 — Contract-Driven)
 
-Story được coi là "Done" khi:
-- [ ] Tất cả acceptance criteria trong story đã được implement
+### Definition of Done CŨ (vẫn áp dụng):
 - [ ] Unit tests coverage ≥ 80%
 - [ ] Integration tests pass
 - [ ] Code follow coding standards (linting pass)
 - [ ] Error handling đầy đủ (try-catch, validation)
-- [ ] Security checks implemented (auth, input validation, SQL injection prevention)
+- [ ] Security checks implemented (auth, input validation)
 - [ ] Inline comments cho logic phức tạp
-- [ ] API documented (nếu có endpoint mới)
+
+### [MỚI — BẮT BUỘC] Definition of Done THEO CONTRACT:
+
+**Bước cuối: Chạy Evidence Verify Script trước khi kết thúc sprint**
+
+```python
+# .abi_cache/tmp/pre_qa_verify_[sprint].py
+# Chạy script này TRƯỚC KHI gọi /qa-pro
+# Nếu fail → KHÔNG được gọi /qa-pro, phải fix trước
+
+import json, os, sys
+
+with open("docs/planning/requirement-contract.json") as f:
+    contract = json.load(f)
+
+gaps = []
+for feat in contract.get("features", []):
+    for ac in feat.get("acceptance_criteria", []):
+        ac_id = ac["ac_id"]
+        
+        # 1. Verify Backend
+        be = ac.get("backend_evidence", {})
+        src = be.get("source_file", "")
+        pattern = be.get("grep_pattern", "")
+        cfg_key = be.get("config_key", "")
+        
+        if src and os.path.exists(src) and pattern:
+            with open(src) as f:
+                if pattern not in f.read():
+                    gaps.append(f"❌ BACKEND: {ac_id} — '{pattern}' NOT in {src}")
+        elif cfg_key and "#" in cfg_key:
+            cfg_file, field = cfg_key.split("#", 1)
+            if os.path.exists(cfg_file):
+                with open(cfg_file) as f:
+                    cfg = json.load(f)
+                keys = field.split(".")
+                node = cfg
+                for k in keys:
+                    if not isinstance(node, dict) or k not in node:
+                        gaps.append(f"❌ CONFIG: {ac_id} — key '{field}' NOT in {cfg_file}")
+                        break
+                    node = node[k]
+        
+        # 2. Verify API Endpoint
+        api = ac.get("api_evidence", {})
+        endpoint = api.get("endpoint", "")
+        if endpoint:
+            method, path = endpoint.split(" ", 1) if " " in endpoint else ("", endpoint)
+            path_clean = path.split("?")[0]
+            found = False
+            for engine_file in ["src/dinhso_engine.py"]:
+                if os.path.exists(engine_file):
+                    with open(engine_file) as f:
+                        if path_clean in f.read():
+                            found = True
+                            break
+            if not found:
+                gaps.append(f"❌ API: {ac_id} — endpoint '{endpoint}' NOT registered")
+        
+        # 3. Verify Frontend
+        fe = ac.get("frontend_evidence", {})
+        comp = fe.get("component", "")
+        jsx_pattern = fe.get("jsx_pattern", "")
+        api_import = fe.get("api_import_required", "")
+        
+        if comp and jsx_pattern:
+            comp_paths = [
+                f"src/frontend_app/src/components/{comp}",
+                f"src/frontend_app/src/pages/{comp}",
+            ]
+            for cp in comp_paths:
+                if os.path.exists(cp):
+                    with open(cp) as f:
+                        content = f.read()
+                    if jsx_pattern not in content:
+                        gaps.append(f"❌ FRONTEND JSX: {ac_id} — '{jsx_pattern}' NOT in {comp}")
+                    if api_import and api_import not in content:
+                        gaps.append(f"❌ FRONTEND IMPORT: {ac_id} — '{api_import}' NOT imported in {comp}")
+                    break
+
+if gaps:
+    print(f"\n🚨 PRE-QA VERIFY FAILED — {len(gaps)} evidence gaps:")
+    for g in gaps:
+        print(f"  {g}")
+    print("\n⚠️  Hãy fix các gaps trên TRƯỚC KHI chạy /qa-pro")
+    sys.exit(1)
+else:
+    print(f"✅ PRE-QA VERIFY PASSED — Tất cả {sum(len(f.get('acceptance_criteria',[])) for f in contract.get('features',[]))} ACs đã có đủ 3 tầng evidence")
+    print("→ Có thể chạy /qa-pro an toàn")
+```
+
+Sau khi script trên PASSED → Cập nhật Contract Task Master trong chat:
+```
+✅ AC-001 DONE — Backend ✓ | API ✓ | Frontend ✓
+✅ AC-002 DONE — Backend ✓ | API N/A | Frontend N/A
+```
 
 ## 🔗 Workflow Tiếp Theo
+
 ```
-/qa
+Bước 1: python .abi_cache/tmp/pre_qa_verify_[sprint].py  ← Chạy trước
+Bước 2: /qa-pro                                           ← Chỉ chạy sau khi verify PASSED
 ```
-để AI review code quality và chạy full test suite.
+
+> ⚠️ Nếu bỏ qua bước verify và gọi `/qa-pro` ngay → Layer 8 sẽ phát hiện gaps và FAIL. Tốn thời gian hơn là verify trước.
 
 ---
 
@@ -571,46 +741,3 @@ The Self-Healing Loop could not fix the issue automatically after 5 attempts.
 ```
 
 </details>
-
----
-
-## 🔋 ABI v2.4 Upgrade Block
-
-### 🔗 Skill Enrichment Map
-> Workflow này tự động tham chiếu skills bên dưới. AI đọc bảng để biết skill nạp.
-
-| Khi nào | Nạp Skill | Section |
-|---------|-----------|---------|
-| Viết test | `cm-tdd` ⚡BẮT BUỘC | Iron Law |
-| Nhiều task | `cm-execution` | Mode A/B/C/D |
-| Nhánh Git | `cm-git-worktrees` | Setup |
-
-**Nạp**: Đọc `abi-core/skills/[name]/SKILL.md` → Áp dụng protocol.
-
-### 🚩 Red Flags
-- More than 100 lines of code written without running tests
-- Multiple unrelated changes in a single increment
-- "Let me just quickly add this too" scope expansion
-- Skipping the test/verify step to move faster
-- Build or tests broken between increments
-- Large uncommitted changes accumulating
-- Building abstractions before the third use case demands it
-- Touching files outside the task scope "while I'm here"
-- Creating new utility files for one-time operations
-
-### 🛡️ Rationalizations vs Reality
-| Rationalization | Reality |
-|---|---|
-| "I'll test it all at the end" | Bugs compound. A bug in Slice 1 makes Slices 2-5 wrong. Test each slice. |
-| "It's faster to do it all at once" | It *feels* faster until something breaks and you can't find which of 500 changed lines caused it. |
-| "These changes are too small to commit separately" | Small commits are free. Large commits hide bugs and make rollbacks painful. |
-| "I'll add the feature flag later" | If the feature isn't complete, it shouldn't be user-visible. Add the flag now. |
-| "This refactor is small enough to include" | Refactors mixed with features make both harder to review and debug. Separate them. |
-
-### ✅ Verification Checklist
-- [ ] The change does one thing and does it completely
-- [ ] All existing tests still pass (`npm test` / etc)
-- [ ] The build succeeds
-- [ ] Type checking & Linting pass
-- [ ] The new functionality works as expected
-- [ ] The change is committed with a descriptive message

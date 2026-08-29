@@ -294,3 +294,30 @@ class MarketRegimeVectorBuilder:
             results.append(vec_dict)
 
         return pd.DataFrame(results)
+
+    @staticmethod
+    def transform_fold_pca(
+        train_p30: pd.DataFrame,
+        val_p30: pd.DataFrame,
+        n_components: int = 4
+    ) -> Tuple[pd.DataFrame, pd.DataFrame]:
+        """
+        Fit PCA RIÊNG BIỆT trên Train fold, sau đó transform cả Train và Val.
+        Đảm bảo Zero PCA Leakage: Val fold không nhìn thấy variance của Train fold.
+        
+        STATUS: WRITTEN, PENDING INTEGRATION (Theo Q3: Sử dụng 12D Raw Stats trước trong vòng validate đầu).
+        """
+        from sklearn.decomposition import PCA
+        from sklearn.preprocessing import StandardScaler
+        
+        scaler = StandardScaler()
+        train_scaled = scaler.fit_transform(train_p30)
+        val_scaled = scaler.transform(val_p30)
+        
+        pca = PCA(n_components=n_components, random_state=42)
+        train_pca = pca.fit_transform(train_scaled)
+        val_pca = pca.transform(val_scaled)
+        
+        cols = [f"regime_pca_{i}" for i in range(n_components)]
+        return pd.DataFrame(train_pca, columns=cols), pd.DataFrame(val_pca, columns=cols)
+

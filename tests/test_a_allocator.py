@@ -1,46 +1,60 @@
-import pytest
+import sys
+if sys.platform == "win32":
+    try:
+        sys.stdout.reconfigure(encoding='utf-8')
+    except Exception:
+        pass
+sys.path.insert(0, ".")
 import numpy as np
-from src.strategy.a_allocator import A_Allocator
+from src.strategy.a_allocator import A_Allocator, TradingMode
+
 
 def test_a_allocator_initialization():
-    allocator = A_Allocator(n_splits=3)
-    assert allocator.n_splits == 3
-    assert isinstance(allocator.allocator_models, dict)
+    """Kiểm tra khởi tạo Facade A_Allocator 2.0."""
+    allocator = A_Allocator(region="MB", bankroll_vnd=10_000_000.0)
+    assert allocator.region == "MB"
+    assert allocator.bankroll_vnd == 10_000_000.0
+    assert hasattr(allocator, "matrix_engine")
+    assert hasattr(allocator, "combinatorial_engine")
+    assert hasattr(allocator, "leverage_policy")
 
-def test_a_allocator_training_and_allocation():
-    allocator = A_Allocator(n_splits=2)
-    stream_name = "test_stream"
+
+def test_a_allocator_allocation_flow():
+    """Kiểm tra luồng phân bổ vốn và xuất báo cáo Telegram."""
+    allocator = A_Allocator(region="MB", bankroll_vnd=10_000_000.0)
     
-    # Mock data (OOF predictions for 3 models, length 15 to trigger IsotonicRegression fallback or skip)
-    # We use random probabilities
+    # Giả lập dự đoán từ các mô hình
     np.random.seed(42)
-    oof_m1 = np.random.rand(20)
-    oof_m2 = np.random.rand(20)
-    oof_m3 = np.random.rand(20)
-    
-    # y_true (binary labels)
-    y_true = np.random.randint(0, 2, 20)
-    
-    # This should internally call B2 Calibrator (fallback mode if DB not available)
-    # and fit the XGBClassifier
-    allocator.train_allocator(stream_name, oof_m1, oof_m2, oof_m3, y_true)
-    
-    assert stream_name in allocator.allocator_models
-    
-    # Test allocate_capital
-    p_m1 = {"12": 0.8, "34": 0.2}
-    p_m2 = {"12": 0.7, "56": 0.9}
-    p_m3 = {"34": 0.6, "78": 0.1}
-    
-    final_allocation = allocator.allocate_capital(stream_name, p_m1, p_m2, p_m3)
-    
-    assert isinstance(final_allocation, dict)
-    assert len(final_allocation) <= 3
-    for num, prob in final_allocation.items():
-        assert isinstance(num, str)
-        assert 0.0 <= prob <= 1.0
+    mock_preds = {
+        "m1": np.random.uniform(0.01, 0.25, 100),
+        "m2": np.random.uniform(0.01, 0.25, 100),
+        "m3": np.random.uniform(0.01, 0.25, 100),
+        "m8": np.random.uniform(0.01, 0.25, 100),
+    }
+    # Tăng điểm một số ứng viên
+    mock_preds["m1"][23] = 0.85
+    mock_preds["m2"][23] = 0.80
+    mock_preds["m3"][47] = 0.75
+
+    result = allocator.allocate(
+        model_predictions=mock_preds,
+        date="2026-08-24",
+        bankroll_vnd=10_000_000.0,
+        regime_score=0.80
+    )
+
+    assert "targets" in result
+    assert "stance" in result
+    assert "total_portfolio_cost" in result
+    assert result["total_portfolio_cost"] <= 10_000_000.0 * 0.15  # Trần 15% Max
+
+    report = allocator.format_telegram_report(result)
+    assert "A_ALLOCATOR 2.0" in report
+    assert "Thị trường:" in report
+    assert "MB" in report
+
 
 if __name__ == "__main__":
     test_a_allocator_initialization()
-    test_a_allocator_training_and_allocation()
+    test_a_allocator_allocation_flow()
     print("✅ All A_Allocator tests passed.")

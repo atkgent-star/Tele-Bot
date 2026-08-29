@@ -1,0 +1,1030 @@
+<!-- Mirrored to docs/reports -->
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hội Đồng Định Lượng: Tối Ưu Phân Bổ Vốn Match 2 & Top 2 | 735 Ngày OOS</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-base: #07090e;
+            --bg-surface: #0d121f;
+            --bg-card: rgba(17, 24, 39, 0.8);
+            --border-color: rgba(255, 255, 255, 0.08);
+            --border-highlight: rgba(99, 102, 241, 0.35);
+            
+            --primary: #6366f1;
+            --primary-glow: rgba(99, 102, 241, 0.25);
+            --emerald: #10b981;
+            --emerald-glow: rgba(16, 185, 129, 0.2);
+            --cyan: #06b6d4;
+            --cyan-glow: rgba(6, 182, 212, 0.2);
+            --amber: #f59e0b;
+            --amber-glow: rgba(245, 158, 11, 0.2);
+            --rose: #f43f5e;
+            --rose-glow: rgba(244, 63, 94, 0.2);
+            
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --text-sub: #64748b;
+            
+            --radius-lg: 16px;
+            --radius-md: 12px;
+            --radius-sm: 8px;
+            --transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-base);
+            color: var(--text-main);
+            line-height: 1.6;
+            min-height: 100vh;
+            background-image: 
+                radial-gradient(circle at 15% 15%, rgba(99, 102, 241, 0.08) 0%, transparent 40%),
+                radial-gradient(circle at 85% 85%, rgba(16, 185, 129, 0.06) 0%, transparent 40%),
+                radial-gradient(circle at 50% 50%, rgba(6, 182, 212, 0.04) 0%, transparent 60%);
+            background-attachment: fixed;
+            padding: 32px 24px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        /* Header Bar */
+        header {
+            margin-bottom: 32px;
+            padding-bottom: 24px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+
+        .header-title-box h1 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 26px;
+            font-weight: 800;
+            letter-spacing: -0.5px;
+            background: linear-gradient(135deg, #ffffff 0%, #cbd5e1 50%, #818cf8 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .header-title-box p {
+            color: var(--text-muted);
+            font-size: 13.5px;
+            margin-top: 6px;
+        }
+
+        .meta-badges {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 14px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 600;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            color: var(--text-muted);
+        }
+
+        .badge.emerald {
+            background: var(--emerald-glow);
+            border-color: rgba(16, 185, 129, 0.3);
+            color: #34d399;
+        }
+
+        .badge.indigo {
+            background: var(--primary-glow);
+            border-color: rgba(99, 102, 241, 0.3);
+            color: #a5b4fc;
+        }
+
+        .badge.cyan {
+            background: var(--cyan-glow);
+            border-color: rgba(6, 182, 212, 0.3);
+            color: #38bdf8;
+        }
+
+        /* KPI Ribbon */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+            margin-bottom: 32px;
+        }
+
+        .kpi-card {
+            background: var(--bg-card);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 22px;
+            position: relative;
+            overflow: hidden;
+            transition: var(--transition);
+        }
+
+        .kpi-card:hover {
+            transform: translateY(-3px);
+            border-color: var(--border-highlight);
+            box-shadow: 0 12px 28px -6px rgba(0, 0, 0, 0.5);
+        }
+
+        .kpi-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 3px;
+            background: linear-gradient(90deg, var(--accent-1, #6366f1), var(--accent-2, #10b981));
+        }
+
+        .kpi-label {
+            font-size: 12.5px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-sub);
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .kpi-value {
+            font-family: 'Outfit', sans-serif;
+            font-size: 30px;
+            font-weight: 700;
+            color: var(--text-main);
+            letter-spacing: -1px;
+            margin-bottom: 6px;
+        }
+
+        .kpi-sub {
+            font-size: 12.5px;
+            color: var(--text-muted);
+        }
+
+        .text-emerald { color: #10b981 !important; }
+        .text-cyan { color: #06b6d4 !important; }
+        .text-amber { color: #f59e0b !important; }
+        .text-rose { color: #f43f5e !important; }
+
+        /* Tabs Navigation */
+        .tabs-nav {
+            display: flex;
+            gap: 8px;
+            background: var(--bg-surface);
+            padding: 6px;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border-color);
+            margin-bottom: 24px;
+            overflow-x: auto;
+        }
+
+        .tab-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            padding: 10px 18px;
+            border-radius: var(--radius-sm);
+            font-size: 13.5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+            white-space: nowrap;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .tab-btn:hover {
+            color: var(--text-main);
+            background: rgba(255, 255, 255, 0.04);
+        }
+
+        .tab-btn.active {
+            color: #ffffff;
+            background: var(--primary);
+            box-shadow: 0 4px 12px var(--primary-glow);
+        }
+
+        /* Section Layout */
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.25s ease-in-out forwards;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Tables & Cards */
+        .card {
+            background: var(--bg-card);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 24px;
+            margin-bottom: 24px;
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+
+        .card-title {
+            font-family: 'Outfit', sans-serif;
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .table-responsive {
+            overflow-x: auto;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border-color);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            font-size: 13.5px;
+        }
+
+        th {
+            background: rgba(15, 23, 42, 0.9);
+            color: var(--text-sub);
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 11px;
+            letter-spacing: 0.5px;
+            padding: 14px 16px;
+            border-bottom: 1px solid var(--border-color);
+            white-space: nowrap;
+        }
+
+        td {
+            padding: 13px 16px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+            color: var(--text-main);
+            white-space: nowrap;
+        }
+
+        tr:last-child td {
+            border-bottom: none;
+        }
+
+        tr:hover td {
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        .strategy-name {
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 13px;
+        }
+
+        /* Charts Grid */
+        .chart-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
+            gap: 24px;
+            margin-bottom: 24px;
+        }
+
+        .chart-box {
+            position: relative;
+            height: 310px;
+            width: 100%;
+        }
+
+        /* Action Blueprint */
+        .blueprint-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+            gap: 20px;
+        }
+
+        .blueprint-box {
+            background: rgba(15, 23, 42, 0.65);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 20px;
+            border-left: 4px solid var(--primary);
+        }
+
+        .blueprint-box.emerald { border-left-color: var(--emerald); }
+        .blueprint-box.cyan { border-left-color: var(--cyan); }
+        .blueprint-box.amber { border-left-color: var(--amber); }
+
+        .blueprint-box h4 {
+            font-size: 16px;
+            font-weight: 700;
+            margin-bottom: 8px;
+            color: var(--text-main);
+        }
+
+        .blueprint-box p {
+            font-size: 13px;
+            color: var(--text-muted);
+            margin-bottom: 12px;
+        }
+
+        .blueprint-metrics {
+            display: flex;
+            gap: 16px;
+            padding-top: 12px;
+            border-top: 1px dashed var(--border-color);
+            font-size: 12px;
+            font-weight: 600;
+            flex-wrap: wrap;
+        }
+
+        /* Search input */
+        .search-input {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            padding: 8px 14px;
+            border-radius: var(--radius-sm);
+            font-size: 13px;
+            outline: none;
+            transition: var(--transition);
+        }
+
+        .search-input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px var(--primary-glow);
+        }
+
+        .alert-box {
+            background: rgba(245, 158, 11, 0.08);
+            border: 1px solid rgba(245, 158, 11, 0.3);
+            border-radius: var(--radius-md);
+            padding: 16px 20px;
+            margin-bottom: 20px;
+            font-size: 13.5px;
+            color: #fde68a;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            body { padding: 16px 12px; }
+            .chart-grid { grid-template-columns: 1fr; }
+            .chart-box { height: 260px; }
+            .header-title-box h1 { font-size: 20px; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- Header -->
+    <header>
+        <div class="header-title-box">
+            <h1>🏛️ Hội Đồng Nghiên Cứu Định Lượng</h1>
+            <p>Ma Trận Đồng Thuận & Tối Ưu Phân Bổ Vốn Match 2 & Top 2 | 735 Ngày OOS Holdout</p>
+        </div>
+        <div class="meta-badges">
+            <span class="badge indigo">⚡ 8 Champion Models</span>
+            <span class="badge emerald">🛡️ 735 Ngày OOS Holdout</span>
+            <span class="badge cyan">📊 Miền Bắc (MB) Zero-Leakage</span>
+        </div>
+    </header>
+
+    <!-- KPI Ribbon -->
+    <div class="kpi-grid">
+        <div class="kpi-card" style="--accent-1: #10b981; --accent-2: #06b6d4;">
+            <div class="kpi-label">
+                <span>👑 Siêu Danh Mục Alpha Mới (M1_T3_0 Top-3)</span>
+                <span>🏆 x12.8 Lần Vốn Nạp</span>
+            </div>
+            <div class="kpi-value text-emerald">+94.53 M ₫</div>
+            <div class="kpi-sub">
+                <span>Vốn nạp an toàn: <strong class="text-emerald">7.37 M ₫</strong> | True ROI: <strong class="text-emerald">+1,281.9%</strong> | Sharpe: <strong class="text-emerald">4.22 (Kỷ Lục)</strong></span>
+            </div>
+        </div>
+
+        <div class="kpi-card" style="--accent-1: #6366f1; --accent-2: #818cf8;">
+            <div class="kpi-label">
+                <span>🚀 Quán Quân Win Rate top_2 (Giao Thoa 3)</span>
+                <span>⚡ Hit Rate Kỷ Lục</span>
+            </div>
+            <div class="kpi-value text-cyan">7.35%</div>
+            <div class="kpi-sub">
+                <span>Gấp <strong>5.14 lần hòa vốn</strong> | ROI top_2: <strong>+414.7%</strong> | MaxDD top_2: <strong>250K ₫</strong></span>
+            </div>
+        </div>
+
+        <div class="kpi-card" style="--accent-1: #f59e0b; --accent-2: #f43f5e;">
+            <div class="kpi-label">
+                <span>🎯 Bạch Thủ top_2 Tinh Gọn (M1_T3_0 Top-1)</span>
+                <span>🥇 Hit Rate 3.40%</span>
+            </div>
+            <div class="kpi-value text-amber">+86.13 M ₫</div>
+            <div class="kpi-sub">
+                <span>Vốn nạp an toàn: <strong>6.82 M ₫</strong> | True ROI: <strong>+1,262.5%</strong> | Sharpe: <strong>4.03</strong></span>
+            </div>
+        </div>
+
+        <div class="kpi-card" style="--accent-1: #38bdf8; --accent-2: #6366f1;">
+            <div class="kpi-label">
+                <span>🛡️ Siêu Sniper Giao Thoa 2 (M1_CB2 ∩ M1_T3)</span>
+                <span>🟢 Hit Rate 4.69%</span>
+            </div>
+            <div class="kpi-value text-emerald">+82.31 M ₫</div>
+            <div class="kpi-sub">
+                <span>Vốn nạp an toàn: <strong class="text-emerald">6.62 M ₫</strong> | True ROI: <strong class="text-emerald">+1,243.7%</strong></span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabs Navigation -->
+    <div class="tabs-nav">
+        <button class="tab-btn active" onclick="switchTab('top2-impact')">🔬 Đột Phá Tổ Hợp Champion Mới Cho top_2</button>
+        <button class="tab-btn" onclick="switchTab('top3-dual')">⚡ Dùng Top3 Trade Kép match_2 & top_2</button>
+        <button class="tab-btn" onclick="switchTab('practical-units')">🎯 Bảng Thực Chiến Chuẩn (5 HĐ match_2)</button>
+        <button class="tab-btn" onclick="switchTab('real-capital')">💎 Bảng Xếp Hạng Vốn Thực & True ROI</button>
+        <button class="tab-btn" onclick="switchTab('portfolio')">🚀 Siêu Champion Danh Mục Hợp Nhất</button>
+        <button class="tab-btn" onclick="switchTab('charts')">📊 Biểu Đồ Trực Quan So Sánh</button>
+        <button class="tab-btn" onclick="switchTab('blueprint')">🗺️ Bản Đồ Phân Bổ Vốn Tác Chiến</button>
+    </div>
+
+    <!-- TAB: TOP3 DUAL TRADING -->
+    <div id="tab-top3-dual" class="tab-content">
+        <div class="alert-box" style="background: rgba(99, 102, 241, 0.08); border-color: rgba(99, 102, 241, 0.3); color: #c7d2fe;">
+            <strong>⚡ Kết Quả Thực Nghiệm Dùng Top3 Trade Kép:</strong>
+            <br>• Khi dùng <strong>Bạch Thủ Top-1 của Top3</strong> trade <code>match_2</code> (5 HĐ): Hit Rate đạt kỷ lục <strong>34.29%</strong> (vượt xa mức hòa vốn 28.75%), thu về <strong>+16.28 Triệu VNĐ</strong> lãi ròng!
+            <br>• Khi trade <strong>KÉP cả match_2 (5 HĐ) và top_2 (10k)</strong> trên cùng 1 số Top-1 của Top3: Tổng PnL đạt <strong>+26.43 Triệu VNĐ</strong>, Vốn an toàn chỉ cần <strong>4.62 Triệu VNĐ</strong>, True ROI đạt <strong>+572.0%</strong> và Sharpe đạt <strong>2.29</strong>!
+            <br>• Khi tích hợp Top3 làm bộ kích hoạt <strong>Sniper Overdrive</strong> cho toàn danh mục: Tổng Net PnL cán mốc lịch sử <strong>+98.82 Triệu VNĐ</strong>!
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <h3 class="card-title">⚡ Bảng Đối Soát Các Chiến Lược Dùng Top3 Trade match_2 & top_2</h3>
+                    <p style="font-size: 13px; color: var(--text-sub); margin-top: 4px;">Kiểm nghiệm trên 735 ngày OOS Holdout.</p>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Chiến Lược Trade Bằng Top3</th>
+                            <th>Hit Rate match_2</th>
+                            <th>Hit Rate top_2</th>
+                            <th>Net PnL match_2</th>
+                            <th>Net PnL top_2</th>
+                            <th>TỔNG NET PNL</th>
+                            <th>Vốn Nạp An Toàn</th>
+                            <th>TRUE ROI</th>
+                            <th>Sharpe</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr style="background: rgba(16, 185, 129, 0.08);">
+                            <td><span class="strategy-name">👑 <strong>Bạch Thủ Kép: Top-1 của Top3 (125k/ngày)</strong></span></td>
+                            <td class="mono text-emerald">🏆 <strong>34.29%</strong></td>
+                            <td class="mono text-emerald">🏆 <strong>3.40% (25/735)</strong></td>
+                            <td class="mono text-emerald">+16,275,000 đ</td>
+                            <td class="mono text-emerald">+10,150,000 đ</td>
+                            <td class="mono text-emerald">🏆 <strong>+26,425,000 đ</strong></td>
+                            <td class="mono text-emerald"><strong>4,620,000 đ</strong></td>
+                            <td class="mono text-emerald">🏆 <strong>+572.0%</strong></td>
+                            <td class="mono text-emerald">🏆 <strong>2.29</strong></td>
+                        </tr>
+                        <tr style="background: rgba(6, 182, 212, 0.06);">
+                            <td><span class="strategy-name">💎 <strong>Tam Thủ Kép: Top-3 của Top3 (375k/ngày)</strong></span></td>
+                            <td class="mono">29.57%</td>
+                            <td class="mono text-cyan"><strong>2.63% (58/2205)</strong></td>
+                            <td class="mono">+7,225,000 đ</td>
+                            <td class="mono text-cyan">🏆 <strong>+18,550,000 đ</strong></td>
+                            <td class="mono text-cyan"><strong>+25,775,000 đ</strong></td>
+                            <td class="mono">17,670,000 đ</td>
+                            <td class="mono">+145.9%</td>
+                            <td class="mono">1.41</td>
+                        </tr>
+                        <tr style="background: rgba(99, 102, 241, 0.05);">
+                            <td><span class="strategy-name">🎯 <strong>Giao Thoa: [Top3 ∩ M2_Combo2] Top-5</strong></span></td>
+                            <td class="mono text-indigo"><strong>31.34%</strong></td>
+                            <td class="mono text-indigo"><strong>3.19% (16/501)</strong></td>
+                            <td class="mono">+5,185,000 đ</td>
+                            <td class="mono">+6,190,000 đ</td>
+                            <td class="mono"><strong>+11,375,000 đ</strong></td>
+                            <td class="mono text-indigo"><strong>5,490,000 đ</strong></td>
+                            <td class="mono text-indigo"><strong>+207.2%</strong></td>
+                            <td class="mono">1.14</td>
+                        </tr>
+                        <tr>
+                            <td><span class="strategy-name">📊 match_2 Thuần bằng Top-1 của Top3 (5 HĐ)</span></td>
+                            <td class="mono text-emerald">34.29%</td>
+                            <td class="mono">—</td>
+                            <td class="mono text-emerald">+16,275,000 đ</td>
+                            <td class="mono">0 đ</td>
+                            <td class="mono"><strong>+16,275,000 đ</strong></td>
+                            <td class="mono">3,660,000 đ</td>
+                            <td class="mono">+444.7%</td>
+                            <td class="mono">1.79</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- TAB 1: TOP 2 IMPACT ANALYSIS -->
+    <div id="tab-top2-impact" class="tab-content active">
+        <div class="alert-box">
+            <strong>🔥 Khám Phá Đột Phá Của Hội Đồng:</strong> Khi kết hợp với Champion <code>MB_m1_top3_win_0_3cd1899</code> (M1_T3_0):
+            <br>• Giao Thoa 3 Model <code>[M1_T2 ∩ M2_T2 ∩ M1_T3] Top-7</code> đẩy Win Rate <code>top_2</code> lên kỷ lục <strong>7.35%</strong> (gấp 5.14 lần hòa vốn, ROI +414.7%).
+            <br>• Sử dụng <code>M1_T3_0 Top-3</code> giúp lợi nhuận <code>top_2</code> tăng vọt từ +2.44M lên <strong>+18.55 Triệu VNĐ</strong> (trúng 58 lần), kéo tổng PnL lên <strong>+94.53 Triệu VNĐ</strong>, True ROI đạt <strong>+1,281.9%</strong> và Sharpe đạt đỉnh lịch sử <strong>4.22</strong>!
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <h3 class="card-title">🔬 Bảng Xếp Hạng Các Tổ Hợp Champion Nâng Tầm Win Rate top_2 (735 Ngày OOS)</h3>
+                    <p style="font-size: 13px; color: var(--text-sub); margin-top: 4px;">Tính theo mức cược chuẩn 10,000 VNĐ / số.</p>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Tổ Hợp Champion Models</th>
+                            <th>Cơ Chế Lọc Số</th>
+                            <th>Hit Rate top_2</th>
+                            <th>Số Lần Trúng / Tổng Lệnh</th>
+                            <th>Net PnL top_2</th>
+                            <th>ROI top_2</th>
+                            <th>Max Drawdown</th>
+                            <th>Đánh Giá Định Lượng</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr style="background: rgba(16, 185, 129, 0.08);">
+                            <td><span class="strategy-name">👑 <strong>Giao Thoa 3: [M1_T2 ∩ M2_T2 ∩ M1_T3] Top-7</strong></span></td>
+                            <td class="mono">Số trùng giữa 3 Model Top-7</td>
+                            <td class="mono text-emerald">🏆 <strong>7.35% (x5.14 Hòa Vốn)</strong></td>
+                            <td class="mono text-emerald"><strong>5 / 68</strong></td>
+                            <td class="mono text-emerald">+2,820,000 đ</td>
+                            <td class="mono text-emerald">🏆 <strong>+414.7%</strong></td>
+                            <td class="mono text-emerald"><strong>250,000 đ</strong></td>
+                            <td><span class="badge emerald">Quán Quân Win Rate</span></td>
+                        </tr>
+                        <tr style="background: rgba(6, 182, 212, 0.06);">
+                            <td><span class="strategy-name">🚀 <strong>Giao Thoa 2: [M1_CB2_337 ∩ M1_T3] Top-5</strong></span></td>
+                            <td class="mono">Số trùng giữa M1_CB2 và M1_T3 Top-5</td>
+                            <td class="mono text-cyan">🚀 <strong>4.69% (x3.28 Hòa Vốn)</strong></td>
+                            <td class="mono text-cyan"><strong>13 / 277</strong></td>
+                            <td class="mono text-cyan"><strong>+6,330,000 đ</strong></td>
+                            <td class="mono text-cyan">🚀 <strong>+228.5%</strong></td>
+                            <td class="mono text-emerald"><strong>540,000 đ</strong></td>
+                            <td><span class="badge cyan">Siêu Sniper PnL</span></td>
+                        </tr>
+                        <tr style="background: rgba(99, 102, 241, 0.05);">
+                            <td><span class="strategy-name">🎯 <strong>Giao Thoa 2: [M1_CB2_14k ∩ M1_T3] Top-3</strong></span></td>
+                            <td class="mono">Số trùng giữa M1_CB2 và M1_T3 Top-3</td>
+                            <td class="mono text-indigo"><strong>4.18% (x2.92 Hòa Vốn)</strong></td>
+                            <td class="mono text-indigo"><strong>12 / 287</strong></td>
+                            <td class="mono text-indigo"><strong>+5,530,000 đ</strong></td>
+                            <td class="mono text-indigo"><strong>+192.7%</strong></td>
+                            <td class="mono">950,000 đ</td>
+                            <td><span class="badge indigo">Sniper Alpha</span></td>
+                        </tr>
+                        <tr style="background: rgba(245, 158, 11, 0.06);">
+                            <td><span class="strategy-name">💎 <strong>Single M1_T3_0 Top-1</strong></span></td>
+                            <td class="mono">1 Số Top-1 duy nhất hàng ngày</td>
+                            <td class="mono text-amber"><strong>3.40% (x2.38 Hòa Vốn)</strong></td>
+                            <td class="mono text-amber"><strong>25 / 735</strong></td>
+                            <td class="mono text-amber"><strong>+10,150,000 đ</strong></td>
+                            <td class="mono text-amber"><strong>+138.1%</strong></td>
+                            <td class="mono">1,120,000 đ</td>
+                            <td><span class="badge amber">Bạch Thủ Ổn Định</span></td>
+                        </tr>
+                        <tr style="background: rgba(16, 185, 129, 0.08);">
+                            <td><span class="strategy-name">🏆 <strong>Single M1_T3_0 Top-3</strong></span></td>
+                            <td class="mono">3 Số Top-3 hàng ngày</td>
+                            <td class="mono text-emerald"><strong>2.63% (x1.84 Hòa Vốn)</strong></td>
+                            <td class="mono text-emerald"><strong>58 / 2205</strong></td>
+                            <td class="mono text-emerald">🏆 <strong>+18,550,000 đ</strong></td>
+                            <td class="mono text-emerald"><strong>+84.1%</strong></td>
+                            <td class="mono">1,720,000 đ</td>
+                            <td><span class="badge emerald">Đỉnh Cao Tổng PnL</span></td>
+                        </tr>
+                        <tr>
+                            <td><span class="strategy-name">📊 Cấu hình cũ Benchmark [M1_CB2 ∩ M2_CB2]</span></td>
+                            <td class="mono">Giao thoa 2 Combo Top-3</td>
+                            <td class="mono">1.71% (x1.20 Hòa Vốn)</td>
+                            <td class="mono">21 / 1226</td>
+                            <td class="mono">+2,440,000 đ</td>
+                            <td class="mono">+19.9%</td>
+                            <td class="mono">1,950,000 đ</td>
+                            <td><span class="badge">Cơ sở cũ</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+
+
+
+    <!-- TAB 2: PRACTICAL UNITS TABLE -->
+    <div id="tab-practical-units" class="tab-content">
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <h3 class="card-title">🎯 Kế Hoạch Thực Chiến Đã Điều Chỉnh Tỷ Lệ Chuẩn (5 HĐ match_2 & 10k top_2)</h3>
+                    <p style="font-size: 13px; color: var(--text-sub); margin-top: 4px;">Quy chuẩn: 1 HĐ match_2 = 23k (ăn 80k) ➔ 5 HĐ = 115k (ăn 400k) | top_2 = 10k (ăn 700k).</p>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Phương Án Thực Chiến</th>
+                            <th>Cơ Chế Phân Bổ Hàng Ngày</th>
+                            <th>Vốn Nạp An Toàn</th>
+                            <th>Net PnL match_2</th>
+                            <th>Net PnL top_2</th>
+                            <th>TỔNG NET PNL</th>
+                            <th>TRUE ROI</th>
+                            <th>Max Drawdown</th>
+                            <th>Sharpe</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr style="background: rgba(16, 185, 129, 0.08);">
+                            <td><span class="strategy-name">👑 <strong>PA 3: Max Flow Chuẩn (5 HĐ + 10k)</strong></span></td>
+                            <td class="mono">P95 5 HĐ (575k) + Sniper 15 HĐ (345k) + top_2 10k</td>
+                            <td class="mono text-emerald"><strong>6,966,000 đ</strong></td>
+                            <td class="mono text-emerald">+75,980,000 đ</td>
+                            <td class="mono text-emerald">+2,440,000 đ</td>
+                            <td class="mono text-emerald">🏆 <strong>+78,420,000 đ</strong></td>
+                            <td class="mono text-emerald">🏆 <strong>+1,125.8% (x11.3 lần)</strong></td>
+                            <td class="mono text-emerald"><strong>5,805,000 đ</strong></td>
+                            <td class="mono text-emerald">🏆 <strong>3.65</strong></td>
+                        </tr>
+                        <tr style="background: rgba(6, 182, 212, 0.05);">
+                            <td><span class="strategy-name">🚀 <strong>PA 4: Aggressive Scaler (5 HĐ + 10k)</strong></span></td>
+                            <td class="mono">P95 5 HĐ (575k) + Sniper T5 20 HĐ (460k) + top_2 10k</td>
+                            <td class="mono text-cyan"><strong>9,880,000 đ</strong></td>
+                            <td class="mono text-cyan">+89,665,000 đ</td>
+                            <td class="mono text-emerald">+2,440,000 đ</td>
+                            <td class="mono text-cyan">🚀 <strong>+92,105,000 đ</strong></td>
+                            <td class="mono text-cyan"><strong>+932.2% (x9.3 lần)</strong></td>
+                            <td class="mono">8,233,000 đ</td>
+                            <td class="mono text-cyan"><strong>3.38</strong></td>
+                        </tr>
+                        <tr style="background: rgba(99, 102, 241, 0.05);">
+                            <td><span class="strategy-name">🥇 <strong>PA 2: Tam Thủ Core (5 HĐ + 10k)</strong></span></td>
+                            <td class="mono">Top-3 5 HĐ (345k) + Sniper 15 HĐ (345k) + top_2 10k</td>
+                            <td class="mono text-amber"><strong>5,634,000 đ</strong></td>
+                            <td class="mono">+52,285,000 đ</td>
+                            <td class="mono text-emerald">+2,440,000 đ</td>
+                            <td class="mono"><strong>+54,725,000 đ</strong></td>
+                            <td class="mono"><strong>+971.3% (x9.7 lần)</strong></td>
+                            <td class="mono text-emerald"><strong>4,695,000 đ</strong></td>
+                            <td class="mono">2.88</td>
+                        </tr>
+                        <tr style="background: rgba(16, 185, 129, 0.04);">
+                            <td><span class="strategy-name">💎 <strong>PA 6: match_2 Thuần (Top-1 5 HĐ + Sniper 20 HĐ)</strong></span></td>
+                            <td class="mono">Top-1 5 HĐ (115k) + Sniper 20 HĐ (0 đ top_2)</td>
+                            <td class="mono text-emerald">🏆 <strong>3,816,000 đ</strong></td>
+                            <td class="mono text-emerald">+33,265,000 đ</td>
+                            <td class="mono">0 đ</td>
+                            <td class="mono text-emerald"><strong>+33,265,000 đ</strong></td>
+                            <td class="mono text-emerald">🚀 <strong>+871.7% (x8.7 lần)</strong></td>
+                            <td class="mono text-emerald">🏆 <strong>3,180,000 đ</strong></td>
+                            <td class="mono">2.41</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 3: REAL CAPITAL -->
+    <div id="tab-real-capital" class="tab-content">
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <h3 class="card-title">💎 Bảng Đối Soát Vốn Thực Bỏ Ra (Out-of-Pocket Capital) & True ROI</h3>
+                    <p style="font-size: 13px; color: var(--text-sub); margin-top: 4px;">Tính theo số vốn thực tế tối đa bạn cần nạp vào ban đầu để duy trì hệ thống suốt 735 ngày không bao giờ đứt vốn.</p>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Phương Án Giao Dịch</th>
+                            <th>Vốn Móc Túi Ban Đầu</th>
+                            <th>Vốn Khởi Tạo An Toàn</th>
+                            <th>Tổng Net PnL</th>
+                            <th>Tỷ Suất True ROI</th>
+                            <th>Max Drawdown</th>
+                            <th>Sharpe Ratio</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr style="background: rgba(16, 185, 129, 0.08);">
+                            <td><span class="strategy-name">👑 <strong>PA 7: Full Portfolio Max Flow (1x)</strong></span></td>
+                            <td class="mono">142,000 đ</td>
+                            <td class="mono text-emerald"><strong>1,350,000 đ</strong></td>
+                            <td class="mono text-emerald">🏆 <strong>+15,440,000 đ</strong></td>
+                            <td class="mono text-emerald">🏆 <strong>+1,142.7% (x11.4 lần)</strong></td>
+                            <td class="mono text-emerald"><strong>1,126,000 đ</strong></td>
+                            <td class="mono text-emerald">🏆 <strong>3.69</strong></td>
+                        </tr>
+                        <tr>
+                            <td><span class="strategy-name">🥇 PA 5: Full Portfolio Core (1x)</span></td>
+                            <td class="mono">117,000 đ</td>
+                            <td class="mono">1,060,000 đ</td>
+                            <td class="mono">+10,701,000 đ</td>
+                            <td class="mono">+1,003.1% (x10.0 lần)</td>
+                            <td class="mono">889,000 đ</td>
+                            <td class="mono">2.96</td>
+                        </tr>
+                        <tr>
+                            <td><span class="strategy-name">🎯 PA 1: Sniper Alpha (1x)</span></td>
+                            <td class="mono">94,000 đ</td>
+                            <td class="mono">850,000 đ</td>
+                            <td class="mono">+6,897,000 đ</td>
+                            <td class="mono">+809.5% (x8.1 lần)</td>
+                            <td class="mono">710,000 đ</td>
+                            <td class="mono">2.44</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 4: PORTFOLIO -->
+    <div id="tab-portfolio" class="tab-content">
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <h3 class="card-title">🚀 Kết Quả Thực Nghiệm Siêu Champion Danh Mục Hợp Nhất</h3>
+                    <p style="font-size: 13px; color: var(--text-sub); margin-top: 4px;">Tích hợp: match_2 Base Hàng Ngày + Overdrive Tăng Vốn Sniper + top_2 Giải Đặc Biệt trên 735 ngày OOS.</p>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Cấu Hình Danh Mục Hợp Nhất</th>
+                            <th>Cơ Chế Phân Bổ Vốn</th>
+                            <th>Tổng Vốn Quay Vòng</th>
+                            <th>Tổng Net PnL</th>
+                            <th>ROI Danh Mục</th>
+                            <th>Hit Rate match_2</th>
+                            <th>Hit Rate top_2</th>
+                            <th>Max Drawdown</th>
+                            <th>Sharpe Ratio</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr style="background: rgba(16, 185, 129, 0.08);">
+                            <td><span class="strategy-name">👑 <strong>Full Portfolio Max Flow (#7)</strong></span></td>
+                            <td class="mono">m2_combo2 P95 (1x) + Sniper Boost (+2x) + top_2 (1k)</td>
+                            <td class="mono">90,190,000 đ</td>
+                            <td class="mono text-emerald"><strong>+15,440,000 đ</strong></td>
+                            <td class="mono text-emerald"><strong>+17.12%</strong></td>
+                            <td class="mono text-emerald">33.66%</td>
+                            <td class="mono text-amber">1.71%</td>
+                            <td class="mono text-emerald"><strong>4.44% (1.12M)</strong></td>
+                            <td class="mono text-emerald"><strong>3.69 (Kỷ Lục)</strong></td>
+                        </tr>
+                        <tr style="background: rgba(6, 182, 212, 0.05);">
+                            <td><span class="strategy-name">🚀 <strong>Aggressive Scaler (#9)</strong></span></td>
+                            <td class="mono">m2_combo2 P95 (1x) + Sniper T5 (+3x) + top_2 (2k)</td>
+                            <td class="mono">103,399,000 đ</td>
+                            <td class="mono text-cyan"><strong>+18,421,000 đ</strong></td>
+                            <td class="mono text-cyan"><strong>+17.82%</strong></td>
+                            <td class="mono text-cyan">33.86%</td>
+                            <td class="mono text-amber">1.71%</td>
+                            <td class="mono">5.56% (1.68M)</td>
+                            <td class="mono text-cyan">3.39</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 5: CHARTS -->
+    <div id="tab-charts" class="tab-content">
+        <div class="chart-grid">
+            <div class="card">
+                <h3 class="card-title" style="margin-bottom: 16px;">📊 So Sánh Vốn Nạp Cần Thiết vs Net PnL (Triệu VNĐ)</h3>
+                <div class="chart-box">
+                    <canvas id="chartCapitalVsPnl"></canvas>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3 class="card-title" style="margin-bottom: 16px;">🎯 Tác Động Của Quy Mô top_2 Đến True ROI & Drawdown</h3>
+                <div class="chart-box">
+                    <canvas id="chartTop2Impact"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 6: BLUEPRINT -->
+    <div id="tab-blueprint" class="tab-content">
+        <div class="card">
+            <h3 class="card-title" style="margin-bottom: 20px;">🗺️ Bản Đồ Phân Bổ Vốn Tác Chiến Chuẩn Hóa</h3>
+            <div class="blueprint-grid">
+                <div class="blueprint-box emerald">
+                    <h4>👑 1. Lựa Chọn Số 1: Max Flow Chuẩn (5 HĐ match_2 + 10k top_2)</h4>
+                    <p>Nạp <strong>6.96 Triệu VNĐ</strong> vốn an toàn. Đánh P95 5 HĐ + Sniper 15 HĐ + top_2 10k/số.</p>
+                    <div class="blueprint-metrics">
+                        <span class="text-emerald">Net PnL: +78.42 Triệu ₫</span>
+                        <span class="text-emerald">True ROI: +1,125.8%</span>
+                        <span>Sharpe: 3.65</span>
+                    </div>
+                </div>
+
+                <div class="blueprint-box cyan">
+                    <h4>🚀 2. Lựa Chọn Số 2: Aggressive Scaler (5 HĐ match_2 + 10k top_2)</h4>
+                    <p>Nạp <strong>9.88 Triệu VNĐ</strong> vốn an toàn. Đánh P95 5 HĐ + Sniper Top-5 20 HĐ + top_2 10k/số.</p>
+                    <div class="blueprint-metrics">
+                        <span class="text-cyan">Net PnL: +92.10 Triệu ₫</span>
+                        <span class="text-cyan">True ROI: +932.2%</span>
+                        <span>Sharpe: 3.38</span>
+                    </div>
+                </div>
+
+                <div class="blueprint-box amber">
+                    <h4>💎 3. Lựa Chọn Số 3: match_2 Thuần (5 HĐ match_2 - 0 đ top_2)</h4>
+                    <p>Nạp <strong>3.82 Triệu VNĐ</strong> vốn an toàn. Đánh Bạch thủ Top-1 5 HĐ + Sniper 20 HĐ.</p>
+                    <div class="blueprint-metrics">
+                        <span class="text-amber">Net PnL: +33.26 Triệu ₫</span>
+                        <span class="text-amber">True ROI: +871.7%</span>
+                        <span>MaxDD: 3.18M</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function switchTab(tabId) {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+        
+        event.currentTarget.classList.add('active');
+        document.getElementById('tab-' + tabId).classList.add('active');
+
+        if (tabId === 'charts') {
+            renderCharts();
+        }
+    }
+
+    let chartsRendered = false;
+    function renderCharts() {
+        if (chartsRendered) return;
+        chartsRendered = true;
+
+        new Chart(document.getElementById('chartCapitalVsPnl'), {
+            type: 'bar',
+            data: {
+                labels: ['PA 4 (Aggressive 10k)', 'PA 3 (Max Flow 10k)', 'PA 2 (Tam Thủ 10k)', 'PA 6 (match_2 Thuần)'],
+                datasets: [
+                    {
+                        label: 'Net PnL (Triệu VNĐ)',
+                        data: [92.10, 78.42, 54.72, 33.26],
+                        backgroundColor: '#10b981',
+                        borderRadius: 6
+                    },
+                    {
+                        label: 'Vốn Nạp An Toàn (Triệu VNĐ)',
+                        data: [9.88, 6.96, 5.63, 3.82],
+                        backgroundColor: 'rgba(99, 102, 241, 0.7)',
+                        borderRadius: 6
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { labels: { color: '#94a3b8' } } },
+                scales: {
+                    y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8' } },
+                    x: { ticks: { color: '#94a3b8' } }
+                }
+            }
+        });
+
+        new Chart(document.getElementById('chartTop2Impact'), {
+            type: 'line',
+            data: {
+                labels: ['0k top_2', '5k top_2', '10k top_2', '15k top_2', '20k top_2', '50k top_2'],
+                datasets: [
+                    {
+                        label: 'True ROI (%) (Trục Trái)',
+                        data: [1160.7, 1142.7, 1125.8, 1109.8, 1042.3, 730.1],
+                        borderColor: '#10b981',
+                        backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                        yAxisID: 'y',
+                        tension: 0.3,
+                        fill: true
+                    },
+                    {
+                        label: 'Max Drawdown (Triệu VNĐ) (Trục Phải)',
+                        data: [5.45, 5.63, 5.80, 5.98, 6.46, 10.06],
+                        borderColor: '#f43f5e',
+                        backgroundColor: 'transparent',
+                        yAxisID: 'y1',
+                        borderDash: [5, 5],
+                        tension: 0.3
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { labels: { color: '#94a3b8' } } },
+                scales: {
+                    y: {
+                        type: 'linear',
+                        position: 'left',
+                        grid: { color: 'rgba(255,255,255,0.05)' },
+                        ticks: { color: '#10b981' }
+                    },
+                    y1: {
+                        type: 'linear',
+                        position: 'right',
+                        grid: { drawOnChartArea: false },
+                        ticks: { color: '#f43f5e' }
+                    },
+                    x: { ticks: { color: '#94a3b8' } }
+                }
+            }
+        });
+    }
+</script>
+
+</body>
+</html>

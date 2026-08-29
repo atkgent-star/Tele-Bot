@@ -69,7 +69,7 @@ def test_evaluate_combo_pnl_not_enough_preds():
     val_dates = np.array(["2026-06-25"])
     pair_indices = [("10", "20")]
     
-    # Nếu yêu cầu top_k=5 nhưng chỉ có 1 dự đoán thì chỉ đánh 1
+    # Nếu yêu cầu top_k=5 nhưng chỉ có 1 dự đoán thì chỉ Allocate 1
     result = evaluate_combo_pnl(
         val_preds, pair_labels, val_dates, pair_indices,
         top_k=5, cost_per_ticket=23.0, win_payout=170.0

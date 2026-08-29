@@ -18,6 +18,10 @@ class EnsembleTrainer:
         self.region = region
         self.bookmaker = bookmaker
         self.config = get_payout_config(region, bookmaker)
+        if self.config.get('match2_cost', 23.0) < 1000:
+            self.config['match2_cost'] = float(self.config.get('match2_cost', 23.0)) * 1000.0
+        if self.config.get('match2_payout', 80.0) < 1000:
+            self.config['match2_payout'] = float(self.config.get('match2_payout', 80.0)) * 1000.0
         self.config["n_trials_per_loop"] = 50
         
         self.stem_elements = {

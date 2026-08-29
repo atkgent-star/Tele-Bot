@@ -17,11 +17,16 @@ class WalkForwardValidator:
     Chia dữ liệu thành N cửa sổ (ví dụ 5). Mỗi cửa sổ gồm Train và Test nối tiếp nhau.
     Model phải chứng minh được sự ổn định (PnL > 0) trên nhiều cửa sổ thời gian khác nhau.
     """
-    def __init__(self, region="MB", initial_balance=10000000, n_splits=5):
+    def __init__(self, region="MB", initial_balance=10000000, n_splits=5, bookmaker="offline"):
         self.region = region
         self.bookmaker = bookmaker
         self.config = get_payout_config(region, bookmaker)
         self.initial_balance = initial_balance
+        if self.initial_balance >= 1000000:
+            if self.config.get('match2_cost', 115.0) < 1000:
+                self.config['match2_cost'] = float(self.config.get('match2_cost', 115.0)) * 1000.0
+            if self.config.get('match2_payout', 400.0) < 1000:
+                self.config['match2_payout'] = float(self.config.get('match2_payout', 400.0)) * 1000.0
         self.n_splits = n_splits
 
     def validate(self, model_path: str, rules_path: str, start_date: str = None) -> Dict:

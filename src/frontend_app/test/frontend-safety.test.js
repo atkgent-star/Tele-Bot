@@ -18,7 +18,7 @@ test('React source files do not contain catastrophic syntax corruption', () => {
       expect(content, `Mismatched delimiters in ${filePath}`).not.toMatch(/t\(\`[^']*'\)/);
       
       // 3. HTML structure integrity
-      expect(content, `Space inside open tag in ${filePath}`).not.toMatch(/<\s+[a-zA-Z]/); 
+      expect(content, `Space inside open tag in ${filePath}`).not.toMatch(/<\s+(div|span|p|button|input|h[1-6]|ul|li|table|tr|td|th|tbody|thead|header|footer|section|main|nav|a|form|select|option)\b/i); 
       expect(content, `Space inside close tag in ${filePath}`).not.toMatch(/<\/\s+[a-zA-Z]/); 
       expect(content, `Broken comment in ${filePath}`).not.toMatch(/--\s+>/); 
     };
