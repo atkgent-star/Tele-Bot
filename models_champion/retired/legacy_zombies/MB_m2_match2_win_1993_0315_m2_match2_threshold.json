@@ -1,0 +1,29 @@
+{
+  "candidate_id": "MB_m2_match2_win_1993_0315_m2_match2",
+  "model_name": "MB_m2_match2_win_1993_0315_m2_match2",
+  "stream": "m2_match2",
+  "region": "MB",
+  "gene_hash": "0315_m2_match2",
+  "best_trial_id": 315,
+  "objective_value": 1993.3814364691382,
+  "pnl": 1228.6666666666667,
+  "oos_pnl": 1228.6666666666667,
+  "win_rate": 0.55,
+  "oos_win_rate": 0.55,
+  "trades": 150,
+  "oos_trades": 150,
+  "p_abs": 99.0,
+  "gene": {
+    "col": 0.7362683695789646,
+    "dd_penalty_mult": 0.10003580845277635,
+    "kelly_fraction": 0.003604941546185181,
+    "lambda": 0.6920807700241238,
+    "lr": 0.019855241105746404,
+    "max_dd_limit": 0.5704805022957096,
+    "max_depth": 2.0,
+    "max_l_streak_limit": 39.0,
+    "sub": 0.7265649697735721,
+    "thr_pct": 99.0
+  },
+  "cloud_job": "job_20260825_184612_xgboost_optuna_wfo_v1_4eac_shard3"
+}

@@ -609,6 +609,8 @@ def main():
     safe_print("🧠 ML & WFO DEEP INTELLIGENCE REPORT (v2.0) — DINH SO")
     safe_print("=" * 120)
 
+    failed_audits = [c for c in champions if c["audit"]["status"] == "FAIL"]
+
     # 1. TRAIN STATE SECTION
     if args.mode in ["all", "train-state"]:
         safe_print("\n📌 [1] TRẠNG THÁI HUẤN LUYỆN (TRAINING ENVIRONMENT)")

@@ -4,12 +4,14 @@ from __future__ import annotations
 M8 Trainer — Multi-Output XGBoost với Block Random Split 50/50.
 Kế thừa BaseStreamTrainer để đảm bảo chuẩn MLOps V2.
 """
+import sys
+import os
+from pathlib import Path
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../")))
 import json
 import numpy as np
 import pandas as pd
 import joblib
-import os
-from pathlib import Path
 from sklearn.multioutput import MultiOutputClassifier
 from sklearn.model_selection import GroupShuffleSplit
 from sklearn.metrics import roc_auc_score

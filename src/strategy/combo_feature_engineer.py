@@ -127,9 +127,9 @@ class ComboFeatureEngineer:
             # Tính rolling sum cho toàn bộ lịch sử của cặp này (Rất nhanh trên 1 series)
             co_hit = (hit_df[a] & hit_df[b]).shift(1).rolling(window=30, min_periods=1).sum().fillna(0)
             
-            # Map trực tiếp vào các hàng của cặp này trong dataset
+            # Map trực tiếp vào các hàng của cặp này trong dataset (dùng reindex để tránh KeyError khi date ngoài window)
             dates = cb2_df.loc[group_idx, "date"]
-            co_occur_col.loc[group_idx] = co_hit.loc[dates].values
+            co_occur_col.loc[group_idx] = co_hit.reindex(dates).fillna(0).values
             
         cb2_df["co_occur_30d"] = co_occur_col
         

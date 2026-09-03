@@ -1,0 +1,39 @@
+{
+  "audit_date": "2026-08-26T18:13:39.823024",
+  "audit_version": "v2.0",
+  "status": "FAIL",
+  "production_safe": false,
+  "max_diff_pct": 100.0,
+  "recorded": {
+    "pnl": 1228.6666666666667,
+    "win_rate": 0.55,
+    "n_trades": 0,
+    "max_drawdown_vnd": 0.0,
+    "required_capital": 0.0,
+    "actual_invested_capital": 0.0,
+    "roi_on_invested_pct": 0.0,
+    "roi_on_required_capital_pct": 0.0
+  },
+  "audited": {
+    "pnl": 0.0,
+    "win_rate": 0.0,
+    "n_trades": 0,
+    "max_drawdown_vnd": 0.0,
+    "required_capital": 0.0,
+    "actual_invested_capital": 0.0,
+    "roi_on_invested_pct": 0.0,
+    "roi_on_required_capital_pct": 0.0
+  },
+  "diff_pct": {
+    "pnl": 100.0,
+    "win_rate": 0.0,
+    "n_trades": 0.0,
+    "roe": 100.0,
+    "max_dd_vnd": 100.0
+  },
+  "temporal_analysis": {},
+  "bug_patterns": [
+    "Phantom Zero-Trade: JSON ghi PnL > 0 nhưng n_trades = 0"
+  ],
+  "gene_lineage": {}
+}
