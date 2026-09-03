@@ -82,9 +82,21 @@ class TrainerM8Consensus(BaseStreamTrainer):
             champion_ids_t2 = []
 
         if not champion_ids_m2:
-            champion_ids_m2 = get_champions(K=M8_TOP_K_M2, stream_type="m2")
+            try:
+                champion_ids_m2 = get_champions(K=M8_TOP_K_M2, stream_type="m2")
+            except Exception as e:
+                print(f"[M8 TRAINER] ⚠️ Warning: M2 champions unavailable: {e}. M8 tiếp tục với các stream còn lại.")
+                champion_ids_m2 = []
+
         if not champion_ids_t2:
-            champion_ids_t2 = get_champions(K=M8_TOP_K_T2, stream_type="t2")
+            try:
+                champion_ids_t2 = get_champions(K=M8_TOP_K_T2, stream_type="t2")
+            except Exception as e:
+                print(f"[M8 TRAINER] ⚠️ Warning: T2 champions unavailable: {e}. M8 tiếp tục với các stream còn lại.")
+                champion_ids_t2 = []
+
+        if not champion_ids_m2 and not champion_ids_t2:
+            raise ValueError("[M8 TRAINER] ❌ Cả M2 và T2 đều không có Champion hợp lệ. Cần chạy WFO tạo Champion trước.")
 
         X, y = build_consensus_matrix(
             df_historical=df_historical,

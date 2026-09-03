@@ -114,7 +114,8 @@ def load_best_model(prefix, min_pnl: float = None):
             
             for champ in candidates:
                 champ_name = champ.get("name", "")
-                champ_pnl = float(champ.get("pnl", champ.get("oos_pnl", 0)))
+                raw_pnl = champ.get("pnl", champ.get("oos_pnl", champ.get("net_pnl", champ.get("wfo_holdout_pnl", 0))))
+                champ_pnl = float(raw_pnl) if raw_pnl is not None else 0.0
                 if prefix in champ_name:
                     if min_pnl is not None and champ_pnl <= min_pnl:
                         logger.info(f"[SELECTION-FILTER] Champion {champ_name} bi bo qua do PnL ({champ_pnl}) <= {min_pnl}")
@@ -277,9 +278,14 @@ def resolve_p_abs(model_key: str, best_champion_file: str = None) -> tuple[float
             with open(th_path, "r", encoding="utf-8") as f:
                 th_data = json.load(f)
             if "p_abs_oos_p10" in th_data:
-                return float(th_data["p_abs_oos_p10"]), "threshold_json_p10_fallback"
+                p_raw = float(th_data["p_abs_oos_p10"])
+                # BUG-M1 Guard: neu p_abs duoc luu dang percentile (0-100) thay vi probability (0-1)
+                if p_raw > 1.0:
+                    logger.warning(f"[CONFIDENCE-GATE] BUG-M1 Detected: p_abs={p_raw} >1.0 (likely percentile). Normalizing /100.")
+                    p_raw = p_raw / 100.0
+                return p_raw, "threshold_json_p10_fallback"
         except Exception as e:
-            logger.warning(f"[CONFIDENCE-GATE] Lỗi đọc {th_path}: {e}")
+            logger.warning(f"[CONFIDENCE-GATE] Loi doc {th_path}: {e}")
     else:
         module_name = "m3" if "m3_" in model_key else ("m2" if "m2_" in model_key else "m1")
         stream_name = model_key.replace(f"{module_name}_", "")
@@ -300,11 +306,25 @@ def resolve_p_abs(model_key: str, best_champion_file: str = None) -> tuple[float
                 with open(best_th, "r", encoding="utf-8") as f:
                     th_data = json.load(f)
                 if "p_abs_oos_p10" in th_data:
-                    return float(th_data["p_abs_oos_p10"]), "threshold_json_p10_fallback"
+                    p_raw = float(th_data["p_abs_oos_p10"])
+                    # BUG-M1 Guard: normalize if stored as percentile
+                    if p_raw > 1.0:
+                        logger.warning(f"[CONFIDENCE-GATE] BUG-M1 Detected: p_abs={p_raw} >1.0 (likely percentile) in {best_th}. Normalizing /100.")
+                        p_raw = p_raw / 100.0
+                    return p_raw, "threshold_json_p10_fallback"
+                # Also check "p_abs" field directly (older format)
+                if "p_abs" in th_data:
+                    p_raw = float(th_data["p_abs"])
+                    if p_raw > 1.0:
+                        logger.warning(f"[CONFIDENCE-GATE] BUG-M1 Detected: p_abs field={p_raw} >1.0 in {best_th}. Normalizing /100.")
+                        p_raw = p_raw / 100.0
+                    if p_raw > 0.0:
+                        return p_raw, "threshold_json_p_abs_fallback"
             except Exception as e:
-                logger.warning(f"[CONFIDENCE-GATE] Lỗi đọc {best_th}: {e}")
+                logger.warning(f"[CONFIDENCE-GATE] Loi doc {best_th}: {e}")
 
     return 0.0, "no_source_found"
+
 
 def _save_today_gate_status(model_key: str, status_record: dict):
     """Lưu vết trạng thái gate hôm nay phục vụ Dashboard SSE (Task S47-5)"""

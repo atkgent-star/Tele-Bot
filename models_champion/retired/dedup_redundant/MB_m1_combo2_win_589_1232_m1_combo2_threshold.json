@@ -1,0 +1,29 @@
+{
+  "candidate_id": "MB_m1_combo2_win_589_1232_m1_combo2",
+  "model_name": "MB_m1_combo2_win_589_1232_m1_combo2",
+  "stream": "m1_combo2",
+  "region": "MB",
+  "gene_hash": "1232_m1_combo2",
+  "best_trial_id": 1232,
+  "objective_value": 589.1189315878352,
+  "pnl": 3.0,
+  "oos_pnl": 3.0,
+  "win_rate": 0.55,
+  "oos_win_rate": 0.55,
+  "trades": 150,
+  "oos_trades": 150,
+  "p_abs": 99.0,
+  "gene": {
+    "col": 0.8041454363220907,
+    "dd_penalty_mult": 0.14176695283122412,
+    "kelly_fraction": 0.019637297719594497,
+    "lambda": 3.5499001959791396,
+    "lr": 0.0894296387867556,
+    "max_dd_limit": 0.630428414540907,
+    "max_depth": 3.0,
+    "max_l_streak_limit": 11.0,
+    "sub": 0.6863705037640548,
+    "thr_pct": 99.0
+  },
+  "cloud_job": "job_20260825_184612_xgboost_optuna_wfo_v1_20cb_shard2"
+}

@@ -31,13 +31,15 @@ class TestAuditChampionGene(unittest.TestCase):
         self.assertEqual(info2["stream"], "match2")
 
     def test_get_payout(self):
+        # Match2: 115K an 400K
         cost_m2, win_m2 = get_payout("MB", "match2")
-        self.assertEqual(cost_m2, 23.0)
-        self.assertEqual(win_m2, 80.0)
+        self.assertEqual(cost_m2, 115.0)
+        self.assertEqual(win_m2, 400.0)
 
+        # Combo2: 50K an 500K
         cost_cb2, win_cb2 = get_payout("MB", "combo2")
-        self.assertEqual(cost_cb2, 1.0)
-        self.assertEqual(win_cb2, 10.0)
+        self.assertEqual(cost_cb2, 50.0)
+        self.assertEqual(win_cb2, 500.0)
 
     def test_evaluate_gene_sandbox_8_metrics(self):
         # 10 days of trades: 5 win days, 5 loss days

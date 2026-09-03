@@ -132,7 +132,8 @@ Xuất báo cáo trực quan với Action Tags rõ ràng cho từng model:
 
 | Phân hệ | Mô tả kỹ thuật | Base Rate Kỳ Vọng | P_abs Tham Chiếu |
 |---|---|---|---|
-| `m1 / m2 / m3` | 3 Miền (Bắc, Trung, Nam) | - | - |
+| `MB / MT / MN` | 3 Vùng (Miền Bắc, Miền Trung, Miền Nam) | - | - |
+| `m1 / m2 / m3` | 3 Module Kiến Trúc (M1: Base, M2: Mở Rộng Feature, M3: Hierarchical) | - | - |
 | `match2` | Dự báo 2 số khớp (2 chữ số cuối) | ~24.0% | 0.55 - 0.58 |
 | `top2` | Dự báo 2 số điểm cao nhất | ~1.0% - 2.0% | 0.025 |
 | `match3` | Dự báo 3 số khớp | ~2.5% | 0.003 |

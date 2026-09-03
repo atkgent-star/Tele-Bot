@@ -1,0 +1,27 @@
+{
+  "production_safe": true,
+  "status": "WARN",
+  "candidate_id": "MB_m2_combo2_win_0_0543_m2_combo2",
+  "model_name": "MB_m2_combo2_win_0_0543_m2_combo2",
+  "audit_date": "2026-08-28T14:41:03.748432",
+  "bug_patterns": [
+    "PnL Divergence lớn (> 35%): 100.0%"
+  ],
+  "max_diff_pct": 100.0,
+  "audited": {
+    "pnl": 10700.0,
+    "win_rate": 21.11,
+    "trades": 90,
+    "max_drawdown_vnd": 5350.0,
+    "required_capital": 6420.0,
+    "turnover": 4500.0,
+    "turnover_roi_pct": 237.78,
+    "capital_roe_pct": 166.67
+  },
+  "recorded": {
+    "pnl": 0.0,
+    "win_rate": 21.98,
+    "trades": 90,
+    "p_abs": 99.0
+  }
+}

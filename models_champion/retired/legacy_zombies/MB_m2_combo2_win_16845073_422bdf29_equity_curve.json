@@ -1,0 +1,4406 @@
+[
+  {
+    "date": "2024-08-04",
+    "cumulative_pnl": 0.0,
+    "bets": 0,
+    "hits": 0
+  },
+  {
+    "date": "2024-08-05",
+    "cumulative_pnl": -10.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-08-06",
+    "cumulative_pnl": -5.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2024-08-07",
+    "cumulative_pnl": -15.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-08-08",
+    "cumulative_pnl": -10.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2024-08-09",
+    "cumulative_pnl": -20.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-08-10",
+    "cumulative_pnl": -15.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2024-08-11",
+    "cumulative_pnl": -10.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2024-08-12",
+    "cumulative_pnl": -20.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-08-13",
+    "cumulative_pnl": -15.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2024-08-14",
+    "cumulative_pnl": -10.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2024-08-15",
+    "cumulative_pnl": -20.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-08-16",
+    "cumulative_pnl": -30.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-08-17",
+    "cumulative_pnl": -40.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-08-18",
+    "cumulative_pnl": -50.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-08-19",
+    "cumulative_pnl": -60.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-08-20",
+    "cumulative_pnl": -70.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-08-21",
+    "cumulative_pnl": -65.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2024-08-22",
+    "cumulative_pnl": -30.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2024-08-23",
+    "cumulative_pnl": -40.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-08-24",
+    "cumulative_pnl": -5.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2024-08-25",
+    "cumulative_pnl": 30.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2024-08-26",
+    "cumulative_pnl": 35.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2024-08-27",
+    "cumulative_pnl": 25.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-08-28",
+    "cumulative_pnl": 60.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2024-08-29",
+    "cumulative_pnl": 50.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-08-30",
+    "cumulative_pnl": 40.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-08-31",
+    "cumulative_pnl": 30.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-09-01",
+    "cumulative_pnl": 20.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-09-02",
+    "cumulative_pnl": 10.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-09-03",
+    "cumulative_pnl": 0.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-09-04",
+    "cumulative_pnl": -10.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-09-05",
+    "cumulative_pnl": -5.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2024-09-06",
+    "cumulative_pnl": -15.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-09-07",
+    "cumulative_pnl": -10.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2024-09-08",
+    "cumulative_pnl": -20.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-09-09",
+    "cumulative_pnl": 15.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2024-09-10",
+    "cumulative_pnl": 50.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2024-09-11",
+    "cumulative_pnl": 40.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-09-12",
+    "cumulative_pnl": 30.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-09-13",
+    "cumulative_pnl": 20.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-09-14",
+    "cumulative_pnl": 25.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2024-09-15",
+    "cumulative_pnl": 60.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2024-09-16",
+    "cumulative_pnl": 65.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2024-09-17",
+    "cumulative_pnl": 55.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-09-18",
+    "cumulative_pnl": 45.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-09-19",
+    "cumulative_pnl": 35.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-09-20",
+    "cumulative_pnl": 70.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2024-09-21",
+    "cumulative_pnl": 105.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2024-09-22",
+    "cumulative_pnl": 95.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-09-23",
+    "cumulative_pnl": 100.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2024-09-24",
+    "cumulative_pnl": 135.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2024-09-25",
+    "cumulative_pnl": 140.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2024-09-26",
+    "cumulative_pnl": 145.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2024-09-27",
+    "cumulative_pnl": 150.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2024-09-28",
+    "cumulative_pnl": 140.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-09-29",
+    "cumulative_pnl": 220.0,
+    "bets": 10,
+    "hits": 6
+  },
+  {
+    "date": "2024-09-30",
+    "cumulative_pnl": 225.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2024-10-01",
+    "cumulative_pnl": 260.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2024-10-02",
+    "cumulative_pnl": 250.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-10-03",
+    "cumulative_pnl": 255.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2024-10-04",
+    "cumulative_pnl": 245.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-10-05",
+    "cumulative_pnl": 235.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-10-06",
+    "cumulative_pnl": 225.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-10-07",
+    "cumulative_pnl": 215.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-10-08",
+    "cumulative_pnl": 205.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-10-09",
+    "cumulative_pnl": 195.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-10-10",
+    "cumulative_pnl": 185.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-10-11",
+    "cumulative_pnl": 175.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-10-12",
+    "cumulative_pnl": 165.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-10-13",
+    "cumulative_pnl": 155.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-10-14",
+    "cumulative_pnl": 145.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-10-15",
+    "cumulative_pnl": 135.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-10-16",
+    "cumulative_pnl": 125.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-10-17",
+    "cumulative_pnl": 130.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2024-10-18",
+    "cumulative_pnl": 120.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-10-19",
+    "cumulative_pnl": 110.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-10-20",
+    "cumulative_pnl": 100.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-10-21",
+    "cumulative_pnl": 105.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2024-10-22",
+    "cumulative_pnl": 95.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-10-23",
+    "cumulative_pnl": 85.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-10-24",
+    "cumulative_pnl": 165.0,
+    "bets": 10,
+    "hits": 6
+  },
+  {
+    "date": "2024-10-25",
+    "cumulative_pnl": 170.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2024-10-26",
+    "cumulative_pnl": 160.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-10-27",
+    "cumulative_pnl": 150.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-10-28",
+    "cumulative_pnl": 140.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-10-29",
+    "cumulative_pnl": 130.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-10-30",
+    "cumulative_pnl": 120.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-10-31",
+    "cumulative_pnl": 110.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-11-01",
+    "cumulative_pnl": 100.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-11-02",
+    "cumulative_pnl": 105.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2024-11-03",
+    "cumulative_pnl": 110.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2024-11-04",
+    "cumulative_pnl": 100.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-11-05",
+    "cumulative_pnl": 90.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-11-06",
+    "cumulative_pnl": 80.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-11-07",
+    "cumulative_pnl": 70.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-11-08",
+    "cumulative_pnl": 75.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2024-11-09",
+    "cumulative_pnl": 80.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2024-11-10",
+    "cumulative_pnl": 85.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2024-11-11",
+    "cumulative_pnl": 90.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2024-11-12",
+    "cumulative_pnl": 125.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2024-11-13",
+    "cumulative_pnl": 130.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2024-11-14",
+    "cumulative_pnl": 135.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2024-11-15",
+    "cumulative_pnl": 140.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2024-11-16",
+    "cumulative_pnl": 130.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-11-17",
+    "cumulative_pnl": 120.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-11-18",
+    "cumulative_pnl": 110.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-11-19",
+    "cumulative_pnl": 100.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-11-20",
+    "cumulative_pnl": 90.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-11-21",
+    "cumulative_pnl": 80.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-11-22",
+    "cumulative_pnl": 70.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-11-23",
+    "cumulative_pnl": 60.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-11-24",
+    "cumulative_pnl": 50.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-11-25",
+    "cumulative_pnl": 55.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2024-11-26",
+    "cumulative_pnl": 90.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2024-11-27",
+    "cumulative_pnl": 95.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2024-11-28",
+    "cumulative_pnl": 85.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-11-29",
+    "cumulative_pnl": 75.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-11-30",
+    "cumulative_pnl": 110.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2024-12-01",
+    "cumulative_pnl": 145.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2024-12-02",
+    "cumulative_pnl": 135.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-12-03",
+    "cumulative_pnl": 125.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-12-04",
+    "cumulative_pnl": 115.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-12-05",
+    "cumulative_pnl": 105.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-12-06",
+    "cumulative_pnl": 95.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-12-07",
+    "cumulative_pnl": 85.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-12-08",
+    "cumulative_pnl": 75.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-12-09",
+    "cumulative_pnl": 80.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2024-12-10",
+    "cumulative_pnl": 115.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2024-12-11",
+    "cumulative_pnl": 105.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-12-12",
+    "cumulative_pnl": 155.0,
+    "bets": 10,
+    "hits": 4
+  },
+  {
+    "date": "2024-12-13",
+    "cumulative_pnl": 145.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-12-14",
+    "cumulative_pnl": 135.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-12-15",
+    "cumulative_pnl": 140.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2024-12-16",
+    "cumulative_pnl": 130.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-12-17",
+    "cumulative_pnl": 135.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2024-12-18",
+    "cumulative_pnl": 140.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2024-12-19",
+    "cumulative_pnl": 130.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-12-20",
+    "cumulative_pnl": 120.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-12-21",
+    "cumulative_pnl": 125.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2024-12-22",
+    "cumulative_pnl": 160.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2024-12-23",
+    "cumulative_pnl": 150.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-12-24",
+    "cumulative_pnl": 140.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-12-25",
+    "cumulative_pnl": 175.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2024-12-26",
+    "cumulative_pnl": 180.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2024-12-27",
+    "cumulative_pnl": 185.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2024-12-28",
+    "cumulative_pnl": 175.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-12-29",
+    "cumulative_pnl": 180.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2024-12-30",
+    "cumulative_pnl": 170.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2024-12-31",
+    "cumulative_pnl": 205.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-01-01",
+    "cumulative_pnl": 195.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-01-02",
+    "cumulative_pnl": 230.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-01-03",
+    "cumulative_pnl": 220.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-01-04",
+    "cumulative_pnl": 255.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-01-05",
+    "cumulative_pnl": 245.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-01-06",
+    "cumulative_pnl": 280.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-01-07",
+    "cumulative_pnl": 285.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-01-08",
+    "cumulative_pnl": 275.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-01-09",
+    "cumulative_pnl": 280.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-01-10",
+    "cumulative_pnl": 270.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-01-11",
+    "cumulative_pnl": 275.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-01-12",
+    "cumulative_pnl": 310.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-01-13",
+    "cumulative_pnl": 300.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-01-14",
+    "cumulative_pnl": 290.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-01-15",
+    "cumulative_pnl": 280.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-01-16",
+    "cumulative_pnl": 270.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-01-17",
+    "cumulative_pnl": 260.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-01-18",
+    "cumulative_pnl": 265.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-01-19",
+    "cumulative_pnl": 255.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-01-20",
+    "cumulative_pnl": 245.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-01-21",
+    "cumulative_pnl": 235.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-01-22",
+    "cumulative_pnl": 240.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-01-23",
+    "cumulative_pnl": 230.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-01-24",
+    "cumulative_pnl": 235.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-01-25",
+    "cumulative_pnl": 240.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-01-26",
+    "cumulative_pnl": 230.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-01-27",
+    "cumulative_pnl": 265.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-02-01",
+    "cumulative_pnl": 270.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-02-02",
+    "cumulative_pnl": 290.0,
+    "bets": 10,
+    "hits": 2
+  },
+  {
+    "date": "2025-02-03",
+    "cumulative_pnl": 280.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-02-04",
+    "cumulative_pnl": 270.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-02-05",
+    "cumulative_pnl": 260.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-02-06",
+    "cumulative_pnl": 250.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-02-07",
+    "cumulative_pnl": 285.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-02-08",
+    "cumulative_pnl": 275.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-02-09",
+    "cumulative_pnl": 280.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-02-10",
+    "cumulative_pnl": 270.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-02-11",
+    "cumulative_pnl": 305.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-02-12",
+    "cumulative_pnl": 340.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-02-13",
+    "cumulative_pnl": 345.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-02-14",
+    "cumulative_pnl": 335.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-02-15",
+    "cumulative_pnl": 325.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-02-16",
+    "cumulative_pnl": 315.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-02-17",
+    "cumulative_pnl": 320.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-02-18",
+    "cumulative_pnl": 310.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-02-19",
+    "cumulative_pnl": 300.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-02-20",
+    "cumulative_pnl": 305.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-02-21",
+    "cumulative_pnl": 295.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-02-22",
+    "cumulative_pnl": 285.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-02-23",
+    "cumulative_pnl": 380.0,
+    "bets": 10,
+    "hits": 7
+  },
+  {
+    "date": "2025-02-24",
+    "cumulative_pnl": 385.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-02-25",
+    "cumulative_pnl": 420.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-02-26",
+    "cumulative_pnl": 425.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-02-27",
+    "cumulative_pnl": 415.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-02-28",
+    "cumulative_pnl": 450.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-03-01",
+    "cumulative_pnl": 530.0,
+    "bets": 10,
+    "hits": 6
+  },
+  {
+    "date": "2025-03-02",
+    "cumulative_pnl": 520.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-03-03",
+    "cumulative_pnl": 525.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-03-04",
+    "cumulative_pnl": 560.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-03-05",
+    "cumulative_pnl": 640.0,
+    "bets": 10,
+    "hits": 6
+  },
+  {
+    "date": "2025-03-06",
+    "cumulative_pnl": 675.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-03-07",
+    "cumulative_pnl": 665.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-03-08",
+    "cumulative_pnl": 700.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-03-09",
+    "cumulative_pnl": 705.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-03-10",
+    "cumulative_pnl": 710.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-03-11",
+    "cumulative_pnl": 700.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-03-12",
+    "cumulative_pnl": 690.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-03-13",
+    "cumulative_pnl": 680.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-03-14",
+    "cumulative_pnl": 670.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-03-15",
+    "cumulative_pnl": 675.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-03-16",
+    "cumulative_pnl": 665.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-03-17",
+    "cumulative_pnl": 670.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-03-18",
+    "cumulative_pnl": 660.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-03-19",
+    "cumulative_pnl": 650.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-03-20",
+    "cumulative_pnl": 640.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-03-21",
+    "cumulative_pnl": 630.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-03-22",
+    "cumulative_pnl": 620.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-03-23",
+    "cumulative_pnl": 610.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-03-24",
+    "cumulative_pnl": 615.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-03-25",
+    "cumulative_pnl": 605.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-03-26",
+    "cumulative_pnl": 595.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-03-27",
+    "cumulative_pnl": 600.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-03-28",
+    "cumulative_pnl": 605.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-03-29",
+    "cumulative_pnl": 610.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-03-30",
+    "cumulative_pnl": 615.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-03-31",
+    "cumulative_pnl": 620.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-04-01",
+    "cumulative_pnl": 610.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-04-02",
+    "cumulative_pnl": 600.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-04-03",
+    "cumulative_pnl": 590.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-04-04",
+    "cumulative_pnl": 580.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-04-05",
+    "cumulative_pnl": 570.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-04-06",
+    "cumulative_pnl": 560.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-04-07",
+    "cumulative_pnl": 595.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-04-08",
+    "cumulative_pnl": 630.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-04-09",
+    "cumulative_pnl": 620.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-04-10",
+    "cumulative_pnl": 610.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-04-11",
+    "cumulative_pnl": 615.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-04-12",
+    "cumulative_pnl": 605.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-04-13",
+    "cumulative_pnl": 610.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-04-14",
+    "cumulative_pnl": 615.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-04-15",
+    "cumulative_pnl": 650.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-04-16",
+    "cumulative_pnl": 640.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-04-17",
+    "cumulative_pnl": 630.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-04-18",
+    "cumulative_pnl": 620.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-04-19",
+    "cumulative_pnl": 655.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-04-20",
+    "cumulative_pnl": 780.0,
+    "bets": 10,
+    "hits": 9
+  },
+  {
+    "date": "2025-04-21",
+    "cumulative_pnl": 785.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-04-22",
+    "cumulative_pnl": 835.0,
+    "bets": 10,
+    "hits": 4
+  },
+  {
+    "date": "2025-04-23",
+    "cumulative_pnl": 840.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-04-24",
+    "cumulative_pnl": 830.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-04-25",
+    "cumulative_pnl": 835.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-04-26",
+    "cumulative_pnl": 825.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-04-27",
+    "cumulative_pnl": 815.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-04-28",
+    "cumulative_pnl": 805.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-04-29",
+    "cumulative_pnl": 810.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-04-30",
+    "cumulative_pnl": 815.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-05-01",
+    "cumulative_pnl": 805.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-05-02",
+    "cumulative_pnl": 795.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-05-03",
+    "cumulative_pnl": 785.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-05-04",
+    "cumulative_pnl": 790.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-05-05",
+    "cumulative_pnl": 780.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-05-06",
+    "cumulative_pnl": 770.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-05-07",
+    "cumulative_pnl": 760.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-05-08",
+    "cumulative_pnl": 750.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-05-09",
+    "cumulative_pnl": 740.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-05-10",
+    "cumulative_pnl": 745.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-05-11",
+    "cumulative_pnl": 735.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-05-12",
+    "cumulative_pnl": 725.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-05-13",
+    "cumulative_pnl": 715.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-05-14",
+    "cumulative_pnl": 705.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-05-15",
+    "cumulative_pnl": 740.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-05-16",
+    "cumulative_pnl": 730.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-05-17",
+    "cumulative_pnl": 720.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-05-18",
+    "cumulative_pnl": 710.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-05-19",
+    "cumulative_pnl": 745.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-05-20",
+    "cumulative_pnl": 750.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-05-21",
+    "cumulative_pnl": 755.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-05-22",
+    "cumulative_pnl": 745.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-05-23",
+    "cumulative_pnl": 735.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-05-24",
+    "cumulative_pnl": 740.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-05-25",
+    "cumulative_pnl": 775.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-05-26",
+    "cumulative_pnl": 855.0,
+    "bets": 10,
+    "hits": 6
+  },
+  {
+    "date": "2025-05-27",
+    "cumulative_pnl": 890.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-05-28",
+    "cumulative_pnl": 895.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-05-29",
+    "cumulative_pnl": 930.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-05-30",
+    "cumulative_pnl": 920.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-05-31",
+    "cumulative_pnl": 910.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-06-01",
+    "cumulative_pnl": 960.0,
+    "bets": 10,
+    "hits": 4
+  },
+  {
+    "date": "2025-06-02",
+    "cumulative_pnl": 965.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-06-03",
+    "cumulative_pnl": 970.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-06-04",
+    "cumulative_pnl": 960.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-06-05",
+    "cumulative_pnl": 995.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-06-06",
+    "cumulative_pnl": 1000.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-06-07",
+    "cumulative_pnl": 1005.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-06-08",
+    "cumulative_pnl": 995.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-06-09",
+    "cumulative_pnl": 1000.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-06-10",
+    "cumulative_pnl": 1005.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-06-11",
+    "cumulative_pnl": 995.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-06-12",
+    "cumulative_pnl": 985.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-06-13",
+    "cumulative_pnl": 975.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-06-14",
+    "cumulative_pnl": 965.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-06-15",
+    "cumulative_pnl": 955.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-06-16",
+    "cumulative_pnl": 945.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-06-17",
+    "cumulative_pnl": 950.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-06-18",
+    "cumulative_pnl": 940.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-06-19",
+    "cumulative_pnl": 930.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-06-20",
+    "cumulative_pnl": 920.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-06-21",
+    "cumulative_pnl": 925.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-06-22",
+    "cumulative_pnl": 930.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-06-23",
+    "cumulative_pnl": 965.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-06-24",
+    "cumulative_pnl": 970.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-06-25",
+    "cumulative_pnl": 960.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-06-26",
+    "cumulative_pnl": 950.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-06-27",
+    "cumulative_pnl": 1030.0,
+    "bets": 10,
+    "hits": 6
+  },
+  {
+    "date": "2025-06-28",
+    "cumulative_pnl": 1065.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-06-29",
+    "cumulative_pnl": 1055.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-06-30",
+    "cumulative_pnl": 1060.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-07-01",
+    "cumulative_pnl": 1050.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-07-02",
+    "cumulative_pnl": 1040.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-07-03",
+    "cumulative_pnl": 1075.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-07-04",
+    "cumulative_pnl": 1080.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-07-05",
+    "cumulative_pnl": 1070.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-07-06",
+    "cumulative_pnl": 1105.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-07-07",
+    "cumulative_pnl": 1110.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-07-08",
+    "cumulative_pnl": 1115.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-07-09",
+    "cumulative_pnl": 1120.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-07-10",
+    "cumulative_pnl": 1125.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-07-11",
+    "cumulative_pnl": 1115.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-07-12",
+    "cumulative_pnl": 1120.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-07-13",
+    "cumulative_pnl": 1125.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-07-14",
+    "cumulative_pnl": 1115.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-07-15",
+    "cumulative_pnl": 1120.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-07-16",
+    "cumulative_pnl": 1110.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-07-17",
+    "cumulative_pnl": 1100.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-07-18",
+    "cumulative_pnl": 1135.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-07-19",
+    "cumulative_pnl": 1125.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-07-20",
+    "cumulative_pnl": 1160.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-07-21",
+    "cumulative_pnl": 1165.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-07-22",
+    "cumulative_pnl": 1155.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-07-23",
+    "cumulative_pnl": 1160.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-07-24",
+    "cumulative_pnl": 1195.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-07-25",
+    "cumulative_pnl": 1200.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-07-26",
+    "cumulative_pnl": 1235.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-07-27",
+    "cumulative_pnl": 1240.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-07-28",
+    "cumulative_pnl": 1230.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-07-29",
+    "cumulative_pnl": 1235.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-07-30",
+    "cumulative_pnl": 1225.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-07-31",
+    "cumulative_pnl": 1305.0,
+    "bets": 10,
+    "hits": 6
+  },
+  {
+    "date": "2025-08-01",
+    "cumulative_pnl": 1295.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-08-02",
+    "cumulative_pnl": 1285.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-08-03",
+    "cumulative_pnl": 1320.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-08-04",
+    "cumulative_pnl": 1310.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-08-05",
+    "cumulative_pnl": 1315.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-08-06",
+    "cumulative_pnl": 1320.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-08-07",
+    "cumulative_pnl": 1325.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-08-08",
+    "cumulative_pnl": 1360.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-08-09",
+    "cumulative_pnl": 1350.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-08-10",
+    "cumulative_pnl": 1340.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-08-11",
+    "cumulative_pnl": 1345.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-08-12",
+    "cumulative_pnl": 1335.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-08-13",
+    "cumulative_pnl": 1370.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-08-14",
+    "cumulative_pnl": 1375.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-08-15",
+    "cumulative_pnl": 1365.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-08-16",
+    "cumulative_pnl": 1355.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-08-17",
+    "cumulative_pnl": 1345.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-08-18",
+    "cumulative_pnl": 1335.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-08-19",
+    "cumulative_pnl": 1325.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-08-20",
+    "cumulative_pnl": 1315.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-08-21",
+    "cumulative_pnl": 1320.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-08-22",
+    "cumulative_pnl": 1310.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-08-23",
+    "cumulative_pnl": 1300.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-08-24",
+    "cumulative_pnl": 1290.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-08-25",
+    "cumulative_pnl": 1295.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-08-26",
+    "cumulative_pnl": 1285.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-08-27",
+    "cumulative_pnl": 1290.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-08-28",
+    "cumulative_pnl": 1325.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-08-29",
+    "cumulative_pnl": 1330.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-08-30",
+    "cumulative_pnl": 1365.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-08-31",
+    "cumulative_pnl": 1355.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-09-01",
+    "cumulative_pnl": 1360.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-09-02",
+    "cumulative_pnl": 1500.0,
+    "bets": 10,
+    "hits": 10
+  },
+  {
+    "date": "2025-09-03",
+    "cumulative_pnl": 1490.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-09-04",
+    "cumulative_pnl": 1480.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-09-05",
+    "cumulative_pnl": 1470.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-09-06",
+    "cumulative_pnl": 1475.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-09-07",
+    "cumulative_pnl": 1465.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-09-08",
+    "cumulative_pnl": 1470.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-09-09",
+    "cumulative_pnl": 1505.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-09-10",
+    "cumulative_pnl": 1510.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-09-11",
+    "cumulative_pnl": 1545.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-09-12",
+    "cumulative_pnl": 1550.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-09-13",
+    "cumulative_pnl": 1555.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-09-14",
+    "cumulative_pnl": 1545.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-09-15",
+    "cumulative_pnl": 1550.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-09-16",
+    "cumulative_pnl": 1540.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-09-17",
+    "cumulative_pnl": 1530.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-09-18",
+    "cumulative_pnl": 1520.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-09-19",
+    "cumulative_pnl": 1510.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-09-20",
+    "cumulative_pnl": 1515.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-09-21",
+    "cumulative_pnl": 1505.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-09-22",
+    "cumulative_pnl": 1495.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-09-23",
+    "cumulative_pnl": 1485.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-09-24",
+    "cumulative_pnl": 1490.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-09-25",
+    "cumulative_pnl": 1480.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-09-26",
+    "cumulative_pnl": 1470.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-09-27",
+    "cumulative_pnl": 1475.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-09-28",
+    "cumulative_pnl": 1465.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-09-29",
+    "cumulative_pnl": 1470.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-09-30",
+    "cumulative_pnl": 1475.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-10-01",
+    "cumulative_pnl": 1465.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-10-02",
+    "cumulative_pnl": 1470.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-10-03",
+    "cumulative_pnl": 1505.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-10-04",
+    "cumulative_pnl": 1495.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-10-05",
+    "cumulative_pnl": 1500.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-10-06",
+    "cumulative_pnl": 1490.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-10-07",
+    "cumulative_pnl": 1495.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-10-08",
+    "cumulative_pnl": 1500.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-10-09",
+    "cumulative_pnl": 1490.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-10-10",
+    "cumulative_pnl": 1480.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-10-11",
+    "cumulative_pnl": 1470.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-10-12",
+    "cumulative_pnl": 1460.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-10-13",
+    "cumulative_pnl": 1495.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-10-14",
+    "cumulative_pnl": 1530.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-10-15",
+    "cumulative_pnl": 1520.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-10-16",
+    "cumulative_pnl": 1510.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-10-17",
+    "cumulative_pnl": 1515.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-10-18",
+    "cumulative_pnl": 1520.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-10-19",
+    "cumulative_pnl": 1510.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-10-20",
+    "cumulative_pnl": 1515.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-10-21",
+    "cumulative_pnl": 1505.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-10-22",
+    "cumulative_pnl": 1495.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-10-23",
+    "cumulative_pnl": 1485.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-10-24",
+    "cumulative_pnl": 1475.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-10-25",
+    "cumulative_pnl": 1465.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-10-26",
+    "cumulative_pnl": 1455.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-10-27",
+    "cumulative_pnl": 1460.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-10-28",
+    "cumulative_pnl": 1450.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-10-29",
+    "cumulative_pnl": 1440.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-10-30",
+    "cumulative_pnl": 1430.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-10-31",
+    "cumulative_pnl": 1435.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-11-01",
+    "cumulative_pnl": 1425.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-11-02",
+    "cumulative_pnl": 1415.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-11-03",
+    "cumulative_pnl": 1420.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-11-04",
+    "cumulative_pnl": 1425.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-11-05",
+    "cumulative_pnl": 1430.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-11-06",
+    "cumulative_pnl": 1420.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-11-07",
+    "cumulative_pnl": 1410.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-11-08",
+    "cumulative_pnl": 1415.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-11-09",
+    "cumulative_pnl": 1420.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-11-10",
+    "cumulative_pnl": 1425.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-11-11",
+    "cumulative_pnl": 1430.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-11-12",
+    "cumulative_pnl": 1420.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-11-13",
+    "cumulative_pnl": 1410.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-11-14",
+    "cumulative_pnl": 1400.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-11-15",
+    "cumulative_pnl": 1405.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-11-16",
+    "cumulative_pnl": 1440.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-11-17",
+    "cumulative_pnl": 1430.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-11-18",
+    "cumulative_pnl": 1450.0,
+    "bets": 10,
+    "hits": 2
+  },
+  {
+    "date": "2025-11-19",
+    "cumulative_pnl": 1455.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-11-20",
+    "cumulative_pnl": 1535.0,
+    "bets": 10,
+    "hits": 6
+  },
+  {
+    "date": "2025-11-21",
+    "cumulative_pnl": 1615.0,
+    "bets": 10,
+    "hits": 6
+  },
+  {
+    "date": "2025-11-22",
+    "cumulative_pnl": 1605.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-11-23",
+    "cumulative_pnl": 1595.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-11-24",
+    "cumulative_pnl": 1585.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-11-25",
+    "cumulative_pnl": 1590.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-11-26",
+    "cumulative_pnl": 1595.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-11-27",
+    "cumulative_pnl": 1585.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-11-28",
+    "cumulative_pnl": 1575.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-11-29",
+    "cumulative_pnl": 1565.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-11-30",
+    "cumulative_pnl": 1570.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-12-01",
+    "cumulative_pnl": 1575.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-12-02",
+    "cumulative_pnl": 1565.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-12-03",
+    "cumulative_pnl": 1555.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-12-04",
+    "cumulative_pnl": 1560.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-12-05",
+    "cumulative_pnl": 1565.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-12-06",
+    "cumulative_pnl": 1570.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-12-07",
+    "cumulative_pnl": 1560.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-12-08",
+    "cumulative_pnl": 1595.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-12-09",
+    "cumulative_pnl": 1585.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-12-10",
+    "cumulative_pnl": 1575.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-12-11",
+    "cumulative_pnl": 1610.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-12-12",
+    "cumulative_pnl": 1615.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-12-13",
+    "cumulative_pnl": 1650.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2025-12-14",
+    "cumulative_pnl": 1640.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-12-15",
+    "cumulative_pnl": 1630.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-12-16",
+    "cumulative_pnl": 1620.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-12-17",
+    "cumulative_pnl": 1625.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-12-18",
+    "cumulative_pnl": 1615.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-12-19",
+    "cumulative_pnl": 1620.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-12-20",
+    "cumulative_pnl": 1625.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-12-21",
+    "cumulative_pnl": 1615.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-12-22",
+    "cumulative_pnl": 1695.0,
+    "bets": 10,
+    "hits": 6
+  },
+  {
+    "date": "2025-12-23",
+    "cumulative_pnl": 1685.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-12-24",
+    "cumulative_pnl": 1690.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-12-25",
+    "cumulative_pnl": 1680.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-12-26",
+    "cumulative_pnl": 1670.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-12-27",
+    "cumulative_pnl": 1675.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-12-28",
+    "cumulative_pnl": 1665.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-12-29",
+    "cumulative_pnl": 1655.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2025-12-30",
+    "cumulative_pnl": 1660.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2025-12-31",
+    "cumulative_pnl": 1650.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-01-01",
+    "cumulative_pnl": 1640.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-01-02",
+    "cumulative_pnl": 1675.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2026-01-03",
+    "cumulative_pnl": 1710.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2026-01-04",
+    "cumulative_pnl": 1700.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-01-05",
+    "cumulative_pnl": 1690.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-01-06",
+    "cumulative_pnl": 1720.0,
+    "bets": 15,
+    "hits": 3
+  },
+  {
+    "date": "2026-01-07",
+    "cumulative_pnl": 1710.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-01-08",
+    "cumulative_pnl": 1715.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-01-09",
+    "cumulative_pnl": 1705.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-01-10",
+    "cumulative_pnl": 1710.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-01-11",
+    "cumulative_pnl": 1700.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-01-12",
+    "cumulative_pnl": 1690.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-01-13",
+    "cumulative_pnl": 1725.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2026-01-14",
+    "cumulative_pnl": 1730.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-01-15",
+    "cumulative_pnl": 1735.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-01-16",
+    "cumulative_pnl": 1725.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-01-17",
+    "cumulative_pnl": 1730.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-01-18",
+    "cumulative_pnl": 1735.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-01-19",
+    "cumulative_pnl": 1740.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-01-20",
+    "cumulative_pnl": 1730.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-01-21",
+    "cumulative_pnl": 1720.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-01-22",
+    "cumulative_pnl": 1710.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-01-23",
+    "cumulative_pnl": 1700.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-01-24",
+    "cumulative_pnl": 1690.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-01-25",
+    "cumulative_pnl": 1695.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-01-26",
+    "cumulative_pnl": 1685.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-01-27",
+    "cumulative_pnl": 1690.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-01-28",
+    "cumulative_pnl": 1680.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-01-29",
+    "cumulative_pnl": 1715.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2026-01-30",
+    "cumulative_pnl": 1705.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-01-31",
+    "cumulative_pnl": 1695.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-02-01",
+    "cumulative_pnl": 1685.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-02-02",
+    "cumulative_pnl": 1675.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-02-03",
+    "cumulative_pnl": 1665.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-02-04",
+    "cumulative_pnl": 1655.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-02-05",
+    "cumulative_pnl": 1645.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-02-06",
+    "cumulative_pnl": 1650.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-02-07",
+    "cumulative_pnl": 1640.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-02-08",
+    "cumulative_pnl": 1630.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-02-09",
+    "cumulative_pnl": 1620.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-02-10",
+    "cumulative_pnl": 1625.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-02-11",
+    "cumulative_pnl": 1615.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-02-12",
+    "cumulative_pnl": 1605.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-02-13",
+    "cumulative_pnl": 1610.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-02-14",
+    "cumulative_pnl": 1615.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-02-15",
+    "cumulative_pnl": 1620.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-02-20",
+    "cumulative_pnl": 1610.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-02-21",
+    "cumulative_pnl": 1615.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-02-22",
+    "cumulative_pnl": 1605.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-02-23",
+    "cumulative_pnl": 1595.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-02-24",
+    "cumulative_pnl": 1585.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-02-25",
+    "cumulative_pnl": 1575.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-02-26",
+    "cumulative_pnl": 1610.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2026-02-27",
+    "cumulative_pnl": 1600.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-02-28",
+    "cumulative_pnl": 1590.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-03-01",
+    "cumulative_pnl": 1625.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2026-03-02",
+    "cumulative_pnl": 1630.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-03-03",
+    "cumulative_pnl": 1620.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-03-04",
+    "cumulative_pnl": 1610.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-03-05",
+    "cumulative_pnl": 1615.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-03-06",
+    "cumulative_pnl": 1620.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-03-07",
+    "cumulative_pnl": 1610.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-03-08",
+    "cumulative_pnl": 1600.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-03-09",
+    "cumulative_pnl": 1590.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-03-10",
+    "cumulative_pnl": 1625.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2026-03-11",
+    "cumulative_pnl": 1615.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-03-12",
+    "cumulative_pnl": 1620.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-03-13",
+    "cumulative_pnl": 1625.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-03-14",
+    "cumulative_pnl": 1615.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-03-15",
+    "cumulative_pnl": 1605.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-03-16",
+    "cumulative_pnl": 1610.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-03-17",
+    "cumulative_pnl": 1630.0,
+    "bets": 10,
+    "hits": 2
+  },
+  {
+    "date": "2026-03-18",
+    "cumulative_pnl": 1665.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2026-03-19",
+    "cumulative_pnl": 1655.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-03-20",
+    "cumulative_pnl": 1660.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-03-21",
+    "cumulative_pnl": 1650.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-03-22",
+    "cumulative_pnl": 1685.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2026-03-23",
+    "cumulative_pnl": 1720.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2026-03-24",
+    "cumulative_pnl": 1710.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-03-25",
+    "cumulative_pnl": 1700.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-03-26",
+    "cumulative_pnl": 1705.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-03-27",
+    "cumulative_pnl": 1710.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-03-28",
+    "cumulative_pnl": 1715.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-03-29",
+    "cumulative_pnl": 1720.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-03-30",
+    "cumulative_pnl": 1725.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-03-31",
+    "cumulative_pnl": 1730.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-04-01",
+    "cumulative_pnl": 1720.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-04-02",
+    "cumulative_pnl": 1725.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-04-03",
+    "cumulative_pnl": 1715.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-04-04",
+    "cumulative_pnl": 1705.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-04-05",
+    "cumulative_pnl": 1695.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-04-06",
+    "cumulative_pnl": 1700.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-04-07",
+    "cumulative_pnl": 1705.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-04-08",
+    "cumulative_pnl": 1695.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-04-09",
+    "cumulative_pnl": 1700.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-04-10",
+    "cumulative_pnl": 1690.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-04-11",
+    "cumulative_pnl": 1680.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-04-12",
+    "cumulative_pnl": 1670.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-04-13",
+    "cumulative_pnl": 1660.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-04-14",
+    "cumulative_pnl": 1650.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-04-15",
+    "cumulative_pnl": 1640.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-04-16",
+    "cumulative_pnl": 1630.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-04-17",
+    "cumulative_pnl": 1710.0,
+    "bets": 10,
+    "hits": 6
+  },
+  {
+    "date": "2026-04-18",
+    "cumulative_pnl": 1745.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2026-04-19",
+    "cumulative_pnl": 1735.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-04-20",
+    "cumulative_pnl": 1725.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-04-21",
+    "cumulative_pnl": 1730.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-04-22",
+    "cumulative_pnl": 1735.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-04-23",
+    "cumulative_pnl": 1770.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2026-04-24",
+    "cumulative_pnl": 1775.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-04-25",
+    "cumulative_pnl": 1780.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-04-26",
+    "cumulative_pnl": 1785.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-04-27",
+    "cumulative_pnl": 1790.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-04-28",
+    "cumulative_pnl": 1825.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2026-04-29",
+    "cumulative_pnl": 1830.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-04-30",
+    "cumulative_pnl": 1820.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-05-01",
+    "cumulative_pnl": 1810.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-05-02",
+    "cumulative_pnl": 1845.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2026-05-03",
+    "cumulative_pnl": 1880.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2026-05-04",
+    "cumulative_pnl": 1870.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-05-05",
+    "cumulative_pnl": 1875.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-05-06",
+    "cumulative_pnl": 1865.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-05-07",
+    "cumulative_pnl": 1900.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2026-05-08",
+    "cumulative_pnl": 1890.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-05-09",
+    "cumulative_pnl": 1880.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-05-10",
+    "cumulative_pnl": 1885.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-05-11",
+    "cumulative_pnl": 1890.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-05-12",
+    "cumulative_pnl": 1880.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-05-13",
+    "cumulative_pnl": 1870.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-05-14",
+    "cumulative_pnl": 1860.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-05-15",
+    "cumulative_pnl": 1865.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-05-16",
+    "cumulative_pnl": 1855.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-05-17",
+    "cumulative_pnl": 1845.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-05-18",
+    "cumulative_pnl": 1835.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-05-19",
+    "cumulative_pnl": 1825.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-05-20",
+    "cumulative_pnl": 1815.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-05-21",
+    "cumulative_pnl": 1850.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2026-05-22",
+    "cumulative_pnl": 1840.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-05-23",
+    "cumulative_pnl": 1830.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-05-24",
+    "cumulative_pnl": 1820.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-05-25",
+    "cumulative_pnl": 1810.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-05-26",
+    "cumulative_pnl": 1890.0,
+    "bets": 10,
+    "hits": 6
+  },
+  {
+    "date": "2026-05-27",
+    "cumulative_pnl": 1880.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-05-28",
+    "cumulative_pnl": 1870.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-05-29",
+    "cumulative_pnl": 1875.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-05-30",
+    "cumulative_pnl": 1910.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2026-05-31",
+    "cumulative_pnl": 1900.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-06-01",
+    "cumulative_pnl": 1905.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-06-02",
+    "cumulative_pnl": 1895.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-06-03",
+    "cumulative_pnl": 1885.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-06-04",
+    "cumulative_pnl": 1875.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-06-05",
+    "cumulative_pnl": 1865.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-06-06",
+    "cumulative_pnl": 1855.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-06-07",
+    "cumulative_pnl": 1845.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-06-08",
+    "cumulative_pnl": 1850.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-06-09",
+    "cumulative_pnl": 1840.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-06-10",
+    "cumulative_pnl": 1875.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2026-06-11",
+    "cumulative_pnl": 1865.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-06-12",
+    "cumulative_pnl": 1870.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-06-13",
+    "cumulative_pnl": 1860.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-06-14",
+    "cumulative_pnl": 1850.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-06-15",
+    "cumulative_pnl": 1840.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-06-16",
+    "cumulative_pnl": 1830.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-06-17",
+    "cumulative_pnl": 1820.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-06-18",
+    "cumulative_pnl": 1810.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-06-19",
+    "cumulative_pnl": 1830.0,
+    "bets": 10,
+    "hits": 2
+  },
+  {
+    "date": "2026-06-20",
+    "cumulative_pnl": 1820.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-06-21",
+    "cumulative_pnl": 1825.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-06-22",
+    "cumulative_pnl": 1815.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-06-23",
+    "cumulative_pnl": 1805.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-06-24",
+    "cumulative_pnl": 1795.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-06-25",
+    "cumulative_pnl": 1785.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-06-26",
+    "cumulative_pnl": 1775.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-06-27",
+    "cumulative_pnl": 1765.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-06-28",
+    "cumulative_pnl": 1755.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-06-29",
+    "cumulative_pnl": 1760.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-06-30",
+    "cumulative_pnl": 1750.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-07-01",
+    "cumulative_pnl": 1755.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-07-02",
+    "cumulative_pnl": 1745.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-07-03",
+    "cumulative_pnl": 1750.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-07-04",
+    "cumulative_pnl": 1740.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-07-05",
+    "cumulative_pnl": 1730.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-07-06",
+    "cumulative_pnl": 1720.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-07-07",
+    "cumulative_pnl": 1710.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-07-08",
+    "cumulative_pnl": 1700.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-07-09",
+    "cumulative_pnl": 1690.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-07-10",
+    "cumulative_pnl": 1680.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-07-11",
+    "cumulative_pnl": 1685.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-07-12",
+    "cumulative_pnl": 1675.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-07-13",
+    "cumulative_pnl": 1710.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2026-07-14",
+    "cumulative_pnl": 1700.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-07-15",
+    "cumulative_pnl": 1705.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-07-16",
+    "cumulative_pnl": 1695.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-07-17",
+    "cumulative_pnl": 1685.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-07-18",
+    "cumulative_pnl": 1675.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-07-19",
+    "cumulative_pnl": 1680.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-07-20",
+    "cumulative_pnl": 1715.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2026-07-21",
+    "cumulative_pnl": 1720.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-07-22",
+    "cumulative_pnl": 1725.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-07-23",
+    "cumulative_pnl": 1730.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-07-24",
+    "cumulative_pnl": 1720.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-07-25",
+    "cumulative_pnl": 1800.0,
+    "bets": 10,
+    "hits": 6
+  },
+  {
+    "date": "2026-07-26",
+    "cumulative_pnl": 1790.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-07-27",
+    "cumulative_pnl": 1825.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2026-07-28",
+    "cumulative_pnl": 1830.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-07-29",
+    "cumulative_pnl": 1820.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-07-30",
+    "cumulative_pnl": 1825.0,
+    "bets": 10,
+    "hits": 1
+  },
+  {
+    "date": "2026-07-31",
+    "cumulative_pnl": 1815.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-08-01",
+    "cumulative_pnl": 1805.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-08-02",
+    "cumulative_pnl": 1840.0,
+    "bets": 10,
+    "hits": 3
+  },
+  {
+    "date": "2026-08-03",
+    "cumulative_pnl": 1830.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-08-04",
+    "cumulative_pnl": 1820.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-08-05",
+    "cumulative_pnl": 1810.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-08-06",
+    "cumulative_pnl": 1800.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-08-07",
+    "cumulative_pnl": 1790.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-08-08",
+    "cumulative_pnl": 1780.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-08-09",
+    "cumulative_pnl": 1770.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-08-10",
+    "cumulative_pnl": 1760.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-08-11",
+    "cumulative_pnl": 1750.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-08-12",
+    "cumulative_pnl": 1740.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-08-13",
+    "cumulative_pnl": 1730.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-08-14",
+    "cumulative_pnl": 1720.0,
+    "bets": 10,
+    "hits": 0
+  },
+  {
+    "date": "2026-08-15",
+    "cumulative_pnl": 1710.0,
+    "bets": 10,
+    "hits": 0
+  }
+]

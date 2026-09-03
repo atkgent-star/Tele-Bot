@@ -690,6 +690,22 @@ def cloud_polling_job():
         logger.warning(f"[POLL] Lỗi tổng thể trong cloud_polling_job: {e}")
 
 
+def autonomous_harvester_job():
+    """
+    [AUTONOMOUS HARVESTER DAEMON] Chạy mỗi 10 phút.
+    Tự động quét cả Local DBs và Cloud Hub Staging để bóc tách Gene dương mới,
+    sau đó tự động chạy RealityGapEvaluator để tạo file _audit.json sẵn sàng cho Viện Kiểm Sát.
+    """
+    try:
+        from src.mlops.candidate_harvester import CandidateHarvester
+        harvester = CandidateHarvester(staging_dir="models_staging")
+        harvested = harvester.harvest_from_all_sources(top_n=2)
+        if harvested:
+            logger.info(f"🌾 [AUTO-HARVEST] Đã gặt thành công {len(harvested)} candidates mới vào models_staging/")
+    except Exception as e:
+        logger.warning(f"⚠️ [AUTO-HARVEST] Lỗi chu trình gặt tự động: {e}")
+
+
 # --- QUẢN LÝ TELEGRAM BOT TASKS ---
 bot_polling_task = None
 bot_broadcast_task = None
@@ -793,6 +809,16 @@ async def lifespan(app: FastAPI):
 
     # 5. Post-Train Auto Inference: Đã chuyển sang Dynamic Trigger bên trong master_dispatcher_job
     # (Fix bug CronTrigger bị đóng cứng khi Uvicorn khởi động)
+
+    # 6. Autonomous Candidate Harvester - Quét và gặt đa nguồn tự động mỗi 10 phút
+    scheduler.add_job(
+        autonomous_harvester_job,
+        CronTrigger(minute='*/10'),
+        id='autonomous_candidate_harvester',
+        replace_existing=True,
+        misfire_grace_time=300,
+        coalesce=True
+    )
 
     scheduler.start()
 
@@ -1693,6 +1719,58 @@ def promote_candidate_endpoint(req: CandidateActionRequest):
         except Exception as _ae:
             logger.warning(f"Lỗi đọc {audit_file}: {_ae}")
 
+    # Chốt chặn khử trùng Gene (Gene Deduplication Gate)
+    candidate_threshold_file = os.path.join(staging_dir, f"{req.candidate_id}_threshold.json")
+    if os.path.exists(candidate_threshold_file):
+        try:
+            with open(candidate_threshold_file, "r", encoding="utf-8") as ctf:
+                cand_data = json.load(ctf)
+            cand_stream = cand_data.get("stream", "")
+            cand_gene = cand_data.get("gene", {})
+            cand_thr = cand_gene.get("thr_pct", cand_gene.get("threshold_pct"))
+            cand_pnl = cand_data.get("sandbox_pnl", cand_data.get("audited_pnl", cand_data.get("pnl", 0.0)))
+            if cand_pnl is not None and 0 < abs(float(cand_pnl)) < 100_000:
+                cand_pnl = float(cand_pnl) * 1000.0
+            cand_pnl_val = float(cand_pnl or 0.0)
+
+            # Quét các champion hiện tại xem có bị trùng (stream, thr_pct)
+            if cand_stream and cand_thr is not None:
+                existing_champ_files = glob.glob(os.path.join(champion_dir, "*_threshold.json"))
+                for ex_f in existing_champ_files:
+                    try:
+                        with open(ex_f, "r", encoding="utf-8") as ef:
+                            ex_data = json.load(ef)
+                        ex_stream = ex_data.get("stream", "")
+                        ex_gene = ex_data.get("gene", {})
+                        ex_thr = ex_gene.get("thr_pct", ex_gene.get("threshold_pct"))
+                        if ex_stream == cand_stream and ex_thr == cand_thr:
+                            ex_pnl = ex_data.get("sandbox_pnl", ex_data.get("audited_pnl", ex_data.get("pnl", 0.0)))
+                            if ex_pnl is not None and 0 < abs(float(ex_pnl)) < 100_000:
+                                ex_pnl = float(ex_pnl) * 1000.0
+                            ex_pnl_val = float(ex_pnl or 0.0)
+
+                            if cand_pnl_val <= ex_pnl_val:
+                                return JSONResponse(
+                                    status_code=409,
+                                    content={
+                                        "success": False,
+                                        "error": "DUPLICATE_GENE",
+                                        "message": f"Từ chối trùng Gene: Champion hiện tại [{os.path.basename(ex_f)}] cùng stream '{cand_stream}' và thr_pct={cand_thr}% có PnL tốt hơn ({ex_pnl_val:,.0f} ₫ vs {cand_pnl_val:,.0f} ₫)."
+                                    }
+                                )
+                            else:
+                                # Candidate mới tốt hơn -> Tự động retire champion cũ
+                                retired_dir = os.path.join(champion_dir, "retired")
+                                os.makedirs(retired_dir, exist_ok=True)
+                                ex_base = os.path.basename(ex_f).replace("_threshold.json", "")
+                                for old_match in glob.glob(os.path.join(champion_dir, f"{ex_base}*")):
+                                    shutil.move(old_match, os.path.join(retired_dir, os.path.basename(old_match)))
+                                logger.info(f"🔄 [DEDUP-GATE] Đã thay thế Champion cũ {ex_base} bằng Candidate mới {req.candidate_id} (PnL {cand_pnl_val:,.0f} ₫ > {ex_pnl_val:,.0f} ₫)")
+                    except Exception as _ex_err:
+                        logger.warning(f"Lỗi kiểm tra dedup file {ex_f}: {_ex_err}")
+        except Exception as _dedup_err:
+            logger.warning(f"Lỗi kiểm tra Deduplication Gate: {_dedup_err}")
+
     for src in matching_files:
         dst = os.path.join(champion_dir, os.path.basename(src))
         shutil.copy2(src, dst)
@@ -1722,6 +1800,23 @@ def promote_candidate_endpoint(req: CandidateActionRequest):
         logger.warning(f"Post promote hook dispatch error: {e}")
 
     return {"success": True, "message": f"Đã thăng hạng thành công candidate {req.candidate_id} ({len(matching_files)} files)"}
+
+
+@app.post("/api/pipeline/harvest-now")
+def trigger_instant_harvest():
+    """Kích hoạt tức thì bộ gặt Gene quét cả local và Cloud Hub, sau đó tự động chạy Reality Gap"""
+    try:
+        from src.mlops.candidate_harvester import CandidateHarvester
+        harvester = CandidateHarvester(staging_dir="models_staging")
+        harvested = harvester.harvest_from_all_sources(top_n=3)
+        return {
+            "success": True,
+            "harvested_count": len(harvested),
+            "message": f"Đã gặt thành công {len(harvested)} ứng viên mới vào models_staging/"
+        }
+    except Exception as e:
+        logger.error(f"Lỗi khi chạy harvest-now: {e}")
+        return JSONResponse(status_code=500, content={"success": False, "message": str(e)})
 
 
 @app.post("/api/pipeline/reject-candidate")
@@ -2218,6 +2313,28 @@ def get_leaderboard():
 
             # Sort all champions globally by prudex_score and net_pnl
             champions_flat.sort(key=lambda x: (x.get("prudex_score", 0), x.get("net_pnl", 0)), reverse=True)
+
+            def _extract_stream_key(name: str) -> str:
+                n = name.lower()
+                for mod in ["m1", "m2", "m3"]:
+                    for st in ["combo2", "match2", "top2", "top3", "combo3", "match3"]:
+                        if f"{mod}_{st}" in n:
+                            return f"{mod}_{st}"
+                for st in ["combo2", "match2", "top2", "top3", "combo3"]:
+                    if st in n:
+                        return st
+                if "allocator" in n:
+                    return "a_allocator"
+                if "consensus" in n:
+                    return "m8_consensus"
+                return "other"
+
+            # Xác định Active Champion của từng Stream (Champion có thứ hạng cao nhất trong stream đó)
+            active_champ_per_stream = {}
+            for c in champions_flat:
+                s_key = _extract_stream_key(c.get("name", ""))
+                if s_key not in active_champ_per_stream:
+                    active_champ_per_stream[s_key] = c.get("name")
             
             # Khởi tạo DB Session để lấy số đang dự đoán (PENDING)
             from src.data.database import SessionLocal, ModelSignal
@@ -2227,50 +2344,67 @@ def get_leaderboard():
                 for i, champ in enumerate(champions_flat):
                     champ["rank"] = i + 1
                     model_name_full = champ.get("name", "")
-                    parts = model_name_full.split("_")
-                    if "vip_ensemble" in model_name_full.lower():
-                        candidates_db = ["m1_match2", "xgb_vip_ensemble", "vip_ensemble"]
-                    elif "m2_combo2" in model_name_full.lower():
-                        candidates_db = ["m2_combo2", "cb2_m2", "combo2_m2"]
-                    elif "m1_combo2" in model_name_full.lower():
-                        candidates_db = ["m1_combo2", "cb2_meta", "combo2"]
-                    elif "m2_combo3" in model_name_full.lower():
-                        candidates_db = ["m2_combo3", "cb3_m2", "combo3_m2"]
-                    elif "m1_combo3" in model_name_full.lower():
-                        candidates_db = ["m1_combo3", "cb3_meta", "combo3"]
-                    elif "combo2" in model_name_full.lower() or "cb2" in model_name_full.lower():
-                        candidates_db = ["m2_combo2", "m1_combo2", "cb2_meta", "combo2"]
-                    elif "combo3" in model_name_full.lower() or "cb3" in model_name_full.lower():
-                        candidates_db = ["m2_combo3", "m1_combo3", "cb3_meta", "combo3"]
-                    elif len(parts) >= 3 and parts[0] in ["MB", "MT", "MN"]:
-                        candidates_db = [f"{parts[1]}_{parts[2]}", f"{parts[0]}_{parts[1]}_{parts[2]}", model_name_full]
-                    elif len(parts) >= 2:
-                        candidates_db = [f"{parts[0]}_{parts[1]}", model_name_full]
-                    else:
-                        candidates_db = [model_name_full]
+                    s_key = _extract_stream_key(model_name_full)
+                    is_active_for_stream = (model_name_full == active_champ_per_stream.get(s_key))
+                    champ["is_active_stream_champion"] = is_active_for_stream
 
-
-                    # Tìm tín hiệu mới nhất của model (kể cả PENDING và NO_TRADE) để hiển thị đúng trạng thái
-                    # FIX: Không chỉ lấy PENDING — NO_TRADE là khi model chủ động đứng ngoài bảo vệ vốn
-                    latest_signal = db.query(ModelSignal).filter(
-                        ModelSignal.model_name.in_(candidates_db),
+                    # 1. Ưu tiên tìm tín hiệu đúng chính xác theo tên riêng model_name_full
+                    exact_signal = db.query(ModelSignal).filter(
+                        ModelSignal.model_name == model_name_full,
                         ModelSignal.status.in_(["PENDING", "NO_TRADE"])
                     ).order_by(ModelSignal.date.desc()).first()
 
-                    if latest_signal:
+                    latest_signal = exact_signal
+
+                    # 2. Nếu không có tín hiệu riêng và model này là Active Champion của stream -> Nhận tín hiệu stream
+                    if not latest_signal and is_active_for_stream:
+                        parts = model_name_full.split("_")
+                        if "vip_ensemble" in model_name_full.lower():
+                            candidates_db = ["m1_match2", "xgb_vip_ensemble", "vip_ensemble"]
+                        elif "m2_combo2" in model_name_full.lower():
+                            candidates_db = ["m2_combo2", "cb2_m2", "combo2_m2"]
+                        elif "m1_combo2" in model_name_full.lower():
+                            candidates_db = ["m1_combo2", "cb2_meta", "combo2"]
+                        elif "m2_combo3" in model_name_full.lower():
+                            candidates_db = ["m2_combo3", "cb3_m2", "combo3_m2"]
+                        elif "m1_combo3" in model_name_full.lower():
+                            candidates_db = ["m1_combo3", "cb3_meta", "combo3"]
+                        elif "combo2" in model_name_full.lower() or "cb2" in model_name_full.lower():
+                            candidates_db = ["m2_combo2", "m1_combo2", "cb2_meta", "combo2"]
+                        elif "combo3" in model_name_full.lower() or "cb3" in model_name_full.lower():
+                            candidates_db = ["m2_combo3", "m1_combo3", "cb3_meta", "combo3"]
+                        elif len(parts) >= 3 and parts[0] in ["MB", "MT", "MN"]:
+                            candidates_db = [f"{parts[1]}_{parts[2]}", f"{parts[0]}_{parts[1]}_{parts[2]}", model_name_full]
+                        elif len(parts) >= 2:
+                            candidates_db = [f"{parts[0]}_{parts[1]}", model_name_full]
+                        else:
+                            candidates_db = [model_name_full]
+
+                        latest_signal = db.query(ModelSignal).filter(
+                            ModelSignal.model_name.in_(candidates_db),
+                            ModelSignal.status.in_(["PENDING", "NO_TRADE"])
+                        ).order_by(ModelSignal.date.desc()).first()
+
+                    if not latest_signal and not is_active_for_stream:
+                        # Model dự bị trong kho lưu trữ — không gán trùng tín hiệu của Active Champion
+                        champ["numbers"] = []
+                        champ["today_status"] = "RESERVE"
+                        champ["today_reason"] = "Mô hình dự bị (Chỉ Active Champion được phân bổ vốn hôm nay)"
+                    elif latest_signal:
                         if latest_signal.status == "PENDING" and latest_signal.predicted_numbers:
                             try:
                                 # Lấy các số dự đoán (parse JSON)
                                 preds = _json.loads(latest_signal.predicted_numbers)
                                 if preds and isinstance(preds, list) and isinstance(preds[0], dict) and 'numbers' in preds[0]:
                                     preds = preds[0]['numbers']
+                                
+                                is_3d = any(k in model_name_full.lower() for k in ["top3", "match3", "center_top3", "center_match3"])
+                                pad_len = 3 if is_3d else 2
+
                                 if isinstance(preds, list) and len(preds) > 0:
-                                    if isinstance(preds[0], dict) and "numbers" in preds[0]:
-                                        champ["numbers"] = [str(n).zfill(2) for n in preds[0]["numbers"]]
-                                    else:
-                                        champ["numbers"] = [str(n).zfill(2) for n in preds]
+                                    champ["numbers"] = [str(n).zfill(pad_len) for n in preds]
                                 elif isinstance(preds, dict):
-                                    champ["numbers"] = [str(n).zfill(2) for n in preds.keys()]
+                                    champ["numbers"] = [str(n).zfill(pad_len) for n in preds.keys()]
                                 else:
                                     champ["numbers"] = []
                                 champ["today_status"] = "TRADE"
@@ -2283,7 +2417,6 @@ def get_leaderboard():
                             # Model chủ động đứng ngoài — bảo vệ vốn theo kỷ luật gene
                             champ["numbers"] = []
                             champ["today_status"] = "NO_TRADE"
-                            # Lấy reason từ signal nếu có
                             raw_reason = getattr(latest_signal, "reason", None) or getattr(latest_signal, "notes", None)
                             champ["today_reason"] = raw_reason if raw_reason else "P_max < P_abs — Độ tin cậy chưa đủ ngưỡng khai hỏa"
                         else:

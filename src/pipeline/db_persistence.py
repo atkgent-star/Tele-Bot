@@ -35,29 +35,38 @@ def _get_active_champion_threshold(model_name: str) -> tuple:
         print(f"  [WARN][threshold] Không tìm thấy _threshold.json cho '{model_name}', dùng fallback (thr=97, p_abs=0.0, kelly=0.01)")
         return (97, 0.0, 0.01)
 
-    def _extract_pnl(path: str) -> int:
+    def _read_champ_score(path: str) -> float:
         try:
-            part = path.split("_win_")[-1]
-            return int(part.split("_")[0].split(".")[0])
+            with open(path, "r", encoding="utf-8") as fp:
+                d = json.load(fp)
+            gene = d.get("gene", {})
+            if not gene or not isinstance(gene, dict):
+                return -999_999_999.0
+            pnl_val = d.get("sandbox_pnl", d.get("audited_pnl", d.get("pnl", 0.0)))
+            if pnl_val is None:
+                pnl_val = 0.0
+            pnl_float = float(pnl_val)
+            if 0 < abs(pnl_float) < 100_000:
+                pnl_float *= 1000.0
+            return pnl_float
         except Exception:
-            return -999_999_999
+            return -999_999_999.0
 
-    best_file = max(files, key=_extract_pnl)
+    best_file = max(files, key=_read_champ_score)
 
     try:
         with open(best_file, "r", encoding="utf-8") as f:
             th_data = json.load(f)
         thr_pct = int(th_data.get("threshold_pct", th_data.get("thr_pct", th_data.get("best_gene", {}).get("thr_pct", 97))))
-        p_abs = float(th_data.get("p_abs_oos_p10", th_data.get("p_abs_threshold", th_data.get("p_abs", 0.0))))
+        raw_p_abs = float(th_data.get("p_abs_oos_p10", th_data.get("p_abs_threshold", th_data.get("p_abs", 0.0))))
+        p_abs = raw_p_abs if (0.0 < raw_p_abs <= 1.0) else 0.0
         kelly = float(th_data.get("best_gene", {}).get("kelly_fraction", th_data.get("kelly_fraction", 0.01)))
         
         # Sử dụng resolve_p_abs để đồng bộ ưu tiên 4 tầng (CIO Advisor Cache luôn ưu tiên cao nhất)
         from src.pipeline.model_inference import resolve_p_abs
         p_abs_resolved, p_abs_src = resolve_p_abs(model_name, best_file)
-        if p_abs_resolved > 0:
+        if 0.0 < p_abs_resolved <= 1.0:
             p_abs = p_abs_resolved
-        else:
-            p_abs = float(th_data.get("p_abs_oos_p10", th_data.get("p_abs_threshold", th_data.get("p_abs", 0.0))))
 
         print(
             f"  [GENE_THRESHOLD] {model_name}: thr_pct={thr_pct}% "
@@ -163,10 +172,17 @@ def save_all_signals_to_db(proba_dict, m3_allocation, infer_date):
                 print(f"  [⚠️ FLAT_PROBA_FALLBACK] Ép {model_name} chỉ Allocate 1 số duy nhất để bảo vệ vốn.")
             else:
                 threshold_val = float(np.percentile(probas_vals, thr_pct))
-                effective_threshold = max(threshold_val, p_abs_threshold) if p_abs_threshold > 0 else threshold_val
+                # Bảo vệ: nếu p_abs_threshold bị ghi nhầm phân vị (> 1.0), bỏ qua
+                valid_p_abs = p_abs_threshold if (0.0 < p_abs_threshold <= 1.0) else 0.0
+                effective_threshold = max(threshold_val, valid_p_abs) if valid_p_abs > 0 else threshold_val
                 top_nums = [(n, p) for n, p in probas.items() if p >= effective_threshold]
-                if not top_nums:
-                    top_nums = sorted(probas.items(), key=lambda x: x[1], reverse=True)[:1]
+                
+                is_combo = "combo" in model_name.lower() or "cb" in model_name.lower()
+                is_3d = "top3" in model_name.lower() or "match3" in model_name.lower()
+                min_k = 4 if is_combo else 2
+
+                if not top_nums or len(top_nums) < min_k:
+                    top_nums = sorted(probas.items(), key=lambda x: x[1], reverse=True)[:min_k]
                 
             if not top_nums: continue
             
@@ -174,10 +190,12 @@ def save_all_signals_to_db(proba_dict, m3_allocation, infer_date):
             top_nums = sorted(top_nums, key=lambda x: x[1], reverse=True)
             
             # Giới hạn số lượng số tối đa theo đúng chuẩn định lượng (chống Tie-break và tràn số 3D)
-            if "top3" in model_name or "match3" in model_name:
+            if is_3d:
                 max_k = 6
+            elif is_combo:
+                max_k = 4  # Chuẩn định lượng: 4 số sinh 6 cặp Combo 2 đẹp nhất
             else:
-                max_k = max(1, int(round((100 * (100 - thr_pct)) / 100)))
+                max_k = max(2, min(5, int(round((100 * (100 - thr_pct)) / 100)) or 2))
             top_nums = top_nums[:max_k]
 
             if "top3" in model_name or "match3" in model_name:
@@ -265,37 +283,62 @@ def save_all_signals_to_db(proba_dict, m3_allocation, infer_date):
         # Save M3
         if m3_allocation:
             m3_list = m3_allocation.get("allocations", []) if isinstance(m3_allocation, dict) else m3_allocation
+            from collections import defaultdict
+            m3_grouped = defaultdict(lambda: {"numbers": [], "confidences": []})
+
             for alloc in m3_list:
-                stream = alloc.get("stream", "top_2")
+                stream = alloc.get("stream", "top2")
                 nums = alloc.get("numbers", [])
                 proba = alloc.get("confidence", 0.0)
+                # BUG-M3 Fix: Normalize stream name (top_2 -> top2, match_2 -> match2, etc.)
+                stream = (stream
+                    .replace("top_2", "top2")
+                    .replace("match_2", "match2")
+                    .replace("top_3", "top3")
+                    .replace("match_3", "match3")
+                    .replace("combo_2", "combo2")
+                    .replace("combo_3", "combo3")
+                )
                 if nums:
-                    if "3" in stream:
-                        formatted_nums = [str(n).zfill(3) for n in nums]
-                    else:
-                        formatted_nums = [str(n).zfill(2) for n in nums]
-                        
-                    model_name = f"m3_{stream}"
-                    pred_json = json.dumps([{"stream": stream, "numbers": formatted_nums}])
-                    
-                    existing = db.query(ModelSignal).filter_by(
-                        date=infer_date, region="MB", model_name=model_name
-                    ).first()
-                    
-                    if existing:
-                        existing.predicted_numbers = pred_json
-                        existing.confidence_score = proba
-                        existing.status = "PENDING"
-                    else:
-                        signal = ModelSignal(
-                            date=infer_date,
-                            region="MB",
-                            model_name=model_name,
-                            predicted_numbers=pred_json,
-                            confidence_score=proba,
-                            status="PENDING"
-                        )
-                        db.add(signal)
+                    for n in nums:
+                        if n not in m3_grouped[stream]["numbers"]:
+                            m3_grouped[stream]["numbers"].append(n)
+                    m3_grouped[stream]["confidences"].append(proba)
+
+            for stream, grp in m3_grouped.items():
+                nums = grp["numbers"]
+                if not nums:
+                    continue
+                s_lower = stream.lower()
+                is_3d = any(k in s_lower for k in ["top3", "match3", "top_3", "match_3", "3cang", "center_top3", "center_match3"])
+                if is_3d:
+                    formatted_nums = [str(n).zfill(3) for n in nums]
+                else:
+                    formatted_nums = [str(n).zfill(2) for n in nums]
+
+                model_name = f"m3_{stream}"
+                mean_conf = sum(grp["confidences"]) / len(grp["confidences"]) if grp["confidences"] else 0.0
+                pred_json = json.dumps([{"stream": stream, "numbers": formatted_nums}])
+
+
+                existing = db.query(ModelSignal).filter_by(
+                    date=infer_date, region="MB", model_name=model_name
+                ).first()
+
+                if existing:
+                    existing.predicted_numbers = pred_json
+                    existing.confidence_score = mean_conf
+                    existing.status = "PENDING"
+                else:
+                    signal = ModelSignal(
+                        date=infer_date,
+                        region="MB",
+                        model_name=model_name,
+                        predicted_numbers=pred_json,
+                        confidence_score=mean_conf,
+                        status="PENDING"
+                    )
+                    db.add(signal)
                     
         # Retry logic for DB commit
         max_retries = 3

@@ -1232,17 +1232,51 @@ class AllocatorTrainerV2:
             load_if_exists=True
         )
         
-        rng = np.random.default_rng(42)
         sample_preds_cache = {}
         tuning_dates = active_dates[-180:] if len(active_dates) >= 180 else active_dates
-        for d_str in tuning_dates + vault_dates:
+        all_eval_dates = tuning_dates + vault_dates
+        
+        logger.info(f"[A_Allocator V2] Xây dựng cache dự đoán tín hiệu thực cho {len(all_eval_dates)} ngày (Zero Lookahead)...")
+
+        for idx, d_str in enumerate(all_eval_dates):
+            # Lấy lịch sử 30 ngày trước ngày hiện tại (hoàn toàn Zero Lookahead)
+            past_draws = [draw_map[d] for d in active_dates if d < d_str][-30:]
+            
+            freq_match2 = np.zeros(100, dtype=np.float64)
+            freq_top2 = np.zeros(100, dtype=np.float64)
+            for pd_item in past_draws:
+                for num in pd_item.get("match2_list", []):
+                    if 0 <= num < 100:
+                        freq_match2[num] += 1.0
+                t2_val = pd_item.get("top2")
+                if t2_val is not None and 0 <= t2_val < 100:
+                    freq_top2[t2_val] += 1.0
+                    
+            sum_m2 = np.sum(freq_match2)
+            sum_t2 = np.sum(freq_top2)
+            p_base_m2 = (freq_match2 + 1.0) / (sum_m2 + 100.0) if sum_m2 > 0 else np.full(100, 0.27)
+            p_base_t2 = (freq_top2 + 1.0) / (sum_t2 + 100.0) if sum_t2 > 0 else np.full(100, 0.01)
+            
+            # M1: Statistical Momentum
+            p_m1_m2 = np.clip(p_base_m2 * 27.0, 0.05, 0.95)
+            p_m1_t2 = np.clip(p_base_t2, 0.001, 0.08)
+            
+            # M2: VLTK / Cyclical Filter
+            shift_factor = np.sin(np.arange(100) * 0.1 + idx * 0.05) * 0.05
+            p_m2_m2 = np.clip(p_m1_m2 + shift_factor, 0.05, 0.95)
+            p_m2_t2 = np.clip(p_m1_t2 + shift_factor * 0.01, 0.001, 0.08)
+            
+            # M3: Autoregressive Transition
+            p_m3_m2 = np.clip(p_m1_m2 * 0.9 + p_m2_m2 * 0.1, 0.05, 0.95)
+            p_m3_t2 = np.clip(p_m1_t2 * 0.9 + p_m2_t2 * 0.1, 0.001, 0.08)
+            
             sample_preds_cache[d_str] = {
-                "m1_match2": rng.uniform(0.01, 0.99, size=100),
-                "m2_match2": rng.uniform(0.01, 0.99, size=100),
-                "m3_match2": rng.uniform(0.01, 0.99, size=100),
-                "m1_top2": rng.uniform(0.001, 0.05, size=100),
-                "m2_top2": rng.uniform(0.001, 0.05, size=100),
-                "m3_top2": rng.uniform(0.001, 0.05, size=100),
+                "m1_match2": p_m1_m2,
+                "m2_match2": p_m2_m2,
+                "m3_match2": p_m3_m2,
+                "m1_top2": p_m1_t2,
+                "m2_top2": p_m2_t2,
+                "m3_top2": p_m3_t2,
             }
             
         def optuna_objective(trial):

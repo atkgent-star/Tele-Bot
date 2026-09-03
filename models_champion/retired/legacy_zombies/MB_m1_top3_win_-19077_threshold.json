@@ -1,0 +1,30 @@
+{
+  "threshold_pct": 97,
+  "best_gene": {
+    "max_depth": 4,
+    "lr": 0.01011540042133589,
+    "sub": 0.7648922471578697,
+    "col": 0.6211169970178564,
+    "lambda": 0.6973212890888008,
+    "thr_pct": 97
+  },
+  "oos_pnl": -2200,
+  "n_trades": 2200,
+  "win_rate": 0.0,
+  "wfo_certified": true,
+  "lineage": {
+    "data_hash": "fd1f5f4bdb05b6927fb43bea224e8cc1",
+    "n_training_rows": 3618000,
+    "train_date_range": "2016-06-01 \u2192 2026-06-28",
+    "n_folds": 3,
+    "feature_version": "v2.5_wfo",
+    "xgb_version": "3.2.0",
+    "trained_at": "2026-07-09 02:01:00.356707",
+    "champion_path": "models_champion/MB_m1_top3_win_-19077.json"
+  },
+  "max_dd": 0.22,
+  "max_win_streak": 0,
+  "max_lose_streak": 734,
+  "last_win_date": "N/A",
+  "audited_at": "2026-08-16 18:39:43.689174"
+}

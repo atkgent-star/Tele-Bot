@@ -77,16 +77,18 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
                     is_3d = ("top3" in s.model_name or "match3" in s.model_name)
                     nums_str = [str(n).zfill(3 if is_3d else 2) for n in nums]
                     
-                    if s.model_name == "m1_match2": m1_match2_nums = nums_str
-                    elif s.model_name == "m2_match2": m2_match2_nums = nums_str
-                    elif s.model_name == "m3_match2": m3_match2_nums = nums_str
-                    elif s.model_name == "m1_top2": m1_top2_nums = nums_str
-                    elif s.model_name == "m2_top2": m2_top2_nums = nums_str
-                    elif s.model_name == "m3_top2": m3_top2_nums = nums_str
-                    elif s.model_name == "m1_top3": m1_top3_nums = nums_str[:6]
-                    elif s.model_name == "m1_match3": m1_match3_nums = nums_str[:6]
-                    elif s.model_name == "a_allocator": allocator_nums = nums_str
-                    elif s.model_name == "m8_consensus": m8_consensus_nums = nums_str
+                    name_clean = s.model_name.lower().replace("_top_", "_top").replace("_match_", "_match").replace("-", "_")
+                    
+                    if name_clean in ["m1_match2", "m1_match_2"]: m1_match2_nums = nums_str
+                    elif name_clean in ["m2_match2", "m2_match_2"]: m2_match2_nums = nums_str
+                    elif name_clean in ["m3_match2", "m3_match_2"]: m3_match2_nums = nums_str
+                    elif name_clean in ["m1_top2", "m1_top_2"]: m1_top2_nums = nums_str
+                    elif name_clean in ["m2_top2", "m2_top_2"]: m2_top2_nums = nums_str
+                    elif name_clean in ["m3_top2", "m3_top_2"]: m3_top2_nums = nums_str
+                    elif name_clean in ["m1_top3", "m1_top_3"]: m1_top3_nums = nums_str[:6]
+                    elif name_clean in ["m1_match3", "m1_match_3", "m3_center_match3"]: m1_match3_nums = nums_str[:6]
+                    elif "allocator" in name_clean: allocator_nums = nums_str
+                    elif "consensus" in name_clean or "m8" in name_clean: m8_consensus_nums = nums_str
                     elif s.model_name == "m2_combo2" or "m2_combo2" in s.model_name:
                         if len(nums_str) >= 2:
                             m2_cb2_pairs = [f"[{p[0]}-{p[1]}]" for p in itertools.combinations(nums_str[:5], 2)]
@@ -157,6 +159,14 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
         if passed_models:
             passed_section = f"\n🛡️ BẢO TOÀN VỐN (NO TRADE / PASS):\n   • " + "\n   • ".join(passed_models) + "\n"
 
+        def _fmt_stream(nums, mod_name):
+            if nums:
+                return ', '.join(nums)
+            for p in passed_models:
+                if mod_name in p.lower():
+                    return "🛡️ Pass (Bảo toàn vốn)"
+            return "N/A"
+
         report = f"""📊 DESTINY-QUANT DAILY REPORT
 ━━━━━━━━━━━━━━━━━━━━━━━━
 📅 Ngày: {infer_date}
@@ -169,17 +179,17 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
 🔥 COMBO 2 (PAIR TRADING):{cb2_display}
 
 📈 MATCH 2 (2D DENSITY):
-   • M1: {', '.join(m1_match2_nums) if m1_match2_nums else 'N/A'}
-   • M2: {', '.join(m2_match2_nums) if m2_match2_nums else 'N/A'}
-   • M3: {', '.join(m3_match2_nums) if m3_match2_nums else 'N/A'}
+   • M1: {_fmt_stream(m1_match2_nums, 'm1_match2')}
+   • M2: {_fmt_stream(m2_match2_nums, 'm2_match2')}
+   • M3: {_fmt_stream(m3_match2_nums, 'm3_match2')}
 
 💎 TOP 2 (TAIL 2D):
-   • M1: {', '.join(m1_top2_nums) if m1_top2_nums else 'N/A'}
-   • M2: {', '.join(m2_top2_nums) if m2_top2_nums else 'N/A'}
-   • M3: {', '.join(m3_top2_nums) if m3_top2_nums else 'N/A'}
+   • M1: {_fmt_stream(m1_top2_nums, 'm1_top2')}
+   • M2: {_fmt_stream(m2_top2_nums, 'm2_top2')}
+   • M3: {_fmt_stream(m3_top2_nums, 'm3_top2')}
 
 🎲 TOP 3 (3D POOL):
-   • M1: {', '.join(m1_top3_nums) if m1_top3_nums else 'N/A'}
+   • M1: {_fmt_stream(m1_top3_nums, 'm1_top3')}
 """
 
 

@@ -661,9 +661,15 @@ def load_live_pnl_from_db(stream_key: str, oos_last_date: str, days: int = 30) -
                     try:
                         preds = json.loads(r.predicted_numbers)
                         if isinstance(preds, list):
-                            n_nums = len(preds)
+                            if preds and isinstance(preds[0], dict) and "numbers" in preds[0]:
+                                n_nums = len(preds[0]["numbers"])
+                            else:
+                                n_nums = len(preds)
                         elif isinstance(preds, dict):
-                            n_nums = len(preds)
+                            if "numbers" in preds:
+                                n_nums = len(preds["numbers"])
+                            else:
+                                n_nums = len(preds)
                     except Exception:
                         n_nums = 1
                 total_bets += n_nums
@@ -755,7 +761,7 @@ def build_leaderboard() -> list:
             try:
                 with open(threshold_path, "r", encoding="utf-8") as f:
                     th_data = json.load(f)
-                    stats["threshold_pct"] = th_data.get("threshold_pct")
+                    stats["threshold_pct"] = th_data.get("threshold_pct", th_data.get("thr_pct", th_data.get("gene", {}).get("thr_pct")))
                     # Lấy lineage
                     lineage = th_data.get("lineage", {})
                     stats["lineage"] = lineage
@@ -770,7 +776,11 @@ def build_leaderboard() -> list:
                     stats["cpcv_max_streak"] = th_data.get("cpcv_max_streak", stats.get("max_lose_streak"))
                     stats["vault_max_dd"] = th_data.get("vault_max_dd")
                     stats["vault_max_streak"] = th_data.get("vault_max_streak")
-                    stats["p_abs"] = th_data.get("p_abs", th_data.get("p_abs_oos_p10", 0.5))
+                    raw_p_abs = th_data.get("p_abs", th_data.get("p_abs_oos_p10", 0.0))
+                    try:
+                        stats["p_abs"] = float(raw_p_abs) if (0.0 < float(raw_p_abs) <= 1.0) else 0.0
+                    except Exception:
+                        stats["p_abs"] = 0.0
                     stats["p_abs_status"] = th_data.get("p_abs_status", "ACTIVE" if stats.get("net_pnl", 0) > 0 else "HOLD")
                     stats["threshold_meta"] = th_data
             except Exception:

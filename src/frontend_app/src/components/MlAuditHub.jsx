@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import { 
   getMlopsPipelineStatus, triggerRunAudit, getStagingCandidates, promoteCandidate, 
-  rejectCandidate, triggerEvaluateRealityGap, triggerAutonomousCycle 
+  rejectCandidate, triggerEvaluateRealityGap, triggerAutonomousCycle, triggerInstantHarvest 
 } from '../services/api';
 
 const formatVND = (val, showSign = false) => {
@@ -91,6 +91,23 @@ export default function MlAuditHub() {
     }
   };
 
+  const [isHarvesting, setIsHarvesting] = useState(false);
+
+  const handleInstantHarvest = async () => {
+    setIsHarvesting(true);
+    setActionStatus('🌾 Đang quét các file Optuna DBs từ Local và Cloud Hub để gặt Gene...');
+    try {
+      const res = await triggerInstantHarvest();
+      const count = res.data?.harvested_count || 0;
+      setActionStatus(`✅ ${res.data?.message || `Đã gặt thành công ${count} ứng viên mới!`}`);
+      fetchData();
+    } catch (err) {
+      setActionStatus('❌ Lỗi gặt Gene: ' + (err.response?.data?.message || err.message));
+    } finally {
+      setIsHarvesting(false);
+    }
+  };
+
   const handlePromote = async (candId) => {
     setActionStatus(`⏳ Đang thăng hạng ${candId}...`);
     try {
@@ -105,7 +122,11 @@ export default function MlAuditHub() {
         setActionStatus('❌ ' + (res.data?.message || 'Lỗi thăng hạng'));
       }
     } catch (err) {
-      setActionStatus('❌ ' + (err.response?.data?.message || err.message));
+      const msg = err.response?.data?.message || err.message;
+      setActionStatus('❌ ' + msg);
+      if (err.response?.status === 409) {
+        alert(`⚠️ CHẶN TRÙNG LẶP GENE:\n\n${msg}`);
+      }
     }
   };
 
@@ -274,13 +295,24 @@ export default function MlAuditHub() {
             </span>
           </div>
 
-          <button
-            onClick={() => handleEvaluateRealityGap()}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-500/40 rounded-lg text-xs font-semibold transition-all"
-          >
-            <Activity size={13} />
-            Chạy Sandbox 90d Toàn Bộ Staging
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleInstantHarvest}
+              disabled={isHarvesting}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/40 rounded-lg text-xs font-semibold transition-all disabled:opacity-50"
+              title="Quét toàn bộ Optuna DBs từ Local và Cloud Hub để gặt Gene mới"
+            >
+              <RefreshCw size={13} className={isHarvesting ? "animate-spin" : ""} />
+              {isHarvesting ? 'Đang quét gặt...' : '🌾 Quét & Gặt Gene Mới'}
+            </button>
+            <button
+              onClick={() => handleEvaluateRealityGap()}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-500/40 rounded-lg text-xs font-semibold transition-all"
+            >
+              <Activity size={13} />
+              Chạy Sandbox 90d Toàn Bộ Staging
+            </button>
+          </div>
         </div>
 
         {candidates.length === 0 ? (
@@ -645,7 +677,7 @@ export default function MlAuditHub() {
                 </div>
                 <p className="text-gray-400 text-[11px] leading-relaxed">
                   {selectedCandidate.pnl > 0 
-                    ? `Ứng viên [${selectedCandidate.model_name}] đạt Objective Score dương (${selectedCandidate.pnl} ₫) với tham số Kelly an toàn. Khuyên duyệt thăng hạng vào models_champion/.`
+                    ? `Ứng viên [${selectedCandidate.model_name}] đạt Objective Score dương (${formatVND(selectedCandidate.pnl, true)}) với tham số Kelly an toàn. Khuyên duyệt thăng hạng vào models_champion/.`
                     : `Ứng viên [${selectedCandidate.model_name}] có PnL âm hoặc cây quá sâu. Khuyên từ chối và đưa vào Nghĩa trang Gene để tránh làm loãng danh mục.`
                   }
                 </p>

@@ -34,34 +34,34 @@ def compute_final_stake_fraction(base_kelly_fraction: float, leverage_multiplier
 
 class TestPreSprint51Verification(unittest.TestCase):
     def test_payout_config_offline_top2_cb2(self):
-        """Xác nhận tỷ lệ trả thưởng Offline chuẩn từ payout_config.json."""
+        """Xac nhan ty le tra thuong Offline chuan tu payout_config.json."""
         mb_cfg = get_payout_config("MB", "offline")
         
-        # Top2: 1 ăn 70 (Breakeven ~ 1.43%)
-        self.assertEqual(float(mb_cfg["top2_cost"]), 1.0)
-        self.assertEqual(float(mb_cfg["top2_payout"]), 70.0)
+        # Top2: 10K an 700K (Breakeven ~ 1.43%)
+        self.assertEqual(float(mb_cfg["top2_cost"]), 10.0)
+        self.assertEqual(float(mb_cfg["top2_payout"]), 700.0)
         breakeven_top2 = float(mb_cfg["top2_cost"]) / float(mb_cfg["top2_payout"])
-        self.assertEqual(round(breakeven_top2, 4), 0.0143)
+        self.assertAlmostEqual(breakeven_top2, 10.0/700.0, places=4)
         
-        # CB2: 1 ăn 10 (Breakeven ~ 10.0%)
-        self.assertEqual(float(mb_cfg["combo2_cost"]), 1.0)
-        self.assertEqual(float(mb_cfg["combo2_payout"]), 10.0)
+        # CB2: 50K an 500K (Breakeven ~ 10.0%)
+        self.assertEqual(float(mb_cfg["combo2_cost"]), 50.0)
+        self.assertEqual(float(mb_cfg["combo2_payout"]), 500.0)
         
-        # CB3: 1 ăn 40 (Breakeven ~ 2.5%)
-        self.assertEqual(float(mb_cfg["combo3_cost"]), 1.0)
-        self.assertEqual(float(mb_cfg["combo3_payout"]), 40.0)
+        # CB3: 50K an 2000K (Breakeven ~ 2.5%)
+        self.assertEqual(float(mb_cfg["combo3_cost"]), 50.0)
+        self.assertEqual(float(mb_cfg["combo3_payout"]), 2000.0)
 
-        # CB4: 1 ăn 100 (Breakeven ~ 1.0%)
-        self.assertEqual(float(mb_cfg["combo4_cost"]), 1.0)
-        self.assertEqual(float(mb_cfg["combo4_payout"]), 100.0)
+        # CB4: 50K an 5000K (Breakeven ~ 1.0%)
+        self.assertEqual(float(mb_cfg["combo4_cost"]), 50.0)
+        self.assertEqual(float(mb_cfg["combo4_payout"]), 5000.0)
         breakeven_cb4 = float(mb_cfg["combo4_cost"]) / float(mb_cfg["combo4_payout"])
-        self.assertEqual(round(breakeven_cb4, 4), 0.0100)
+        self.assertAlmostEqual(breakeven_cb4, 50.0/5000.0, places=4)
         
-        # Match2: 23 ăn 80 (Breakeven ~ 28.75%)
-        self.assertEqual(float(mb_cfg["match2_cost"]), 23.0)
-        self.assertEqual(float(mb_cfg["match2_payout"]), 80.0)
+        # Match2: 115K an 400K (Breakeven ~ 28.75%)
+        self.assertEqual(float(mb_cfg["match2_cost"]), 115.0)
+        self.assertEqual(float(mb_cfg["match2_payout"]), 400.0)
         breakeven_m2 = float(mb_cfg["match2_cost"]) / float(mb_cfg["match2_payout"])
-        self.assertEqual(round(breakeven_m2, 4), 0.2875)
+        self.assertAlmostEqual(breakeven_m2, 115.0/400.0, places=4)
 
     def test_fitness_never_rewards_double_negative(self):
         """Test bắt buộc cho edge case: âm x âm không được thành dương."""

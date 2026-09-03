@@ -1,0 +1,74 @@
+{
+  "champion_id": "H3_AdaptiveConf_v1",
+  "champion_name": "H3 Adaptive Confidence Booster",
+  "version": "1.0.0",
+  "created_date": "2026-08-21",
+  "strategy_type": "COMBO_MULTI_STREAM",
+  "region": "MB",
+  "streams": ["match_2", "top_2"],
+
+  "models_used": {
+    "primary_top3": "MB_m1_top3_win_0_3cd1899",
+    "primary_combo2": "MB_m2_combo2_win_16845073_422bdf29",
+    "filter_top2_m1": "MB_m1_top2_win_-1775_ef0297d",
+    "filter_top2_m2": "MB_m2_top2_win_-528"
+  },
+
+  "gene": {
+    "match_2_base_hd": 5,
+    "match_2_p95_top_k": 5,
+    "match_2_sniper_t3_top_k": 5,
+    "match_2_sniper_cb2_top_k": 5,
+    "match_2_sniper_hd_normal": 15,
+    "match_2_sniper_hd_top1_normal": 15,
+    "match_2_sniper_hd_top1_highconf": 25,
+    "match_2_cost_per_hd": 23000,
+    "match_2_payout_per_hd": 80000,
+
+    "top_2_top3_k": 3,
+    "top_2_base_units_top1_normal": 15,
+    "top_2_base_units_top1_highconf": 30,
+    "top_2_base_units_others": 10,
+    "top_2_super_sniper_t1_k": 7,
+    "top_2_super_sniper_t2_k": 7,
+    "top_2_super_sniper_t3_k": 5,
+    "top_2_super_sniper_extra_units": 40,
+    "top_2_cost_per_unit": 1000,
+    "top_2_payout_ratio": 70,
+
+    "confidence_gate_threshold": 0.55,
+    "description": "Khi Top-1 M1_T3 có Prob >= 0.55 → Dùng mức Sniper cao (match_2: +25HĐ, top_2: 30k). Khi < 0.55 → Dùng mức chuẩn (match_2: +15HĐ, top_2: 15k)."
+  },
+
+  "backtest_summary": {
+    "oos_days": 735,
+    "oos_period": "2024-08-08 to 2026-08-20",
+    "net_pnl_vnd": 128440000,
+    "net_pnl_match2_vnd": 81460000,
+    "net_pnl_top2_vnd": 46980000,
+    "max_drawdown_vnd": 12720000,
+    "inject_capital_vnd": 6360000,
+    "true_roi_pct": 2018.8,
+    "sharpe_ratio": 3.37,
+    "hit_rate_match2_pct": 32.97,
+    "hit_rate_top2_pct": 2.68,
+    "oos_pnl": 128440000
+  },
+
+  "live_trade_config": {
+    "enabled": true,
+    "daily_budget_match2_base_vnd": 690000,
+    "daily_budget_top2_base_vnd": 45000,
+    "sniper_activation_budget_match2_vnd": 575000,
+    "super_sniper_activation_budget_top2_vnd": 40000,
+    "telegram_notify": true,
+    "notify_group": "COMBO_CHAMPION_H3"
+  },
+
+  "leaderboard_entry": {
+    "rank_category": "COMBO_CHAMPION",
+    "tags": ["multi_stream", "adaptive_confidence", "tiered_sniper", "top3_transfer_learning"],
+    "recommended_for": "Pro — Vốn 4-6M, Mục tiêu ROI + Sharpe cao",
+    "status": "ACTIVE"
+  }
+}

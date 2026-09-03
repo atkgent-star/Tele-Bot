@@ -53,7 +53,7 @@ graph TD
 
 ### 2.2. Phase 6 — MAP-Elites 3D Behavioral Grid Archive
 - **[`src/mlops/map_elites_archive.py`](../../src/mlops/map_elites_archive.py)**: Không gian hành vi 3 chiều ($5 \times 5 \times 5 = 125$ niches):
-  1. *Dimension 1*: Tần suất cược trung bình ngày (`avg_daily_bets` $\in [0, 5]$).
+  1. *Dimension 1*: Tần suất Allocate trung bình ngày (`avg_daily_bets` $\in [0, 5]$).
   2. *Dimension 2*: Mức sụt giảm tài sản cực đại (`max_drawdown` $\in [0, 0.40]$).
   3. *Dimension 3*: Độ tương quan thời gian theo phân vị (`temporal_corr` $\in [-1, 1]$).
 - **Age-Aware Regime Discount**: Cơ chế tự động chiết khấu điểm chất lượng (QD score) theo thời gian cho các Elite cũ khi thị trường đổi trạng thái, đồng thời có ân hạn (grace period 14 ngày) để bảo vệ các Elite trẻ.

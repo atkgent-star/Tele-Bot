@@ -506,6 +506,109 @@
           }
         }
       ]
+    },
+    {
+      "feature_id": "FEAT-MLOPS-301",
+      "name": "Gene Deduplication Gate & Multi-Source Harvester",
+      "epic": "Closed-Loop-MLOps-v3.1",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-MLOPS-001",
+          "description": "CandidateHarvester tach bach p_abs vs thr_pct va luu pnl VND",
+          "backend_evidence": {
+            "source_file": "src/mlops/candidate_harvester.py",
+            "grep_pattern": "def harvest_from_all_sources"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-MLOPS-002",
+          "description": "Promotion Gate chan candidate trung (stream, thr_pct) voi HTTP 409",
+          "backend_evidence": {
+            "source_file": "src/dinhso_engine.py",
+            "grep_pattern": "DUPLICATE_GENE"
+          },
+          "api_evidence": {
+            "endpoint": "POST /api/pipeline/promote-candidate"
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-MLOPS-003",
+          "description": "Endpoint gat tuc thi va daemon tu dong quet da nguon",
+          "backend_evidence": {
+            "source_file": "src/dinhso_engine.py",
+            "grep_pattern": "def autonomous_harvester_job"
+          },
+          "api_evidence": {
+            "endpoint": "POST /api/pipeline/harvest-now"
+          },
+          "frontend_evidence": {
+            "component": "MlAuditHub.jsx",
+            "jsx_pattern": "Quét & Gặt Gene Mới",
+            "api_import_required": "triggerInstantHarvest"
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-MLOPS-302",
+      "name": "Inference Signal Integrity & Leaderboard Dedup",
+      "epic": "Closed-Loop-MLOps-v3.1",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-MLOPS-004",
+          "description": "db_persistence tinh max_k linh hoat cho Combo 2/3 toi thieu 4 so",
+          "backend_evidence": {
+            "source_file": "src/pipeline/db_persistence.py",
+            "grep_pattern": "max_k = 4"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-MLOPS-005",
+          "description": "_get_active_champion_threshold doc PnL that tu JSON",
+          "backend_evidence": {
+            "source_file": "src/pipeline/db_persistence.py",
+            "grep_pattern": "def _read_champ_score"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-MLOPS-006",
+          "description": "Leaderboard phan biet Active Champion va Reserve model",
+          "backend_evidence": {
+            "source_file": "src/dinhso_engine.py",
+            "grep_pattern": "is_active_stream_champion"
+          },
+          "api_evidence": {
+            "endpoint": "GET /api/leaderboard"
+          },
+          "frontend_evidence": {
+            "component": "Leaderboard.jsx",
+            "jsx_pattern": "formatPnLDisplay"
+          }
+        }
+      ]
     }
   ]
 }

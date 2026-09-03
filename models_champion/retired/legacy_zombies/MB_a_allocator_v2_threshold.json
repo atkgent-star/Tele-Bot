@@ -1,0 +1,35 @@
+{
+  "champion_id": "MB_a_allocator_v2",
+  "stream": "unified_allocator",
+  "region": "MB",
+  "version": "2.0.0",
+  "best_gene": {
+    "threshold_pct": 77,
+    "base_kelly_fraction": 0.03607638894053916,
+    "leverage_cap": 0.13735324039898067,
+    "divergence_gate": 0.47854098924849864,
+    "regime_gate": 0.40425604057724696,
+    "synergy_boost_weight": 0.3093279837439214,
+    "anti_sniper_gate": 0.3476100983836273
+  },
+  "wfo_certified": true,
+  "cpcv_certified": true,
+  "two_tier_passed": false,
+  "gate_verification": {
+    "passed": false,
+    "tier1_cpcv_passed": false,
+    "tier2_vault_passed": false,
+    "cpcv_metrics": {
+      "mean_pnl": -692757.2016460854,
+      "sharpe": -32.46674125804277,
+      "total_days": 180
+    },
+    "vault_bootstrap": {
+      "mean_pnl": -718641.2084962758,
+      "lower_bound_95": -766076.2211486796,
+      "upper_bound_95": -650276.8192623216,
+      "prob_positive": 0.0,
+      "n_samples": 138
+    }
+  }
+}

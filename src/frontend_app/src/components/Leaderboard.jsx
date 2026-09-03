@@ -237,6 +237,13 @@ function ChampionRow({ champ, idx, isExpanded, onToggleExpand }) {
                 ) : null;
               })()}
 
+              {/* Active Stream Champion Badge */}
+              {champ.is_active_stream_champion && (
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-500/20 border border-amber-500/50 text-amber-300 shadow-sm" title="Active Champion số 1 của stream — Được phân bổ vốn thực thi">
+                  👑 Active
+                </span>
+              )}
+
               {/* 1. Audit Shield Badge */}
               {isAuditPass && (
                 <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 shadow-sm" title="Đã qua kiểm toán độc lập /ml-audit (Sai số ≤ 5%) — An toàn phát lệnh 100%">
@@ -368,6 +375,19 @@ function ChampionRow({ champ, idx, isExpanded, onToggleExpand }) {
             const todayReason = champ.today_reason || '';
 
             if (nums.length === 0) {
+              if (todayStatus === 'RESERVE') {
+                return (
+                  <div className="flex justify-center">
+                    <span
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#1a1a24] border border-amber-500/30 text-amber-300/80 text-[11px] font-medium cursor-default select-none"
+                      title={todayReason || 'Mô hình dự bị (Chỉ Active Champion được phân bổ vốn hôm nay)'}
+                    >
+                      <span className="text-xs">🔄</span>
+                      Dự bị (Reserve)
+                    </span>
+                  </div>
+                );
+              }
               if (todayStatus === 'NO_TRADE') {
                 return (
                   <div className="flex justify-center">
@@ -439,7 +459,7 @@ function ChampionRow({ champ, idx, isExpanded, onToggleExpand }) {
               );
             }
 
-            const is3D = nameLower.includes('3') || streamLower.includes('3');
+            const is3D = nameLower.includes('top3') || nameLower.includes('match3') || nameLower.includes('center_top3') || nameLower.includes('center_match3') || streamLower.includes('top3') || streamLower.includes('match3');
             return (
               <div className="flex flex-wrap gap-1 justify-center items-center max-w-[260px] mx-auto py-1">
                 {nums.map((n, i) => (

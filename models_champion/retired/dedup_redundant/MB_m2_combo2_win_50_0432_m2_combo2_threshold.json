@@ -1,0 +1,41 @@
+{
+  "candidate_id": "MB_m2_combo2_win_50_0432_m2_combo2",
+  "model_name": "MB_m2_combo2_win_50_0432_m2_combo2",
+  "stream": "m2_combo2",
+  "region": "MB",
+  "gene_hash": "0432_m2_combo2",
+  "best_trial_id": 432,
+  "objective_value": 50.0,
+  "pnl": 50.0,
+  "oos_pnl": 50.0,
+  "win_rate": 24.0,
+  "oos_win_rate": 24.0,
+  "trades": 90,
+  "oos_trades": 90,
+  "p_abs": 99.0,
+  "gene": {
+    "col": 0.8819916650124492,
+    "dd_penalty_mult": 0.13183965431509323,
+    "kelly_fraction": 0.002671850487223504,
+    "lambda": 1.8987872393765666,
+    "lr": 0.013482308766110365,
+    "max_dd_limit": 0.5760831901445893,
+    "max_depth": 5.0,
+    "max_l_streak_limit": 38.0,
+    "sub": 0.9755223030344417,
+    "thr_pct": 99.0
+  },
+  "best_gene": {
+    "col": 0.8819916650124492,
+    "dd_penalty_mult": 0.13183965431509323,
+    "kelly_fraction": 0.002671850487223504,
+    "lambda": 1.8987872393765666,
+    "lr": 0.013482308766110365,
+    "max_dd_limit": 0.5760831901445893,
+    "max_depth": 5.0,
+    "max_l_streak_limit": 38.0,
+    "sub": 0.9755223030344417,
+    "thr_pct": 99.0
+  },
+  "harvested_at": "2026-08-28T17:27:45.148157"
+}

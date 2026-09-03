@@ -1,10 +1,13 @@
 import json
+import logging
 import random
 import pandas as pd
 import numpy as np
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Dict, List, Set, Tuple
+
+logger = logging.getLogger(__name__)
 
 MANIFEST_PATH = Path("src/data/partition_manifest.json")
 AUDIT_LOG_PATH = Path("logs/partition_audit.log")
@@ -222,10 +225,19 @@ class PartitionGuardedLoader:
             "blocks_definition": blocks
         }
         
+        # Ghi ra file
+        with open(output_path, "w", encoding="utf-8") as f:
+            json.dump(manifest, f, indent=2, ensure_ascii=False)
+        logger.info(f"[PARTITION] Manifest generated: {len(blocks)} blocks → {output_path}")
+        
+        return manifest
+
+
+
 def get_vault_cutoff_date(manifest_path: str = "src/data/partition_manifest.json") -> str:
     """
     Single-Source-of-Truth cho Vault cutoff date (Sprint 53 - Task S53-6).
-    Luôn đọc từ partition_manifest.json — không tính lại bằng công thức riêng.
+    Luon doc tu partition_manifest.json -- khong tinh lai bang cong thuc rieng.
     """
     p = Path(manifest_path)
     if not p.exists():

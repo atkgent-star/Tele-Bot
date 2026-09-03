@@ -19,7 +19,7 @@
 - **Active Pool Prediction Cache**: Tối ưu tốc độ huấn luyện qua `_precompute_existing_champion_predictions`.
 
 ### 2. Behavioral Diversity & Quality Diversity (Phase 6)
-- **MAP-Elites 3D Grid Archive**: 125 Niches hành vi tự động phân loại Champion theo Tần suất cược, Drawdown và Tương quan thời gian.
+- **MAP-Elites 3D Grid Archive**: 125 Niches hành vi tự động phân loại Champion theo Tần suất Allocate, Drawdown và Tương quan thời gian.
 - **Age-Aware Regime Discount**: Đào thải model lỗi thời mà không triệt tiêu các Elite mới nổi (< 14 ngày).
 - **Automated Garbage Collector**: Tự động dọn dẹp các Champion mồ côi (`src/mlops/map_elites_gc.py`).
 

@@ -106,7 +106,7 @@ def _package_dataset() -> str:
         shutil.rmtree(cache_dest, ignore_errors=True)
     if os.path.exists("cache"):
         shutil.copytree("cache", cache_dest, ignore=shutil.ignore_patterns(
-            '*.pkl', '*.jsonl', 'evolution_cemetery*', 'features', 'feature_matrix*', 'swarm_predictions*', 'swarm_subchampions*'
+            '*.pkl', '*.jsonl', '*.db', '*.sqlite', 'evolution_cemetery*', 'features', 'feature_matrix*', 'swarm_predictions*', 'swarm_subchampions*'
         ))
 
     # --- Copy docs/data/ (REQUIRED for Parquet files) ---

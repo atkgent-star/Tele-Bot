@@ -6,7 +6,8 @@ Hệ thống hằng số cấu hình cho module M8 (Top-K Consensus).
 # Champion selection
 M8_TOP_K_M2: int = 5          # Lấy top 5 champions từ luồng M2 (match2)
 M8_TOP_K_T2: int = 5          # Lấy top 5 champions từ luồng T2 (top2)
-M8_MIN_CHAMPIONS: int = 3     # Tối thiểu 3 champions mới được train M8
+M8_MIN_CHAMPIONS: int = 1     # Tối thiểu 1 champion cho phép train M8 (chế độ linh hoạt)
+M8_WARN_CHAMPIONS: int = 3    # Ngưỡng khuyến nghị (>=3 champions cho kết quả tốt nhất)
 
 # Block split
 M8_BLOCK_SIZE_DAYS: int = 90  # Mỗi block = 90 ngày

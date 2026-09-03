@@ -193,7 +193,7 @@ class AutonomousPipelineOrchestrator:
             logger.info("⚡ [STAGE 8/8] Kích hoạt Live Inference tái sinh số giao dịch...")
             try:
                 from src.scripts.ml_inference_runner import run_inference
-                run_inference(send_telegram=False)
+                run_inference(send_telegram=True)
             except Exception as inf_err:
                 logger.warning(f"Lưu ý khi chạy Live Inference: {inf_err}")
             report["stages_completed"].append("8_live_inference")

@@ -2,11 +2,11 @@
     "project_name": "Dinh So",
     "project_type": "python-backend",
     "created_at": "2026-05-29T15:53:50+07:00",
-    "phase": "sprint-ml-evolution-stage2-3-complete",
+    "phase": "production-release-v2.12.0",
     "metadata": {
-        "last_updated": "2026-08-30T00:50:31.346698",
-        "last_auto_save": "2026-08-28T01:20:28.064890",
-        "auto_save_count": 118
+        "last_updated": "2026-09-04T01:06:00.000000",
+        "last_auto_save": "2026-09-04T01:06:00.000000",
+        "auto_save_count": 122
     },
     "tech_stack": [
         "python",
@@ -435,7 +435,8 @@
             "2026-08-28: [DATA LEAK AUDIT & ZERO-LEAKAGE PATCH] Điều tra chuyên sâu mô hình MB_m2_combo2_win_46894495: Bóc tách 3 lỗi gốc rễ (Lookahead Bias date_lag1=T, Train-Serve Target Skew combo_2_hits, Kelly Compounding vs Flat Base Stake). Đã patch triệt để feature_engineer.py (Strict T-1 Shift), base_stream_trainer.py (Guardrail Warning), combo_score_exporter.py và ban hành SOP-MLOPS-04 (docs/sop/sop-zero-data-leakage-and-target-parity.md). Vượt qua 100% QA Pro 10 Tầng (10/10 ACs, 32/32 tests, 0 regression).",
             "2026-08-29: [SPRINT ML EVOLUTION v1.3 - PHASE 0 & 0.5 COMPLETE] Khoi tao config/evolution_engine.yaml (warm_start, diversity_gate, survival_gate), xay dung diversity_index.py scaffold, tich hop _survival_gate voi Deflated Sharpe Ratio (DSR >= 0.95), mo rong HP space va validate_training_config(). QA Pro 10-Layer PASSED 100%.",
             "2026-08-29: [SPRINT ML EVOLUTION v1.3 - PHASE 1 COMPLETE] Trien khai _load_current_champion_gene theo chuan DSR cao nhat, tich hop Warm-Start Enqueue vao Optuna Study lam Trial #0, gan nhan is_reference_only=True de loai khoi candidate pool, va ket noi _survival_gate bat buoc DSR moi >= DSR cu + 0.02. QA Pro 10-Layer PASSED 100% (16/16 tests Green).",
-            "2026-08-30: [ML EVOLUTION STAGE 2 & 3] Hoàn thành Sprint 2.0 (Foundation: state_utils, vault_guard, artifact_naming, _precompute_cache), Phase 6 (MAP-Elites 125 Niches Grid Archive + GC), Phase 7 (Genetic AutoFE + Symbolic Miner + Background Trigger), Phase 8 (Marginal IC Closed-Form Rayleigh Quotient Reward + Reranking), Phase 9 (DoubleEnsemble Sample Reweighter + RegimeRouter 3 semantic clusters), và Phase 10 (Caruana Greedy Stacking + Bagged Ensemble Selection). Toàn bộ 43 unit tests và 10/10 Layer QA Pro v4.0 PASSED 100%."
+            "2026-08-30: [ML EVOLUTION STAGE 2 & 3] Hoàn thành Sprint 2.0 (Foundation: state_utils, vault_guard, artifact_naming, _precompute_cache), Phase 6 (MAP-Elites 125 Niches Grid Archive + GC), Phase 7 (Genetic AutoFE + Symbolic Miner + Background Trigger), Phase 8 (Marginal IC Closed-Form Rayleigh Quotient Reward + Reranking), Phase 9 (DoubleEnsemble Sample Reweighter + RegimeRouter 3 semantic clusters), và Phase 10 (Caruana Greedy Stacking + Bagged Ensemble Selection). Toàn bộ 43 unit tests và 10/10 Layer QA Pro v4.0 PASSED 100%.",
+            "2026-09-04: [RELEASE v2.12.0 - ML EVOLUTION STAGE 2 & 3, CLOSED-LOOP MLOPS v3.1 & COUNCIL BUG HARDENING] Hoàn tất đợt rà soát lỗi toàn diện từ Hội Đồng ABI (298/298 Pytest Green, Vite build exit 0, 0 vi phạm Taxonomy): Vá BUG-C1 (Critical) generate_manifest() thiếu return gây tê liệt Vault Rotation; Chuẩn hóa BUG-M1 p_abs >1.0 về xác suất thực; Sửa BUG-M3 m3_top_2 thành m3_top2 tại biên persistence; Bổ sung m3_combo2 p_abs=0.20 vào CIO Advisor; Đóng gói Cloud Train dinhso_core.zip đạt chuẩn Payload Guard 46.59MB < 500MB; Hoàn tất Smart Backup 567MB và phát hành v2.12.0."
         ],
         "in_progress": [
             "Sprint 33: Cross-Region Breeding"

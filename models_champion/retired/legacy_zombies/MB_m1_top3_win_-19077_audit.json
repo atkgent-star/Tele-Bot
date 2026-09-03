@@ -1,0 +1,57 @@
+{
+  "audit_date": "2026-08-28T14:35:13.896117",
+  "audit_version": "v2.0",
+  "status": "FAIL",
+  "production_safe": false,
+  "max_diff_pct": 78.1,
+  "recorded": {
+    "pnl": -2200.0,
+    "win_rate": 0.0,
+    "n_trades": 2200,
+    "max_drawdown_vnd": 0.0,
+    "required_capital": 0.0,
+    "actual_invested_capital": 0.0,
+    "roi_on_invested_pct": 0.0,
+    "roi_on_required_capital_pct": 0.0
+  },
+  "audited": {
+    "pnl": -10030.0,
+    "win_rate": 0.0,
+    "n_trades": 1003,
+    "max_drawdown_vnd": 10030.0,
+    "required_capital": 12036.0,
+    "actual_invested_capital": 10030.0,
+    "roi_on_invested_pct": -100.0,
+    "roi_on_required_capital_pct": -83.33,
+    "max_lose_streak": 335
+  },
+  "diff_pct": {
+    "pnl": 78.1,
+    "win_rate": 0.0,
+    "n_trades": 54.4,
+    "max_dd_vnd": 0.0,
+    "required_cap": 0.0,
+    "turnover": 0.0,
+    "roi": 0.0,
+    "roe": 0.0
+  },
+  "temporal_analysis": {
+    "first_half_wr": 0.0,
+    "second_half_wr": 0.0,
+    "drift_pct": 0.0,
+    "drift_detected": false
+  },
+  "bug_patterns": [
+    "PnL Diff > 50% (OOS Data Leak hoặc Logic Mismatch)"
+  ],
+  "gene_lineage": {
+    "data_hash": "fd1f5f4bdb05b6927fb43bea224e8cc1",
+    "n_training_rows": 3618000,
+    "train_date_range": "2016-06-01 → 2026-06-28",
+    "n_folds": 3,
+    "feature_version": "v2.5_wfo",
+    "xgb_version": "3.2.0",
+    "trained_at": "2026-07-09 02:01:00.356707",
+    "champion_path": "models_champion/MB_m1_top3_win_-19077.json"
+  }
+}

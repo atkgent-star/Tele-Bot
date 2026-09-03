@@ -1,0 +1,39 @@
+{
+  "threshold_pct": 95,
+  "best_gene": {
+    "thr_pct": 95,
+    "kelly_fraction": 0.006273024564021248,
+    "lr": 0.018212215595756948,
+    "max_depth": 2,
+    "sub": 0.8107770292915518,
+    "col": 0.8393063962722783,
+    "lambda": 4.999383181374835,
+    "max_dd_limit": 0.6279490802177753,
+    "max_l_streak_limit": 46,
+    "dd_penalty_mult": 0.8042584414869604
+  },
+  "oos_pnl": 440,
+  "p_abs_oos_p10": 0.2,
+  "p_abs_method": "oos_percentile_10",
+  "n_trades": 7330,
+  "wfo_certified": true,
+  "cpcv_certified": true,
+  "cpcv_10y_pnl": 14637.134444814368,
+  "vault_120d_pnl": 557.130065041747,
+  "cpcv_max_dd": 0.38581192112976,
+  "cpcv_max_streak": 0,
+  "vault_max_dd": 0.17348633331496166,
+  "vault_max_streak": 0,
+  "lineage": {
+    "n_training_rows": 354600,
+    "train_date_range": "2016-06-01 \u2192 2026-04-17",
+    "trained_at": "2026-08-16T13:57:45.803898",
+    "champion_path": "models_champion/MB_m1_combo2_win_14637_38601d8b.json"
+  },
+  "win_rate": 7.07,
+  "max_dd": 0.0311,
+  "max_win_streak": 7,
+  "max_lose_streak": 13,
+  "last_win_date": "2026-08-12",
+  "audited_at": "2026-08-16 18:39:27.742958"
+}

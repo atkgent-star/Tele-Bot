@@ -10,7 +10,7 @@ import pandas as pd
 from pathlib import Path
 from typing import List, Tuple, Dict, Any, Optional
 from src.config.m8_constants import (
-    M8_TOP_K_M2, M8_TOP_K_T2, M8_MIN_CHAMPIONS,
+    M8_TOP_K_M2, M8_TOP_K_T2, M8_MIN_CHAMPIONS, M8_WARN_CHAMPIONS,
     M8_BLOCK_SIZE_DAYS, M8_TRAIN_RATIO, M8_RANDOM_SEED,
     M8_LEADERBOARD_PATH,
 )
@@ -117,6 +117,12 @@ def get_champions(K: int, stream_type: str,
         raise ValueError(
             f"Không đủ champions để train M8. "
             f"Cần tối thiểu {M8_MIN_CHAMPIONS}, hiện có {len(top_k)} cho stream '{stream_type}'."
+        )
+
+    if len(top_k) < M8_WARN_CHAMPIONS:
+        print(
+            f"[M8 ENGINEER] ⚠️ Cảnh báo: Chỉ có {len(top_k)} champions cho stream '{stream_type}' "
+            f"(khuyến nghị >= {M8_WARN_CHAMPIONS}). M8 sẽ hoạt động với tập champion thu gọn."
         )
 
     champion_ids = [entry["name"] for entry in top_k]

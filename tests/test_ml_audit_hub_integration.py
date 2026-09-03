@@ -77,15 +77,17 @@ def test_reality_gap_evaluator_db_read():
 
 
 def test_reality_gap_payout_config():
-    """Test 3: Evaluator đọc đúng ma trận Payout từ payout_config.json."""
+    """Test 3: Evaluator doc dung ma tran Payout tu payout_config.json."""
     evaluator = RealityGapEvaluator()
     cost_t2, pay_t2 = evaluator._get_stream_payout("MB", "top2")
-    assert cost_t2 == 1.0
-    assert pay_t2 == 70.0
+    # Top2: 10K an 700K (payout_config.json moi - don vi K VND)
+    assert cost_t2 == 10.0
+    assert pay_t2 == 700.0
 
     cost_m2, pay_m2 = evaluator._get_stream_payout("MB", "match2")
-    assert cost_m2 == 23.0
-    assert pay_m2 == 80.0
+    # Match2: 115K an 400K
+    assert cost_m2 == 115.0
+    assert pay_m2 == 400.0
 
 
 def test_reality_gap_turnover_drag_warning():
@@ -135,7 +137,8 @@ def test_candidate_harvester():
     with open(harvested[0], "r", encoding="utf-8") as f:
         data = json.load(f)
         assert data["best_trial_id"] == 1
-        assert data["pnl"] == 1500.5
+        # trial_value=1500.5 (K VND) -> harvester nhan x1000 -> pnl=1500500 VND
+        assert data["pnl"] == 1500500.0
 
 
 def test_quality_gate_checks_audit_not_filename():

@@ -132,6 +132,16 @@ class CandidateHarvester:
 
         thr_pct = params.get("thr_pct", params.get("threshold_pct", 50.0))
         kelly = params.get("kelly_fraction", params.get("base_kelly_fraction", 0.01))
+        # p_abs phải là xác suất tuyệt đối [0.0, 1.0], không được gán bằng phân vị thr_pct
+        raw_p_abs = params.get("p_abs_min", params.get("p_abs", params.get("p_abs_threshold", 0.0)))
+        try:
+            p_abs = float(raw_p_abs) if (0.0 < float(raw_p_abs) <= 1.0) else 0.0
+        except Exception:
+            p_abs = 0.0
+
+        # Chuẩn hóa đơn vị: Lưu objective_value (k VND từ Optuna) và pnl (VND đầy đủ)
+        pnl_k_vnd = round(val, 2)
+        pnl_vnd = round(val * 1000.0, 0) if (0 < abs(val) < 100_000) else round(val, 0)
 
         content = {
             "candidate_id": candidate_id,
@@ -140,14 +150,17 @@ class CandidateHarvester:
             "region": region,
             "gene_hash": gene_hash,
             "best_trial_id": t_id,
-            "objective_value": round(val, 2),
-            "pnl": round(val, 2),
-            "oos_pnl": round(val, 2),
+            "objective_value": pnl_k_vnd,
+            "objective_value_k_vnd": pnl_k_vnd,
+            "pnl": pnl_vnd,
+            "oos_pnl": pnl_vnd,
             "win_rate": round(win_rate, 2),
             "oos_win_rate": round(win_rate, 2),
             "trades": int(user_attrs.get("total_trades", user_attrs.get("n_trades", 90))),
             "oos_trades": int(user_attrs.get("total_trades", user_attrs.get("n_trades", 90))),
-            "p_abs": thr_pct,
+            "threshold_pct": thr_pct,
+            "thr_pct": thr_pct,
+            "p_abs": p_abs,
             "gene": params,
             "best_gene": params,
             "harvested_at": datetime.now().isoformat()
@@ -156,7 +169,7 @@ class CandidateHarvester:
         with open(target_path, "w", encoding="utf-8") as f:
             json.dump(content, f, indent=2, ensure_ascii=False)
 
-        logger.info(f"🌾 [Harvested] Đã trích xuất Candidate: {filename} (Val: {val:,.2f} | WR: {win_rate:.2f}%)")
+        logger.info(f"🌾 [Harvested] Đã trích xuất Candidate: {filename} (Val: {val:,.2f} | PnL: {pnl_vnd:,.0f} ₫ | WR: {win_rate:.2f}%)")
         return target_path
 
     AUXILIARY_STREAMS = {"center_top3", "center_match3", "center"}
@@ -189,7 +202,41 @@ class CandidateHarvester:
         all_harvested = []
         db_files = glob.glob(os.path.join(models_dir, "optuna_*.db"))
         for db in db_files:
-            region = "MT" if "_mt_" in db or db.startswith("optuna_wfo_m2_") else "MN" if "_mn_" in db or db.startswith("optuna_wfo_m3_") else "MB"
+            bname = os.path.basename(db).lower()
+            region = "MB"  # Định Số chuẩn hóa 100% cho Miền Bắc MB
             paths = self.harvest_from_db(db, top_n=top_n, region=region)
             all_harvested.extend(paths)
+        return all_harvested
+
+    def harvest_from_all_sources(self, top_n: int = 3) -> List[str]:
+        """
+        [MULTI-SOURCE HARVESTER]
+        Quét song song cả 2 nguồn:
+        1. Thư mục local models/
+        2. Thư mục registry/temp của Cloud GPU Hub (nếu tồn tại)
+        Tự động kích hoạt Reality Gap Evaluator cho các candidate mới.
+        """
+        all_harvested = []
+        # 1. Local models/
+        if os.path.exists("models"):
+            all_harvested.extend(self.harvest_from_all_dbs(models_dir="models", top_n=top_n))
+
+        # 2. Cloud GPU Hub registry
+        hub_registry = os.path.abspath(os.path.join("..", "Cloud GPU Hub", "registry", "temp"))
+        if os.path.exists(hub_registry):
+            db_cloud_files = glob.glob(os.path.join(hub_registry, "**", "optuna_*.db"), recursive=True)
+            for db in db_cloud_files:
+                paths = self.harvest_from_db(db, top_n=top_n, region="MB")
+                all_harvested.extend(paths)
+
+        # 3. Tự động chạy Reality Gap Evaluator để có ngay _audit.json cho candidate mới
+        if all_harvested:
+            try:
+                from src.strategy.reality_gap_evaluator import RealityGapEvaluator
+                evaluator = RealityGapEvaluator(staging_dir=self.staging_dir)
+                evaluator.evaluate_all_staging_candidates()
+                logger.info(f"🧪 [RealityGapEvaluator] Đã hoàn tất kiểm toán Sandbox 90d cho {len(all_harvested)} candidates mới.")
+            except Exception as e:
+                logger.warning(f"Lỗi chạy RealityGapEvaluator sau khi harvest: {e}")
+
         return all_harvested

@@ -77,16 +77,18 @@ class TestCombinatorialPortfolioEngine(unittest.TestCase):
         self.assertGreater(res.total_cost, 0)
 
     def test_solve_top3_center_digit_expansion(self):
-        """Xác nhận sinh danh mục Top3 bằng cách ghép Tâm Center_Digit 0-9 với số đuôi Top 1."""
-        res = self.engine.solve_top3(self.tensor_result, top_tail_count=1)
+        """Xac nhan sinh danh muc Top3 Sniper: chon 1-2 tam Center_Digit uu tu, KHONG bao dan 10 tam."""
+        res = self.engine.solve_top3(self.tensor_result, top_tail_count=1, max_centers_per_tail=2)
         self.assertIsInstance(res, TargetAllocationResult)
         self.assertEqual(res.target_type, TargetType.TOP3)
-        self.assertEqual(len(res.orders), 10, "1 số đuôi ghép với 10 tâm Center_Digit 0-9 phải tạo ra 10 vé 3 chữ số")
-        
-        # Kiểm tra vé có dạng 3 chữ số: '089', '189', ..., '989'
+        # Sniper design: max 2 tam/so duoi (max_centers_per_tail=2), KHONG bao 10 tam de bao ve ROI
+        self.assertGreater(len(res.orders), 0)
+        self.assertLessEqual(len(res.orders), 2, "Sniper Top3 chi chon 1-2 tam tot nhat - KHONG bao dan 10 tam")
+
+        # Kiem tra ve co dang 3 chu so
         for o in res.orders:
             self.assertEqual(len(o["selection"]), 3)
-            self.assertTrue(o["selection"].endswith("89"))
+            self.assertTrue(o["selection"].endswith("89"), f"Expected ends with '89', got {o['selection']}")
 
     def test_solve_match2_base_and_sniper(self):
         """Xác nhận sinh danh mục Match2 phân tầng Dàn Nền và Dàn Bắn Tỉa."""

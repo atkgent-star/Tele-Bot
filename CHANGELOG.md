@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.12.0] - 2026-09-04
+
+### Added
+- **Closed-Loop MLOps v3.1 & Gene Deduplication**:
+  - `tools/champion_dedup.py`: Automated scanning and retirement of duplicate/overfitting Champion genes.
+  - Safe quarantine archive `models_champion/retired/` for negative PnL models.
+  - Added `m3_combo2` to `cache/cio_confidence_thresholds.json` with calibrated $P_{\text{abs}} = 0.2000$.
+- **Cloud Train 46MB Staging Package**:
+  - Cleaned and vacuumed `dinhso_core.zip` (46.59 MB) strictly adhering to the 500MB Payload Guardrail.
+
+### Fixed
+- **BUG-C1 (Critical)**: Fixed missing `return manifest` in `PartitionGuardedLoader.generate_manifest()` that broke Monthly Vault Rotation and CPCV window generation.
+- **BUG-M1**: Normalized percentile values ($> 1.0$) to probability ($/100$) in `resolve_p_abs()` fallback chain to prevent false-positive `NO_TRADE` lockouts.
+- **BUG-M3**: Standardized M3 stream name mapping (`top_2` → `top2`, `match_2` → `match2`) at the database persistence boundary in `save_all_signals_to_db()`.
+- **BUG-H1 & H2**: Updated gene sniper test assertions to support dynamic quantile ranges $[97, 98, 99]$ and added deterministic environment variable overrides.
+- **BUG-H3**: Adjusted combinatorial portfolio test to validate selective 1–2 Center_Digit Sniper allocation instead of full 10-digit spread.
+- **BUG-H4**: Synchronized unit test payout matrix assertions with active K VND configuration in `payout_config.json`.
+
 ## [2.11.0] - 2026-08-30
 
 ### Added

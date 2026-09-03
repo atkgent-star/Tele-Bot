@@ -53,15 +53,33 @@ def smoke_test_champion(model_path: str, encode_maps_path: str = None) -> Tuple[
         if model_path.endswith(".pkl") or model_path.endswith(".joblib"):
             model = joblib.load(model_path)
             
-            # Lấy feature_names từ HierarchicalWrapper hoặc mô hình sklearn
+            # Xử lý nếu file .pkl là dictionary bundle của HierarchicalWrapper
+            if isinstance(model, dict) and "macro_model" in model:
+                from src.strategy.trainers.hierarchical_trainer import HierarchicalWrapper
+                model = HierarchicalWrapper(
+                    macro_model=model["macro_model"],
+                    micro_models=model.get("micro_models", {}),
+                    stream_name=model.get("stream_name", "match2"),
+                    original_df=None
+                )
+
+            # Lấy feature_names từ HierarchicalWrapper hoặc mô hình sklearn/xgboost
             feature_names = None
-            if hasattr(model, 'get_booster'):
-                booster = model.get_booster()
-                feature_names = booster.feature_names
-            elif hasattr(model, "feature_names_in_"):
+            if hasattr(model, "feature_names_in_"):
                 feature_names = model.feature_names_in_
             elif hasattr(model, "macro_model") and hasattr(model.macro_model, "feature_names_in_"):
                 feature_names = model.macro_model.feature_names_in_
+            elif hasattr(model, "macro_model") and hasattr(model.macro_model, "get_booster"):
+                try:
+                    feature_names = model.macro_model.get_booster().feature_names
+                except Exception:
+                    feature_names = None
+            elif hasattr(model, 'get_booster'):
+                try:
+                    booster = model.get_booster()
+                    feature_names = booster.feature_names if booster else None
+                except Exception:
+                    feature_names = None
                 
             if feature_names is None:
                 return False, "Model (.pkl) has no feature_names_in_ or get_booster()"
