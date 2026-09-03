@@ -4,9 +4,9 @@
     "created_at": "2026-05-29T15:53:50+07:00",
     "phase": "production-release-v2.12.0",
     "metadata": {
-        "last_updated": "2026-09-04T01:06:00.000000",
-        "last_auto_save": "2026-09-04T01:06:00.000000",
-        "auto_save_count": 122
+        "last_updated": "2026-09-04T01:10:00.000000",
+        "last_auto_save": "2026-09-04T01:10:00.000000",
+        "auto_save_count": 123
     },
     "tech_stack": [
         "python",
@@ -1060,6 +1060,15 @@
                 "Uniform sample weights",
                 "Naive mean ensemble"
             ]
+        },
+        {
+            "date": "2026-09-04",
+            "decision": "Thiết lập trần và chuẩn hóa đơn vị P_abs (Percentile vs Probability) kết hợp cách ly Champion âm vốn vào models_champion/retired/",
+            "rationale": "Chống hiện tượng Champion gene lưu thr_pct 99% khiến hệ thống nhầm là xác suất tuyệt đối 0.99 dẫn đến NO_TRADE vĩnh viễn; đồng thời giải phóng payload Cloud Train < 50MB",
+            "alternatives_considered": [
+                "Giữ nguyên models_champion và nén zip toàn bộ (bị lỗi HTTP 408)",
+                "Hardcode threshold riêng cho từng script"
+            ]
         }
     ],
     "learnings": [
@@ -1722,16 +1731,33 @@
             "cause": "Caruana đơn lẻ dễ chọn quá mức mô hình overfit cục bộ",
             "prevention": "Dùng select_bagged(n_bags=5, frac=0.8) để lấy trung bình trọng số giữa các bag subsampling.",
             "scope": "mlops/caruana_ensemble_selector"
+        },
+        {
+            "issue": "generate_manifest() trong partition_loader.py không có câu lệnh return manifest",
+            "cause": "Thiếu sót khi refactor code CPCV 10 năm ở cuối hàm",
+            "prevention": "Mọi hàm sinh manifest và data contract phải có unit test assert isinstance(result, dict) và kiểm tra key metadata",
+            "scope": "src/data/partition_loader.py"
+        },
+        {
+            "issue": "m3_combo2 bị Confidence Gate chặn nhầm với p_abs = 0.9900 (99%)",
+            "cause": "Thiếu cấu hình m3_combo2 trong cache/cio_confidence_thresholds.json dẫn đến fallback sang threshold.json chứa p_abs lưu phân vị 99",
+            "prevention": "Bắt buộc bổ sung mọi stream vào cio_confidence_thresholds.json và áp dụng guard p_raw / 100 nếu p_raw > 1.0 trong resolve_p_abs()",
+            "scope": "src/pipeline/model_inference.py"
+        },
+        {
+            "issue": "Model M3 On-The-Fly lưu vào DB với tên m3_top_2 gây phân mảnh với m3_top2",
+            "cause": "Hàm save_all_signals_to_db nhận stream mặc định là top_2 từ M3",
+            "prevention": "Chuẩn hóa chuỗi stream name (replace top_2 -> top2, match_2 -> match2) ngay tại biên lưu trữ DB",
+            "scope": "src/pipeline/db_persistence.py"
         }
     ],
     "continuity": {
-        "active_goal": "Hoàn thành Sprint ML Evolution Stage 2 & 3 và đưa vào vận hành thực tế",
-        "current_task": "Lưu trữ trí nhớ dự án (.brain) và sẵn sàng kích hoạt Retrain / Release",
-        "just_completed": "10-Layer QA Pro v4.0 PASSED 100% cho toàn bộ 6 phân hệ Stage 2 & 3 (Sprint 2.0, Phase 6, 7, 8, 9, 10)",
+        "active_goal": "Vận hành ổn định phiên bản v2.12.0 và giám sát chu kỳ huấn luyện Cloud Train",
+        "current_task": "Đã phát hành v2.12.0, đồng bộ 46MB Cloud Train package và lưu não bộ (.brain)",
+        "just_completed": "Release v2.12.0 (Bug Hardening + Gene Dedup + 298/298 Pytest Green + Live Inference Verified)",
         "next_actions": [
-            "Chuẩn hóa SOP qua /dockit",
-            "Tạo Release Tag qua /version",
-            "Chạy thử nghiệm tiến hóa WFO trên dữ liệu thật"
+            "Giám sát các Shard 1, 2, 3, 5 trên Cloud GPU Hub",
+            "Đối soát kết quả quay thưởng thực tế buổi chiều với 15 lệnh của A_Allocator 2.0"
         ]
     },
     "metrics": {
@@ -1938,5 +1964,20 @@
         ],
         "qa_status": "QA Pro 10-Layer Gate v4.0: 100% PASSED (10/10 ACs 3-Tier Verified, 32/32 Pytests, 0 UI Gaps, Vite build exit 0)",
         "completed_at": "2026-08-28T01:20:28.064918"
+    },
+    "sprint_57_summary": {
+        "name": "Sprint 57 — Closed-Loop MLOps v3.1, Gene Deduplication & Council Bug Hardening",
+        "period": "2026-09-03 to 2026-09-04",
+        "release_version": "v2.12.0",
+        "pytest_status": "298 passed, 0 failed, 1 skipped",
+        "cloud_package_size_mb": 46.59,
+        "key_bug_fixes": [
+            "BUG-C1 (generate_manifest missing return)",
+            "BUG-M1 (p_abs >1.0 normalization)",
+            "BUG-M3 (m3_top_2 naming)",
+            "BUG-H1/H2 (gene sniper tests)",
+            "BUG-H3 (top3 sniper order count)",
+            "BUG-H4 (payout K VND matrix)"
+        ]
     }
 }
