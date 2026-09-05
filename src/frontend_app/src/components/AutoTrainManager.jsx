@@ -395,11 +395,18 @@ export default function AutoTrainManager() {
                     Multi-Shard Cloud Monitor (5 Kaggle Shards)
                     {cloudStatus && (
                       <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase border ${
-                        cloudStatus.status === 'COMPLETED' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' :
-                        cloudStatus.status === 'RUNNING' ? 'bg-blue-500/10 text-blue-400 border-blue-500/30 animate-pulse' :
-                        cloudStatus.status === 'FAILED' ? 'bg-red-500/10 text-red-400 border-red-500/30' : 'bg-gray-800 text-gray-400 border-gray-700'
+                        cloudStatus.status === 'COMPLETED_NEW_CHAMP' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' :
+                        cloudStatus.status === 'COMPLETED_NO_CHAMP'  ? 'bg-blue-500/10 text-blue-400 border-blue-500/30' :
+                        cloudStatus.status === 'COMPLETED'            ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' :
+                        cloudStatus.status === 'PARTIAL_COMPLETED'    ? 'bg-yellow-500/10 text-yellow-400 border-yellow-500/30' :
+                        cloudStatus.status === 'RUNNING'              ? 'bg-blue-500/10 text-blue-400 border-blue-500/30 animate-pulse' :
+                        cloudStatus.status === 'FAILED'               ? 'bg-red-500/10 text-red-400 border-red-500/30' :
+                                                                        'bg-gray-800 text-gray-400 border-gray-700'
                       }`}>
-                        Master: {cloudStatus.status}
+                        {cloudStatus.status === 'COMPLETED_NEW_CHAMP' ? '🏆 Có Champion Mới' :
+                         cloudStatus.status === 'COMPLETED_NO_CHAMP'  ? '🛡️ Giữ Champion Cũ' :
+                         cloudStatus.status === 'PARTIAL_COMPLETED'   ? '⚡ Một Phần Hoàn Tất' :
+                         `Master: ${cloudStatus.status}`}
                       </span>
                     )}
                   </h4>
@@ -428,18 +435,32 @@ export default function AutoTrainManager() {
                 status: 'IDLE',
                 progress_pct: 0
               }))).map((shard, idx) => {
-                const isDone = shard.status === 'COMPLETED';
-                const isRun = shard.status === 'RUNNING';
-                const isFail = shard.status === 'FAILED';
+                const isNewChamp = shard.status === 'COMPLETED_NEW_CHAMP';
+                const isNoChamp  = shard.status === 'COMPLETED_NO_CHAMP';
+                const isDone     = isNewChamp || isNoChamp || shard.status === 'COMPLETED' || shard.status === 'DONE';
+                const isRun      = shard.status === 'RUNNING';
+                const isFail     = shard.status === 'FAILED' || shard.status === 'DEAD_LETTER' || shard.status === 'TIMEOUT';
+                const isPartial  = shard.status === 'PARTIAL_COMPLETED';
+
+                // Helper: text label cho badge
+                const shardStatusLabel = (
+                  shard.status === 'COMPLETED_NEW_CHAMP' ? '🏆 New Champ' :
+                  shard.status === 'COMPLETED_NO_CHAMP'  ? '🛡️ No Champ' :
+                  shard.status === 'PARTIAL_COMPLETED'   ? '⚡ Partial' :
+                  shard.status
+                );
 
                 return (
                   <div 
                     key={idx} 
                     id="shard-progress-card"
                     className={`p-3 rounded-xl border transition-all ${
-                      isRun ? 'bg-blue-500/5 border-blue-500/40 shadow-lg shadow-blue-500/5' :
-                      isDone ? 'bg-emerald-500/5 border-emerald-500/30' :
-                      isFail ? 'bg-red-500/5 border-red-500/30' : 'bg-[#15151a] border-[#25252e]'
+                      isRun     ? 'bg-blue-500/5 border-blue-500/40 shadow-lg shadow-blue-500/5' :
+                      isNewChamp ? 'bg-emerald-500/5 border-emerald-500/40 shadow-lg shadow-emerald-500/5' :
+                      isNoChamp  ? 'bg-blue-500/5 border-blue-500/30' :
+                      isDone    ? 'bg-emerald-500/5 border-emerald-500/30' :
+                      isPartial ? 'bg-yellow-500/5 border-yellow-500/30' :
+                      isFail    ? 'bg-red-500/5 border-red-500/30' : 'bg-[#15151a] border-[#25252e]'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1.5">
@@ -447,11 +468,14 @@ export default function AutoTrainManager() {
                         Shard 0{idx + 1}
                       </span>
                       <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full border ${
-                        isDone ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' :
-                        isRun ? 'bg-blue-500/10 text-blue-300 border-blue-500/30 animate-pulse' :
-                        isFail ? 'bg-red-500/10 text-red-400 border-red-500/30' : 'bg-gray-800 text-gray-500 border-gray-700'
+                        isNewChamp ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/40' :
+                        isNoChamp  ? 'bg-blue-500/10 text-blue-300 border-blue-500/30' :
+                        isDone    ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' :
+                        isRun     ? 'bg-blue-500/10 text-blue-300 border-blue-500/30 animate-pulse' :
+                        isPartial ? 'bg-yellow-500/10 text-yellow-300 border-yellow-500/30' :
+                        isFail    ? 'bg-red-500/10 text-red-400 border-red-500/30' : 'bg-gray-800 text-gray-500 border-gray-700'
                       }`}>
-                        {shard.status}
+                        {shardStatusLabel}
                       </span>
                     </div>
                     <div className="font-mono text-xs font-semibold text-gray-200 truncate mb-2">
@@ -460,7 +484,13 @@ export default function AutoTrainManager() {
                     {/* Progress bar */}
                     <div className="w-full bg-gray-800 h-1.5 rounded-full overflow-hidden">
                       <div 
-                        className={`h-full transition-all duration-500 ${isDone ? 'bg-emerald-400' : isRun ? 'bg-blue-400' : 'bg-gray-600'}`}
+                        className={`h-full transition-all duration-500 ${
+                          isNewChamp ? 'bg-emerald-400' :
+                          isNoChamp  ? 'bg-blue-400' :
+                          isDone     ? 'bg-emerald-400' :
+                          isRun      ? 'bg-blue-400' :
+                          isPartial  ? 'bg-yellow-400' : 'bg-gray-600'
+                        }`}
                         style={{ width: `${shard.progress_pct || (isDone ? 100 : isRun ? 50 : 0)}%` }}
                       />
                     </div>

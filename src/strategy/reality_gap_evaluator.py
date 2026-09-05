@@ -251,19 +251,34 @@ class RealityGapEvaluator:
         issues = list(breadth_warnings)
 
         # Đánh giá tiêu chuẩn an toàn (Quality Assessment)
+        # BUG 3 FIX: Chuẩn hóa ngưỡng FAIL / WARN theo đúng Implementation Plan
         status = "PASS"
-        if delta_win_rate_pct > 15.0:
+        if delta_win_rate_pct > 25.0:
+            # > 25% WinRate drift → FAIL (trước đây là 15% → WARN)
+            status = "FAIL"
+            issues.append(f"WinRate Drift quá lớn (> 25%): {delta_win_rate_pct}% → Không an toàn để promote")
+        elif delta_win_rate_pct > 15.0:
             status = "WARN"
             issues.append(f"WinRate Drift cao (> 15%): {delta_win_rate_pct}%")
         if delta_pnl_pct > 35.0:
-            status = "WARN"
-            issues.append(f"PnL Divergence lớn (> 35%): {delta_pnl_pct}%")
+            # BUG 3 FIX: > 35% PnL divergence → FAIL (trước đây là WARN)
+            status = "FAIL"
+            issues.append(f"PnL Divergence quá lớn (> 35%): {delta_pnl_pct}% → Không an toàn để promote")
         if live_sim_pnl <= 0:
             status = "FAIL"
             issues.append(f"PnL Thực chiến Sandbox không đạt dương: {live_sim_pnl:,.2f} VND")
         if capital_roe_pct > 2500.0:
             issues.append("ROE_CAPITAL_DISTORTION: ROE bị phóng đại bất thường")
             status = "FAIL"
+
+        # BUG 3 FIX: production_ready CHỈ khi status == "PASS" (không còn cho WARN qua)
+        # Đây là cửa khẩu cuối cùng bảo vệ production
+        production_ready = (
+            status == "PASS"
+            and live_sim_pnl > 0
+            and delta_pnl_pct <= 35.0
+            and "TURNOVER_DRAG_WARNING" not in " ".join(issues)
+        )
 
         return {
             "model_name": base_name,
@@ -294,7 +309,7 @@ class RealityGapEvaluator:
             },
             "status": status,
             "issues": issues,
-            "production_ready": (status in ["PASS", "WARN"] and live_sim_pnl > 0 and "TURNOVER_DRAG_WARNING" not in issues)
+            "production_ready": production_ready
         }
 
     def evaluate_all_staging_candidates(self) -> List[Dict[str, Any]]:

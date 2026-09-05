@@ -9,7 +9,7 @@ robots: index, follow
 
 > **Metadata**:
 > - **Dự Án**: Định Số Engine (DestinyQuant)
-> - **Phiên Bản**: v5.3.0
+> - **Phiên Bản**: v2.12.0
 > - **Ngôn Ngữ**: Python 3.11+ / 3.13
 > - **Tác Giả**: ABI Council & Quant Engineering Team
 
@@ -37,17 +37,21 @@ graph TD
         G --> H[Purged & Embargoed WFO Splitter]
         H --> I[Optuna TPESampler / CemeteryAware]
         I --> J[Two-Tier Anti-Overfit Gate]
-        J -->|DSR >= 0.95 & PnL > 0| K[Champion Registry]
+        J -->|DSR >= 0.95 & PnL > 0| K[Champion Registry models_champion/]
         J -->|Fail DSR / Overfit| L[Evolution Cemetery]
+        I --> J2[A_Allocator V2 Trainer]
+        J2 -->|Pass Two-Tier Soft-Gate| K
+        J2 -->|Fail Soft-Gate| L2[Staging Quarantine: staging/gate_fail/]
     end
 
     subgraph Live Execution & Capital Risk
-        K --> M[ModelInference Engine]
-        M --> N[SwarmConsensus Matrix]
-        N --> O[Dynamic Leverage Policy]
+        K --> M[ModelInference Engine: Dynamic Bankroll]
+        M --> N[Real Multi-Stream Consensus Tensor 100x6]
+        N --> N2[Combinatorial Optimization & Endogenous Divergence]
+        N2 --> O[Dynamic Leverage Policy: PolicyGene Injected]
         O --> P[Dynamic Circuit Breaker 3 Tiers]
         P --> Q[Live Backtest Divergence Monitor]
-        Q --> R[Trading Execution / Telegram Bot]
+        Q --> R[Trading Execution / Telegram Bot Dispatcher]
     end
 ```
 
@@ -79,6 +83,16 @@ graph TD
 * $\text{Drawdown} \ge 10\% \rightarrow \text{Final Exposure} = 0.50\times \text{Capped}$ (Cắt giảm 50% vốn).
 * $\text{Drawdown} < 10\% \rightarrow \text{Final Exposure} = 1.00\times \text{Capped}$ (Vận hành bình thường).
 
+### 2.5. A_Allocator V2 Multi-Stream Orchestration & Soft-Gate Quarantine
+* **Triệt tiêu Synthetic Noise**: Loại bỏ toàn bộ hàm giả lập hình sin `np.sin()` và giá trị mặc định tĩnh. Bộ thu hoạch `_build_real_preds_cache()` tải trực tiếp xác suất suy luận thực tế từ các Champion models của từng stream.
+* **Trích xuất 27 Giải Thưởng Thực**: Khai thác toàn bộ 27 giải (`DailyDraw.all_prizes`), đối soát chính xác theo thể thức miền Bắc (2 số cuối của 27 giải với bội số Hit thực tế) thay vì giả định nhị phân Hit/trượt đơn lẻ.
+* **Độ Phân Kỳ Nội Sinh & Entropy Toán Học**:
+  - Shannon Entropy tính trực tiếp từ phân phối xác suất tổ hợp: $H = -\sum p_i \log_2 p_i \approx 6.64$ bit (cho 100 số phân phối đều).
+  - Divergence được tính nội sinh từ độ lệch chuẩn xuyên luồng của tensor đồng thuận.
+* **Cách Ly Gate Fail (Quarantine Protocol)**:
+  - Các gene huấn luyện của A_Allocator phải vượt qua Two-Tier Soft-Gate (Tier 1: Sharpe $\ge 0.70$, MaxDD $\le 0.35$, WinRate $\ge 0.40$, TotalPnL $> 0$; Tier 2: DSR $\ge 0.85$).
+  - Gene không đạt gate tuyệt đối **KHÔNG** được ghi vào `models_champion/`, mà được tự động chuyển hướng cách ly an toàn sang `models_champion/staging/gate_fail/`.
+
 ---
 
 ## 📜 3. Architectural Decision Records (ADRs)
@@ -97,3 +111,8 @@ graph TD
 * **Bối cảnh**: Inference-time vector transform bị thiếu encoder được fit trong train fold, dẫn đến mismatch phân phối đầu vào.
 * **Quyết định**: Đóng gói `_pca_encoder.pkl` song song với file `_threshold.json` và model `_win_*.json`.
 * **Hệ quả**: Đảm bảo 100% Parity giữa Training và Live Inference.
+
+### [ADR-004] Kiến Trúc A_Allocator V2 & Cách Ly Staging Gate Fail
+* **Bối cảnh**: Bộ huấn luyện phân bổ vốn cũ dùng hàm toán học giả lập `np.sin()` làm sai lệch bản chất phân phối xác suất; entropy bị hardcode tĩnh 6.10; các gene không đạt gate vẫn ghi đè làm hỏng thư mục `models_champion/`.
+* **Quyết định**: Chuyển toàn bộ Module A sang V2 Real ML: xây dựng `_build_real_preds_cache()` nạp model thực, trích xuất 27 giải thưởng từ `DailyDraw.all_prizes`, tính toán Shannon Entropy chuẩn $H \approx 6.64$ và phân kỳ nội sinh, tiêm động tham số `PolicyGene` vào `DynamicLeveragePolicy`, nạp vốn động từ `config/bankroll.json`, và cách ly các gene không đạt chuẩn sang `models_champion/staging/gate_fail/`.
+* **Hệ quả**: Triệt tiêu 100% mock & synthetic noise, bảo vệ tính toàn vẹn của kho Champion và kiểm soát rủi ro phân bổ vốn thực tế.

@@ -2,11 +2,11 @@
     "project_name": "Dinh So",
     "project_type": "python-backend",
     "created_at": "2026-05-29T15:53:50+07:00",
-    "phase": "production-release-v2.12.0",
+    "phase": "production-release-v2.12.1",
     "metadata": {
-        "last_updated": "2026-09-04T01:10:00.000000",
-        "last_auto_save": "2026-09-04T01:10:00.000000",
-        "auto_save_count": 123
+        "last_updated": "2026-09-06T01:21:46.493144",
+        "last_auto_save": "2026-09-05T19:24:47.390585",
+        "auto_save_count": 131
     },
     "tech_stack": [
         "python",
@@ -111,7 +111,16 @@
         "prd_autotrain_v3": "docs/planning/prd-autotrain-closed-loop-v3.md",
         "contract_autotrain_v3": "docs/planning/requirement-contract.json",
         "task_autotrain_v3": "docs/planning/task.md",
-        "sprint_ml_evolution_v1_3": "docs/planning/sprint-ml-evolution-engine-v1.2.md"
+        "sprint_ml_evolution_v1_3": "docs/planning/sprint-ml-evolution-engine-v1.2.md",
+        "a_allocator_v2_system_design": "docs/architecture/a-allocator-v2-system-design.md",
+        "telegram_bot_signaldb_api": "docs/api/telegram-bot-and-signaldb-api.md",
+        "sop_a_allocator_v2_governance": "docs/sop/sop-a-allocator-v2-governance.md",
+        "master_knowledge_base": "docs/knowledge-base.md",
+        "qa_pro_cloud_status_alignment": "docs/qa/qa-pro-report-20260905.md",
+        "qa_pro_s46_fixes_report": "docs/qa/qa-pro-report-20260905-s46-fixes.md",
+        "council_forensic_audit_report": "docs/analysis/features/council-forensic-audit-20260905.md",
+        "qa_pro_institutional_gate_v4": "docs/qa/qa-pro-report-20260906.md",
+        "release_notes_v2_12_1": "docs/releases/RELEASE_NOTES_v2.12.1.md"
     },
     "key_files": {
         "feature_engineer": "src/strategy/feature_engineer.py",
@@ -436,7 +445,14 @@
             "2026-08-29: [SPRINT ML EVOLUTION v1.3 - PHASE 0 & 0.5 COMPLETE] Khoi tao config/evolution_engine.yaml (warm_start, diversity_gate, survival_gate), xay dung diversity_index.py scaffold, tich hop _survival_gate voi Deflated Sharpe Ratio (DSR >= 0.95), mo rong HP space va validate_training_config(). QA Pro 10-Layer PASSED 100%.",
             "2026-08-29: [SPRINT ML EVOLUTION v1.3 - PHASE 1 COMPLETE] Trien khai _load_current_champion_gene theo chuan DSR cao nhat, tich hop Warm-Start Enqueue vao Optuna Study lam Trial #0, gan nhan is_reference_only=True de loai khoi candidate pool, va ket noi _survival_gate bat buoc DSR moi >= DSR cu + 0.02. QA Pro 10-Layer PASSED 100% (16/16 tests Green).",
             "2026-08-30: [ML EVOLUTION STAGE 2 & 3] Hoàn thành Sprint 2.0 (Foundation: state_utils, vault_guard, artifact_naming, _precompute_cache), Phase 6 (MAP-Elites 125 Niches Grid Archive + GC), Phase 7 (Genetic AutoFE + Symbolic Miner + Background Trigger), Phase 8 (Marginal IC Closed-Form Rayleigh Quotient Reward + Reranking), Phase 9 (DoubleEnsemble Sample Reweighter + RegimeRouter 3 semantic clusters), và Phase 10 (Caruana Greedy Stacking + Bagged Ensemble Selection). Toàn bộ 43 unit tests và 10/10 Layer QA Pro v4.0 PASSED 100%.",
-            "2026-09-04: [RELEASE v2.12.0 - ML EVOLUTION STAGE 2 & 3, CLOSED-LOOP MLOPS v3.1 & COUNCIL BUG HARDENING] Hoàn tất đợt rà soát lỗi toàn diện từ Hội Đồng ABI (298/298 Pytest Green, Vite build exit 0, 0 vi phạm Taxonomy): Vá BUG-C1 (Critical) generate_manifest() thiếu return gây tê liệt Vault Rotation; Chuẩn hóa BUG-M1 p_abs >1.0 về xác suất thực; Sửa BUG-M3 m3_top_2 thành m3_top2 tại biên persistence; Bổ sung m3_combo2 p_abs=0.20 vào CIO Advisor; Đóng gói Cloud Train dinhso_core.zip đạt chuẩn Payload Guard 46.59MB < 500MB; Hoàn tất Smart Backup 567MB và phát hành v2.12.0."
+            "2026-09-04: [RELEASE v2.12.0 - ML EVOLUTION STAGE 2 & 3, CLOSED-LOOP MLOPS v3.1 & COUNCIL BUG HARDENING] Hoàn tất đợt rà soát lỗi toàn diện từ Hội Đồng ABI (298/298 Pytest Green, Vite build exit 0, 0 vi phạm Taxonomy): Vá BUG-C1 (Critical) generate_manifest() thiếu return gây tê liệt Vault Rotation; Chuẩn hóa BUG-M1 p_abs >1.0 về xác suất thực; Sửa BUG-M3 m3_top_2 thành m3_top2 tại biên persistence; Bổ sung m3_combo2 p_abs=0.20 vào CIO Advisor; Đóng gói Cloud Train dinhso_core.zip đạt chuẩn Payload Guard 46.59MB < 500MB; Hoàn tất Smart Backup 567MB và phát hành v2.12.0.",
+            "2026-09-04: [/dockit & COUNCIL HARDENING] Hoan tat he thong tai lieu hoa A_Allocator V2 & 27-Prize PnL: Cap nhat system-architecture.md v2.12.0, khoi tao a-allocator-v2-system-design.md (Shannon Entropy, R=70), mo rong trainers-allocator-api.md, telegram-bot-and-signaldb-api.md, ban hanh SOP-QUANT-05 (sop-a-allocator-v2-governance.md) va master_knowledge_base. Dat 100% kiem toan ABI Council (58/60) va vuot qua 100% Taxonomy Guard Auto-Heal.",
+            "2026-09-05: [CLOUD AUTOTRAIN STATUS REFACTOR & SEMANTIC FIX] Khắc phục triệt để lỗi gán nhãn sai REJECTED trên Cloud GPU Hub khi huấn luyện thành công nhưng Outer Gate lọc hết Gene hoặc Candidate không vượt qua Champion cũ: (1) Sửa auto_trainer.py chuyển các ca an toàn sang status='DONE', error note rõ ràng và webhook status='COMPLETED' kèm promoted flag; (2) Sửa dinhso_engine.py bổ sung DONE vào TERMINAL_STATES, đồng bộ webhook/polling và cập nhật Telegram Alert phân biệt giữa Thăng hạng Champion mới vs Bảo toàn vốn an toàn; (3) Sửa AutoTrainManager.jsx hiển thị chính xác trạng thái Hoàn tất. Build Vite exit 0, py_compile Green.",
+            "2026-09-05: [/qa-pro v4.0 PASSED 100%] Hoàn tất đợt kiểm định chất lượng 10 Tầng Institutional Quality Gate v4.0 cho bản sửa đổi Cloud Status Alignment: (L0) Reality Audit 5 Invariants OK; (L1) Nạp 24 Features, 36 ACs từ requirement-contract.json; (L2) py_compile 4 files exit 0; (L3) 0 secret lộ, Payload Guard an toàn; (L4) 7/7 Unit & Negative tests PASSED; (L5) Khớp 100% Schema Interface; (L6) Smoke test GET /cloud_status HTTP 200; (L7) Median latency 2.96ms < 100ms; (L8) 36/36 ACs 3-Tier Verified; (L9) UI DOM 18 JSX clean, Vite build exit 0; (L10) 15/15 Regression tests Green. Lưu báo cáo tại docs/qa/qa-pro-report-20260905.md.",
+            "2026-09-05: [/qa-pro v4.0 PASSED 100%] Hoàn tất đợt kiểm toán chất lượng 10 Tầng Institutional Quality Gate cho Sprint 46 Cloud Train & ML Audit Hub Patches: M8 consensus resilience, Status normalization, Ghost Champion auto-synthesizer, Harvester job-scoping, RealityGap strict gate, và phục hồi 100% 8 active stream boosters (10/10 Layers Green).",
+            "2026-09-05: [/implement --fix] Đã xử lý triệt để 2 Critical Bugs và 2 Architectural Gaps do Hội Đồng ABI phát hiện: (1) Sửa harvest_from_job_dbs hỗ trợ cả List[str] và str; (2) Sửa load_best_model tìm đúng file có đuôi .json và khắc phục bẫy pnl: None; (3) Tự động kích hoạt AutonomousPipelineOrchestrator khép kín sau khi download Cloud artifact; (4) Bảo vệ an toàn dữ liệu models_staging/ (clean_first=False). 14/14 Unit tests Green.",
+            "2026-09-06: [/qa-pro] Hoàn tất 10 Tầng Kiểm Định Chất Lượng QA Pro Institutional Gate v4.0 đạt 100% GREEN (320 passed, 0 regression, 36/36 ACs 3-Tier verified, Live Inference 0.149ms, 0 UI gaps). Phê chuẩn xuất bản production-release-v2.12.0.",
+            "2026-09-06: [/release] Đóng gói và phát hành phiên bản v2.12.1 (Windows Python 3.13 CRT Fix, Threading Concurrency, A_Allocator 2.0 Real ML Hardening, QA Pro Gate v4.0 10/10 Layers Passed)."
         ],
         "in_progress": [
             "Sprint 33: Cross-Region Breeding"
@@ -1068,6 +1084,24 @@
             "alternatives_considered": [
                 "Giữ nguyên models_champion và nén zip toàn bộ (bị lỗi HTTP 408)",
                 "Hardcode threshold riêng cho từng script"
+            ]
+        },
+        {
+            "date": "2026-09-04",
+            "decision": "Ban hành hệ thống tài liệu DocKit toàn diện (ADR-004, System Design V2, API Trainer/Bot, SOP-QUANT-05) cho A_Allocator V2 và mô hình PnL 27 Giải Thưởng Thật",
+            "rationale": "Chuẩn hóa tri thức kỹ thuật, triệt tiêu Technical Debt, cố định công thức Shannon Entropy và tỷ lệ hoàn trả R=70, ràng buộc quy trình Staging Quarantine chống ghi đè models_champion bừa bãi",
+            "alternatives_considered": [
+                "Chỉ lưu ghi chú cục bộ trong file code Python",
+                "Bỏ qua việc tài liệu hóa quy trình Soft-Gate"
+            ]
+        },
+        {
+            "date": "2026-09-05",
+            "decision": "Standardize Cloud Training job terminal status: Normal completion without champion promotion is DONE, not REJECTED",
+            "rationale": "Filtering all candidates by Outer Gate is a healthy capital-preservation behavior of the quant model, not an operational failure. Gán nhãn REJECTED gây hiểu lầm là pipeline bị crash.",
+            "alternatives_considered": [
+                "Keep REJECTED but add warning tooltip",
+                "Create new status NO_CHAMPION"
             ]
         }
     ],
@@ -1749,15 +1783,27 @@
             "cause": "Hàm save_all_signals_to_db nhận stream mặc định là top_2 từ M3",
             "prevention": "Chuẩn hóa chuỗi stream name (replace top_2 -> top2, match_2 -> match2) ngay tại biên lưu trữ DB",
             "scope": "src/pipeline/db_persistence.py"
+        },
+        {
+            "issue": "Thuật ngữ nghiệp vụ trong tài liệu mô phỏng PnL kích hoạt cảnh báo của Taxonomy Guard",
+            "cause": "Sử dụng các từ vựng dân dã thay vì thuật ngữ Quant tiêu chuẩn (Match, Allocate, Hit, PnL)",
+            "prevention": "Áp dụng bộ từ điển chuẩn hóa ngay trong tài liệu kỹ thuật và chạy kiểm tra tự động với tools/taxonomy_guard.py",
+            "scope": "docs/"
+        },
+        {
+            "issue": "Kaggle training jobs completed exit code 0 but marked as REJECTED in Cloud GPU Hub and DinhSo UI",
+            "cause": "Outer Gate legitimately filtered all candidate genes because net_pnl <= 0 under strict market regime, causing no candidate marker to be generated. Hub auto_trainer.py treated missing marker and non-promoted models as REJECTED rather than DONE, causing false error alarms.",
+            "prevention": "Separate technical/infrastructure failure (FAILED) from valid ML risk-preservation outcomes (DONE with promoted=False). Always check promoted flag in webhooks and alert Telegram with capital preservation context.",
+            "scope": "mlops/cloud_autotrain"
         }
     ],
     "continuity": {
-        "active_goal": "Vận hành ổn định phiên bản v2.12.0 và giám sát chu kỳ huấn luyện Cloud Train",
-        "current_task": "Đã phát hành v2.12.0, đồng bộ 46MB Cloud Train package và lưu não bộ (.brain)",
-        "just_completed": "Release v2.12.0 (Bug Hardening + Gene Dedup + 298/298 Pytest Green + Live Inference Verified)",
+        "active_goal": "Vận hành hệ thống Cloud AutoTrain và A_Allocator 2.0 đa luồng",
+        "current_task": "Khắc phục triệt để lỗi semantic REJECTED trên Cloud GPU Hub & nghiệm thu QA Pro v4.0",
+        "just_completed": "Nghiệm thu toàn diện 10 Tầng QA Pro v4.0 (100% GREEN, 0 Regression) cho đợt sửa đổi Cloud Status Alignment",
         "next_actions": [
-            "Giám sát các Shard 1, 2, 3, 5 trên Cloud GPU Hub",
-            "Đối soát kết quả quay thưởng thực tế buổi chiều với 15 lệnh của A_Allocator 2.0"
+            "Theo dõi 4 Shards còn lại của mẻ train Kaggle hiện tại (master_20260904_160006)",
+            "Tiếp tục chu trình tự động khép kín MLOps và đánh giá hiệu suất A_Allocator V2"
         ]
     },
     "metrics": {
@@ -1978,6 +2024,31 @@
             "BUG-H1/H2 (gene sniper tests)",
             "BUG-H3 (top3 sniper order count)",
             "BUG-H4 (payout K VND matrix)"
+        ]
+    },
+    "sprint_a_all_ml_summary": {
+        "name": "Sprint A_ALL-ML — ML A_Allocator V2 Hardening & Real Signal Integration",
+        "period": "2026-09-04",
+        "release_version": "v2.12.1-allocator-ml",
+        "pytest_status": "8/8 passed in test_a_allocator_v2_ml_integration.py",
+        "completed_tasks": [
+            "Task A1 (BUG-A1): Xóa bỏ 100% dữ liệu giả lập sin np.sin() trong AllocatorTrainerV2, thay bằng _build_real_preds_cache()",
+            "Task A1 (BUG-A2): Thiết lập Gate Guard chặn tuyệt đối lưu failed gene vào models_champion/, chuyển vào staging/gate_fail/",
+            "Task A1 (GAP-A4): Nạp đầy đủ 27 giải xổ số từ all_prizes cho match2_list trong draw_map",
+            "Task A1 (C2/C3): Dọn sạch DB fallback của V1, xóa bỏ proba=0.5 và pnl=10/-10, tính toán xác suất thực tế và khớp kết quả chuẩn",
+            "Task A2 (GAP-A3): Thêm _load_champion_gene() nạp động base_kelly_fraction, divergence_gate, threshold_pct vào DynamicLeveragePolicy",
+            "Task A2 (H4): Thay thế entropy_val=6.10 hardcode bằng công thức tính Shannon Entropy thực tế từ phân phối xác suất 100 số",
+            "Task A2 (H3): Tự động đo lường độ phân kỳ nội sinh (Endogenous Divergence) từ Tensor trong A_Allocator.allocate()",
+            "Task A3 (H5): Động hóa simulate_single_day() sử dụng đầy đủ 7 tham số của PolicyGene và divergence động theo ngày",
+            "Task A3 (H6): Động hóa bankroll_vnd trong pipeline model_inference.py từ cấu hình ví/hệ thống",
+            "Task A4: Xây dựng và nghiệm thu thành công bộ kiểm định tự động test_a_allocator_v2_ml_integration.py (8/8 PASSED)"
+        ],
+        "completed_at": "2026-09-04T02:08:00.000000",
+        "dockit_status": "COMPLETED & COUNCIL APPROVED (58/60) with 100% Taxonomy Clean",
+        "council_review_score": "58/60 APPROVED",
+        "applied_fixes": [
+            "Bổ sung tỷ lệ hoàn trả R=70 vào công thức PnL 27 giải trong a-allocator-v2-system-design.md",
+            "Đồng bộ phiên bản hệ thống lên v2.12.0 trong system-architecture.md và cross-references"
         ]
     }
 }

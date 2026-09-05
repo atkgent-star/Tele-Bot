@@ -1786,8 +1786,8 @@ class BaseStreamTrainer(ABC):
                 is_combo_or_top = ("cb" in self.stream_name.lower() or "combo" in self.stream_name.lower() or "top" in self.stream_name.lower())
                 streak_upper = 80 if is_combo_or_top else 60
                 kelly_low, kelly_high = 0.001, 0.08
-                # Mở rộng toàn bộ dải Sniper 0% -> 99% để ML toàn quyền tự do quyết định số lượng Allocate tối ưu PnL/ROI
-                thr_high = 99
+                # thr_pct khớp với GENE_SEARCH_SPACE max=95 trong CemeteryAwareSampler
+                thr_high = 95
                 
                 params = {
                     "max_depth":        trial.suggest_int("max_depth", 2, 6),

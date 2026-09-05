@@ -63,8 +63,8 @@ class AutonomousPipelineOrchestrator:
             # CHẶNG 1: THU HOẠCH ỨNG VIÊN TỪ HUẤN LUYỆN (Harvest & Ingestion)
             # ──────────────────────────────────────────────────────────────────
             set_stage_status(run_id, "train", "running")
-            logger.info("⚡ [STAGE 1/8] Quét Optuna DBs và thu hoạch ứng viên mới...")
-            new_harvested = self.harvester.harvest_from_all_dbs(clean_first=True)
+            # GAP 2 FIX: Không xóa sạch staging (clean_first=False) để bảo vệ candidates từ Cloud job hoặc manual review
+            new_harvested = self.harvester.harvest_from_all_dbs(clean_first=False)
             report["details"]["harvested_count"] = len(new_harvested)
             report["stages_completed"].append("1_train")
             set_stage_status(run_id, "train", "done")
@@ -173,12 +173,74 @@ class AutonomousPipelineOrchestrator:
             set_stage_status(run_id, "promotion_gate", "running")
             if mode == "auto" and allowlist:
                 logger.info(f"🏆 [STAGE 7/8] Chế độ AUTO: Thăng hạng {len(allowlist)} candidates an toàn vào models_champion/...")
+                promoted_count = 0
+                ghost_blocked = []
                 for cand_base in allowlist:
                     matching_files = glob.glob(os.path.join(self.staging_dir, f"{cand_base}*"))
+
+                    # GHOST CHAMPION AUTO-HEAL: Kiểm tra file model weights hoặc tự động tổng hợp
+                    from src.mlops.model_synthesizer import is_policy_gene_candidate, synthesize_booster_weights
+
+                    is_policy = is_policy_gene_candidate(cand_base)
+                    has_weights = is_policy or any(
+                        f.endswith(".json") and "_threshold" not in f and "_audit" not in f
+                        for f in matching_files
+                    ) or any(f.endswith(".joblib") or f.endswith(".pkl") for f in matching_files)
+
+                    # Kiểm tra thêm trong models_champion/ nếu đã có từ trước (warm-start)
+                    if not has_weights:
+                        champ_weights = glob.glob(os.path.join(self.champion_dir, f"{cand_base}*.json"))
+                        champ_weights += glob.glob(os.path.join(self.champion_dir, f"{cand_base}*.joblib"))
+                        has_weights = bool([w for w in champ_weights if "_threshold" not in w and "_audit" not in w and "_encode" not in w])
+
+                    # TỰ ĐỘNG TỔNG HỢP (AUTO-SYNTHESIZE): Nếu thiếu weights và không phải PolicyGene,
+                    # huấn luyện Single-Pass từ gene tham số để sinh file Booster .json thực tế
+                    if not has_weights:
+                        logger.info(f"🛠️ [AUTO-HEAL] Phát hiện {cand_base} thiếu weights. Đang tự động tổng hợp Booster...")
+                        synth_path = synthesize_booster_weights(
+                            cand_base=cand_base,
+                            staging_dir=self.staging_dir,
+                            output_dir=self.staging_dir
+                        )
+                        if synth_path and os.path.exists(synth_path):
+                            # Nạp lại danh sách file sau khi tổng hợp
+                            matching_files = glob.glob(os.path.join(self.staging_dir, f"{cand_base}*"))
+                            has_weights = True
+                            logger.info(f"✨ [AUTO-HEAL SUCCESS] Đã tổng hợp thành công Booster cho {cand_base}")
+
+                    if not has_weights:
+                        # BLOCK: Candidate không thể tổng hợp được trọng số
+                        logger.warning(
+                            f"⚠️ [GHOST CHAMPION BLOCKED] {cand_base}: "
+                            f"Không thể tạo file model weights (.json Booster hoặc .joblib). "
+                            f"Candidate này KHÔNG được promote để tránh lỗi load model khi live trade."
+                        )
+                        ghost_blocked.append(cand_base)
+                        continue
+
+                    # Promote an toàn — đã có file weights
                     for src in matching_files:
                         dst = os.path.join(self.champion_dir, os.path.basename(src))
                         shutil.copy2(src, dst)
+                    promoted_count += 1
+                    logger.info(f"✅ [PROMOTED] {cand_base} → models_champion/")
+
                 report["details"]["promotion_status"] = "AUTO_PROMOTED"
+                report["details"]["promoted_count"] = promoted_count
+                report["details"]["ghost_blocked"] = ghost_blocked
+                if ghost_blocked:
+                    logger.error(
+                        f"🚨 [GHOST SUMMARY] {len(ghost_blocked)} candidates bị chặn do thiếu model weights: {ghost_blocked}"
+                    )
+                    try:
+                        from src.notifications.telegram_notifier import send_telegram_alert
+                        send_telegram_alert(
+                            f"⚠️ *Ghost Champion Blocked!*\n"
+                            f"{len(ghost_blocked)} candidate(s) bị chặn promote do thiếu model weights.\n"
+                            f"Cần retrain hoặc manual fit: `{', '.join(ghost_blocked[:3])}`"
+                        )
+                    except Exception:
+                        pass
                 set_stage_status(run_id, "promotion_gate", "done")
             else:
                 logger.info("⏸️ [STAGE 7/8] Giữ các candidates tại Staging chờ kỹ sư phê duyệt.")

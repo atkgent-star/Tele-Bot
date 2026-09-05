@@ -1,9 +1,4 @@
 import sys
-if sys.platform == "win32":
-    try:
-        sys.stdout.reconfigure(encoding='utf-8')
-    except Exception:
-        pass
 sys.path.insert(0, ".")
 import numpy as np
 from src.strategy.a_allocator import A_Allocator, TradingMode

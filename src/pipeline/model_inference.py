@@ -114,13 +114,20 @@ def load_best_model(prefix, min_pnl: float = None):
             
             for champ in candidates:
                 champ_name = champ.get("name", "")
-                raw_pnl = champ.get("pnl", champ.get("oos_pnl", champ.get("net_pnl", champ.get("wfo_holdout_pnl", 0))))
-                champ_pnl = float(raw_pnl) if raw_pnl is not None else 0.0
+                # BUG 2 FIX: Dùng chuỗi or để tránh bẫy 'pnl: None' trong holdout_results
+                raw_pnl = champ.get("pnl") or champ.get("oos_pnl") or champ.get("net_pnl") or champ.get("wfo_holdout_pnl") or 0.0
+                champ_pnl = float(raw_pnl)
                 if prefix in champ_name:
                     if min_pnl is not None and champ_pnl <= min_pnl:
                         logger.info(f"[SELECTION-FILTER] Champion {champ_name} bi bo qua do PnL ({champ_pnl}) <= {min_pnl}")
                         return None
                     top_champ_path = os.path.join("models_champion", champ_name)
+                    # BUG 2 FIX: Nếu holdout_results không có extension, thử các extension hợp lệ
+                    if not os.path.exists(top_champ_path):
+                        for ext in [".json", ".joblib", ".pkl"]:
+                            if os.path.exists(f"{top_champ_path}{ext}"):
+                                top_champ_path = f"{top_champ_path}{ext}"
+                                break
                     if os.path.exists(top_champ_path):
                         # SAFETY GATE: Kiểm tra xem candidate có đang trong pipeline chưa hoàn thành không
                         try:
@@ -152,6 +159,32 @@ def load_best_model(prefix, min_pnl: float = None):
         files = [f for f in files if not any(pat in f for pat in exclude_patterns)]
         if not files:
             return None
+
+    # BUG 3 FIX: Lọc bỏ model bị Quarantine khỏi glob fallback
+    # Trước đây glob không đọc trade_champions.json → model bị cách ly vẫn có thể được load
+    try:
+        _quar_path = "config/trade_champions.json"
+        if os.path.exists(_quar_path):
+            with open(_quar_path, "r", encoding="utf-8") as _qf:
+                _qcfg = json.load(_qf)
+            _quarantined_names = {
+                q.get("model", "") for q in _qcfg.get("quarantined", [])
+            }
+            if _quarantined_names:
+                _before = len(files)
+                files = [
+                    f for f in files
+                    if os.path.basename(f) not in _quarantined_names
+                    and os.path.splitext(os.path.basename(f))[0] not in _quarantined_names
+                ]
+                _removed = _before - len(files)
+                if _removed > 0:
+                    logger.info(f"[QUARANTINE FILTER] Đã loại {_removed} model(s) bị cách ly khỏi fallback search")
+                if not files:
+                    logger.warning(f"[QUARANTINE FILTER] Tất cả glob results cho '{prefix}' đều bị quarantine.")
+                    return None
+    except Exception as _qe:
+        logger.warning(f"[QUARANTINE FILTER] Không đọc được quarantine list: {_qe} — bỏ qua filter")
     
     def get_pnl(f):
         # Ưu tiên đọc từ file json nếu có key oos_pnl
@@ -565,10 +598,24 @@ def run_allocator(proba_dict, infer_date=None):
                         pass
                 model_preds[m_name] = arr
                 
+        # S53 H6 FIX: Nạp bankroll động từ cấu hình ví/hệ thống thực tế
+        effective_bankroll = 10_000_000.0
+        try:
+            for b_path in ["config/bankroll.json", "cache/current_bankroll.json"]:
+                if os.path.exists(b_path):
+                    with open(b_path, "r", encoding="utf-8") as bf:
+                        b_cfg = json.load(bf)
+                        val = b_cfg.get("current_bankroll_vnd", b_cfg.get("bankroll_vnd", b_cfg.get("bankroll")))
+                        if val and float(val) > 0:
+                            effective_bankroll = float(val)
+                            break
+        except Exception:
+            pass
+
         alloc_res = allocator.allocate(
             model_predictions=model_preds,
             date=infer_date,
-            bankroll_vnd=10_000_000.0
+            bankroll_vnd=effective_bankroll
         )
         
         # Gom các số Top picks từ danh mục tối ưu 6 targets

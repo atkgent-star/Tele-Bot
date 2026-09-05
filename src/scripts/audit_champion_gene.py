@@ -930,15 +930,20 @@ def run_pre_promote_audit(
             bugs.append(f"WINRATE_MISMATCH ({wr_diff:.1f}%)")
         
         status = "FAIL" if bugs else ("WARN" if max_diff > 5 else "PASS")
+        # BUG 2 FIX: production_safe CHỈ khi status == "PASS"
+        # Phải thống nhất với RealityGapEvaluator.evaluate_candidate (BUG 3 FIX đã áp dụng)
+        # WARN models KHÔNG được promote tự động — cần Human-in-the-Loop review
         return {
-            "production_safe": status != "FAIL",
+            "production_safe": status == "PASS",
             "status": status,
             "bug_patterns": bugs,
             "max_diff_pct": round(max_diff, 2),
         }
     except Exception as e:
-        logger.warning(f"pre_promote_audit lỗi (không block): {e}")
-        return {"production_safe": True, "status": "WARN", "bug_patterns": [f"AUDIT_ERROR: {e}"], "max_diff_pct": 0.0}
+        # BUG 1 FIX: Fail-closed — audit crash KHÔNG được cho phép promote
+        # Trước đây production_safe: True (fail-open) là rủi ro bảo mật nghiêm trọng
+        logger.warning(f"pre_promote_audit lỗi — BLOCK promote để an toàn: {e}")
+        return {"production_safe": False, "status": "FAIL", "bug_patterns": [f"AUDIT_CRASH: {e}"], "max_diff_pct": 0.0}
 
 
 if __name__ == "__main__":

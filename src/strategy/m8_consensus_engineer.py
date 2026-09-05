@@ -272,10 +272,23 @@ def build_consensus_matrix(
         proba = model.predict_proba(features)[:, 1]
         all_t2_probas.append(proba)
 
-    if not all_m2_probas or not all_t2_probas:
-        import sys
-        print("[SKIP] M8 requires successfully loaded models. Exiting gracefully.")
-        sys.exit(0)
+    if not all_m2_probas and not all_t2_probas:
+        # BREAK 6 FIX: Không dùng sys.exit(0) vì sẽ crash toàn bộ shard training process
+        # Thay bằng return None để caller xử lý gracefully
+        print("[SKIP] M8: Không có model M2 hoặc T2 nào được nạp. Bỏ qua M8 Consensus (không crash).")
+        return None
+
+    if not all_t2_probas:
+        # BREAK 6 FIX: Fallback sang Single-Module Consensus (M2 only) khi không có T2 Champion dương vốn
+        # Đây là trường hợp bình thường khi Outer Gate giữ nguyên sau Cloud Train
+        print("[WARN] M8: Thiếu T2 Champions. Chạy ở chế độ Single-Module Consensus (M2 only).")
+        # Sẽ tiếp tục nhưng t2_matrix sẽ được tạo từ M2 probas để tránh lỗi
+        all_t2_probas = [np.zeros(len(all_m2_probas[0]))]  # Placeholder zeros — t2 features sẽ = 0
+
+    if not all_m2_probas:
+        # Nếu thiếu M2 nhưng có T2, cũng fallback tương tự
+        print("[WARN] M8: Thiếu M2 Champions. Chạy ở chế độ Single-Module Consensus (T2 only).")
+        all_m2_probas = [np.zeros(len(all_t2_probas[0]))]  # Placeholder zeros
 
     # Build consensus features
     m2_matrix = np.column_stack(all_m2_probas)  # shape: (n_days, K_m2)

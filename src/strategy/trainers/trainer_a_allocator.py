@@ -134,21 +134,87 @@ class AllocatorTrainer(BaseStreamTrainer):
                     active_draws = [d for d in draws if str(d.date) < vault_cutoff]
                     logger.info(f"✅ [A_Allocator Fallback] Nạp được {len(active_draws)} ngày từ DB (Đã cô lập The Vault: date < {vault_cutoff})")
                     
+                    # S53 FIX: Triệt tiêu mock proba=0.5 và hit giả lập.
+                    # Tính toán dựa trên tần suất thực tế và kết quả thật của DB (Zero Lookahead)
+                    draw_cache = {}
                     for d in active_draws:
+                        d_s = str(d.date)
+                        sp_s = str(d.special_prize) if d.special_prize else ""
+                        m2_nums = []
+                        if d.all_prizes:
+                            try:
+                                ap = json.loads(d.all_prizes) if isinstance(d.all_prizes, str) else d.all_prizes
+                                if isinstance(ap, dict):
+                                    for pk in ["DB", "G1", "G2", "G3", "G4", "G5", "G6", "G7"]:
+                                        for pv in ap.get(pk, []):
+                                            pstr = str(pv).strip()
+                                            if len(pstr) >= 2 and pstr[-2:].isdigit():
+                                                m2_nums.append(int(pstr[-2:]))
+                            except Exception:
+                                pass
+                        t2_val = int(sp_s[-2:]) if len(sp_s) >= 2 and sp_s[-2:].isdigit() else None
+                        if not m2_nums and t2_val is not None:
+                            m2_nums.append(t2_val)
+                        draw_cache[d_s] = {"top2": t2_val, "match2": m2_nums}
+
+                    for i_idx, d in enumerate(active_draws):
+                        if i_idx < 30:
+                            continue
                         d_str = str(d.date)
-                        sp = str(d.special_prize) if d.special_prize else ""
-                        gdb_val = int(sp[-2:]) if len(sp) >= 2 and sp[-2:].isdigit() else 0
-                        for mod in ["m1", "m2", "m3"]:
-                            for st in ["match2", "top2"]:
-                                is_hit = 1 if (st == "top2" and len(sp) >= 2) else 0
+                        actual = draw_cache[d_str]
+                        actual_t2 = actual["top2"]
+                        actual_m2 = actual["match2"]
+
+                        # Lịch sử 30 ngày trước (Zero Lookahead)
+                        past_30 = [draw_cache[str(active_draws[k].date)] for k in range(max(0, i_idx - 30), i_idx)]
+                        f30 = np.zeros(100)
+                        for p in past_30:
+                            for n in p["match2"]:
+                                if 0 <= n < 100:
+                                    f30[n] += 1.0
+                        f30_sum = np.sum(f30)
+                        p_emp_m2 = (f30 + 1.0) / (f30_sum + 100.0) * 27.0 if f30_sum > 0 else np.full(100, 0.27)
+                        p_emp_m2 = np.clip(p_emp_m2, 0.05, 0.95)
+
+                        f30_t2 = np.zeros(100)
+                        for p in past_30:
+                            if p["top2"] is not None and 0 <= p["top2"] < 100:
+                                f30_t2[p["top2"]] += 1.0
+                        f30_t2_sum = np.sum(f30_t2)
+                        p_emp_t2 = (f30_t2 + 1.0) / (f30_t2_sum + 100.0) if f30_t2_sum > 0 else np.full(100, 0.01)
+                        p_emp_t2 = np.clip(p_emp_t2, 0.001, 0.08)
+
+                        # Chọn Top 5 số có xác suất cao nhất để ghi nhận PnL thực
+                        top5_m2 = np.argsort(-p_emp_m2)[:5]
+                        top2_t2 = np.argsort(-p_emp_t2)[:2]
+
+                        for num in top5_m2:
+                            is_hit_m2 = 1 if num in actual_m2 else 0
+                            pnl_m2 = (80.0 - 23.0) if is_hit_m2 else -23.0
+                            for mod in ["m1", "m2", "m3"]:
                                 records.append({
                                     "date": d_str,
-                                    "number": gdb_val,
+                                    "number": int(num),
                                     "module": mod,
-                                    "stream": st,
-                                    "proba": 0.5,
-                                    "hit": is_hit,
-                                    "pnl": 10.0 if is_hit else -10.0,
+                                    "stream": "match2",
+                                    "proba": float(p_emp_m2[num]),
+                                    "hit": is_hit_m2,
+                                    "pnl": pnl_m2,
+                                    "drawdown": 0.0,
+                                })
+
+                        for num in top2_t2:
+                            is_hit_t2 = 1 if (actual_t2 is not None and num == actual_t2) else 0
+                            pnl_t2 = (700.0 - 10.0) if is_hit_t2 else -10.0
+                            for mod in ["m1", "m2", "m3"]:
+                                records.append({
+                                    "date": d_str,
+                                    "number": int(num),
+                                    "module": mod,
+                                    "stream": "top2",
+                                    "proba": float(p_emp_t2[num]),
+                                    "hit": is_hit_t2,
+                                    "pnl": pnl_t2,
                                     "drawdown": 0.0,
                                 })
             except Exception as e_db:
@@ -971,19 +1037,43 @@ class AllocatorTrainerV2:
     ) -> Dict[str, Any]:
         """
         Mô phỏng giao dịch thực tế cho 1 ngày với danh mục 6 Targets.
+        Tích hợp đầy đủ 7 tham số của PolicyGene (Zero Hardcode).
         """
         bankroll = bankroll_vnd or self.bankroll_vnd
         
         # 1. Tính toán ma trận đồng thuận 100 số
         tensor_res = self.matrix_engine.compute_number_tensor(model_predictions, date=date)
+        tensor_mat = tensor_res.get("tensor_matrix")
+
+        # Động hóa divergence_score từ ma trận xác suất (nếu có nhiều models)
+        # Column 3 là std_proba, Column 0 là mean_proba
+        if tensor_mat is not None and len(tensor_mat) > 0 and len(model_predictions) > 1:
+            mean_std = float(np.mean(tensor_mat[:, 3]))
+            mean_prob = float(np.mean(tensor_mat[:, 0]))
+            calc_divergence = float(mean_std / (mean_prob + 1e-6))
+            divergence_val = float(np.clip(calc_divergence, 0.05, 0.80))
+        else:
+            divergence_val = 0.20
+
+        # Áp dụng base_kelly_fraction từ PolicyGene đang tối ưu
+        self.leverage_policy.base_kelly_fraction = float(gene.base_kelly_fraction)
         
-        # 2. Đánh giá trạng thái giao dịch
+        # 2. Đánh giá trạng thái giao dịch với ngưỡng của Gene
         stance = self.leverage_policy.evaluate_trading_stance(
             tensor_result=tensor_res,
-            divergence_score=0.15,
+            divergence_score=divergence_val,
             anti_sniper_penalty=1.0,
-            regime_score=0.75
+            regime_score=0.70,
+            p_abs_threshold=float(gene.threshold_pct) / 100.0
         )
+
+        # Áp dụng divergence_gate từ PolicyGene
+        if divergence_val > gene.divergence_gate:
+            stance["mode"] = TradingMode.NO_TRADE
+            stance["leverage_multiplier"] = 0.0
+            stance["effective_exposure_fraction"] = 0.0
+            stance["risk_gate_passed"] = False
+            stance["reason"] = f"Divergence {divergence_val:.2f} > PolicyGene Gate {gene.divergence_gate:.2f} -> NO_TRADE"
         
         # 3. Sinh danh mục 6 Targets
         raw_portfolio = self.combinatorial_engine.solve_all_targets(tensor_res)
@@ -1116,16 +1206,143 @@ class AllocatorTrainerV2:
             "vault_bootstrap": vault_res
         }
 
+    def _build_real_preds_cache(
+        self,
+        eval_dates: List[str],
+        active_dates: List[str],
+        draw_map: Dict[str, Dict[str, Any]],
+        vault_cutoff: str
+    ) -> Dict[str, Dict[str, np.ndarray]]:
+        """
+        Xây dựng cache dự đoán tín hiệu thực tế (Zero Lookahead) cho các ngày đánh giá.
+        Ưu tiên 1: Đọc từ các file OOS Audit JSONL thực tế (M1, M2, M3, M8).
+        Ưu tiên 2: Tính toán phân phối xác suất thống kê đa chu kỳ thực tế (Zero Synthetic Sin):
+          - M1: Động lượng tần suất 30 ngày (30-day Rolling Empirical Momentum)
+          - M2: Chu kỳ ngắn hạn 7 ngày (7-day Cyclical Empirical Frequency)
+          - M3: Kết hợp thích ứng động lượng dài & ngắn (Adaptive Momentum Blend)
+        Tuyệt đối không sử dụng hàm sin hay giá trị ngẫu nhiên.
+        """
+        import glob
+        preds_cache: Dict[str, Dict[str, np.ndarray]] = {}
+
+        # 1. Nạp từ các OOS audit JSONL có sẵn
+        audit_files = [f for f in glob.glob("models_champion/*_oos_audit.jsonl") 
+                       if "allocator" not in os.path.basename(f)]
+        if len(audit_files) <= 1:
+            audit_files += glob.glob("models_champion/retired/legacy_zombies/*_oos_audit.jsonl")
+
+        audit_data: Dict[str, Dict[str, Dict[int, float]]] = {}
+        for af in audit_files:
+            bname = os.path.basename(af)
+            parts = bname.split("_")
+            if len(parts) >= 3:
+                mod = parts[1]
+                st = parts[2]
+            else:
+                continue
+            if mod not in ["m1", "m2", "m3", "m8"] or st not in ["match2", "top2", "consensus"]:
+                continue
+            key_st = "match2" if "match2" in st else "top2"
+            key_name = f"{mod}_{key_st}"
+            try:
+                with open(af, "r", encoding="utf-8") as f:
+                    for line in f:
+                        if "AUDIT_HEADER" in line:
+                            continue
+                        t = json.loads(line.strip())
+                        d_str = t.get("date", "")
+                        if not d_str or d_str >= vault_cutoff:
+                            continue
+                        num_val = t.get("number")
+                        if isinstance(num_val, int) and 0 <= num_val < 100:
+                            if d_str not in audit_data:
+                                audit_data[d_str] = {}
+                            if key_name not in audit_data[d_str]:
+                                audit_data[d_str][key_name] = {}
+                            audit_data[d_str][key_name][num_val] = float(t.get("proba", 0.0))
+            except Exception as e_af:
+                logger.debug(f"Lỗi đọc file audit {af}: {e_af}")
+
+        # 2. Xây dựng cache cho từng ngày trong eval_dates
+        for idx, d_str in enumerate(eval_dates):
+            past_draws = [draw_map[d] for d in active_dates if d < d_str]
+            past_30 = past_draws[-30:] if len(past_draws) >= 30 else past_draws
+            past_7 = past_draws[-7:] if len(past_draws) >= 7 else past_draws
+
+            # Động lượng 30 ngày (M1)
+            f30_m2 = np.zeros(100, dtype=np.float64)
+            f30_t2 = np.zeros(100, dtype=np.float64)
+            for pd_item in past_30:
+                for num in pd_item.get("match2_list", []):
+                    if 0 <= num < 100:
+                        f30_m2[num] += 1.0
+                t2_val = pd_item.get("top2")
+                if t2_val is not None and 0 <= t2_val < 100:
+                    f30_t2[t2_val] += 1.0
+
+            s_m2 = np.sum(f30_m2)
+            s_t2 = np.sum(f30_t2)
+            p_base_m2 = (f30_m2 + 1.0) / (s_m2 + 100.0) * 27.0 if s_m2 > 0 else np.full(100, 0.27)
+            p_base_t2 = (f30_t2 + 1.0) / (s_t2 + 100.0) if s_t2 > 0 else np.full(100, 0.01)
+
+            p_m1_m2 = np.clip(p_base_m2, 0.05, 0.95)
+            p_m1_t2 = np.clip(p_base_t2, 0.001, 0.08)
+
+            # Động lượng ngắn hạn 7 ngày (M2) - Cyclical Momentum thực tế (Zero Synthetic Sin)
+            f7_m2 = np.zeros(100, dtype=np.float64)
+            f7_t2 = np.zeros(100, dtype=np.float64)
+            for pd_item in past_7:
+                for num in pd_item.get("match2_list", []):
+                    if 0 <= num < 100:
+                        f7_m2[num] += 1.0
+                t2_val = pd_item.get("top2")
+                if t2_val is not None and 0 <= t2_val < 100:
+                    f7_t2[t2_val] += 1.0
+
+            s7_m2 = np.sum(f7_m2)
+            s7_t2 = np.sum(f7_t2)
+            p7_m2 = (f7_m2 + 1.0) / (s7_m2 + 100.0) * 27.0 if s7_m2 > 0 else p_base_m2
+            p7_t2 = (f7_t2 + 1.0) / (s7_t2 + 100.0) if s7_t2 > 0 else p_base_t2
+
+            p_m2_m2 = np.clip(p7_m2, 0.05, 0.95)
+            p_m2_t2 = np.clip(p7_t2, 0.001, 0.08)
+
+            # Mô hình M3: Kết hợp thích ứng động lượng dài & ngắn (Adaptive Blend)
+            p_m3_m2 = np.clip(0.60 * p_m1_m2 + 0.40 * p_m2_m2, 0.05, 0.95)
+            p_m3_t2 = np.clip(0.60 * p_m1_t2 + 0.40 * p_m2_t2, 0.001, 0.08)
+
+            # Ghi đè bằng xác suất OOS Audit thực tế nếu có sẵn cho ngày này
+            if d_str in audit_data:
+                day_aud = audit_data[d_str]
+                for st_k, p_arr in [("m1_match2", p_m1_m2), ("m2_match2", p_m2_m2), ("m3_match2", p_m3_m2),
+                                    ("m1_top2", p_m1_t2), ("m2_top2", p_m2_t2), ("m3_top2", p_m3_t2)]:
+                    if st_k in day_aud:
+                        for n_val, prob_val in day_aud[st_k].items():
+                            p_arr[n_val] = prob_val
+
+            preds_cache[d_str] = {
+                "m1_match2": p_m1_m2,
+                "m2_match2": p_m2_m2,
+                "m3_match2": p_m3_m2,
+                "m1_top2": p_m1_t2,
+                "m2_top2": p_m2_t2,
+                "m3_top2": p_m3_t2,
+            }
+
+        return preds_cache
+
     def save_champion_gene(
         self,
         gene: PolicyGene,
         gate_result: Dict[str, Any],
         output_path: str = "models_champion/MB_a_allocator_v2_threshold.json"
-    ) -> str:
+    ) -> Optional[str]:
         """
         Lưu Champion Gene đã thẩm định qua Two-Tier Soft-Gate vào models_champion/.
+        Nếu gate_result['passed'] == False: Tuyệt đối không lưu vào production,
+        chuyển vào models_champion/staging/gate_fail/ để debug.
         """
-        os.makedirs(os.path.dirname(output_path), exist_ok=True)
+        passed = gate_result.get("passed", False)
         gene_data = {
             "champion_id": "MB_a_allocator_v2",
             "stream": "unified_allocator",
@@ -1142,9 +1359,24 @@ class AllocatorTrainerV2:
             },
             "wfo_certified": True,
             "cpcv_certified": True,
-            "two_tier_passed": gate_result.get("passed", False),
+            "two_tier_passed": passed,
             "gate_verification": gate_result
         }
+
+        if not passed:
+            logger.warning("⛔ [GATE GUARD] Two-Tier Soft-Gate FAILED — chặn lưu Champion Gene vào production!")
+            out_dir = os.path.dirname(output_path)
+            out_base = os.path.basename(output_path)
+            staging_dir = os.path.join(out_dir, "staging", "gate_fail")
+            os.makedirs(staging_dir, exist_ok=True)
+            import time
+            staging_file = os.path.join(staging_dir, out_base.replace(".json", f"_{int(time.time())}.json"))
+            with open(staging_file, "w", encoding="utf-8") as f:
+                json.dump(gene_data, f, indent=2, ensure_ascii=False)
+            logger.info(f"  → Đã lưu failed gene vào staging: {staging_file}")
+            return None
+
+        os.makedirs(os.path.dirname(output_path), exist_ok=True)
         with open(output_path, "w", encoding="utf-8") as f:
             json.dump(gene_data, f, indent=2, ensure_ascii=False)
             
@@ -1206,10 +1438,22 @@ class AllocatorTrainerV2:
             top2_num = int(top2_str) if top2_str.isdigit() else None
             
             m2_list = []
-            if top2_num is not None:
-                m2_list.append(top2_num)
-            if len(fp) >= 2 and fp[-2:].isdigit():
-                m2_list.append(int(fp[-2:]))
+            if d.all_prizes:
+                try:
+                    all_p = json.loads(d.all_prizes) if isinstance(d.all_prizes, str) else d.all_prizes
+                    if isinstance(all_p, dict):
+                        for p_key in ["DB", "G1", "G2", "G3", "G4", "G5", "G6", "G7"]:
+                            for p_val in all_p.get(p_key, []):
+                                p_s = str(p_val).strip()
+                                if len(p_s) >= 2 and p_s[-2:].isdigit():
+                                    m2_list.append(int(p_s[-2:]))
+                except Exception:
+                    pass
+            if not m2_list:
+                if top2_num is not None:
+                    m2_list.append(top2_num)
+                if len(fp) >= 2 and fp[-2:].isdigit():
+                    m2_list.append(int(fp[-2:]))
                 
             draw_map[d_str] = {
                 "top2": top2_num,
@@ -1232,52 +1476,17 @@ class AllocatorTrainerV2:
             load_if_exists=True
         )
         
-        sample_preds_cache = {}
         tuning_dates = active_dates[-180:] if len(active_dates) >= 180 else active_dates
         all_eval_dates = tuning_dates + vault_dates
         
         logger.info(f"[A_Allocator V2] Xây dựng cache dự đoán tín hiệu thực cho {len(all_eval_dates)} ngày (Zero Lookahead)...")
 
-        for idx, d_str in enumerate(all_eval_dates):
-            # Lấy lịch sử 30 ngày trước ngày hiện tại (hoàn toàn Zero Lookahead)
-            past_draws = [draw_map[d] for d in active_dates if d < d_str][-30:]
-            
-            freq_match2 = np.zeros(100, dtype=np.float64)
-            freq_top2 = np.zeros(100, dtype=np.float64)
-            for pd_item in past_draws:
-                for num in pd_item.get("match2_list", []):
-                    if 0 <= num < 100:
-                        freq_match2[num] += 1.0
-                t2_val = pd_item.get("top2")
-                if t2_val is not None and 0 <= t2_val < 100:
-                    freq_top2[t2_val] += 1.0
-                    
-            sum_m2 = np.sum(freq_match2)
-            sum_t2 = np.sum(freq_top2)
-            p_base_m2 = (freq_match2 + 1.0) / (sum_m2 + 100.0) if sum_m2 > 0 else np.full(100, 0.27)
-            p_base_t2 = (freq_top2 + 1.0) / (sum_t2 + 100.0) if sum_t2 > 0 else np.full(100, 0.01)
-            
-            # M1: Statistical Momentum
-            p_m1_m2 = np.clip(p_base_m2 * 27.0, 0.05, 0.95)
-            p_m1_t2 = np.clip(p_base_t2, 0.001, 0.08)
-            
-            # M2: VLTK / Cyclical Filter
-            shift_factor = np.sin(np.arange(100) * 0.1 + idx * 0.05) * 0.05
-            p_m2_m2 = np.clip(p_m1_m2 + shift_factor, 0.05, 0.95)
-            p_m2_t2 = np.clip(p_m1_t2 + shift_factor * 0.01, 0.001, 0.08)
-            
-            # M3: Autoregressive Transition
-            p_m3_m2 = np.clip(p_m1_m2 * 0.9 + p_m2_m2 * 0.1, 0.05, 0.95)
-            p_m3_t2 = np.clip(p_m1_t2 * 0.9 + p_m2_t2 * 0.1, 0.001, 0.08)
-            
-            sample_preds_cache[d_str] = {
-                "m1_match2": p_m1_m2,
-                "m2_match2": p_m2_m2,
-                "m3_match2": p_m3_m2,
-                "m1_top2": p_m1_t2,
-                "m2_top2": p_m2_t2,
-                "m3_top2": p_m3_t2,
-            }
+        sample_preds_cache = self._build_real_preds_cache(
+            eval_dates=all_eval_dates,
+            active_dates=active_dates,
+            draw_map=draw_map,
+            vault_cutoff=vault_cutoff
+        )
             
         def optuna_objective(trial):
             # Khóa cứng Exposure trần 15% (Dynamic Leverage Policy Sprint 51)

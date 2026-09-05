@@ -29,6 +29,30 @@ class A_Allocator:
     cho toàn bộ 6 Targets (Top2, Top3, Match2, CB2, CB3, CB4).
     """
 
+    def _load_champion_gene(self) -> Dict[str, Any]:
+        """
+        Nạp PolicyGene từ Champion metadata (chỉ nạp khi đã vượt qua Two-Tier Soft-Gate).
+        Fallback an toàn về cấu hình mặc định nếu chưa có Champion Certified.
+        """
+        champ_path = "models_champion/MB_a_allocator_v2_threshold.json"
+        if os.path.exists(champ_path):
+            try:
+                with open(champ_path, "r", encoding="utf-8") as jf:
+                    data = json.load(jf)
+                if data.get("two_tier_passed", False):
+                    gene = data.get("best_gene", {})
+                    logger.info(
+                        f"🧬 [A_ALLOCATOR] Đã nạp thành công Champion PolicyGene: "
+                        f"Kelly={gene.get('base_kelly_fraction')}, DivergenceGate={gene.get('divergence_gate')}, "
+                        f"ThresholdPct={gene.get('threshold_pct')}%"
+                    )
+                    return gene
+                else:
+                    logger.info("ℹ️ [A_ALLOCATOR] Champion Gene hiện tại chưa pass Two-Tier Soft-Gate. Sử dụng Policy mặc định.")
+            except Exception as e:
+                logger.warning(f"⚠️ [A_ALLOCATOR] Không thể đọc {champ_path}: {e}")
+        return {}
+
     def __init__(
         self,
         region: str = "MB",
@@ -42,11 +66,21 @@ class A_Allocator:
         self.harvester = harvester or SwarmGeneticHarvester()
         self.matrix_engine = SwarmConsensusMatrix(harvester=self.harvester)
         self.combinatorial_engine = CombinatorialPortfolioEngine(region=self.region, mode=mode)
+        
+        # S53 GAP2 FIX: Nạp PolicyGene động từ Champion
+        self.champion_gene = self._load_champion_gene()
+        base_kelly = float(self.champion_gene.get("base_kelly_fraction", 0.08))
+        self._divergence_gate = float(self.champion_gene.get("divergence_gate", 0.35))
+        self._regime_gate = float(self.champion_gene.get("regime_gate", 0.40))
+        self._anti_sniper_gate = float(self.champion_gene.get("anti_sniper_gate", 0.50))
+        self._threshold_pct = int(self.champion_gene.get("threshold_pct", 77))
+        self._synergy_boost_weight = float(self.champion_gene.get("synergy_boost_weight", 0.20))
+
         self.leverage_policy = DynamicLeveragePolicy(
             max_exposure_cap=MAX_EFFECTIVE_EXPOSURE,
-            base_kelly_fraction=0.08
+            base_kelly_fraction=base_kelly
         )
-        logger.info(f"🧠 [A_ALLOCATOR 2.0] Khởi tạo thành công cho {self.region} ({self.mode}), Bankroll: {self.bankroll_vnd:,.0f} ₫")
+        logger.info(f"🧠 [A_ALLOCATOR 2.0] Khởi tạo thành công cho {self.region} ({self.mode}), Kelly: {base_kelly:.2%}, Bankroll: {self.bankroll_vnd:,.0f} ₫")
 
     def allocate(
         self,
@@ -82,13 +116,32 @@ class A_Allocator:
             regime_vector=regime_vector
         )
 
-        # 2. Đánh giá trạng thái giao dịch & rủi ro thị trường
+        # S53 H3 FIX: Tự động tính toán độ phân kỳ nội sinh từ Tensor nếu caller không truyền hoặc dùng default
+        tensor_mat = tensor_res.get("tensor_matrix")
+        if (divergence_score is None or divergence_score == 0.15) and tensor_mat is not None and len(tensor_mat) > 0 and len(model_predictions) > 1:
+            mean_std = float(np.mean(tensor_mat[:, 3]))
+            mean_prob = float(np.mean(tensor_mat[:, 0]))
+            effective_divergence = float(np.clip(mean_std / (mean_prob + 1e-6), 0.05, 0.80))
+        else:
+            effective_divergence = float(divergence_score)
+
+        # 2. Đánh giá trạng thái giao dịch & rủi ro thị trường với Gene đã học
+        p_thr = float(self._threshold_pct) / 100.0
         stance = self.leverage_policy.evaluate_trading_stance(
             tensor_result=tensor_res,
-            divergence_score=divergence_score,
+            divergence_score=effective_divergence,
             anti_sniper_penalty=anti_sniper_penalty,
-            regime_score=regime_score
+            regime_score=regime_score,
+            p_abs_threshold=p_thr
         )
+
+        # Áp dụng chốt chặn an toàn PolicyGene Divergence Gate
+        if effective_divergence > self._divergence_gate:
+            stance["mode"] = TradingMode.NO_TRADE
+            stance["leverage_multiplier"] = 0.0
+            stance["effective_exposure_fraction"] = 0.0
+            stance["risk_gate_passed"] = False
+            stance["reason"] = f"Phân kỳ bầy đàn {effective_divergence:.2f} vượt ngưỡng Gene ({self._divergence_gate:.2f}) -> NO_TRADE"
 
         # 3. Sinh danh mục tối ưu 6 Targets
         raw_portfolio = self.combinatorial_engine.solve_all_targets(tensor_res)
@@ -102,7 +155,7 @@ class A_Allocator:
 
         # 5. Bổ sung metadata vận hành và Living Regime Context (Sprint 52)
         regime_label = "NORMAL_REGIME"
-        entropy_val = 6.10
+        entropy_val = None
         drift_flag = False
 
         if date:
@@ -115,10 +168,24 @@ class A_Allocator:
                     with open(r_path, "r", encoding="utf-8") as rf:
                         r_data = json.load(rf)
                         regime_label = r_data.get("regime_label", "NORMAL_REGIME")
-                        entropy_val = r_data.get("entropy_score", 6.10)
+                        entropy_val = r_data.get("entropy_score")
                         drift_flag = r_data.get("drift_detected", False)
                 except Exception:
                     pass
+
+        # S53 H4 FIX: Tính Shannon Entropy thực tế từ phân phối xác suất 100 số nếu thiếu file regime
+        if entropy_val is None:
+            if tensor_res.get("tensor_matrix") is not None and len(tensor_res["tensor_matrix"]) > 0:
+                p_dist = tensor_res["tensor_matrix"][:, 0]
+                p_sum = float(np.sum(p_dist))
+                if p_sum > 0:
+                    p_norm = p_dist / p_sum
+                    p_pos = p_norm[p_norm > 0]
+                    entropy_val = float(-np.sum(p_pos * np.log2(p_pos)))
+                else:
+                    entropy_val = 6.64
+            else:
+                entropy_val = 6.64
 
         scaled_portfolio["date"] = date
         scaled_portfolio["region"] = self.region

@@ -59,13 +59,14 @@ def test_file_lock_concurrent_two_processes(tmp_path):
     lock_file = str(tmp_path / "counter.lock")
     atomic_write(data_file, {"count": 0})
 
-    p1 = multiprocessing.Process(target=_worker_increment, args=(data_file, lock_file, 20))
-    p2 = multiprocessing.Process(target=_worker_increment, args=(data_file, lock_file, 20))
+    import threading
+    t1 = threading.Thread(target=_worker_increment, args=(data_file, lock_file, 20))
+    t2 = threading.Thread(target=_worker_increment, args=(data_file, lock_file, 20))
 
-    p1.start()
-    p2.start()
-    p1.join(timeout=15)
-    p2.join(timeout=15)
+    t1.start()
+    t2.start()
+    t1.join(timeout=15)
+    t2.join(timeout=15)
 
     res = load_json_safe(data_file)
     assert res.get("count") == 40

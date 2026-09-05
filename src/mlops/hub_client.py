@@ -409,6 +409,7 @@ def download_and_promote(job_id: str) -> str:
     os.makedirs(models_dir, exist_ok=True)
     os.makedirs(cache_dir, exist_ok=True)
     
+    job_optuna_dbs = []
     for root, _, files in os.walk(artifact_job_dir):
         for fname in files:
             src = os.path.join(root, fname)
@@ -417,6 +418,7 @@ def download_and_promote(job_id: str) -> str:
             if fname.startswith("optuna_") and fname.endswith(".db"):
                 dst = os.path.join(models_dir, fname)
                 shutil.copy2(src, dst)
+                job_optuna_dbs.append(fname)
                 logger.info(f"🧬 Đã phục hồi Genetic Memory (Optuna DB): {fname}")
                 
             # 2. Phục hồi Cemetery (Gene tử hình)
@@ -434,8 +436,11 @@ def download_and_promote(job_id: str) -> str:
     try:
         from src.mlops.candidate_harvester import CandidateHarvester
         harvester = CandidateHarvester(staging_dir="models_staging")
-        harvested = harvester.harvest_from_all_dbs(models_dir=models_dir, top_n=3)
-        logger.info(f"🌾 [CandidateHarvester] Đã bóc tách tự động {len(harvested)} candidates vào models_staging/")
+        if job_optuna_dbs:
+            harvested = harvester.harvest_from_job_dbs(job_optuna_dbs, models_dir=models_dir, top_n=3)
+        else:
+            harvested = harvester.harvest_from_all_dbs(models_dir=models_dir, top_n=3)
+        logger.info(f"🌾 [CandidateHarvester] Đã bóc tách tự động {len(harvested)} candidates vào models_staging/ (job scope)")
     except Exception as e:
         logger.warning(f"Lỗi khi chạy CandidateHarvester: {e}")
 
@@ -542,6 +547,24 @@ def download_and_promote(job_id: str) -> str:
         logger.info(f"✅ [SWARM SUB-CHAMPIONS] Đã trích xuất {swarm_summary.get('total_agents', 0)} Sub-Champions vào registry.")
     except Exception as e:
         logger.warning(f"⚠️ Không thể trích xuất Swarm Sub-Champions tự động: {e}")
+
+    # --- CLOSED-LOOP MLOPS (GAP 1 FIX): Tự động kích hoạt Autonomous Pipeline (Stage 3-8) ---
+    # Thẩm định Reality Gap Sandbox 90d -> Kiểm toán 8 chỉ số -> Tổng hợp Booster Weights -> Promote
+    if auto_promote:
+        try:
+            import re
+            import threading
+            from src.mlops.autonomous_pipeline import autonomous_orchestrator
+            clean_job_tag = re.sub(r'[^a-zA-Z0-9_]', '_', job_id)[:16]
+            threading.Thread(
+                target=autonomous_orchestrator.run_autonomous_cycle,
+                kwargs={"mode": "auto", "champion_hash": f"cloud_{clean_job_tag}"},
+                daemon=True,
+                name=f"auto-pipe-{clean_job_tag}"
+            ).start()
+            logger.info(f"🚀 [CLOSED-LOOP] Đã kích hoạt Autonomous Pipeline (background) cho job {job_id}")
+        except Exception as _pipe_err:
+            logger.warning(f"Không thể kích hoạt Autonomous Pipeline tự động: {_pipe_err}")
 
     return artifact_job_dir
 

@@ -28,6 +28,7 @@ models_champion/*.json
 docs/data/*.parquet
 # Kaggle export staging
 export_to_kaggle_staging/
+models_staging/
 # SQLite WAL/SHM temp files
 *.db-shm
 *.db-wal

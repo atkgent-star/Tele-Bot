@@ -609,6 +609,98 @@
           }
         }
       ]
+    },
+    {
+      "feature_id": "FEAT-A-ALL-ML",
+      "name": "A_Allocator V2 Real ML & Gate Guard Hardening",
+      "epic": "A_Allocator-ML-Sprint",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-AALL-001",
+          "description": "Loai bo np.sin() gia lap va xay dung _build_real_preds_cache trong trainer_a_allocator.py",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/trainer_a_allocator.py",
+            "grep_pattern": "def _build_real_preds_cache"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-AALL-002",
+          "description": "Gate Guard chan tuyet doi luu failed gene vao models_champion/",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/trainer_a_allocator.py",
+            "grep_pattern": "[GATE GUARD] Two-Tier Soft-Gate FAILED"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-AALL-003",
+          "description": "Nap du 27 giai thuong tu all_prizes cho match2_list trong draw_map",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/trainer_a_allocator.py",
+            "grep_pattern": "d.all_prizes"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-AALL-004",
+          "description": "A_Allocator._load_champion_gene nap dong PolicyGene vao live runtime facade",
+          "backend_evidence": {
+            "source_file": "src/strategy/a_allocator.py",
+            "grep_pattern": "def _load_champion_gene"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-AALL-005",
+          "description": "Tu dong tinh phan ky noi sinh tu tensor va Shannon Entropy thuc te",
+          "backend_evidence": {
+            "source_file": "src/strategy/a_allocator.py",
+            "grep_pattern": "effective_divergence"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-AALL-006",
+          "description": "Dong hoa bankroll_vnd trong pipeline model_inference.py tu cau hinh",
+          "backend_evidence": {
+            "source_file": "src/pipeline/model_inference.py",
+            "grep_pattern": "effective_bankroll"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
     }
   ]
 }

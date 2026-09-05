@@ -616,7 +616,12 @@ def post_train_inference_job(send_telegram: bool = True):
 
 
 CLOUD_STATE_FILE = "cloud_job_state.json"
-TERMINAL_STATES = {"COMPLETED", "FAILED", "DEAD_LETTER", "REJECTED", "CANCELLED", "CANCELED", "TIMEOUT", "ERROR", "NOT_FOUND"}
+TERMINAL_STATES = {
+    "COMPLETED", "DONE", "FAILED", "DEAD_LETTER", "REJECTED",
+    "CANCELLED", "CANCELED", "TIMEOUT", "ERROR", "NOT_FOUND",
+    # Trạng thái chuẩn hóa mới (phân biệt có/không có Champion mới)
+    "COMPLETED_NEW_CHAMP", "COMPLETED_NO_CHAMP", "PARTIAL_COMPLETED",
+}
 
 def _load_cloud_state():
     if os.path.exists(CLOUD_STATE_FILE):
@@ -1430,7 +1435,7 @@ def get_cloud_status():
                 if hub_status != current_status:
                     shards_map[shard_id] = hub_status
                     changed = True
-                    if hub_status == "COMPLETED":
+                    if hub_status in ("COMPLETED", "DONE"):
                         threading.Thread(target=download_and_promote, args=(shard_id,), daemon=True).start()
             except Exception:
                 pass
@@ -1985,19 +1990,43 @@ async def training_callback(request: Request):
         data = json.loads(payload_bytes.decode('utf-8'))
         job_id = data.get("job_id")
         status = data.get("status")
+        promoted = data.get("promoted", False)  # BUG FIX: default False thay vì True
         
-        logger.info(f"🔔 Nhận Webhook từ Hub cho Shard {job_id}: {status}")
+        logger.info(f"🔔 Nhận Webhook từ Hub cho Shard {job_id}: {status} (promoted={promoted})")
 
         state = _load_cloud_state()
         shards_map: dict = state.get("shards", {})
 
         # Shard-aware: cập nhật đúng shard tương ứng (không cần match last_job_id)
         if job_id in shards_map:
-            shards_map[job_id] = status
+            # STATUS NORMALIZATION: Phân biệt rõ ràng có/không có Champion mới
+            # Tránh gộp REJECTED + COMPLETED thành COMPLETED gây hiểu lầm dashboard
+            if status in ("COMPLETED", "DONE"):
+                shard_status = "COMPLETED_NEW_CHAMP" if promoted else "COMPLETED_NO_CHAMP"
+            elif status == "REJECTED":
+                # REJECTED từ Cloud = Outer Gate hoạt động bình thường (không có gene nào tốt hơn champion hiện tại)
+                # Đây là hành vi an toàn, KHÔNG phải lỗi
+                shard_status = "COMPLETED_NO_CHAMP"
+            else:
+                shard_status = status  # FAILED, TIMEOUT, ERROR, DEAD_LETTER, etc.
+
+            shards_map[job_id] = shard_status
             state["shards"] = shards_map
-            # Aggregate: nếu còn shard active → RUNNING; tất cả terminal → COMPLETED
+
+            # Aggregate Master Status dựa trên toàn bộ trạng thái shard
             remaining = [st for st in shards_map.values() if st not in TERMINAL_STATES]
-            state["status"] = "RUNNING" if remaining else "COMPLETED"
+            if remaining:
+                state["status"] = "RUNNING"
+            else:
+                shard_statuses = list(shards_map.values())
+                if any("NEW_CHAMP" in s for s in shard_statuses):
+                    state["status"] = "COMPLETED_NEW_CHAMP"
+                elif all(s in ("COMPLETED_NO_CHAMP", "DONE") for s in shard_statuses):
+                    state["status"] = "COMPLETED_NO_CHAMP"
+                elif all(s in ("FAILED", "TIMEOUT", "ERROR", "DEAD_LETTER", "NOT_FOUND", "CANCELLED", "CANCELED") for s in shard_statuses):
+                    state["status"] = "FAILED"
+                else:
+                    state["status"] = "PARTIAL_COMPLETED"
         elif state.get("last_job_id") == job_id:
             # Fallback cho state cũ (trước khi có shards_map)
             state["status"] = status
@@ -2007,8 +2036,10 @@ async def training_callback(request: Request):
 
         _save_cloud_state(state)
 
-        # Tự động tải artifact nếu shard này hoàn tất hoặc bị REJECTED (có thể có partial)
-        if status in ("COMPLETED", "REJECTED"):
+        # Tự động tải artifact nếu shard này hoàn tất (dù có hay không có Champion mới)
+        # effective_status = normalized status đã lưu vào shards_map
+        effective_status = shards_map.get(job_id, status)
+        if status in ("COMPLETED", "DONE", "REJECTED"):
             from src.mlops.hub_client import download_and_promote
             import threading
 
@@ -2016,21 +2047,29 @@ async def training_callback(request: Request):
                 try:
                     artifact_dir = download_and_promote(job_id)
                     logger.info(f"🚀 [Cloud] Đã process artifact từ {artifact_dir}")
-                    if status == "COMPLETED":
-                        try:
-                            from src.notifications.telegram_notifier import send_telegram_message
-                            send_telegram_message(
-                                f"✅ *Cloud Train Hoàn Tất!*\n"
-                                f"Job ID: `{job_id}`\n"
-                                f"Model mới đã được promote vào `models_champion/`"
+                    try:
+                        from src.notifications.telegram_notifier import send_telegram_alert
+                        if effective_status == "COMPLETED_NEW_CHAMP":
+                            send_telegram_alert(
+                                f"✅ *Cloud Train — CÓ CHAMPION MỚI!*\n"
+                                f"Shard: `{job_id}`\n"
+                                f"🏆 Gene mới vượt Outer Gate & chờ ML Audit Hub phê duyệt tại `models_staging/`"
                             )
-                        except Exception:
-                            pass
+                        else:
+                            # COMPLETED_NO_CHAMP = Outer Gate bảo vệ an toàn (KHÔNG phải lỗi)
+                            send_telegram_alert(
+                                f"🛡️ *Cloud Train — Giữ Nguyên Champion*\n"
+                                f"Shard: `{job_id}`\n"
+                                f"Outer Gate an toàn: không Gene nào vượt Champion hiện tại.\n"
+                                f"_(Hành vi bình thường, không phải lỗi)_"
+                            )
+                    except Exception:
+                        pass
                 except Exception as e:
                     logger.error(f"❌ [Cloud] Lỗi khi tải/promote artifact từ Hub: {e}")
                     try:
-                        from src.notifications.telegram_notifier import send_telegram_message
-                        send_telegram_message(
+                        from src.notifications.telegram_notifier import send_telegram_alert
+                        send_telegram_alert(
                             f"❌ *Lỗi đồng bộ Artifact!*\n"
                             f"Job: `{job_id}`\n"
                             f"Lỗi: {str(e)[:200]}"
@@ -2040,11 +2079,12 @@ async def training_callback(request: Request):
 
             threading.Thread(target=_background_download, daemon=True).start()
 
+
         elif status in ("FAILED", "DEAD_LETTER"):
             logger.error(f"❌ Hub báo Job {job_id} thất bại với status={status}")
             try:
-                from src.notifications.telegram_notifier import send_telegram_message
-                send_telegram_message(
+                from src.notifications.telegram_notifier import send_telegram_alert
+                send_telegram_alert(
                     f"❌ *Cloud Train Thất Bại!*\n"
                     f"Job: `{job_id}`\n"
                     f"Status: `{status}`"

@@ -17,6 +17,7 @@ robots: index, follow
 | Tài Liệu | Mô Tả | Đường Dẫn Nhanh |
 |:---|:---|:---:|
 | **Hệ Thống Kiến Trúc Tổng Thể** | Bản thiết kế kiến trúc toàn diện, Two-Tier Gate, DSR, PCA 5-D và các quyết định thiết kế (ADRs). | [`system-architecture.md`](file:///e:/GrowMindset/Dinh%20so/docs/architecture/system-architecture.md) |
+| **Kiến Trúc A_Allocator V2 & Multi-Stream ML** | Thiết kế 4 tầng, Shannon Entropy ($H \approx 6.64$), phân kỳ nội sinh, đối soát 27 giải và Soft-Gate 2 tầng. | [`a-allocator-v2-system-design.md`](file:///e:/GrowMindset/Dinh%20so/docs/architecture/a-allocator-v2-system-design.md) |
 | **Thiết Kế Cơ Sở Dữ Liệu** | Thiết kế bảng SQLite WAL, ma trận Parquet và cơ chế cách ly vùng cấm (The Vault Quarantine). | [`database-design.md`](file:///e:/GrowMindset/Dinh%20so/docs/architecture/database-design.md) |
 | **Bản Đồ Luồng Dữ Liệu** | Luồng dữ liệu chi tiết từ Data Ingestion $\rightarrow$ Feature Engineering $\rightarrow$ WFO $\rightarrow$ Live Inference. | [`data-flow-pipelines.md`](file:///e:/GrowMindset/Dinh%20so/docs/architecture/data-flow-pipelines.md) |
 | **Điều Tra Rò Rỉ Lookahead Bias** | Bóc tách nguyên nhân lệch 97.9% PnL của model 46894495, Lookahead Bias Lag-1, và Target Skew. | [`feature-leakage-and-target-skew-audit.md`](file:///e:/GrowMindset/Dinh%20so/docs/analysis/features/feature-leakage-and-target-skew-audit.md) |
@@ -31,6 +32,7 @@ robots: index, follow
 | **Đóng Gói & Train Trên Kaggle GPU** | `SOP-MLOPS-02` | Bộ lọc Payload Guard $< 50\text{MB}$, Gửi & Nhận artifacts tự động từ Cloud GPU Hub. | [`sop-cloud-train-hub.md`](file:///e:/GrowMindset/Dinh%20so/docs/sop/sop-cloud-train-hub.md) |
 | **Vận Hành Live & Quản Trị Vốn** | `SOP-EXEC-03` | Chấm điểm Alpha Synergy, kích hoạt Dynamic Circuit Breaker 3 tầng, cảnh báo Model Decay. | [`sop-live-inference-risk.md`](file:///e:/GrowMindset/Dinh%20so/docs/sop/sop-live-inference-risk.md) |
 | **Phòng Chống Rò Rỉ & Khớp Nhãn** | `SOP-MLOPS-04` | Nguyên tắc Lag-1 Tuyệt Đối (T-1), chuẩn hóa nhãn cặp Combo 2, Fit-on-Train, Cemetery SOP. | [`sop-zero-data-leakage-and-target-parity.md`](file:///e:/GrowMindset/Dinh%20so/docs/sop/sop-zero-data-leakage-and-target-parity.md) |
+| **Huấn Luyện & Vận Hành A_Allocator V2** | `SOP-QUANT-05` | Huấn luyện `--stream unified_v2`, kiểm định Soft-Gate, quản trị cách ly `staging/gate_fail/` và nạp vốn động. | [`sop-a-allocator-v2-governance.md`](file:///e:/GrowMindset/Dinh%20so/docs/sop/sop-a-allocator-v2-governance.md) |
 
 ---
 
@@ -38,8 +40,9 @@ robots: index, follow
 
 | Phân Hệ API | Chức Năng Chính | Đường Dẫn |
 |:---|:---|:---:|
-| **Trainers & Allocators API** | `BaseStreamTrainer`, `compute_deflated_sharpe_ratio()`, `A_Allocator`, `WFOSplitter`. | [`trainers-allocator-api.md`](file:///e:/GrowMindset/Dinh%20so/docs/api/trainers-allocator-api.md) |
+| **Trainers & Allocators API** | `BaseStreamTrainer`, `compute_deflated_sharpe_ratio()`, `A_Allocator`, `PolicyGene`, `WFOSplitter`. | [`trainers-allocator-api.md`](file:///e:/GrowMindset/Dinh%20so/docs/api/trainers-allocator-api.md) |
 | **Risk Governor & Circuit Breakers API** | `compute_final_stake_fraction()`, `DynamicLeveragePolicy`, `LiveBacktestDivergenceMonitor`. | [`risk-circuit-breaker-api.md`](file:///e:/GrowMindset/Dinh%20so/docs/api/risk-circuit-breaker-api.md) |
+| **Telegram Bot Subsystem & SignalDB** | FastAPI Webhook, Broadcast API, XSS Sanitization, `DailyDraw` (27 giải), `Prediction` & SQLite WAL. | [`telegram-bot-and-signaldb-api.md`](file:///e:/GrowMindset/Dinh%20so/docs/api/telegram-bot-and-signaldb-api.md) |
 
 ---
 
@@ -50,3 +53,6 @@ robots: index, follow
 * **The Vault**: Tập dữ liệu Holdout 120 ngày gần nhất được niêm phong tuyệt đối, chỉ phục vụ kiểm toán sau khi mô hình đã đóng băng.
 * **Dynamic Circuit Breaker**: Cơ chế tự động giảm vốn $50\% \rightarrow 75\% \rightarrow 100\%$ khi Drawdown 20 ngày chạm các mốc $10\% \rightarrow 20\% \rightarrow 30\%$.
 * **Payload Guard**: Bộ lọc bảo vệ đóng gói Cloud Kaggle luôn $< 50\text{MB}$, cấm các tệp `.jsonl` và `.db`.
+* **Shannon Entropy ($H$)**: Thước đo mức độ hỗn loạn của phân phối xác suất 100 số, đạt cực đại $\approx 6.64$ bits khi phân phối đều. Mức entropy thấp báo hiệu sự tập trung thông tin của thị trường.
+* **Endogenous Divergence**: Độ lệch chuẩn mẫu đo lường sự phân kỳ quan điểm xuyên suốt 6 luồng dự báo độc lập, kích hoạt cơ chế giảm đòn bẩy tự động khi thị trường bất đồng.
+* **Staging Gate Fail Quarantine**: Cơ chế cách ly các bộ gen không đạt Two-Tier Soft-Gate vào `models_champion/staging/gate_fail/`, bảo vệ an toàn tuyệt đối cho kho Champion models.
