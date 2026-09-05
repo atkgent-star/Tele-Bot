@@ -4,9 +4,9 @@
     "created_at": "2026-05-29T15:53:50+07:00",
     "phase": "production-release-v2.12.1",
     "metadata": {
-        "last_updated": "2026-09-06T01:21:46.493144",
+        "last_updated": "2026-09-06T01:45:20.646593",
         "last_auto_save": "2026-09-05T19:24:47.390585",
-        "auto_save_count": 131
+        "auto_save_count": 132
     },
     "tech_stack": [
         "python",
@@ -120,7 +120,10 @@
         "qa_pro_s46_fixes_report": "docs/qa/qa-pro-report-20260905-s46-fixes.md",
         "council_forensic_audit_report": "docs/analysis/features/council-forensic-audit-20260905.md",
         "qa_pro_institutional_gate_v4": "docs/qa/qa-pro-report-20260906.md",
-        "release_notes_v2_12_1": "docs/releases/RELEASE_NOTES_v2.12.1.md"
+        "release_notes_v2_12_1": "docs/releases/RELEASE_NOTES_v2.12.1.md",
+        "master_system_architecture": "docs/architecture/system-architecture.md",
+        "master_operations_sop": "docs/sop/system-operations-sop.md",
+        "master_api_reference": "docs/api/system-api-reference.md"
     },
     "key_files": {
         "feature_engineer": "src/strategy/feature_engineer.py",
@@ -452,7 +455,8 @@
             "2026-09-05: [/qa-pro v4.0 PASSED 100%] Hoàn tất đợt kiểm toán chất lượng 10 Tầng Institutional Quality Gate cho Sprint 46 Cloud Train & ML Audit Hub Patches: M8 consensus resilience, Status normalization, Ghost Champion auto-synthesizer, Harvester job-scoping, RealityGap strict gate, và phục hồi 100% 8 active stream boosters (10/10 Layers Green).",
             "2026-09-05: [/implement --fix] Đã xử lý triệt để 2 Critical Bugs và 2 Architectural Gaps do Hội Đồng ABI phát hiện: (1) Sửa harvest_from_job_dbs hỗ trợ cả List[str] và str; (2) Sửa load_best_model tìm đúng file có đuôi .json và khắc phục bẫy pnl: None; (3) Tự động kích hoạt AutonomousPipelineOrchestrator khép kín sau khi download Cloud artifact; (4) Bảo vệ an toàn dữ liệu models_staging/ (clean_first=False). 14/14 Unit tests Green.",
             "2026-09-06: [/qa-pro] Hoàn tất 10 Tầng Kiểm Định Chất Lượng QA Pro Institutional Gate v4.0 đạt 100% GREEN (320 passed, 0 regression, 36/36 ACs 3-Tier verified, Live Inference 0.149ms, 0 UI gaps). Phê chuẩn xuất bản production-release-v2.12.0.",
-            "2026-09-06: [/release] Đóng gói và phát hành phiên bản v2.12.1 (Windows Python 3.13 CRT Fix, Threading Concurrency, A_Allocator 2.0 Real ML Hardening, QA Pro Gate v4.0 10/10 Layers Passed)."
+            "2026-09-06: [/release] Đóng gói và phát hành phiên bản v2.12.1 (Windows Python 3.13 CRT Fix, Threading Concurrency, A_Allocator 2.0 Real ML Hardening, QA Pro Gate v4.0 10/10 Layers Passed).",
+            "2026-09-06: [/dockit] Hoàn tất quét toàn diện dự án và sinh hệ thống tài liệu chuẩn thể chế v2.12.1: Master Architecture ADR-005/006, Master System Operations SOP (SOP-OPS-MASTER-01), Master API Reference (42 endpoints) và Master Knowledge Base Index."
         ],
         "in_progress": [
             "Sprint 33: Cross-Region Breeding"

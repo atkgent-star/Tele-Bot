@@ -28,6 +28,7 @@ robots: index, follow
 
 | Quy Trình | Mã SOP | Đối Tượng Áp Dụng | Đường Dẫn |
 |:---|:---:|:---|:---:|
+| **Vận Hành Toàn Diện Hệ Thống (Master)** | `SOP-OPS-MASTER-01` | 5 chu kỳ vận hành hàng ngày: Thu thập, Live Trading, MLOps, Cloud Train, Rollback. | [`system-operations-sop.md`](file:///e:/GrowMindset/Dinh%20so/docs/sop/system-operations-sop.md) |
 | **Huấn Luyện WFO & DSR Gate** | `SOP-QUANT-01` | Walk-Forward Optimization, Optuna TPESampler, Cemetery-Aware, Deflated Sharpe Ratio. | [`sop-wfo-training.md`](file:///e:/GrowMindset/Dinh%20so/docs/sop/sop-wfo-training.md) |
 | **Đóng Gói & Train Trên Kaggle GPU** | `SOP-MLOPS-02` | Bộ lọc Payload Guard $< 50\text{MB}$, Gửi & Nhận artifacts tự động từ Cloud GPU Hub. | [`sop-cloud-train-hub.md`](file:///e:/GrowMindset/Dinh%20so/docs/sop/sop-cloud-train-hub.md) |
 | **Vận Hành Live & Quản Trị Vốn** | `SOP-EXEC-03` | Chấm điểm Alpha Synergy, kích hoạt Dynamic Circuit Breaker 3 tầng, cảnh báo Model Decay. | [`sop-live-inference-risk.md`](file:///e:/GrowMindset/Dinh%20so/docs/sop/sop-live-inference-risk.md) |
@@ -40,13 +41,23 @@ robots: index, follow
 
 | Phân Hệ API | Chức Năng Chính | Đường Dẫn |
 |:---|:---|:---:|
+| **Đặc Tả Toàn Diện FastAPI Engine (Master)** | Toàn bộ 42 REST endpoints: Leaderboard, Autonomous MLOps, Autotrain, Cloud Train, Defenses, SSE Stream. | [`system-api-reference.md`](file:///e:/GrowMindset/Dinh%20so/docs/api/system-api-reference.md) |
 | **Trainers & Allocators API** | `BaseStreamTrainer`, `compute_deflated_sharpe_ratio()`, `A_Allocator`, `PolicyGene`, `WFOSplitter`. | [`trainers-allocator-api.md`](file:///e:/GrowMindset/Dinh%20so/docs/api/trainers-allocator-api.md) |
 | **Risk Governor & Circuit Breakers API** | `compute_final_stake_fraction()`, `DynamicLeveragePolicy`, `LiveBacktestDivergenceMonitor`. | [`risk-circuit-breaker-api.md`](file:///e:/GrowMindset/Dinh%20so/docs/api/risk-circuit-breaker-api.md) |
 | **Telegram Bot Subsystem & SignalDB** | FastAPI Webhook, Broadcast API, XSS Sanitization, `DailyDraw` (27 giải), `Prediction` & SQLite WAL. | [`telegram-bot-and-signaldb-api.md`](file:///e:/GrowMindset/Dinh%20so/docs/api/telegram-bot-and-signaldb-api.md) |
 
 ---
 
-## 🔍 4. Chỉ Mục Tra Cứu Khái Niệm Cốt Lõi (Glossary)
+## 🛡️ 4. Kiểm Định Chất Lượng & Nhật Ký Phát Hành (Quality Gates & Releases)
+
+| Tài Liệu | Nội Dung Chính | Đường Dẫn |
+|:---|:---|:---:|
+| **Báo Cáo QA Pro v4.0 (Institutional Gate)** | Kiểm định 10 tầng thể chế đạt 100% Green, 320/320 tests pass, 36/36 ACs 3-Tier compliance. | [`qa-pro-report-20260906.md`](file:///e:/GrowMindset/Dinh%20so/docs/qa/qa-pro-report-20260906.md) |
+| **Release Notes v2.12.1** | Điểm nhấn phát hành v2.12.1: Windows CRT Fix, Concurrency Hardening, A_Allocator 2.0 Real ML. | [`RELEASE_NOTES_v2.12.1.md`](file:///e:/GrowMindset/Dinh%20so/docs/releases/RELEASE_NOTES_v2.12.1.md) |
+
+---
+
+## 🔍 5. Chỉ Mục Tra Cứu Khái Niệm Cốt Lõi (Glossary)
 
 * **CPCV (Combinatorial Purged Cross-Validation)**: Kỹ thuật phân chia tập dữ liệu huấn luyện tổ hợp có thanh lọc Lookahead Leakage.
 * **DSR (Deflated Sharpe Ratio)**: Chỉ số Sharpe đã được hiệu chỉnh độ lệch và số lượng trials để triệt tiêu may mắn ngẫu nhiên (PBO). Ngưỡng chuẩn: $\text{DSR} \ge 0.95$.

@@ -9,7 +9,7 @@ robots: index, follow
 
 > **Metadata**:
 > - **Dự Án**: Định Số Engine (DestinyQuant)
-> - **Phiên Bản**: v2.12.0
+> - **Phiên Bản**: v2.12.1
 > - **Ngôn Ngữ**: Python 3.11+ / 3.13
 > - **Tác Giả**: ABI Council & Quant Engineering Team
 
@@ -116,3 +116,14 @@ graph TD
 * **Bối cảnh**: Bộ huấn luyện phân bổ vốn cũ dùng hàm toán học giả lập `np.sin()` làm sai lệch bản chất phân phối xác suất; entropy bị hardcode tĩnh 6.10; các gene không đạt gate vẫn ghi đè làm hỏng thư mục `models_champion/`.
 * **Quyết định**: Chuyển toàn bộ Module A sang V2 Real ML: xây dựng `_build_real_preds_cache()` nạp model thực, trích xuất 27 giải thưởng từ `DailyDraw.all_prizes`, tính toán Shannon Entropy chuẩn $H \approx 6.64$ và phân kỳ nội sinh, tiêm động tham số `PolicyGene` vào `DynamicLeveragePolicy`, nạp vốn động từ `config/bankroll.json`, và cách ly các gene không đạt chuẩn sang `models_champion/staging/gate_fail/`.
 * **Hệ quả**: Triệt tiêu 100% mock & synthetic noise, bảo vệ tính toàn vẹn của kho Champion và kiểm soát rủi ro phân bổ vốn thực tế.
+
+### [ADR-005] Cách Ly Windows CRT Access Violation & Threading Concurrency
+* **Bối cảnh**: Trên môi trường Windows với Python 3.13, khi nạp đồng thời các C-extensions (`xgboost`, OpenMP), các tác vụ gọi `os.mkdir(WindowsPath, 0o700)` từ fixture `tmp_path` của pytest gây lỗi fatal memory access violation (`0xC0000005`) trong Windows CRT. Đồng thời, `multiprocessing.Process` bị crash tại `popen_spawn_win32.py:76`.
+* **Quyết định**: Áp dụng monkeypatch fixture toàn cục tại [`tests/conftest.py`](file:///e:/GrowMindset/Dinh%20so/tests/conftest.py) chuẩn hóa đường dẫn sang `str(path)` và thiết lập `mode=0o777`; chuyển đổi cơ chế kiểm thử concurrency của `file_lock` trong [`tests/test_state_utils.py`](file:///e:/GrowMindset/Dinh%20so/tests/test_state_utils.py) sang `threading.Thread`.
+* **Hệ quả**: Đảm bảo 100% độ tin cậy khi chạy kiểm thử trên Windows (320/320 test cases green), triệt tiêu hoàn toàn hiện tượng crash ngầm của tiến trình.
+
+### [ADR-006] Cổng Kiểm Định Chất Lượng Thể Chế QA Pro v4.0 (10-Layer Contract-Driven)
+* **Bối cảnh**: Trong các phiên bản trước, QA Gate có thể bỏ sót tính năng chưa hoàn thiện ở tầng giao diện UI dù Backend Unit Test vẫn PASS ("PASS by Reading").
+* **Quyết định**: Chuẩn hóa quy trình 10 tầng bắt buộc kiểm chứng bằng thực thi lệnh thật (Execution Evidence). Tại Layer 8 & 9, mọi assertion đọc trực tiếp từ [`docs/planning/requirement-contract.json`](file:///e:/GrowMindset/Dinh%20so/docs/planning/requirement-contract.json) và bắt buộc xác minh đủ 3 tầng: Backend Engine + API Endpoint + Frontend UI Control.
+* **Hệ quả**: Triệt tiêu hiện tượng ảo giác chất lượng, đảm bảo mọi cam kết tính năng đều được kết nối từ thuật toán đến giao diện người dùng.
+
