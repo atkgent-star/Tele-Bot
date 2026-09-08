@@ -1,0 +1,48 @@
+{
+  "audit_date": "2026-09-07T01:03:27.722910",
+  "audit_version": "v2.0",
+  "status": "FAIL",
+  "production_safe": false,
+  "max_diff_pct": 89.6,
+  "recorded": {
+    "pnl": 86625000.0,
+    "win_rate": 29.61,
+    "n_trades": 90,
+    "max_drawdown_vnd": 0.0,
+    "required_capital": 0.0,
+    "actual_invested_capital": 0.0,
+    "roi_on_invested_pct": 0.0,
+    "roi_on_required_capital_pct": 0.0
+  },
+  "audited": {
+    "pnl": 9050000.0,
+    "win_rate": 33.78,
+    "n_trades": 450,
+    "max_drawdown_vnd": 1900000.0,
+    "required_capital": 2280000.0,
+    "actual_invested_capital": 51750000.0,
+    "roi_on_invested_pct": 17.49,
+    "roi_on_required_capital_pct": 396.93,
+    "max_lose_streak": 0
+  },
+  "diff_pct": {
+    "pnl": 89.6,
+    "win_rate": 12.3,
+    "n_trades": 80.0,
+    "max_dd_vnd": 0.0,
+    "required_cap": 0.0,
+    "turnover": 0.0,
+    "roi": 0.0,
+    "roe": 0.0
+  },
+  "temporal_analysis": {
+    "first_half_wr": 33.78,
+    "second_half_wr": 33.78,
+    "drift_pct": 0.0,
+    "drift_detected": false
+  },
+  "bug_patterns": [
+    "PnL Diff > 50% (OOS Data Leak hoặc Logic Mismatch)"
+  ],
+  "gene_lineage": {}
+}

@@ -1,0 +1,195 @@
+import os
+import json
+import joblib
+import numpy as np
+import pandas as pd
+import xgboost as xgb
+from typing import Tuple
+from datetime import datetime
+from sklearn.metrics import roc_auc_score, log_loss
+import logging
+
+from src.strategy.trainers.base_stream_trainer import BaseStreamTrainer
+from src.strategy.combo_feature_engineer import ComboFeatureEngineer
+from src.strategy.combo_pnl_evaluator import evaluate_combo_pnl
+from src.strategy.evolutionary_gym import get_payout_config
+from src.strategy.random_split_validator import PurgedTimeSeriesSplit
+
+logging.basicConfig(level=logging.INFO, format='%(asctime)s [%(levelname)s] %(message)s')
+logger = logging.getLogger("trainer_combo_meta")
+
+class ComboMetaTrainer(BaseStreamTrainer):
+    """
+    Trainer cho Combo Meta-Learner (Layer 2).
+    Sử dụng Guided Sampling và evaluate PnL theo đúng luật tổ hợp.
+    """
+    def __init__(self, module_name: str = "m1", stream_name: str = "cb2"):
+        # cb2 hoặc cb3
+        super().__init__(stream_name=stream_name, module_name=module_name)
+        self.combo_fe = ComboFeatureEngineer()
+        
+    def run_infinite_loop(self, loops: int = 1):
+        if loops == 0:
+            logger.info("loops=0: Chỉ load checkpoint, không train.")
+            return
+
+        logger.info(f"Đang chuẩn bị data cho {self.stream_name.upper()}...")
+        if self.stream_name == "cb2":
+            df_full = self.combo_fe.build_cb2_dataset(module_name=self.module_name)
+        else:
+            logger.error("Chỉ hỗ trợ cb2 ở sprint này.")
+            return
+            
+        if df_full.empty:
+            logger.error("Dataset rỗng.")
+            return
+            
+        try:
+            payout_cfg = get_payout_config("MB", "offline")
+            mapped_stream = "combo2" if self.stream_name == "cb2" else "combo3"
+            cost_per_bet = float(payout_cfg.get(f"{mapped_stream}_cost", 1.0))
+            win_payout   = float(payout_cfg.get(f"{mapped_stream}_payout", 10.0))
+        except Exception:
+            cost_per_bet, win_payout = 1.0, 10.0
+            
+        unique_dates = np.array(sorted(df_full['date'].unique()))
+        n_total_days = len(unique_dates)
+        logger.info(f"✅ Combo Dataset: {len(df_full):,} dòng | {n_total_days} ngày")
+
+        best_holdout_pnl = float('-inf')
+        
+        # Áp dụng WFOSplitter thay vì Random Choice
+        from src.strategy.wfo_splitter import WFOSplitter
+        splitter = WFOSplitter(n_folds=5, val_window_days=365, gap_days=16, min_train_days=180)
+        folds = list(splitter.split(df_full))
+        
+        if not folds:
+            logger.warning("Dữ liệu không đủ để tạo Walk-Forward Folds.")
+            return
+
+        for i, fold in enumerate(folds):
+            logger.info(f"\n🔄 ===== META CHUYÊN GIA Fold {fold.fold_id}/{len(folds)} ====")
+
+            df_subset = df_full  # WFO Splitter dùng trực tiếp toàn bộ dữ liệu
+            train_idx, val_idx = fold.train_idx, fold.val_idx
+            
+            target_col = f"{self.stream_name}_won"
+            exclude_cols = ["date", "num_a", "num_b", target_col]
+            features = [c for c in df_subset.columns if c not in exclude_cols]
+            
+            X = df_subset[features]
+            y = df_subset[target_col]
+
+            if len(X.iloc[train_idx]) < 500:
+                logger.warning("Dữ liệu quá ít (< 500 mẫu). Bỏ qua fold này.")
+                continue
+
+            X_train, X_val = X.iloc[train_idx], X.iloc[val_idx]
+            y_train, y_val = y.iloc[train_idx], y.iloc[val_idx]
+            
+            val_dates = df_subset.iloc[val_idx]['date'].values
+            pair_labels = df_subset.iloc[val_idx][target_col].values
+            
+            num_as = df_subset.iloc[val_idx]["num_a"].values
+            num_bs = df_subset.iloc[val_idx]["num_b"].values
+            pair_indices = list(zip(num_as, num_bs))
+
+            logger.info(f"  Train: {len(X_train)} mẫu | Val (OOS): {len(X_val)} mẫu")
+
+            metrics = self.train(X_train, y_train, X_val, y_val, loop_id=i)
+            val_auc = metrics.get("val_auc", 0.0)
+
+            # === PNL EVALUATOR ĐÚNG LUẬT TỔ HỢP ===
+            holdout_pnl = 0
+            best_top_k = None
+            if self.model is not None:
+                try:
+                    val_preds = self.model.predict_proba(X_val)[:, 1]
+                    
+                    candidate_top_k = [1, 2, 3, 5]
+                    best_pnl_scan = float('-inf')
+                    
+                    for k in candidate_top_k:
+                        res = evaluate_combo_pnl(
+                            val_preds, pair_labels, val_dates, pair_indices,
+                            top_k=k, cost_per_ticket=cost_per_bet, win_payout=win_payout
+                        )
+                        if res["total_pnl"] > best_pnl_scan:
+                            best_pnl_scan = res["total_pnl"]
+                            best_top_k = k
+                            best_n_bets = res["n_bets"]
+                            best_n_wins = res["n_wins"]
+                            best_win_rate = res["win_rate"]
+                            best_trades = res["trades"]
+                            
+                    if best_top_k is not None and best_pnl_scan > 0:
+                        holdout_pnl = best_pnl_scan
+                        logger.info(
+                            f"  AUC={val_auc:.4f} | PnL(OOS)={holdout_pnl:,}d "
+                            f"| WR={best_win_rate}% | Bet={best_n_bets} "
+                            f"| Top-K={best_top_k} (ML-decided)"
+                        )
+                    else:
+                        logger.info(f"  AUC={val_auc:.4f} | PnL(OOS)=Không tìm được cấu hình sinh lãi.")
+                except Exception as e:
+                    logger.warning(f"  Không tính được Holdout PnL: {e}")
+
+            if holdout_pnl > 0 and holdout_pnl >= best_holdout_pnl:
+                best_holdout_pnl = holdout_pnl
+                os.makedirs("models_champion", exist_ok=True)
+                
+                mapped_stream = "combo2" if self.stream_name == "cb2" else "combo3"
+                import glob as _glob
+                old_files = _glob.glob(f"models_champion/*_{self.module_name}_{mapped_stream}_win_*.json")
+                for old_f in old_files:
+                    try: os.remove(old_f)
+                    except: pass
+
+                from datetime import datetime
+                ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+                champion_json_path = f"models_champion/MB_{self.module_name}_{mapped_stream}_win_{int(holdout_pnl)}.json"
+                try:
+                    self.model.get_booster().save_model(champion_json_path)
+                    logger.info(f"  🏆 Meta Champion saved → {champion_json_path}")
+                    
+                    strategy_path = champion_json_path.replace(".json", "_threshold.json")
+                    import json
+                    with open(strategy_path, "w") as _tf:
+                        json.dump({
+                            "top_k": best_top_k,
+                            "holdout_pnl": holdout_pnl,
+                            "stream": self.stream_name,
+                            "module": self.module_name,
+                            "win_rate": best_win_rate,
+                            "features": features
+                        }, _tf, indent=2)
+                        
+                    # Ghi OOS AUDIT LOG CHI TIẾT
+                    audit_path = champion_json_path.replace(".json", "_oos_audit.jsonl")
+                    with open(audit_path, "w", encoding="utf-8") as _af:
+                        # Header
+                        _af.write(json.dumps({
+                            "_type": "AUDIT_HEADER",
+                            "n_rows_expected": len(best_trades),
+                            "total_pnl_expected": int(holdout_pnl),
+                            "schema_version": "v2.5_wfo"
+                        }) + "\n")
+                        # Ghi từng lệnh
+                        for trade in best_trades:
+                            _af.write(json.dumps(trade) + "\n")
+                except Exception as e:
+                    logger.warning(f"  ⚠️ Không save được JSON meta champion: {e}")
+
+            import gc
+            gc.collect()
+
+if __name__ == "__main__":
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--loops", type=int, default=1)
+    parser.add_argument("--module", type=str, default="m1")
+    parser.add_argument("--stream", type=str, default="cb2")
+    args = parser.parse_args()
+    
+    trainer = ComboMetaTrainer(module_name=args.module, stream_name=args.stream)
+    trainer.run_infinite_loop(loops=args.loops)

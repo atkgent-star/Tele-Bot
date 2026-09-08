@@ -1,26 +1,8 @@
 {
   "production_safe": true,
   "status": "WARN",
-  "audit_date": "2026-09-04T00:05:23.906149",
-  "candidate_id": "MB_m3_combo2_win_149_0198_m3_combo2",
   "bug_patterns": [
-    "PnL Divergence lớn (> 35%): 3590.04%"
+    "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
   ],
-  "max_diff_pct": 3590.04,
-  "audited": {
-    "pnl": 5500.0,
-    "win_rate": 22.22,
-    "trades": 90,
-    "max_drawdown_vnd": 2750.0,
-    "required_capital": 3300.0,
-    "turnover": 4500.0,
-    "turnover_roi_pct": 122.22,
-    "capital_roe_pct": 166.67
-  },
-  "recorded": {
-    "pnl": 149.05,
-    "win_rate": 23.24,
-    "trades": 90,
-    "p_abs": 99.0
-  }
+  "max_diff_pct": 0.0
 }

@@ -1,0 +1,92 @@
+import logging
+from src.strategy.expert_divergence_scanner import ExpertDivergenceScanner
+from src.strategy.antisniper_state import DynamicAntiSniper
+
+logger = logging.getLogger(__name__)
+
+class Module1Allocator:
+    """
+    Trình phân bổ vốn. Kết hợp Divergence Score để chỉnh Kelly Fraction.
+    """
+    
+    def __init__(self):
+        self.scanner = ExpertDivergenceScanner()
+        self.anti_sniper = DynamicAntiSniper()
+        
+    def calculate_final_kelly_multiplier(self, proba_m1: float, proba_m2: float, proba_m3: float, stream_name: str = "match2") -> float:
+        """
+        COMP-D: Áp dụng Kelly Multiplier (0.0 -> 2.0).
+        """
+        # 1. Đo lường sự bất đồng
+        divergence = self.scanner.compute_divergence_score(proba_m1, proba_m2, proba_m3)
+        logger.info(f"Divergence Score = {divergence:.4f}")
+        
+        multiplier = 1.0
+        
+        # 2. Xử lý phân kỳ (Divergence -> Anti-Sniper)
+        if divergence > 0.3:
+            logger.warning("Phân kỳ cao giữa các mô hình. Giảm vốn cấp phát.")
+            # Khi bất đồng cao, vốn giảm tuyến tính (hoặc bậc 2) theo độ lệch
+            multiplier = max(0.0, 1.0 - (divergence - 0.3) * 2) 
+            
+        # 3. Xử lý đồng thuận (Convergence -> Amplifier)
+        elif divergence < 0.1:
+            logger.info("Mô hình đồng thuận cao. Kích hoạt Amplifier.")
+            # Khi đồng ý cao, thưởng vốn lên tối đa 1.5x
+            multiplier = min(1.5, 1.0 + (0.1 - divergence) * 5)
+            
+        # 4. Áp dụng Anti-Sniper Penalty
+        # Vì M1, M2, M3 kết hợp nên ta tính Penalty tổng hợp theo trọng số của Model
+        m1_penalty = self.anti_sniper.get_repricing_multiplier(f"m1_{stream_name}")
+        m2_penalty = self.anti_sniper.get_repricing_multiplier(f"m2_{stream_name}")
+        m3_penalty = self.anti_sniper.get_repricing_multiplier(f"m3_{stream_name}")
+        
+        # Trọng số của từng Model
+        w = self.scanner.weights
+        avg_penalty = (w.get("m1", 0.33) * m1_penalty + 
+                       w.get("m2", 0.33) * m2_penalty + 
+                       w.get("m3", 0.33) * m3_penalty)
+                       
+        final_multiplier = multiplier * avg_penalty
+        logger.info(f"Anti-Sniper Avg Penalty: {avg_penalty:.4f} -> Final Kelly Multiplier: {final_multiplier:.4f}")
+        
+        return final_multiplier
+
+
+def run_kelly_allocation(proba_dict: dict) -> tuple:
+    """
+    Facade cho Module1Allocator — được gọi từ ml_inference_runner và post_train_inference_job.
+    Returns: (kelly_allocations, drawdown_warnings)
+    Nếu proba_dict là None hoặc rỗng, trả về (None, None) an toàn.
+    (Safe facade called from ml_inference_runner and post_train_inference_job)
+    """
+    if not proba_dict:
+        return None, None
+
+    try:
+        allocator = Module1Allocator()
+        streams = ["match2", "top2", "match3", "top3"]
+        kelly_allocations = {}
+        drawdown_warnings = {}
+
+        for stream in streams:
+            p_m1 = max(proba_dict.get(f"m1_{stream}", {}).values(), default=0.0)
+            p_m2 = max(proba_dict.get(f"m2_{stream}", {}).values(), default=0.0)
+            p_m3 = max(proba_dict.get(f"m3_{stream}", {}).values(), default=0.0)
+
+            if p_m1 + p_m2 + p_m3 == 0.0:
+                continue
+
+            multiplier = allocator.calculate_final_kelly_multiplier(p_m1, p_m2, p_m3, stream)
+            base_kelly = 0.15  # 15% Kelly mặc định
+            final_kelly = base_kelly * multiplier
+            kelly_allocations[stream] = round(final_kelly, 4)
+
+            if multiplier < 0.5:
+                drawdown_warnings[f"m1_{stream}"] = f"Kelly giảm mạnh ({multiplier:.2f}x) do phân kỳ cao"
+
+        return kelly_allocations, drawdown_warnings if drawdown_warnings else None
+
+    except Exception as e:
+        logger.warning(f"run_kelly_allocation lỗi (bỏ qua, không ảnh hưởng inference): {e}")
+        return None, None

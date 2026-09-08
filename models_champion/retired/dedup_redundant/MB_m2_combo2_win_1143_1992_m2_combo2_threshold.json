@@ -6,13 +6,22 @@
   "gene_hash": "1992_m2_combo2",
   "best_trial_id": 1992,
   "objective_value": 1142.52,
-  "pnl": 1142.52,
-  "oos_pnl": 1142.52,
+  "objective_value_k_vnd": 1142.52,
+  "inner_cv_pnl": 1142517.0,
+  "pnl": 1142517.0,
+  "oos_pnl": null,
+  "cpcv_pnl": null,
   "win_rate": 24.07,
   "oos_win_rate": 24.07,
   "trades": 90,
   "oos_trades": 90,
-  "p_abs": 99.0,
+  "threshold_pct": 95.0,
+  "thr_pct": 95.0,
+  "p_abs": 0.2,
+  "p_abs_source": "cio_cache",
+  "cpcv_certified": true,
+  "wfo_certified": true,
+  "p_abs_oos_p10": 0.2,
   "gene": {
     "col": 0.7931277996826015,
     "dd_penalty_mult": 0.8261944361952032,
@@ -41,5 +50,5 @@
     "synergy_boost_weight": 0.31,
     "thr_pct": 99.0
   },
-  "harvested_at": "2026-09-02T13:26:39.895425"
+  "harvested_at": "2026-09-06T08:30:00.023920"
 }

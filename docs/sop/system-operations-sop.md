@@ -46,7 +46,7 @@ gantt
 ## 1. Quy Trình Thu Thập Dữ Liệu & Chấm Điểm (18:30 hàng ngày)
 
 ### Mục tiêu
-Cập nhật đầy đủ 27 giải mở thưởng xổ số miền Bắc và tự động chấm điểm hiệu quả thực chiến của các mô hình đã phát lệnh.
+Cập nhật đầy đủ 27 giải mở thưởng Match miền Bắc và tự động chấm điểm hiệu quả thực chiến của các mô hình đã phát lệnh.
 
 ### Các bước thực hiện
 1. **Kiểm tra dữ liệu mở thưởng**:

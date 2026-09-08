@@ -18,6 +18,7 @@ robots: index, follow
 |:---|:---|:---:|
 | **Hệ Thống Kiến Trúc Tổng Thể** | Bản thiết kế kiến trúc toàn diện, Two-Tier Gate, DSR, PCA 5-D và các quyết định thiết kế (ADRs). | [`system-architecture.md`](file:///e:/GrowMindset/Dinh%20so/docs/architecture/system-architecture.md) |
 | **Kiến Trúc A_Allocator V2 & Multi-Stream ML** | Thiết kế 4 tầng, Shannon Entropy ($H \approx 6.64$), phân kỳ nội sinh, đối soát 27 giải và Soft-Gate 2 tầng. | [`a-allocator-v2-system-design.md`](file:///e:/GrowMindset/Dinh%20so/docs/architecture/a-allocator-v2-system-design.md) |
+| **Kiến Trúc 2 Lớp & Tổ Hợp Ngược Combo** | Giải quyết nghịch lý phân vị, toán $C(N, k) \ge T$, Dual-Layer representation và Dynamic Sizing. | [`combo-stream-dual-layer-architecture.md`](file:///e:/GrowMindset/Dinh%20so/docs/architecture/combo-stream-dual-layer-architecture.md) |
 | **Thiết Kế Cơ Sở Dữ Liệu** | Thiết kế bảng SQLite WAL, ma trận Parquet và cơ chế cách ly vùng cấm (The Vault Quarantine). | [`database-design.md`](file:///e:/GrowMindset/Dinh%20so/docs/architecture/database-design.md) |
 | **Bản Đồ Luồng Dữ Liệu** | Luồng dữ liệu chi tiết từ Data Ingestion $\rightarrow$ Feature Engineering $\rightarrow$ WFO $\rightarrow$ Live Inference. | [`data-flow-pipelines.md`](file:///e:/GrowMindset/Dinh%20so/docs/architecture/data-flow-pipelines.md) |
 | **Điều Tra Rò Rỉ Lookahead Bias** | Bóc tách nguyên nhân lệch 97.9% PnL của model 46894495, Lookahead Bias Lag-1, và Target Skew. | [`feature-leakage-and-target-skew-audit.md`](file:///e:/GrowMindset/Dinh%20so/docs/analysis/features/feature-leakage-and-target-skew-audit.md) |
@@ -34,6 +35,7 @@ robots: index, follow
 | **Vận Hành Live & Quản Trị Vốn** | `SOP-EXEC-03` | Chấm điểm Alpha Synergy, kích hoạt Dynamic Circuit Breaker 3 tầng, cảnh báo Model Decay. | [`sop-live-inference-risk.md`](file:///e:/GrowMindset/Dinh%20so/docs/sop/sop-live-inference-risk.md) |
 | **Phòng Chống Rò Rỉ & Khớp Nhãn** | `SOP-MLOPS-04` | Nguyên tắc Lag-1 Tuyệt Đối (T-1), chuẩn hóa nhãn cặp Combo 2, Fit-on-Train, Cemetery SOP. | [`sop-zero-data-leakage-and-target-parity.md`](file:///e:/GrowMindset/Dinh%20so/docs/sop/sop-zero-data-leakage-and-target-parity.md) |
 | **Huấn Luyện & Vận Hành A_Allocator V2** | `SOP-QUANT-05` | Huấn luyện `--stream unified_v2`, kiểm định Soft-Gate, quản trị cách ly `staging/gate_fail/` và nạp vốn động. | [`sop-a-allocator-v2-governance.md`](file:///e:/GrowMindset/Dinh%20so/docs/sop/sop-a-allocator-v2-governance.md) |
+| **Huấn Luyện, Di Trú & Vận Hành Combo (CB2/CB3)** | `SOP-QUANT-06` | Quy chuẩn search space [1, 15] vé, di trú Dual-Layer, kiểm toán OOS 738 ngày, Live Sizing. | [`sop-combo-stream-governance.md`](file:///e:/GrowMindset/Dinh%20so/docs/sop/sop-combo-stream-governance.md) |
 
 ---
 

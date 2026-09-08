@@ -1,24 +1,17 @@
 {
+  "_comment": "STREAM-KEY BASED CONFIG — Chỉ cần liệt kê stream, ModelRegistry tự chọn Champion có Sandbox PnL cao nhất. Khi có Champion mới tốt hơn được train và promote vào holdout_results.json, sẽ tự động được chọn mà KHÔNG cần sửa file này.",
   "selected_models": [
-    "MB_m1_combo2_win_3785_0603_m1_combo2",
-    "MB_m2_combo2_win_1410_2633_m2_combo2",
-    "MB_m3_combo2_win_811_5080_m3_combo2",
-    "MB_combo2_win_54454938_1329_combo2",
-    "MB_combo2_win_58692518_1328_combo2",
-    "MB_m1_match2_win_1917_1957_m1_match2",
-    "MB_m3_match2_win_855_2651_m3_match2",
-    "MB_m1_top2_win_0_0019_m1_top2",
-    "m2_top2",
-    "MB_m3_top2_win_0_0998_m3_top2",
-    "MB_m1_top3",
-    "m3_center_match3",
-    "m3_center_top3",
-    "a_allocator",
-    "m8_consensus",
-    "meta_evolution",
-    "MB_m2_match2_win_4962_0468_m2_match2",
-    "MB_m1_match2_win_538_0202_m1_match2"
+    "m1_match2",
+    "m1_combo2",
+    "m2_match2",
+    "m2_combo2",
+    "m3_match2",
+    "m3_combo2",
+    "a_allocator"
   ],
   "default_untick_losing_champions": true,
-  "quarantined": []
+  "quarantined": [],
+  "_stream_selection_policy": "SANDBOX_PNL_FIRST: ModelRegistry.load_latest_model() tra cuu holdout_results.json -> audit.json -> filename fallback theo thu tu uu tien.",
+  "_last_updated": "2026-09-08",
+  "_update_reason": "Chuyen sang stream-key config: khong hardcode ten model nua, tu dong chon Top Sandbox PnL cho tung stream"
 }

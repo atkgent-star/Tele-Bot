@@ -1,0 +1,8 @@
+{
+  "production_safe": true,
+  "status": "WARN",
+  "bug_patterns": [
+    "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+  ],
+  "max_diff_pct": 0.0
+}

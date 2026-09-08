@@ -230,7 +230,7 @@ robots: index, follow
 * **Mô Tả**: Quản lý danh sách các mô hình được phép phát lệnh thực chiến. Cho phép người dùng bật/tắt (Tick/Untick) từng mô hình linh hoạt qua giao diện.
 
 ### `GET /api/settings/payout` & `POST /api/settings/payout`
-* **Mô Tả**: Quản lý ma trận trả thưởng (Payout Matrix) chuẩn Offline và Online, triệt tiêu việc hardcode tỷ lệ cược trong code.
+* **Mô Tả**: Quản lý ma trận trả thưởng (Payout Matrix) chuẩn Offline và Online, triệt tiêu việc hardcode tỷ lệ Allocate trong code.
 
 ---
 

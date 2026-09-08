@@ -1,0 +1,46 @@
+{
+  "audit_date": "2026-09-07T00:42:54.036578",
+  "audit_version": "v2.0",
+  "status": "FAIL",
+  "production_safe": false,
+  "max_diff_pct": 100.0,
+  "recorded": {
+    "pnl": 0.0,
+    "win_rate": 24.45,
+    "n_trades": 90,
+    "max_drawdown_vnd": 0.0,
+    "required_capital": 0.0,
+    "actual_invested_capital": 0.0,
+    "roi_on_invested_pct": 0.0,
+    "roi_on_required_capital_pct": 0.0
+  },
+  "audited": {
+    "pnl": 0.0,
+    "win_rate": 0.0,
+    "n_trades": 0,
+    "max_drawdown_vnd": 0.0,
+    "required_capital": 1000000.0,
+    "actual_invested_capital": 0.0,
+    "roi_on_invested_pct": 0.0,
+    "roi_on_required_capital_pct": 0.0,
+    "max_lose_streak": 0
+  },
+  "diff_pct": {
+    "pnl": 0.0,
+    "win_rate": 100.0,
+    "n_trades": 100.0,
+    "max_dd_vnd": 0.0,
+    "required_cap": 0.0,
+    "turnover": 0.0,
+    "roi": 0.0,
+    "roe": 0.0
+  },
+  "temporal_analysis": {
+    "first_half_wr": 0.0,
+    "second_half_wr": 0.0,
+    "drift_pct": 0.0,
+    "drift_detected": false
+  },
+  "bug_patterns": [],
+  "gene_lineage": {}
+}

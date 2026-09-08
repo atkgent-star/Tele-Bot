@@ -1,0 +1,38 @@
+{
+  "candidate_id": "MB_a_allocator_v2_win_0_0202_a_allocator_v2",
+  "model_name": "MB_a_allocator_v2_win_0_0202_a_allocator_v2",
+  "stream": "a_allocator_v2",
+  "region": "MB",
+  "gene_hash": "0202_a_allocator_v2",
+  "best_trial_id": 202,
+  "objective_value": 0.0,
+  "objective_value_k_vnd": 0.0,
+  "pnl": 0.0,
+  "oos_pnl": 0.0,
+  "win_rate": 28.5,
+  "oos_win_rate": 28.5,
+  "trades": 90,
+  "oos_trades": 90,
+  "threshold_pct": 31.0,
+  "thr_pct": 31.0,
+  "p_abs": 0.0,
+  "gene": {
+    "anti_sniper_gate": 0.22763479448549817,
+    "base_kelly_fraction": 0.047930845178374856,
+    "divergence_gate": 0.22648192533371136,
+    "leverage_cap": 1.576926124684317,
+    "regime_gate": 0.7622192076592138,
+    "synergy_boost_weight": 0.3086289729066638,
+    "threshold_pct": 31.0
+  },
+  "best_gene": {
+    "anti_sniper_gate": 0.22763479448549817,
+    "base_kelly_fraction": 0.047930845178374856,
+    "divergence_gate": 0.22648192533371136,
+    "leverage_cap": 1.576926124684317,
+    "regime_gate": 0.7622192076592138,
+    "synergy_boost_weight": 0.3086289729066638,
+    "threshold_pct": 31.0
+  },
+  "harvested_at": "2026-09-05T00:16:01.605084"
+}

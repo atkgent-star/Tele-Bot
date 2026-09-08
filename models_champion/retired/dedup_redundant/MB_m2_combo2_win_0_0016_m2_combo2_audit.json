@@ -1,0 +1,27 @@
+{
+  "production_safe": true,
+  "status": "PASS",
+  "audit_date": "2026-09-06T23:20:57.409141",
+  "candidate_id": "MB_m2_combo2_win_0_0016_m2_combo2",
+  "bug_patterns": [],
+  "max_diff_pct": 9.74,
+  "audited": {
+    "pnl": 7000.0,
+    "win_rate": 25.56,
+    "trades": 90,
+    "max_drawdown_vnd": 3500.0,
+    "required_capital": 4200.0,
+    "turnover": 4500.0,
+    "turnover_roi_pct": 155.56,
+    "capital_roe_pct": 166.67
+  },
+  "recorded": {
+    "pnl": 0.0,
+    "pnl_kelly": 0.0,
+    "pnl_flatbet": 7438.5,
+    "roi_pct": 165.3,
+    "win_rate": 26.53,
+    "trades": 90,
+    "p_abs": 0.5
+  }
+}

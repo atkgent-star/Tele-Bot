@@ -1,7 +1,7 @@
 {
   "run_id": "cloud_job_20260905_160",
   "mode": "auto",
-  "started_at": "2026-09-05T23:25:08.752131",
+  "started_at": "2026-09-06T08:30:09.959631",
   "stages_completed": [
     "1_train",
     "2_staging_ingestion",
@@ -10,12 +10,82 @@
   ],
   "status": "RUNNING",
   "details": {
-    "harvested_count": 17,
+    "harvested_count": 14,
     "candidates_found": 112,
     "sandbox_evaluations": [
       {
         "model_name": ".last_encode_maps_m2_combo2",
-        "evaluated_at": "2026-09-05T23:25:08.812692",
+        "evaluated_at": "2026-09-06T08:30:10.022876",
+        "days_evaluated": 90,
+        "stream": "match2",
+        "region": "MB",
+        "lab_metrics": {
+          "pnl": 0.0,
+          "win_rate": 0.0,
+          "trades": 0,
+          "p_abs": 0.5
+        },
+        "sandbox_simulated": {
+          "pnl": -1950.0,
+          "win_rate": 23.33,
+          "trades": 90,
+          "max_drawdown_vnd": 3622.5,
+          "required_capital": 4347.0,
+          "turnover": 10350.0,
+          "turnover_roi_pct": -18.84,
+          "capital_roe_pct": -44.86
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 23.33,
+          "delta_pnl_pct": 100.0,
+          "participation_drift_pct": 0.0
+        },
+        "status": "FAIL",
+        "issues": [
+          "WinRate Drift cao (> 15%): 23.33%",
+          "PnL Divergence quá lớn (> 35%): 100.0% → Không an toàn để promote",
+          "PnL Thực chiến Sandbox không đạt dương: -1,950.00 VND"
+        ],
+        "production_ready": false
+      },
+      {
+        "model_name": ".last_encode_maps_m2_match2",
+        "evaluated_at": "2026-09-06T08:30:10.023737",
+        "days_evaluated": 90,
+        "stream": "match2",
+        "region": "MB",
+        "lab_metrics": {
+          "pnl": 0.0,
+          "win_rate": 0.0,
+          "trades": 0,
+          "p_abs": 0.5
+        },
+        "sandbox_simulated": {
+          "pnl": -1950.0,
+          "win_rate": 23.33,
+          "trades": 90,
+          "max_drawdown_vnd": 3622.5,
+          "required_capital": 4347.0,
+          "turnover": 10350.0,
+          "turnover_roi_pct": -18.84,
+          "capital_roe_pct": -44.86
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 23.33,
+          "delta_pnl_pct": 100.0,
+          "participation_drift_pct": 0.0
+        },
+        "status": "FAIL",
+        "issues": [
+          "WinRate Drift cao (> 15%): 23.33%",
+          "PnL Divergence quá lớn (> 35%): 100.0% → Không an toàn để promote",
+          "PnL Thực chiến Sandbox không đạt dương: -1,950.00 VND"
+        ],
+        "production_ready": false
+      },
+      {
+        "model_name": ".last_encode_maps_m2_top2",
+        "evaluated_at": "2026-09-06T08:30:10.024568",
         "days_evaluated": 90,
         "stream": "match2",
         "region": "MB",
@@ -50,7 +120,7 @@
       },
       {
         "model_name": "MB_a_allocator_v2_threshold_1788624732",
-        "evaluated_at": "2026-09-05T23:25:08.813447",
+        "evaluated_at": "2026-09-06T08:30:10.025401",
         "days_evaluated": 90,
         "stream": "match2",
         "region": "MB",
@@ -85,7 +155,7 @@
       },
       {
         "model_name": "MB_a_allocator_v2_win_0_0001_a_allocator_v2",
-        "evaluated_at": "2026-09-05T23:25:08.814078",
+        "evaluated_at": "2026-09-06T08:30:10.025991",
         "days_evaluated": 90,
         "stream": "a_allocator_v2",
         "region": "MB",
@@ -118,7 +188,7 @@
       },
       {
         "model_name": "MB_a_allocator_v2_win_0_0002_a_allocator_v2",
-        "evaluated_at": "2026-09-05T23:25:08.814661",
+        "evaluated_at": "2026-09-06T08:30:10.026523",
         "days_evaluated": 90,
         "stream": "a_allocator_v2",
         "region": "MB",
@@ -151,7 +221,7 @@
       },
       {
         "model_name": "MB_a_allocator_v2_win_0_0201_a_allocator_v2",
-        "evaluated_at": "2026-09-05T23:25:08.815296",
+        "evaluated_at": "2026-09-06T08:30:10.027047",
         "days_evaluated": 90,
         "stream": "a_allocator_v2",
         "region": "MB",
@@ -184,7 +254,7 @@
       },
       {
         "model_name": "MB_a_allocator_v2_win_0_0202_a_allocator_v2",
-        "evaluated_at": "2026-09-05T23:25:08.815892",
+        "evaluated_at": "2026-09-06T08:30:10.027589",
         "days_evaluated": 90,
         "stream": "a_allocator_v2",
         "region": "MB",
@@ -217,7 +287,7 @@
       },
       {
         "model_name": "MB_m1_combo2_win_0_0012_m1_combo2",
-        "evaluated_at": "2026-09-05T23:25:08.828583",
+        "evaluated_at": "2026-09-06T08:30:10.039684",
         "days_evaluated": 90,
         "stream": "m1_combo2",
         "region": "MB",
@@ -250,7 +320,7 @@
       },
       {
         "model_name": "MB_m1_combo2_win_0_0016_m1_combo2",
-        "evaluated_at": "2026-09-05T23:25:08.829177",
+        "evaluated_at": "2026-09-06T08:30:10.040352",
         "days_evaluated": 90,
         "stream": "m1_combo2",
         "region": "MB",
@@ -283,7 +353,7 @@
       },
       {
         "model_name": "MB_m1_combo2_win_0_0118_m1_combo2",
-        "evaluated_at": "2026-09-05T23:25:08.829715",
+        "evaluated_at": "2026-09-06T08:30:10.040951",
         "days_evaluated": 90,
         "stream": "m1_combo2",
         "region": "MB",
@@ -316,7 +386,7 @@
       },
       {
         "model_name": "MB_m1_combo2_win_0_0121_m1_combo2",
-        "evaluated_at": "2026-09-05T23:25:08.830284",
+        "evaluated_at": "2026-09-06T08:30:10.041549",
         "days_evaluated": 90,
         "stream": "m1_combo2",
         "region": "MB",
@@ -349,7 +419,7 @@
       },
       {
         "model_name": "MB_m1_combo2_win_0_0573_m1_combo2",
-        "evaluated_at": "2026-09-05T23:25:08.830858",
+        "evaluated_at": "2026-09-06T08:30:10.042121",
         "days_evaluated": 90,
         "stream": "m1_combo2",
         "region": "MB",
@@ -382,7 +452,7 @@
       },
       {
         "model_name": "MB_m1_combo2_win_0_0619_m1_combo2",
-        "evaluated_at": "2026-09-05T23:25:08.831393",
+        "evaluated_at": "2026-09-06T08:30:10.042698",
         "days_evaluated": 90,
         "stream": "m1_combo2",
         "region": "MB",
@@ -415,7 +485,7 @@
       },
       {
         "model_name": "MB_m2_combo2_win_0_0012_m2_combo2",
-        "evaluated_at": "2026-09-05T23:25:08.874097",
+        "evaluated_at": "2026-09-06T08:30:10.080429",
         "days_evaluated": 90,
         "stream": "m2_combo2",
         "region": "MB",
@@ -448,7 +518,7 @@
       },
       {
         "model_name": "MB_m2_combo2_win_0_0016_m2_combo2",
-        "evaluated_at": "2026-09-05T23:25:08.874675",
+        "evaluated_at": "2026-09-06T08:30:10.081078",
         "days_evaluated": 90,
         "stream": "m2_combo2",
         "region": "MB",
@@ -481,7 +551,7 @@
       },
       {
         "model_name": "MB_m2_combo2_win_0_0018_m2_combo2",
-        "evaluated_at": "2026-09-05T23:25:08.875212",
+        "evaluated_at": "2026-09-06T08:30:10.081712",
         "days_evaluated": 90,
         "stream": "m2_combo2",
         "region": "MB",
@@ -514,7 +584,7 @@
       },
       {
         "model_name": "MB_m2_combo2_win_0_0068_m2_combo2",
-        "evaluated_at": "2026-09-05T23:25:08.875813",
+        "evaluated_at": "2026-09-06T08:30:10.082262",
         "days_evaluated": 90,
         "stream": "m2_combo2",
         "region": "MB",
@@ -547,7 +617,7 @@
       },
       {
         "model_name": "MB_m2_combo2_win_0_0161_m2_combo2",
-        "evaluated_at": "2026-09-05T23:25:08.876372",
+        "evaluated_at": "2026-09-06T08:30:10.082804",
         "days_evaluated": 90,
         "stream": "m2_combo2",
         "region": "MB",
@@ -580,7 +650,7 @@
       },
       {
         "model_name": "MB_m2_combo2_win_0_0255_m2_combo2",
-        "evaluated_at": "2026-09-05T23:25:08.876911",
+        "evaluated_at": "2026-09-06T08:30:10.083349",
         "days_evaluated": 90,
         "stream": "m2_combo2",
         "region": "MB",
@@ -613,7 +683,7 @@
       },
       {
         "model_name": "MB_m2_combo2_win_0_0294_m2_combo2",
-        "evaluated_at": "2026-09-05T23:25:08.877442",
+        "evaluated_at": "2026-09-06T08:30:10.083897",
         "days_evaluated": 90,
         "stream": "m2_combo2",
         "region": "MB",
@@ -646,7 +716,7 @@
       },
       {
         "model_name": "MB_m3_combo2_win_0_0012_m3_combo2",
-        "evaluated_at": "2026-09-05T23:25:08.898449",
+        "evaluated_at": "2026-09-06T08:30:10.086827",
         "days_evaluated": 90,
         "stream": "m3_combo2",
         "region": "MB",
@@ -679,7 +749,7 @@
       },
       {
         "model_name": "MB_m3_combo2_win_0_0013_m3_combo2",
-        "evaluated_at": "2026-09-05T23:25:08.899077",
+        "evaluated_at": "2026-09-06T08:30:10.087392",
         "days_evaluated": 90,
         "stream": "m3_combo2",
         "region": "MB",
@@ -712,7 +782,7 @@
       },
       {
         "model_name": "MB_m3_combo2_win_0_0018_m3_combo2",
-        "evaluated_at": "2026-09-05T23:25:08.899682",
+        "evaluated_at": "2026-09-06T08:30:10.087945",
         "days_evaluated": 90,
         "stream": "m3_combo2",
         "region": "MB",
@@ -745,7 +815,7 @@
       },
       {
         "model_name": "MB_m3_combo2_win_0_0037_m3_combo2",
-        "evaluated_at": "2026-09-05T23:25:08.900254",
+        "evaluated_at": "2026-09-06T08:30:10.088515",
         "days_evaluated": 90,
         "stream": "m3_combo2",
         "region": "MB",
@@ -778,7 +848,7 @@
       },
       {
         "model_name": "MB_m3_combo2_win_0_0095_m3_combo2",
-        "evaluated_at": "2026-09-05T23:25:08.901053",
+        "evaluated_at": "2026-09-06T08:30:10.089088",
         "days_evaluated": 90,
         "stream": "m3_combo2",
         "region": "MB",
@@ -811,7 +881,7 @@
       },
       {
         "model_name": "MB_m3_combo2_win_0_0135_m3_combo2",
-        "evaluated_at": "2026-09-05T23:25:08.901617",
+        "evaluated_at": "2026-09-06T08:30:10.089633",
         "days_evaluated": 90,
         "stream": "m3_combo2",
         "region": "MB",
@@ -844,7 +914,7 @@
       },
       {
         "model_name": "MB_m3_combo2_win_0_0823_m3_combo2",
-        "evaluated_at": "2026-09-05T23:25:08.902219",
+        "evaluated_at": "2026-09-06T08:30:10.090201",
         "days_evaluated": 90,
         "stream": "m3_combo2",
         "region": "MB",
@@ -877,7 +947,7 @@
       },
       {
         "model_name": "MB_m3_combo2_win_134_1453_m3_combo2",
-        "evaluated_at": "2026-09-05T23:25:08.903613",
+        "evaluated_at": "2026-09-06T08:30:10.091600",
         "days_evaluated": 90,
         "stream": "m3_combo2",
         "region": "MB",
@@ -910,7 +980,7 @@
       },
       {
         "model_name": "MB_m3_combo2_win_64_0868_m3_combo2",
-        "evaluated_at": "2026-09-05T23:25:08.917610",
+        "evaluated_at": "2026-09-06T08:30:10.106198",
         "days_evaluated": 90,
         "stream": "m3_combo2",
         "region": "MB",
@@ -943,7 +1013,7 @@
       },
       {
         "model_name": "a_allocator_19990101",
-        "evaluated_at": "2026-09-05T23:25:08.947836",
+        "evaluated_at": "2026-09-06T08:30:10.134916",
         "days_evaluated": 90,
         "stream": "match2",
         "region": "MB",
@@ -978,7 +1048,7 @@
       },
       {
         "model_name": "a_allocator_20260820",
-        "evaluated_at": "2026-09-05T23:25:08.948783",
+        "evaluated_at": "2026-09-06T08:30:10.136077",
         "days_evaluated": 90,
         "stream": "match2",
         "region": "MB",
@@ -1013,7 +1083,7 @@
       },
       {
         "model_name": "a_allocator_20260823",
-        "evaluated_at": "2026-09-05T23:25:08.949506",
+        "evaluated_at": "2026-09-06T08:30:10.136957",
         "days_evaluated": 90,
         "stream": "match2",
         "region": "MB",
@@ -1048,7 +1118,7 @@
       },
       {
         "model_name": "a_allocator_20260824",
-        "evaluated_at": "2026-09-05T23:25:08.950220",
+        "evaluated_at": "2026-09-06T08:30:10.137850",
         "days_evaluated": 90,
         "stream": "match2",
         "region": "MB",
@@ -1083,7 +1153,7 @@
       },
       {
         "model_name": "a_allocator_20260825",
-        "evaluated_at": "2026-09-05T23:25:08.950959",
+        "evaluated_at": "2026-09-06T08:30:10.138702",
         "days_evaluated": 90,
         "stream": "match2",
         "region": "MB",
@@ -1118,7 +1188,7 @@
       },
       {
         "model_name": "a_allocator_20260826",
-        "evaluated_at": "2026-09-05T23:25:08.951658",
+        "evaluated_at": "2026-09-06T08:30:10.139595",
         "days_evaluated": 90,
         "stream": "match2",
         "region": "MB",
@@ -1153,7 +1223,7 @@
       },
       {
         "model_name": "a_allocator_20260827",
-        "evaluated_at": "2026-09-05T23:25:08.952319",
+        "evaluated_at": "2026-09-06T08:30:10.140464",
         "days_evaluated": 90,
         "stream": "match2",
         "region": "MB",
@@ -1188,7 +1258,7 @@
       },
       {
         "model_name": "a_allocator_20260828",
-        "evaluated_at": "2026-09-05T23:25:08.953086",
+        "evaluated_at": "2026-09-06T08:30:10.141305",
         "days_evaluated": 90,
         "stream": "match2",
         "region": "MB",
@@ -1223,7 +1293,7 @@
       },
       {
         "model_name": "a_allocator_20260829",
-        "evaluated_at": "2026-09-05T23:25:08.953835",
+        "evaluated_at": "2026-09-06T08:30:10.142166",
         "days_evaluated": 90,
         "stream": "match2",
         "region": "MB",
@@ -1258,7 +1328,7 @@
       },
       {
         "model_name": "a_allocator_20260830",
-        "evaluated_at": "2026-09-05T23:25:08.954502",
+        "evaluated_at": "2026-09-06T08:30:10.142995",
         "days_evaluated": 90,
         "stream": "match2",
         "region": "MB",
@@ -1293,7 +1363,7 @@
       },
       {
         "model_name": "a_allocator_20260831",
-        "evaluated_at": "2026-09-05T23:25:08.955196",
+        "evaluated_at": "2026-09-06T08:30:10.143850",
         "days_evaluated": 90,
         "stream": "match2",
         "region": "MB",
@@ -1328,7 +1398,7 @@
       },
       {
         "model_name": "a_allocator_20260901",
-        "evaluated_at": "2026-09-05T23:25:08.955877",
+        "evaluated_at": "2026-09-06T08:30:10.144710",
         "days_evaluated": 90,
         "stream": "match2",
         "region": "MB",
@@ -1363,7 +1433,7 @@
       },
       {
         "model_name": "a_allocator_20260902",
-        "evaluated_at": "2026-09-05T23:25:08.956522",
+        "evaluated_at": "2026-09-06T08:30:10.145732",
         "days_evaluated": 90,
         "stream": "match2",
         "region": "MB",
@@ -1398,7 +1468,7 @@
       },
       {
         "model_name": "a_allocator_20260903",
-        "evaluated_at": "2026-09-05T23:25:08.957146",
+        "evaluated_at": "2026-09-06T08:30:10.146615",
         "days_evaluated": 90,
         "stream": "match2",
         "region": "MB",
@@ -1433,7 +1503,7 @@
       },
       {
         "model_name": "a_allocator_20260904",
-        "evaluated_at": "2026-09-05T23:25:08.957760",
+        "evaluated_at": "2026-09-06T08:30:10.147505",
         "days_evaluated": 90,
         "stream": "match2",
         "region": "MB",
@@ -1468,7 +1538,7 @@
       },
       {
         "model_name": "a_allocator_20260905",
-        "evaluated_at": "2026-09-05T23:25:08.958384",
+        "evaluated_at": "2026-09-06T08:30:10.148374",
         "days_evaluated": 90,
         "stream": "match2",
         "region": "MB",
@@ -1503,7 +1573,7 @@
       },
       {
         "model_name": "a_allocator_20260906",
-        "evaluated_at": "2026-09-05T23:25:08.959056",
+        "evaluated_at": "2026-09-06T08:30:10.149235",
         "days_evaluated": 90,
         "stream": "match2",
         "region": "MB",
@@ -1538,7 +1608,7 @@
       },
       {
         "model_name": "a_allocator_latest",
-        "evaluated_at": "2026-09-05T23:25:08.959905",
+        "evaluated_at": "2026-09-06T08:30:10.150094",
         "days_evaluated": 90,
         "stream": "match2",
         "region": "MB",
@@ -1573,7 +1643,7 @@
       },
       {
         "model_name": "antisniper_state",
-        "evaluated_at": "2026-09-05T23:25:08.960679",
+        "evaluated_at": "2026-09-06T08:30:10.151085",
         "days_evaluated": 90,
         "stream": "match2",
         "region": "MB",
@@ -1608,7 +1678,7 @@
       },
       {
         "model_name": "baseline_audit_sprint42",
-        "evaluated_at": "2026-09-05T23:25:08.961452",
+        "evaluated_at": "2026-09-06T08:30:10.152044",
         "days_evaluated": 90,
         "stream": "match2",
         "region": "MB",
@@ -1643,7 +1713,7 @@
       },
       {
         "model_name": "cache_registry",
-        "evaluated_at": "2026-09-05T23:25:08.962139",
+        "evaluated_at": "2026-09-06T08:30:10.153064",
         "days_evaluated": 90,
         "stream": "match2",
         "region": "MB",
@@ -1678,7 +1748,7 @@
       },
       {
         "model_name": "cio_confidence_thresholds",
-        "evaluated_at": "2026-09-05T23:25:08.962820",
+        "evaluated_at": "2026-09-06T08:30:10.153952",
         "days_evaluated": 90,
         "stream": "match2",
         "region": "MB",
@@ -1713,7 +1783,7 @@
       },
       {
         "model_name": "dataset-metadata",
-        "evaluated_at": "2026-09-05T23:25:08.963471",
+        "evaluated_at": "2026-09-06T08:30:10.154817",
         "days_evaluated": 90,
         "stream": "match2",
         "region": "MB",
@@ -1748,7 +1818,7 @@
       },
       {
         "model_name": "holdout_results",
-        "evaluated_at": "2026-09-05T23:25:08.964097",
+        "evaluated_at": "2026-09-06T08:30:10.155677",
         "days_evaluated": 90,
         "stream": "match2",
         "region": "MB",
@@ -1783,7 +1853,7 @@
       },
       {
         "model_name": "kaggle",
-        "evaluated_at": "2026-09-05T23:25:08.964763",
+        "evaluated_at": "2026-09-06T08:30:10.156550",
         "days_evaluated": 90,
         "stream": "match2",
         "region": "MB",
@@ -1818,7 +1888,7 @@
       },
       {
         "model_name": "kernel-metadata",
-        "evaluated_at": "2026-09-05T23:25:08.965389",
+        "evaluated_at": "2026-09-06T08:30:10.157429",
         "days_evaluated": 90,
         "stream": "match2",
         "region": "MB",
@@ -1853,7 +1923,7 @@
       },
       {
         "model_name": "m2_match2_latest_ubj_meta",
-        "evaluated_at": "2026-09-05T23:25:08.966032",
+        "evaluated_at": "2026-09-06T08:30:10.158321",
         "days_evaluated": 90,
         "stream": "match2",
         "region": "MB",
@@ -1888,7 +1958,7 @@
       },
       {
         "model_name": "m3_center_match3_latest_ubj_meta",
-        "evaluated_at": "2026-09-05T23:25:08.966758",
+        "evaluated_at": "2026-09-06T08:30:10.159193",
         "days_evaluated": 90,
         "stream": "match2",
         "region": "MB",
@@ -1923,7 +1993,7 @@
       },
       {
         "model_name": "m3_center_top3_latest_ubj_meta",
-        "evaluated_at": "2026-09-05T23:25:08.967388",
+        "evaluated_at": "2026-09-06T08:30:10.160019",
         "days_evaluated": 90,
         "stream": "match2",
         "region": "MB",
@@ -1958,7 +2028,7 @@
       },
       {
         "model_name": "model_registry",
-        "evaluated_at": "2026-09-05T23:25:08.968023",
+        "evaluated_at": "2026-09-06T08:30:10.161164",
         "days_evaluated": 90,
         "stream": "match2",
         "region": "MB",
@@ -1993,7 +2063,7 @@
       },
       {
         "model_name": "odds",
-        "evaluated_at": "2026-09-05T23:25:08.968663",
+        "evaluated_at": "2026-09-06T08:30:10.162077",
         "days_evaluated": 90,
         "stream": "match2",
         "region": "MB",
@@ -2028,7 +2098,7 @@
       },
       {
         "model_name": "outer_gate_thresholds_sprint42",
-        "evaluated_at": "2026-09-05T23:25:08.969302",
+        "evaluated_at": "2026-09-06T08:30:10.162970",
         "days_evaluated": 90,
         "stream": "match2",
         "region": "MB",
@@ -2063,7 +2133,7 @@
       },
       {
         "model_name": "package-lock",
-        "evaluated_at": "2026-09-05T23:25:08.969987",
+        "evaluated_at": "2026-09-06T08:30:10.163887",
         "days_evaluated": 90,
         "stream": "match2",
         "region": "MB",
@@ -2098,7 +2168,7 @@
       },
       {
         "model_name": "partition_manifest",
-        "evaluated_at": "2026-09-05T23:25:08.970635",
+        "evaluated_at": "2026-09-06T08:30:10.164798",
         "days_evaluated": 90,
         "stream": "match2",
         "region": "MB",
@@ -2133,7 +2203,42 @@
       },
       {
         "model_name": "post_fix_audit_sprint43",
-        "evaluated_at": "2026-09-05T23:25:08.971260",
+        "evaluated_at": "2026-09-06T08:30:10.165675",
+        "days_evaluated": 90,
+        "stream": "match2",
+        "region": "MB",
+        "lab_metrics": {
+          "pnl": 0.0,
+          "win_rate": 0.0,
+          "trades": 0,
+          "p_abs": 0.5
+        },
+        "sandbox_simulated": {
+          "pnl": -1950.0,
+          "win_rate": 23.33,
+          "trades": 90,
+          "max_drawdown_vnd": 3622.5,
+          "required_capital": 4347.0,
+          "turnover": 10350.0,
+          "turnover_roi_pct": -18.84,
+          "capital_roe_pct": -44.86
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 23.33,
+          "delta_pnl_pct": 100.0,
+          "participation_drift_pct": 0.0
+        },
+        "status": "FAIL",
+        "issues": [
+          "WinRate Drift cao (> 15%): 23.33%",
+          "PnL Divergence quá lớn (> 35%): 100.0% → Không an toàn để promote",
+          "PnL Thực chiến Sandbox không đạt dương: -1,950.00 VND"
+        ],
+        "production_ready": false
+      },
+      {
+        "model_name": "swarm_correlation_matrix",
+        "evaluated_at": "2026-09-06T08:30:10.166556",
         "days_evaluated": 90,
         "stream": "match2",
         "region": "MB",
@@ -2168,7 +2273,7 @@
       },
       {
         "model_name": "system_state",
-        "evaluated_at": "2026-09-05T23:25:08.971921",
+        "evaluated_at": "2026-09-06T08:30:10.167417",
         "days_evaluated": 90,
         "stream": "match2",
         "region": "MB",
@@ -2203,7 +2308,7 @@
       },
       {
         "model_name": "test_mod_match1_latest_ubj_meta",
-        "evaluated_at": "2026-09-05T23:25:08.972566",
+        "evaluated_at": "2026-09-06T08:30:10.168293",
         "days_evaluated": 90,
         "stream": "match2",
         "region": "MB",
@@ -2238,7 +2343,7 @@
       },
       {
         "model_name": "today_confidence_status",
-        "evaluated_at": "2026-09-05T23:25:08.973210",
+        "evaluated_at": "2026-09-06T08:30:10.169154",
         "days_evaluated": 90,
         "stream": "match2",
         "region": "MB",
@@ -2307,18 +2412,18 @@
       },
       {
         "candidate": "MB_combo2_win_54454938_1329_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_combo2_win_58692518_1328_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
@@ -2371,306 +2476,306 @@
       },
       {
         "candidate": "MB_m1_combo2_win_114_0271_m1_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m1_combo2_win_116_0458_m1_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m1_combo2_win_270_0166_m1_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m1_combo2_win_28_0181_m1_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m1_combo2_win_3040_0148_m1_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m1_combo2_win_315_0394_m1_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m1_combo2_win_3_0046_m1_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m1_combo2_win_44_0120_m1_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m1_combo2_win_461_0395_m1_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m1_combo2_win_56_0017_m1_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m1_combo2_win_600_0025_m1_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m1_combo2_win_600_2093_m1_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m1_combo2_win_66_0256_m1_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m1_combo2_win_71_0013_m1_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m1_combo2_win_75_0294_m1_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m1_combo2_win_92_0415_m1_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m1_combo2_win_9_0043_m1_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m1_match2_win_146_0225_m1_match2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m1_match2_win_164_0064_m1_match2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m1_match2_win_1917_0538_m1_match2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m1_match2_win_2944_0458_m1_match2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m1_match2_win_337_0392_m1_match2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m1_match2_win_41_0357_m1_match2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m1_match2_win_421_0215_m1_match2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m1_match2_win_42_0097_m1_match2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m1_match2_win_447_0265_m1_match2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m1_match2_win_447_0742_m1_match2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m1_match2_win_513_0420_m1_match2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m1_match2_win_538_0202_m1_match2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m1_match2_win_572_0205_m1_match2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m1_match2_win_588_0196_m1_match2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m1_match2_win_588_0673_m1_match2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m1_match2_win_78_0374_m1_match2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m1_match2_win_86_0051_m1_match2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m1_top2_win_2236_0553_m1_top2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m1_top2_win_2236_2624_m1_top2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m1_top2_win_432_0552_m1_top2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m1_top2_win_432_2623_m1_top2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
@@ -2731,98 +2836,98 @@
       },
       {
         "candidate": "MB_m2_combo2_win_104_0017_m2_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m2_combo2_win_1143_0112_m2_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m2_combo2_win_1143_1992_m2_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m2_combo2_win_1410_0318_m2_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m2_combo2_win_1410_2633_m2_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m2_combo2_win_239_0359_m2_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m2_combo2_win_27_0194_m2_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m2_combo2_win_379_0104_m2_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m2_combo2_win_51_0069_m2_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m2_combo2_win_95_0212_m2_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m2_match2_win_15_0129_m2_match2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m2_match2_win_15_0328_m2_match2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
@@ -2883,34 +2988,34 @@
       },
       {
         "candidate": "MB_m3_combo2_win_111_0065_m3_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m3_combo2_win_116_0027_m3_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m3_combo2_win_125_0250_m3_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m3_combo2_win_134_0069_m3_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
@@ -2923,98 +3028,98 @@
       },
       {
         "candidate": "MB_m3_combo2_win_142_0011_m3_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m3_combo2_win_142_1524_m3_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m3_combo2_win_149_0198_m3_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m3_combo2_win_183_0102_m3_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m3_combo2_win_197_0414_m3_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m3_combo2_win_224_0330_m3_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m3_combo2_win_26_0113_m3_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m3_combo2_win_26_1395_m3_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m3_combo2_win_39_0217_m3_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m3_combo2_win_41_0046_m3_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m3_combo2_win_59_0114_m3_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m3_combo2_win_64_0042_m3_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
@@ -3027,236 +3132,149 @@
       },
       {
         "candidate": "MB_m3_combo2_win_811_0239_m3_combo2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m3_match2_win_104_0338_m3_match2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m3_match2_win_113_0341_m3_match2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m3_match2_win_207_0421_m3_match2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m3_match2_win_208_0399_m3_match2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m3_match2_win_215_0120_m3_match2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m3_match2_win_220_0273_m3_match2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m3_match2_win_264_0283_m3_match2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m3_match2_win_300_0344_m3_match2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m3_match2_win_337_0474_m3_match2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m3_match2_win_575_0336_m3_match2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m3_match2_win_619_0290_m3_match2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m3_match2_win_619_0745_m3_match2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m3_match2_win_855_0439_m3_match2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m3_match2_win_87_0060_m3_match2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_m3_match2_win_98_0012_m3_match2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_match2_win_320_114786_match2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       },
       {
         "candidate": "MB_match2_win_793_114737_match2",
-        "production_safe": true,
-        "status": "WARN",
+        "production_safe": false,
+        "status": "FAIL",
         "bug_patterns": [
-          "AUDIT_ERROR: float() argument must be a string or a real number, not 'NoneType'"
+          "AUDIT_CRASH: float() argument must be a string or a real number, not 'NoneType'"
         ]
       }
     ],
-    "allowlist": [
-      "MB_combo2_win_54454938_1329_combo2",
-      "MB_combo2_win_58692518_1328_combo2",
-      "MB_m1_combo2_win_114_0271_m1_combo2",
-      "MB_m1_combo2_win_116_0458_m1_combo2",
-      "MB_m1_combo2_win_270_0166_m1_combo2",
-      "MB_m1_combo2_win_28_0181_m1_combo2",
-      "MB_m1_combo2_win_3040_0148_m1_combo2",
-      "MB_m1_combo2_win_315_0394_m1_combo2",
-      "MB_m1_combo2_win_3_0046_m1_combo2",
-      "MB_m1_combo2_win_44_0120_m1_combo2",
-      "MB_m1_combo2_win_461_0395_m1_combo2",
-      "MB_m1_combo2_win_56_0017_m1_combo2",
-      "MB_m1_combo2_win_600_0025_m1_combo2",
-      "MB_m1_combo2_win_600_2093_m1_combo2",
-      "MB_m1_combo2_win_66_0256_m1_combo2",
-      "MB_m1_combo2_win_71_0013_m1_combo2",
-      "MB_m1_combo2_win_75_0294_m1_combo2",
-      "MB_m1_combo2_win_92_0415_m1_combo2",
-      "MB_m1_combo2_win_9_0043_m1_combo2",
-      "MB_m1_match2_win_146_0225_m1_match2",
-      "MB_m1_match2_win_164_0064_m1_match2",
-      "MB_m1_match2_win_1917_0538_m1_match2",
-      "MB_m1_match2_win_2944_0458_m1_match2",
-      "MB_m1_match2_win_337_0392_m1_match2",
-      "MB_m1_match2_win_41_0357_m1_match2",
-      "MB_m1_match2_win_421_0215_m1_match2",
-      "MB_m1_match2_win_42_0097_m1_match2",
-      "MB_m1_match2_win_447_0265_m1_match2",
-      "MB_m1_match2_win_447_0742_m1_match2",
-      "MB_m1_match2_win_513_0420_m1_match2",
-      "MB_m1_match2_win_538_0202_m1_match2",
-      "MB_m1_match2_win_572_0205_m1_match2",
-      "MB_m1_match2_win_588_0196_m1_match2",
-      "MB_m1_match2_win_588_0673_m1_match2",
-      "MB_m1_match2_win_78_0374_m1_match2",
-      "MB_m1_match2_win_86_0051_m1_match2",
-      "MB_m1_top2_win_2236_0553_m1_top2",
-      "MB_m1_top2_win_2236_2624_m1_top2",
-      "MB_m1_top2_win_432_0552_m1_top2",
-      "MB_m1_top2_win_432_2623_m1_top2",
-      "MB_m2_combo2_win_104_0017_m2_combo2",
-      "MB_m2_combo2_win_1143_0112_m2_combo2",
-      "MB_m2_combo2_win_1143_1992_m2_combo2",
-      "MB_m2_combo2_win_1410_0318_m2_combo2",
-      "MB_m2_combo2_win_1410_2633_m2_combo2",
-      "MB_m2_combo2_win_239_0359_m2_combo2",
-      "MB_m2_combo2_win_27_0194_m2_combo2",
-      "MB_m2_combo2_win_379_0104_m2_combo2",
-      "MB_m2_combo2_win_51_0069_m2_combo2",
-      "MB_m2_combo2_win_95_0212_m2_combo2",
-      "MB_m2_match2_win_15_0129_m2_match2",
-      "MB_m2_match2_win_15_0328_m2_match2",
-      "MB_m3_combo2_win_111_0065_m3_combo2",
-      "MB_m3_combo2_win_116_0027_m3_combo2",
-      "MB_m3_combo2_win_125_0250_m3_combo2",
-      "MB_m3_combo2_win_134_0069_m3_combo2",
-      "MB_m3_combo2_win_142_0011_m3_combo2",
-      "MB_m3_combo2_win_142_1524_m3_combo2",
-      "MB_m3_combo2_win_149_0198_m3_combo2",
-      "MB_m3_combo2_win_183_0102_m3_combo2",
-      "MB_m3_combo2_win_197_0414_m3_combo2",
-      "MB_m3_combo2_win_224_0330_m3_combo2",
-      "MB_m3_combo2_win_26_0113_m3_combo2",
-      "MB_m3_combo2_win_26_1395_m3_combo2",
-      "MB_m3_combo2_win_39_0217_m3_combo2",
-      "MB_m3_combo2_win_41_0046_m3_combo2",
-      "MB_m3_combo2_win_59_0114_m3_combo2",
-      "MB_m3_combo2_win_64_0042_m3_combo2",
-      "MB_m3_combo2_win_811_0239_m3_combo2",
-      "MB_m3_match2_win_104_0338_m3_match2",
-      "MB_m3_match2_win_113_0341_m3_match2",
-      "MB_m3_match2_win_207_0421_m3_match2",
-      "MB_m3_match2_win_208_0399_m3_match2",
-      "MB_m3_match2_win_215_0120_m3_match2",
-      "MB_m3_match2_win_220_0273_m3_match2",
-      "MB_m3_match2_win_264_0283_m3_match2",
-      "MB_m3_match2_win_300_0344_m3_match2",
-      "MB_m3_match2_win_337_0474_m3_match2",
-      "MB_m3_match2_win_575_0336_m3_match2",
-      "MB_m3_match2_win_619_0290_m3_match2",
-      "MB_m3_match2_win_619_0745_m3_match2",
-      "MB_m3_match2_win_855_0439_m3_match2",
-      "MB_m3_match2_win_87_0060_m3_match2",
-      "MB_m3_match2_win_98_0012_m3_match2",
-      "MB_match2_win_320_114786_match2",
-      "MB_match2_win_793_114737_match2"
-    ]
+    "allowlist": []
   }
 }
