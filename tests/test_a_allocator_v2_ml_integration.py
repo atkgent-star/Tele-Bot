@@ -234,3 +234,30 @@ class TestAAllocatorFacadeFixes:
         # Giá trị phải xấp xỉ 6.64 thay vì 6.10 hardcode
         assert 6.50 <= entropy <= 6.70
         assert entropy != 6.10
+
+    def test_stream_separated_divergence_prevents_false_no_trade(self):
+        """
+        Xác nhận Bug #1 đã được fix: Khi cả Match2 (thang đo ~0.27) và Top2 (thang đo ~0.01)
+        cùng hiện diện trong model_predictions, hệ thống không tính std xuyên luồng làm divergence
+        chạm trần 0.80 và kích hoạt NO_TRADE giả.
+        """
+        allocator = A_Allocator(region="MB")
+        
+        # 3 models match2 (mean ~0.27) và 3 models top2 (mean ~0.01)
+        np.random.seed(42)
+        preds = {
+            "m1_match2": np.clip(np.random.normal(0.27, 0.02, 100), 0.05, 0.95),
+            "m2_match2": np.clip(np.random.normal(0.27, 0.02, 100), 0.05, 0.95),
+            "m3_match2": np.clip(np.random.normal(0.27, 0.02, 100), 0.05, 0.95),
+            "m1_top2": np.clip(np.random.normal(0.01, 0.002, 100), 0.001, 0.05),
+            "m2_top2": np.clip(np.random.normal(0.01, 0.002, 100), 0.001, 0.05),
+            "m3_top2": np.clip(np.random.normal(0.01, 0.002, 100), 0.001, 0.05),
+        }
+        
+        res = allocator.allocate(model_predictions=preds, date="2026-08-20")
+        stance = res["stance"]
+        
+        # Trước fix: divergence bị trần cứng 0.80 -> NO_TRADE
+        # Sau fix: divergence phân tách theo luồng, chỉ dao động quanh 0.05 - 0.20
+        assert stance["divergence_score"] < 0.35, f"Divergence {stance['divergence_score']} vượt quá 0.35, Bug #1 chưa được fix!"
+        assert stance["mode"] != "NO_TRADE", "Hệ thống vẫn bị kích hoạt NO_TRADE giả!"

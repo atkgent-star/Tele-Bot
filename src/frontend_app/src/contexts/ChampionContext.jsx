@@ -123,7 +123,17 @@ export function ChampionProvider({ children }) {
           if (saved) {
             const parsed = JSON.parse(saved);
             if (Array.isArray(parsed)) {
-              return new Set(parsed);
+              const savedSet = new Set(parsed);
+              // Auto-add brand-new champions chưa từng có trong localStorage
+              // (phân biệt với champion bị user chủ động bỏ tick)
+              const knownNames = new Set([...parsed]);
+              const newChamps = finalChampions.filter(c => c.name && !knownNames.has(c.name));
+              if (newChamps.length > 0) {
+                newChamps.forEach(c => savedSet.add(c.name));
+                persistToStorage(savedSet);
+                console.info('[ChampionContext] Auto-added', newChamps.length, 'new champion(s):', newChamps.map(c => c.name));
+              }
+              return savedSet;
             }
           }
         } catch (e) {}
@@ -132,7 +142,22 @@ export function ChampionProvider({ children }) {
         persistToStorage(allNames);
         return allNames;
       }
-      // Giữ nguyên trạng thái user đã chọn, KHÔNG tự ý add lại model đã bị bỏ tick
+      // Khi prev đã tồn tại: auto-add champion MỚI hoàn toàn chưa từng có
+      // Giữ nguyên trạng thái hide/show cho champion cũ mà user đã chọn
+      const updatedSet = new Set(prev);
+      let hasNew = false;
+      for (const champ of finalChampions) {
+        if (champ.name && !prev.has(champ.name)) {
+          // Champion mới chưa từng xuất hiện → mặc định hiển thị
+          updatedSet.add(champ.name);
+          hasNew = true;
+          console.info('[ChampionContext] New champion detected, auto-showing:', champ.name);
+        }
+      }
+      if (hasNew) {
+        persistToStorage(updatedSet);
+        return updatedSet;
+      }
       return prev;
     });
   }, []);

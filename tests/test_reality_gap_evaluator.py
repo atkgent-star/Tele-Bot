@@ -41,3 +41,39 @@ def test_reality_gap_evaluate_all(tmp_path):
     evaluator = RealityGapEvaluator(staging_dir=str(staging_dir))
     results = evaluator.evaluate_all_staging_candidates()
     assert len(results) == 2
+
+
+def test_reality_gap_evaluator_with_null_oos_pnl(tmp_path):
+    """
+    Kiểm thử phòng vệ: khi threshold file chứa oos_pnl = None (null trong JSON),
+    RealityGapEvaluator phải fallback an toàn sang pnl/objective_value thay vì crash float(None).
+    """
+    staging_dir = tmp_path / "models_staging"
+    staging_dir.mkdir()
+
+    mock_thresh = {
+        "stream": "match2",
+        "region": "MB",
+        "oos_pnl": None,
+        "pnl": 111476.0,
+        "oos_win_rate": None,
+        "win_rate": 55.2,
+        "oos_trades": None,
+        "trades": 64,
+        "p_abs": None,
+    }
+    cand_file = staging_dir / "win_m1_match2_threshold.json"
+    with open(cand_file, "w") as f:
+        json.dump(mock_thresh, f)
+
+    evaluator = RealityGapEvaluator(staging_dir=str(staging_dir))
+    res = evaluator.evaluate_candidate("win_m1_match2", days=90)
+
+    assert res["model_name"] == "win_m1_match2"
+    assert "lab_metrics" in res
+    assert res["lab_metrics"]["pnl"] == 111476.0
+    assert res["lab_metrics"]["win_rate"] == 55.2
+    assert res["lab_metrics"]["trades"] == 64
+    # Đảm bảo không bị crash TypeError
+    assert not any("AUDIT_CRASH" in issue for issue in res.get("issues", []))
+

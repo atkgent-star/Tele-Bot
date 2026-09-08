@@ -4,9 +4,9 @@
     "created_at": "2026-05-29T15:53:50+07:00",
     "phase": "production-release-v2.12.1",
     "metadata": {
-        "last_updated": "2026-09-06T01:45:20.646593",
-        "last_auto_save": "2026-09-05T19:24:47.390585",
-        "auto_save_count": 132
+        "last_updated": "2026-09-09T01:43:04.320774",
+        "last_auto_save": "2026-09-08T00:05:00.000000",
+        "auto_save_count": 138
     },
     "tech_stack": [
         "python",
@@ -120,6 +120,7 @@
         "qa_pro_s46_fixes_report": "docs/qa/qa-pro-report-20260905-s46-fixes.md",
         "council_forensic_audit_report": "docs/analysis/features/council-forensic-audit-20260905.md",
         "qa_pro_institutional_gate_v4": "docs/qa/qa-pro-report-20260906.md",
+        "qa_pro_council_hotfixes": "docs/qa/qa-pro-report-20260906-council-hotfixes.md",
         "release_notes_v2_12_1": "docs/releases/RELEASE_NOTES_v2.12.1.md",
         "master_system_architecture": "docs/architecture/system-architecture.md",
         "master_operations_sop": "docs/sop/system-operations-sop.md",
@@ -149,7 +150,7 @@
         "meta_evolution": "src/strategy/module4_meta_evolution.py",
         "allocator": "src/strategy/module1_allocator.py",
         "nightly_maintenance": "DEPRECATED - replaced by daily_top_k_updater.py",
-        "backtest_runner": "NEEDS FIX - missing load_latest (Warm Start bug)",
+        "backtest_runner": "src/mlops/backtest_runner.py",
         "model_registry": "src/mlops/model_registry.py",
         "run_live_trading": "src/scripts/run_live_trading.py",
         "market_defenders": "src/strategy/market_defenders.py",
@@ -456,7 +457,12 @@
             "2026-09-05: [/implement --fix] Đã xử lý triệt để 2 Critical Bugs và 2 Architectural Gaps do Hội Đồng ABI phát hiện: (1) Sửa harvest_from_job_dbs hỗ trợ cả List[str] và str; (2) Sửa load_best_model tìm đúng file có đuôi .json và khắc phục bẫy pnl: None; (3) Tự động kích hoạt AutonomousPipelineOrchestrator khép kín sau khi download Cloud artifact; (4) Bảo vệ an toàn dữ liệu models_staging/ (clean_first=False). 14/14 Unit tests Green.",
             "2026-09-06: [/qa-pro] Hoàn tất 10 Tầng Kiểm Định Chất Lượng QA Pro Institutional Gate v4.0 đạt 100% GREEN (320 passed, 0 regression, 36/36 ACs 3-Tier verified, Live Inference 0.149ms, 0 UI gaps). Phê chuẩn xuất bản production-release-v2.12.0.",
             "2026-09-06: [/release] Đóng gói và phát hành phiên bản v2.12.1 (Windows Python 3.13 CRT Fix, Threading Concurrency, A_Allocator 2.0 Real ML Hardening, QA Pro Gate v4.0 10/10 Layers Passed).",
-            "2026-09-06: [/dockit] Hoàn tất quét toàn diện dự án và sinh hệ thống tài liệu chuẩn thể chế v2.12.1: Master Architecture ADR-005/006, Master System Operations SOP (SOP-OPS-MASTER-01), Master API Reference (42 endpoints) và Master Knowledge Base Index."
+            "2026-09-06: [/dockit] Hoàn tất quét toàn diện dự án và sinh hệ thống tài liệu chuẩn thể chế v2.12.1: Master Architecture ADR-005/006, Master System Operations SOP (SOP-OPS-MASTER-01), Master API Reference (42 endpoints) và Master Knowledge Base Index.",
+            "2026-09-06: [/abi forensic analyze] Phát hiện và mổ xẻ 2 Gaps kiến trúc Sandbox PnL: (1) Lệch đơn vị k VND (50k = 50,000 đ bị format in thành 50 đ); (2) Synthetic Fallback trong reality_gap_evaluator.py (lấy lab_win_rate từ Gene thay vì chạy XGBoost inference thật trên 90 ngày dinhso.db). Tạo docs/analysis/features/reality-gap-pnl-unit-and-inference-rca.md.",
+            "2026-09-07: [/ml-audit & REALITY-GAP P0] Khắc phục triệt để ảo giác '50 đ' và nâng cấp RealityGapEvaluator lên Real XGBoost Inference Backtest 100% Deterministic (nạp Booster, FeatureEngineer 91 ngày, thr_pct quantile, VNĐ payout chuẩn hóa). Kiểm toán độc lập 14 Champions: Match2 đạt +1.5M đến +16.65M VNĐ (WR 29.6-38%), M2 Combo2 đạt +33.75M VNĐ, đồng thời cách ly 2 model cào dàn lỗ nặng -214M và -177M vào quarantined của trade_champions.json.",
+            "2026-09-07: [/implement P1 FIX] Khắc phục triệt để lỗi Warm Start (missing load_latest) và NameError thiếu Top2Trainer trong backtest_runner.py. Tích hợp STREAM_TARGET_MAP, tham số use_warm_start, nạp memory checkpoint/champion cũ và cập nhật bảng báo cáo Markdown. Đạt 100% 4/4 unit tests.",
+            "2026-09-07: [CHAMPION ROTATION & LEADERBOARD 12-MODEL SYNC] Loại bỏ vĩnh viễn 2 model cào dàn lỗ >420M (MB_combo2_win_54454938_1329 và 58692518_1328) vào retired/disqualified_extreme_loss. Đưa đủ 4 Champion chính thức từ staging vào models_champion/, đồng bộ config/trade_champions.json và chạy lại report_mlops_v2_top10.py. Kết quả: Leaderboard hiển thị đầy đủ, chính xác 12/12 Champions (100% Net PnL dương).",
+            "2026-09-09: [COMBO STREAM THR_PCT REFACTOR & QA PRO v4.0 PASSED] Tái cấu trúc siêu tham số thr_pct trong các luồng Combo (Xiên 2/3) sang số vé mục tiêu/ngày ([1, 15] cho CB2, [1, 10] cho CB3). Tích hợp toán tổ hợp ngược _inverse_comb, _n_combos_to_thr_pct, và bộ giải mã vạn năng resolve_effective_thr_pct vào base_stream_trainer.py. Đồng bộ hoá db_persistence.py (kích thước động target_nums thay vì max_k=4), recalculate_all_champions_holdout.py, report_top10_experts.py, report_champion_performance.py. Di trú an toàn 3 Champion combo hiện có qua tools/migrate_combo_champions.py. Đạt 100% QA Pro 10 Tầng (36/36 ACs, 10/10 unit tests, 37/37 regression tests, 0 gaps)."
         ],
         "in_progress": [
             "Sprint 33: Cross-Region Breeding"
@@ -1106,6 +1112,54 @@
             "alternatives_considered": [
                 "Keep REJECTED but add warning tooltip",
                 "Create new status NO_CHAMPION"
+            ]
+        },
+        {
+            "date": "2026-09-07",
+            "decision": "Xóa bỏ hoàn toàn Synthetic Fallback số học trong RealityGapEvaluator, thay thế bằng Real XGBoost Inference Backtest 91 ngày trên dinhso.db.",
+            "rationale": "Chấm dứt ảo giác 'PnL 50đ' do công thức phẳng tính toán trên WinRate trung bình của Gene mà không nạp model. Đảm bảo mọi con số PnL, WinRate, Số lệnh và Max Drawdown đều được đo lường thực tế từ XGBoost Booster và bảng kết quả daily_draws."
+        },
+        {
+            "date": "2026-09-07",
+            "decision": "Cách ly khẩn cấp 2 mô hình di sản MB_combo2_win_54454938 và MB_combo2_win_58692518 vào quarantined trong config/trade_champions.json.",
+            "rationale": "Real Backtest phát hiện Gene thr_pct quá thấp (11% và 56%) sinh ra từ 87,000 đến 353,000 cặp cào dàn (900-3,900 cặp/ngày), gây lỗ thực tế từ -177 triệu đến -215 triệu VNĐ do turnover drag ăn mòn vốn."
+        },
+        {
+            "date": "2026-09-07",
+            "decision": "Xóa bỏ hoàn toàn Synthetic Fallback số học trong RealityGapEvaluator, thay thế bằng Real XGBoost Inference Backtest 91 ngày trên dinhso.db.",
+            "rationale": "Chấm dứt ảo giác 'PnL 50đ' do công thức phẳng tính toán trên WinRate trung bình của Gene mà không nạp model. Đảm bảo mọi con số PnL, WinRate, Số lệnh và Max Drawdown đều được đo lường thực tế từ XGBoost Booster và bảng kết quả daily_draws."
+        },
+        {
+            "date": "2026-09-07",
+            "decision": "Cách ly khẩn cấp 2 mô hình di sản MB_combo2_win_54454938 và MB_combo2_win_58692518 vào quarantined trong config/trade_champions.json.",
+            "rationale": "Real Backtest phát hiện Gene thr_pct quá thấp (11% và 56%) sinh ra từ 87,000 đến 353,000 cặp cào dàn (900-3,900 cặp/ngày), gây lỗ thực tế từ -177 triệu đến -215 triệu VNĐ do turnover drag ăn mòn vốn."
+        },
+        {
+            "date": "2026-09-07",
+            "decision": "Áp dụng Poisson/Binomial CV Scaling cho độ phân kỳ bầy đàn (Swarm Divergence) giữa Match2 và Top2",
+            "rationale": "Do Top2 là phân phối thưa (xác suất cơ sở 1/100) có hệ số biến thiên tự nhiên cao hơn 5-6 lần so với Match2 (27/100). Chuẩn hóa bằng căn bậc hai tỷ lệ xác suất giúp Top2 và Match2 cùng nằm trên thang đo rủi ro thống kê đồng nhất, ngăn ngừa NO_TRADE giả mạo trong khi vẫn bảo tồn khả năng nhận diện phân kỳ thực.",
+            "alternatives_considered": [
+                "Chỉ lấy Match2 divergence",
+                "Dùng min divergence",
+                "Tách riêng 2 divergence gates cho 2 luồng"
+            ]
+        },
+        {
+            "date": "2026-09-07",
+            "decision": "Phê duyệt và kích hoạt Champion Gene MB_a_allocator_v2 v2.0.0 sau 50 vòng WFO (Fitness 74.30)",
+            "rationale": "Đạt CPCV In-Sample Mean PnL +431k/ngày, Sharpe 9.65 và The Vault Holdout Mean PnL +865k/ngày với Bootstrap 95% Lower Bound +720k/ngày, 100% chu kỳ thắng trên The Vault. Vượt qua xuất sắc cả 2 tầng của Two-Tier Soft-Gate.",
+            "alternatives_considered": [
+                "Giữ gene mặc định v1.0",
+                "Huấn luyện 100 vòng tiếp theo"
+            ]
+        },
+        {
+            "date": "2026-09-09",
+            "decision": "Tái cấu trúc siêu tham số thr_pct của Combo streams từ phân vị [0, 99] sang số vé mục tiêu mỗi ngày: [1, 15] cho CB2 và [1, 10] cho CB3, áp dụng kiến trúc Dual-Layer Representation",
+            "rationale": "Khắc phục triệt để nghịch lý Optuna chọn 1 số đơn lẻ hoặc hardcode cắt top-4 làm sai lệch phân phối tổ hợp. Giúp thuật toán trực tiếp tối ưu số lượng cặp/bộ vé cần đánh mỗi ngày phù hợp với vốn và payout của luật chơi tổ hợp.",
+            "alternatives_considered": [
+                "Giữ nguyên phân vị xác suất [0, 99] và dựa vào hardcode max_k=4",
+                "Tách hoàn toàn biến mới n_pairs_target và bỏ thr_pct (gây vỡ tương thích toàn bộ Optuna database và API frontend cũ)"
             ]
         }
     ],
@@ -1799,15 +1853,53 @@
             "cause": "Outer Gate legitimately filtered all candidate genes because net_pnl <= 0 under strict market regime, causing no candidate marker to be generated. Hub auto_trainer.py treated missing marker and non-promoted models as REJECTED rather than DONE, causing false error alarms.",
             "prevention": "Separate technical/infrastructure failure (FAILED) from valid ML risk-preservation outcomes (DONE with promoted=False). Always check promoted flag in webhooks and alert Telegram with capital preservation context.",
             "scope": "mlops/cloud_autotrain"
+        },
+        {
+            "issue": "Ảo giác PnL +50đ trong báo cáo Sandbox Audit",
+            "cause": "1. Lỗi hiển thị đơn vị: Thuật toán tính theo k VND (+50k VND) nhưng hàm format lại append ' đ' biến thành '+50 đ' (50 đồng lẻ). 2. Lỗi Synthetic Fallback: RealityGapEvaluator không nạp model thật mà dùng công thức số học phẳng (trades=90, hits=int(90*win_rate)), tạo ra số liệu giả định.",
+            "prevention": "Bắt buộc mọi báo cáo Audit phải chạy qua Real XGBoost Inference Backtest trên dữ liệu thực tế, nạp Booster .json và FeatureEngineer, nhân hệ số _K_VND_TO_VND = 1000.0 khi quy đổi ra VNĐ.",
+            "scope": "strategy/reality_gap_evaluator.py & ml_audit"
+        },
+        {
+            "issue": "Ảo giác PnL +50đ trong báo cáo Sandbox Audit",
+            "cause": "1. Lỗi hiển thị đơn vị: Thuật toán tính theo k VND (+50k VND) nhưng hàm format lại append ' đ' biến thành '+50 đ' (50 đồng lẻ). 2. Lỗi Synthetic Fallback: RealityGapEvaluator không nạp model thật mà dùng công thức số học phẳng (trades=90, hits=int(90*win_rate)), tạo ra số liệu giả định.",
+            "prevention": "Bắt buộc mọi báo cáo Audit phải chạy qua Real XGBoost Inference Backtest trên dữ liệu thực tế, nạp Booster .json và FeatureEngineer, nhân hệ số _K_VND_TO_VND = 1000.0 khi quy đổi ra VNĐ.",
+            "scope": "strategy/reality_gap_evaluator.py & ml_audit"
+        },
+        {
+            "issue": "A_Allocator V2 luôn kích hoạt NO_TRADE và 100% trials Optuna trả về fitness = 0.0",
+            "cause": "Hàm tính divergence_score tính std / mean gộp chung cả 6 models mà không phân tách thang đo xác suất giữa Match2 (xác suất ~0.27) và Top2 (xác suất ~0.01), khiến độ lệch chuẩn xuyên luồng luôn chạm trần 0.80 cứng nhắc vượt quá ngưỡng divergence_gate (0.35)",
+            "prevention": "Bắt buộc tách riêng việc tính toán divergence theo từng luồng cá cược (compute_stream_divergence) và áp dụng chuẩn hóa Poisson/Binomial CV Scaling (sqrt(prob_top2 / prob_match2)) khi cả 2 luồng cùng hiện diện để đưa về thang đo thống kê đồng nhất.",
+            "scope": "src/strategy/dynamic_leverage_policy.py & src/strategy/a_allocator.py"
+        },
+        {
+            "issue": "wfo_certified và cpcv_certified bị hardcode True trong save_champion_gene dù two_tier_passed = False",
+            "cause": "File trainer_a_allocator.py gán cứng wfo_certified: True, cpcv_certified: True mà không kiểm tra kết quả gate_result['tier1_cpcv_passed']",
+            "prevention": "Luôn ràng buộc cờ certification với gate_result thực tế: bool(gate_result.get('tier1_cpcv_passed', False)) để tránh tạo cảm giác sai lệch khi audit gene.",
+            "scope": "src/strategy/trainers/trainer_a_allocator.py"
+        },
+        {
+            "issue": "running_bankroll bị tích lũy xuyên qua các WFO folds trong V1 AllocatorTrainer",
+            "cause": "running_bankroll và peak_bankroll được khởi tạo ngoài vòng lặp folds thay vì reset trong từng fold",
+            "prevention": "Luôn reset running_bankroll = INITIAL_BANKROLL trong từng fold để đảm bảo Zero Cross-Fold Contamination.",
+            "scope": "src/strategy/trainers/trainer_a_allocator.py"
+        },
+        {
+            "issue": "Nguy cơ sập vỡ hệ thống downstream khi thay đổi ngữ nghĩa của siêu tham số thr_pct (từ phân vị 0-99 sang số vé 1-15)",
+            "cause": "Nhiều module (RealityGapEvaluator, DynamicSizingController, Notifications, Persistence) cùng đọc thr_pct hoặc threshold_pct để cắt ngưỡng xác suất hoặc định lượng vị thế.",
+            "prevention": "Áp dụng cơ chế Dual-Layer (luôn lưu cả threshold_pct phân vị thực tế và thr_pct số vé) kết hợp bộ giải mã vạn năng resolve_effective_thr_pct(val, stream). Module nào cần phân vị sẽ luôn nhận phân vị, module nào cần số vé sẽ nhận số vé.",
+            "scope": "src/strategy/trainers/base_stream_trainer.py, src/pipeline/db_persistence.py, src/strategy/dynamic_sizing_controller.py"
         }
     ],
     "continuity": {
-        "active_goal": "Vận hành hệ thống Cloud AutoTrain và A_Allocator 2.0 đa luồng",
-        "current_task": "Khắc phục triệt để lỗi semantic REJECTED trên Cloud GPU Hub & nghiệm thu QA Pro v4.0",
-        "just_completed": "Nghiệm thu toàn diện 10 Tầng QA Pro v4.0 (100% GREEN, 0 Regression) cho đợt sửa đổi Cloud Status Alignment",
+        "active_goal": "Vận hành hệ thống Cloud AutoTrain, A_Allocator 2.0 và Combo Streams thế hệ mới với Target Ticket Count [1-15]",
+        "current_task": "Hoàn thành tái cấu trúc siêu tham số thr_pct cho Combo Streams & đồng bộ toàn hệ thống",
+        "just_completed": "Tái cấu trúc thành công thr_pct của Combo Streams từ phân vị xác suất [0, 99] sang số vé mục tiêu [1, 15] (CB2) và [1, 10] (CB3). Thiết kế kiến trúc Dual-Layer Representation (lưu đồng thời threshold_pct phân vị thực tế và thr_pct/n_combos_target số vé) cùng bộ giải mã vạn năng resolve_effective_thr_pct. Đồng bộ 100% downstream engines: DynamicSizingController, DB Persistence (kích thước dàn số động thay thế max_k=4), RealityGapEvaluator, CandidateHarvester, Telegram Notifications, và hệ thống báo cáo. Đã di trú 3 Champions Combo hiện hữu (MB_m2_combo2: 10 cặp, MB_m1_combo2: 1 cặp, MB_m3_combo2: 1 cặp), xác thực 738 ngày OOS đạt 100% PnL dương (+30.45M cho m2_combo2). Đạt 10/10 tests test_combo_thr_pct_refactor.py và 10/10 lớp kiểm định QA Pro v4.0.",
         "next_actions": [
-            "Theo dõi 4 Shards còn lại của mẻ train Kaggle hiện tại (master_20260904_160006)",
-            "Tiếp tục chu trình tự động khép kín MLOps và đánh giá hiệu suất A_Allocator V2"
+            "Kích hoạt chu kỳ huấn luyện mới (Optuna Discovery Run) cho Combo2Trainer để tìm Champion gene tối ưu theo không gian [1, 15] cặp vé",
+            "Thực hiện git commit lưu trữ checkpoint mã nguồn Sprint 54 ổn định",
+            "Chạy kiểm thử thực tế ml_inference_runner.py để xác nhận tín hiệu combo ghi vào SQLite mượt mà",
+            "Giám sát chu trình Cloud AutoTrain định kỳ lúc 23:00 với logic mới"
         ]
     },
     "metrics": {
@@ -2054,5 +2146,115 @@
             "Bổ sung tỷ lệ hoàn trả R=70 vào công thức PnL 27 giải trong a-allocator-v2-system-design.md",
             "Đồng bộ phiên bản hệ thống lên v2.12.0 trong system-architecture.md và cross-references"
         ]
+    },
+    "council_hotfixes_20260906": {
+        "title": "Council Review Hotfixes — Pipeline Crash & UI Rejection Normalization",
+        "timestamp": "2026-09-06T14:55:00.000000",
+        "fixed_bugs": [
+            "BUG #1 (CRITICAL): Sửa lỗi float(None) crash tại reality_gap_evaluator.py (L145-148) và audit_champion_gene.py (L123-126, L315-325, L531-532) khi oos_pnl/pnl mang giá trị null",
+            "BUG #2 (MEDIUM): Chuẩn hóa trạng thái REJECTED -> COMPLETED_NO_CHAMP cho toàn bộ shards và aggregate master trong dinhso_engine.py (get_cloud_status, get_cloud_shards_detail, cloud_polling_job, webhook)",
+            "BUG #3 (TESTS): Bổ sung 3 unit/regression tests bảo vệ chống tái phát trong test_reality_gap_evaluator.py và test_qa_pro_cloud_status.py",
+            "STATE FIX: Cập nhật cloud_job_state.json với trạng thái chuẩn hóa COMPLETED_NO_CHAMP"
+        ],
+        "verification_status": "100% PASSED (3/3 test_reality_gap_evaluator.py, 9/9 test_qa_pro_cloud_status.py, 4/4 test_council_bug_fixes.py, audit_champion_gene --recent 3 exit 0)"
+    },
+    "council_auto_fixes_round2_round3_20260906": {
+        "title": "Council Review Hotfixes Rounds 2 & 3 — Complete Open Bug Remediation",
+        "timestamp": "2026-09-06T15:21:00.000000",
+        "fixed_bugs": [
+            "R3-BUG#8 (CRITICAL): audit_champion_gene.py (L864-865) đổi fail-open sang fail-closed (production_safe: False, status: FAIL) khi candidate file không tồn tại",
+            "R2-BUG#6 (MEDIUM): audit_champion_gene.py (L871-876) chuyển toàn bộ recorded dict (pnl, win_rate, n_trades, max_dd) sang or chain chống float(None)",
+            "R3-BUG#10 (LOW): audit_champion_gene.py (L902) đổi fallback mặc định của evaluator sang fail-closed (production_safe: False, status: FAIL)",
+            "R2-BUG#4 (MEDIUM): report_mlops_v2_top10.py (L1011-1025) an toàn hóa kiểm tra oos_pnl is not None và áp dụng or chain cho A_Allocator metrics",
+            "R3-BUG#9 (MEDIUM): model_inference.py (L194-197) fallback an toàn từ oos_pnl sang pnl khi oos_pnl là None",
+            "R3-BUG#11 (MEDIUM): hub_client.py (L369-391) persist danh sách processed_jobs vào cloud_job_state.json và khôi phục sau restart",
+            "R2-BUG#7 (LOW): hub_client.py xóa local shadow constants, sử dụng trực tiếp module-level constants",
+            "REGRESSION TESTS: Bổ sung tests/test_council_round3_fixes.py với 5 test cases chuyên sâu kiểm thử toàn diện"
+        ],
+        "verification_status": "100% PASSED (25/25 pytest passed in 4.69s, audit_champion_gene exit 0, report_mlops_v2_top10 exit 0, taxonomy_guard PASS)"
+    },
+    "reality_gap_p0_real_audit_20260907": {
+        "title": "P0 Upgrade: Deterministic Real XGBoost Inference Backtest 91 Days",
+        "timestamp": "2026-09-07T00:17:00.000000",
+        "verified_champions_count": 14,
+        "gold_champion": "MB_m3_match2_win_855_0439_m3_match2 (+16,650,000 VNĐ, WR 38.00%)",
+        "silver_champion": "MB_m1_match2_win_337_0392_m1_match2 (+15,850,000 VNĐ, WR 37.56%)",
+        "super_alpha_combo": "MB_m2_combo2_win_1410_0318_m2_combo2 (+33,750,000 VNĐ, WR 17.46%)",
+        "quarantined_losing_models": [
+            "MB_combo2_win_54454938_1329_combo2 (-177,200,000 VNĐ, 353k trades)",
+            "MB_combo2_win_58692518_1328_combo2 (-215,200,000 VNĐ, 87k trades)"
+        ]
+    },
+    "sprint_a_allocator_v2_hardening_20260907": {
+        "timestamp": "2026-09-08T00:05:00+07:00",
+        "objective": "Audit, fix và tối ưu hóa toàn diện pipeline A_Allocator V2",
+        "bugs_fixed": [
+            "Bug #1 (CRITICAL): Cross-Stream Divergence Pollution (0.80 hard ceiling)",
+            "Bug #2 (HIGH): V1 vs V2 routing alignment",
+            "Bug #3 (HIGH): False positive wfo_certified and cpcv_certified flags",
+            "Bug #4 (MEDIUM): Stream separation in feature tensor std",
+            "Bug #5 (MEDIUM): PolicyGene dead parameters cleanup",
+            "Bug #6 (MEDIUM): V1 AllocatorTrainer cross-fold bankroll contamination",
+            "Bug #7 (LOW): Optuna dead study zombie priors elimination"
+        ],
+        "wfo_training_results_50_loops": {
+            "optuna_best_fitness": 74.2983,
+            "best_gene": {
+                "threshold_pct": 94,
+                "base_kelly_fraction": 0.020666233205831542,
+                "leverage_cap": 2.276561323880032,
+                "divergence_gate": 0.37276425137875796,
+                "regime_gate": 0.6563687924735346,
+                "synergy_boost_weight": 0.09294348696782669,
+                "anti_sniper_gate": 0.7891940871394505
+            },
+            "cpcv_in_sample": {
+                "mean_pnl": 431434.60838584765,
+                "sharpe": 9.65434083911589,
+                "total_days": 180
+            },
+            "vault_holdout_bootstrap": {
+                "mean_pnl": 865545.663229755,
+                "lower_bound_95": 720313.6118025818,
+                "upper_bound_95": 998099.471002024,
+                "prob_positive": 1.0,
+                "n_samples": 143
+            },
+            "two_tier_soft_gate_status": "PASSED (Tier 1 & Tier 2)"
+        },
+        "qa_pro_status": "10/10 LAYERS GREEN (36/36 ACs, 24/24 tests passed)"
+    },
+    "ml_arsenal_purge_and_cemetery_20260908": {
+        "date": "2026-09-08T16:33:49.442332",
+        "description": "Purge 98 candidate rác khỏi models_staging, chuyển champion lỗi PnL MB_m3_combo2_win_26_1395 sang nghĩa địa, hiệu chỉnh schema MB_a_allocator_v2 và MB_m2_combo2",
+        "purged_staging_candidates_count": 98,
+        "remaining_staging_candidates_count": 26,
+        "staging_pass_rate": "100% (26/26 PASS)",
+        "cemetery_moved_champions": [
+            "MB_m3_combo2_win_26_1395_m3_combo2"
+        ],
+        "champions_status": "30/30 PASS (100% production_safe, PnL > 0)",
+        "active_trade_champions_count": 11
+    },
+    "sprint_combo_thr_pct_refactor_20260909": {
+        "timestamp": "2026-09-09T01:40:00+07:00",
+        "title": "Combo Stream thr_pct Refactoring & Downstream Systems Synchronization",
+        "objective": "Chuyển đổi bản chất thr_pct cho Combo streams sang số vé mục tiêu [1, 15] và bảo đảm an toàn 100% hệ thống",
+        "components_updated": [
+            "src/strategy/trainers/base_stream_trainer.py: Search spaces, _inverse_comb, _n_combos_to_thr_pct, resolve_effective_thr_pct, dual save",
+            "src/pipeline/db_persistence.py: Dynamic target_nums selection thay thế max_k=4",
+            "src/strategy/dynamic_sizing_controller.py: Đồng bộ trích xuất n_combos_target và thr_pct cho stream combo",
+            "src/strategy/reality_gap_evaluator.py: Safe percentile conversion qua resolve_effective_thr_pct",
+            "src/mlops/candidate_harvester.py: Dual-field saving cho candidate trials từ Optuna",
+            "src/pipeline/notifications.py: Bỏ cắt cứng [:5] cặp số combo khi gửi Telegram",
+            "tools/migrate_combo_champions.py: Migration tool di trú 3 models champion hiện hữu kèm .bak",
+            "src/scripts/recalculate_all_champions_holdout.py: Audit engine 738 ngày OOS với 29/29 champions pass dương"
+        ],
+        "test_verification": {
+            "unit_tests": "tests/test_combo_thr_pct_refactor.py (10/10 PASSED)",
+            "dynamic_sizing_tests": "tests/unit/test_dynamic_sizing_controller.py (4/4 PASSED)",
+            "qa_pro_status": "10/10 LAYERS GREEN (Reality Audit, Zero Hallucination, PnL Consistency)",
+            "holdout_oos_738d": "29/29 Champions PASSED (MB_m2_combo2: +30.45M VND, MB_m1_combo2: +4.7M VND, MB_m3_combo2: +5.5M VND)"
+        }
     }
 }

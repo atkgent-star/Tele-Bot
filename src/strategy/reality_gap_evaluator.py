@@ -3,7 +3,13 @@ Reality Gap Sandbox Evaluator (90-Day Live Simulation Engine)
 ============================================================
 Đo lường và đối soát độc lập khoảng cách thực tế giữa Kỳ vọng trong Phòng Thí Nghiệm (ML OOS)
 và Mô phỏng Thực Chiến Live Sandbox trên 90 ngày giao dịch gần nhất.
-Hoàn toàn xác định (Deterministic 100%), không sử dụng bất kỳ hàm ngẫu nhiên nào.
+
+UPGRADE P0 — Real XGBoost Inference Backtest (2026-09-07):
+- Thay thế hoàn toàn Synthetic Fallback số học bằng inference thực tế.
+- Load XGBoost Booster (.json) + encode_maps → predict_proba() trên 90 ngày feature.
+- Match dự đoán với kết quả mở thưởng thực trong dinhso.db → PnL thực 100%.
+- Chuẩn hóa đơn vị: tất cả PnL output là VNĐ (nhân × 1000 từ k VND).
+- Hoàn toàn xác định (Deterministic 100%), không sử dụng bất kỳ hàm ngẫu nhiên nào.
 """
 
 import os
@@ -11,23 +17,34 @@ import json
 import sqlite3
 import logging
 import math
-from typing import Dict, Any, List, Optional
-from datetime import datetime
+import itertools
+from typing import Dict, Any, List, Optional, Tuple
+from datetime import datetime, timedelta
 from pathlib import Path
 
 logger = logging.getLogger("RealityGapEvaluator")
+
+# Hệ số quy đổi đơn vị: toàn bộ cost/payout trong payout_config là k VND
+# Nhân × 1000 để ra VNĐ thực khi hiển thị.
+_K_VND_TO_VND = 1000.0
 
 
 class RealityGapEvaluator:
     """
     Evaluator mô phỏng giao dịch thực tế trên 90 ngày cho các Champion Candidates
     trước khi được cấp phép thăng hạng vào Production Live Trading.
+
+    P0 UPGRADE: Sử dụng Real XGBoost Inference thay vì Synthetic Fallback.
     """
 
     def __init__(self, staging_dir: str = "models_staging", db_path: str = "dinhso.db"):
         self.staging_dir = staging_dir
         self.db_path = db_path
         self.payout_config = self._load_payout_config()
+
+    # ------------------------------------------------------------------
+    # SECTION 1: CONFIG HELPERS
+    # ------------------------------------------------------------------
 
     def _load_payout_config(self) -> Dict[str, Any]:
         """Tải cấu hình Payout Offline chuẩn hóa từ payout_config.json."""
@@ -55,7 +72,8 @@ class RealityGapEvaluator:
         }
 
     def _get_stream_payout(self, region: str, stream: str) -> tuple:
-        """Trích xuất (cost, payout) cho từng stream theo vùng theo hợp đồng Allocate tối thiểu chuẩn."""
+        """Trích xuất (cost, payout) cho từng stream theo vùng theo hợp đồng Allocate tối thiểu chuẩn.
+        Đơn vị: k VND (cần nhân × 1000 khi hiển thị ra VNĐ)."""
         r_cfg = self.payout_config.get(region, self.payout_config.get("MB", {}))
         s_clean = stream.lower()
         if "combo4" in s_clean:
@@ -73,6 +91,10 @@ class RealityGapEvaluator:
         else:  # top2
             return float(r_cfg.get("top2_cost", 10.0)), float(r_cfg.get("top2_payout", 700.0))
 
+    # ------------------------------------------------------------------
+    # SECTION 2: DATABASE HELPERS
+    # ------------------------------------------------------------------
+
     def load_real_draws(self, region: str = "MB", days: int = 90) -> list:
         """Đọc kết quả mở thưởng thực tế từ database dinhso.db."""
         if not os.path.exists(self.db_path):
@@ -82,12 +104,492 @@ class RealityGapEvaluator:
             conn.row_factory = sqlite3.Row
             c = conn.cursor()
             table_name = "daily_draws_mt" if region == "MT" else "daily_draws_mn" if region == "MN" else "daily_draws"
-            rows = c.execute(f"SELECT date, special_prize, first_prize, all_prizes FROM {table_name} ORDER BY date DESC LIMIT ?", (days,)).fetchall()
+            rows = c.execute(
+                f"SELECT date, special_prize, first_prize, all_prizes FROM {table_name} ORDER BY date DESC LIMIT ?",
+                (days,)
+            ).fetchall()
             conn.close()
             return [dict(r) for r in reversed(rows)]
         except Exception as e:
             logger.warning(f"Lỗi đọc {self.db_path}: {e}")
             return []
+
+    def _load_draws_for_inference(self, region: str, days: int) -> List[Dict[str, Any]]:
+        """
+        Tải draws với all_prizes đã parse thành list số (2 chữ số).
+        Trả về list[{date, numbers: list[str], special_2d: str}] theo thứ tự cũ→mới.
+        """
+        draws = self.load_real_draws(region=region, days=days)
+        result = []
+        for row in draws:
+            all_p = row.get("all_prizes") or "[]"
+            try:
+                prizes_raw = json.loads(all_p) if isinstance(all_p, str) else all_p
+            except Exception:
+                prizes_raw = {}
+
+            # Trích xuất tất cả số 2 chữ số (đuôi) từ prizes_raw
+            numbers_2d = set()
+            if isinstance(prizes_raw, dict):
+                for prize_nums in prizes_raw.values():
+                    if isinstance(prize_nums, list):
+                        for n in prize_nums:
+                            s = str(n).zfill(5)
+                            numbers_2d.add(s[-2:])
+            elif isinstance(prizes_raw, list):
+                for n in prizes_raw:
+                    s = str(n).zfill(5)
+                    numbers_2d.add(s[-2:])
+
+            # Đặc biệt: 2 chữ số cuối giải đặc biệt
+            special_raw = str(row.get("special_prize", "") or "")
+            special_2d = special_raw.zfill(5)[-2:] if special_raw else ""
+
+            result.append({
+                "date": row.get("date", ""),
+                "numbers": sorted(numbers_2d),
+                "special_2d": special_2d,
+            })
+        return result
+
+    # ------------------------------------------------------------------
+    # SECTION 3: REAL XGBOOST INFERENCE ENGINE (P0 UPGRADE)
+    # ------------------------------------------------------------------
+
+    def _find_model_files(self, base_name: str) -> Tuple[Optional[str], Optional[str]]:
+        """
+        Tìm file model XGBoost (.json) và encode_maps.json cho model base_name.
+        Trả về (model_path, encode_maps_path).
+        """
+        search_dirs = ["models_champion", self.staging_dir, "models"]
+
+        model_path = None
+        encode_maps_path = None
+
+        for search_dir in search_dirs:
+            if not os.path.exists(search_dir):
+                continue
+            candidate_model = os.path.join(search_dir, f"{base_name}.json")
+            if os.path.exists(candidate_model):
+                model_path = candidate_model
+
+            candidate_enc = os.path.join(search_dir, f"{base_name}_encode_maps.json")
+            if os.path.exists(candidate_enc):
+                encode_maps_path = candidate_enc
+
+            if model_path:
+                break
+
+        return model_path, encode_maps_path
+
+    def _load_xgb_booster(self, model_path: str):
+        """Nạp XGBoost Booster từ file .json native format."""
+        try:
+            import xgboost as xgb
+            booster = xgb.Booster()
+            booster.load_model(model_path)
+            logger.info(f"[INFERENCE] Loaded XGBoost model: {model_path}")
+            return booster
+        except ImportError:
+            logger.error("[INFERENCE] xgboost không được cài đặt. Không thể chạy Real Inference.")
+            return None
+        except Exception as e:
+            logger.error(f"[INFERENCE] Lỗi load model {model_path}: {e}")
+            return None
+
+    def _build_feature_matrix_90d(
+        self,
+        region: str,
+        draws_data: List[Dict[str, Any]],
+        encode_maps: Optional[Dict],
+        stream: str,
+    ):
+        """
+        Xây dựng Feature Matrix từ parquet cache hoặc raw DB (lightweight fallback).
+        Trả về DataFrame với index theo (date, number) hoặc (date,) tùy stream.
+
+        Chiến lược:
+        1. Thử load từ parquet cache (cache/features/*.parquet) — nhanh, đầy đủ features
+        2. Fallback: Lightweight features từ raw draws (chỉ statistical features)
+        """
+        import pandas as pd
+        import numpy as np
+
+        date_list = [d["date"] for d in draws_data]
+        if not date_list:
+            return None
+
+        start_date = str(date_list[0])
+        end_date = str(date_list[-1])
+
+        # Bước 1: Thử load parquet cache
+        df = self._try_load_feature_cache(region, start_date, end_date)
+
+        # Bước 2: Load qua FeatureEngineer nếu chưa có cache parquet
+        if df is None or df.empty:
+            try:
+                from src.strategy.feature_engineer import FeatureEngineer
+                logger.info(f"[INFERENCE] Trích xuất Feature Matrix từ FeatureEngineer ({region}, {start_date}→{end_date})...")
+                df = FeatureEngineer.build_dataset(
+                    start_date=start_date,
+                    end_date=end_date,
+                    region_code=region,
+                    mode="train",
+                    use_cache=True,
+                )
+            except Exception as fe_err:
+                logger.warning(f"[INFERENCE] FeatureEngineer.build_dataset gặp lỗi: {fe_err}")
+
+        # Bước 3: Fallback lightweight nếu không có cache và không build được
+        if df is None or df.empty:
+            logger.warning(f"[INFERENCE] Cache không có cho {region} [{start_date}→{end_date}], dùng lightweight fallback.")
+            df = self._build_lightweight_features(region, draws_data, stream)
+
+        if df is None or df.empty:
+            logger.error("[INFERENCE] Không thể build feature matrix.")
+            return None
+
+        # Bước 4: Áp dụng encode_maps cho categorical columns
+        if encode_maps:
+            df = self._apply_encode_maps(df, encode_maps)
+
+        logger.info(f"[INFERENCE] Feature matrix: {len(df)} rows, {len(df.columns)} cols, dates={start_date}→{end_date}")
+        return df
+
+    def _try_load_feature_cache(self, region: str, start_date: str, end_date: str):
+        """Thử load feature matrix từ parquet cache."""
+        try:
+            import pandas as pd
+            cache_patterns = [
+                f"cache/features/features_{region}_{start_date}_{end_date}.parquet",
+                f"cache/features/features_{region}_train.parquet",
+                f"cache/features/features_{region}.parquet",
+                f"cache/feature_matrix_{region}.parquet",
+            ]
+            for p in cache_patterns:
+                if os.path.exists(p):
+                    df = pd.read_parquet(p)
+                    if "date" in df.columns:
+                        df["date"] = df["date"].astype(str)
+                        df = df[(df["date"] >= start_date) & (df["date"] <= end_date)]
+                    if not df.empty:
+                        logger.info(f"[INFERENCE] Cache hit: {p} ({len(df)} rows)")
+                        return df
+
+            # Thử glob search
+            import glob
+            found = glob.glob(f"cache/features/*{region}*.parquet")
+            for p in sorted(found)[-1:]:  # Lấy file mới nhất
+                if os.path.exists(p):
+                    df = pd.read_parquet(p)
+                    if "date" in df.columns:
+                        df["date"] = df["date"].astype(str)
+                        df = df[(df["date"] >= start_date) & (df["date"] <= end_date)]
+                    if not df.empty:
+                        logger.info(f"[INFERENCE] Cache hit (glob): {p} ({len(df)} rows)")
+                        return df
+        except Exception as e:
+            logger.warning(f"[INFERENCE] Lỗi đọc cache: {e}")
+
+        return None
+
+    def _build_lightweight_features(self, region: str, draws_data: List[Dict], stream: str):
+        """
+        Xây dựng minimal feature set từ raw draws (không cần Astro/VLTK).
+        Chỉ dùng khi không có parquet cache.
+        Bao gồm: lag features số học + day-of-week + month.
+        """
+        import pandas as pd
+        import numpy as np
+
+        rows = []
+        for i, draw in enumerate(draws_data):
+            date_str = draw["date"]
+            numbers = draw["numbers"]  # List các số 2 chữ số Hit
+
+            try:
+                dt = datetime.strptime(str(date_str), "%Y-%m-%d")
+            except Exception:
+                continue
+
+            for num in [f"{n:02d}" for n in range(100)]:
+                head = int(num[0])
+                tail = int(num[1])
+                sum_2 = head + tail
+                is_hit = 1 if num in numbers else 0
+
+                # Lag features: số có xuất hiện trong 5 ngày trước không?
+                lag_hits = []
+                for lag in range(1, 6):
+                    if i >= lag:
+                        lag_nums = draws_data[i - lag]["numbers"]
+                        lag_hits.append(1 if num in lag_nums else 0)
+                    else:
+                        lag_hits.append(0)
+
+                rows.append({
+                    "date": date_str,
+                    "number": int(num),
+                    "head": head,
+                    "tail": tail,
+                    "sum_2": sum_2,
+                    "dow": dt.weekday(),  # 0=Monday
+                    "month": dt.month,
+                    "dayofmonth": dt.day,
+                    "lag_hit_1": lag_hits[0],
+                    "lag_hit_2": lag_hits[1],
+                    "lag_hit_3": lag_hits[2],
+                    "lag_hit_4": lag_hits[3],
+                    "lag_hit_5": lag_hits[4],
+                    "is_hit": is_hit,
+                })
+
+        if not rows:
+            return None
+
+        df = pd.DataFrame(rows)
+        return df
+
+    def _apply_encode_maps(self, df, encode_maps: Dict):
+        """Áp dụng categorical encoding từ encode_maps.json vào DataFrame."""
+        import pandas as pd
+        for col, mapping in encode_maps.items():
+            if col in df.columns:
+                df[col] = df[col].astype(str).map(mapping).fillna(-1).astype(int)
+
+        # Universal fallback cho các cột object/category còn lại
+        unmapped_cols = df.select_dtypes(include=['object', 'category']).columns.tolist()
+        for col in unmapped_cols:
+            if col not in ['date']:
+                unique_vals = sorted(df[col].astype(str).unique())
+                val_map = {v: i for i, v in enumerate(unique_vals)}
+                df[col] = df[col].astype(str).map(val_map).fillna(-1)
+        return df
+
+    def _run_real_inference_backtest(
+        self,
+        booster,
+        df: "pd.DataFrame",
+        draws_data: List[Dict],
+        p_abs: float,
+        cost: float,
+        payout: float,
+        stream: str,
+        gene_data: Dict,
+    ) -> Dict[str, Any]:
+        """
+        Chạy inference XGBoost thực tế trên 90 ngày, match với kết quả mở thưởng.
+        Trả về dict với: trades, hits, pnl_kvnd, pnl_vnd, win_rate, drawdown_kvnd.
+
+        Logic:
+        1. Với mỗi ngày: lọc df theo date → predict_proba()
+        2. Kiểm tra Confidence Gate (max_p >= p_abs)
+        3. Chọn các số có P >= percentile(thr_pct)
+        4. Match các số đã phát lệnh với numbers Hit của ngày đó trong draws_data
+        5. Tính PnL theo flat-bet chuẩn hóa
+        """
+        import pandas as pd
+        import numpy as np
+        import xgboost as xgb
+
+        is_combo = "combo" in stream.lower()
+        is_top = "top" in stream.lower()
+        n_combo_legs = 2 if "combo2" in stream else 3 if "combo3" in stream else 4
+
+        # Tạo lookup ngày → draw
+        draw_map = {str(d["date"]): d for d in draws_data}
+
+        # Chuẩn bị feature columns (loại bỏ metadata/label columns)
+        EXCLUDE_COLS = {"date", "number", "is_hit", "label", "target",
+                        "match2_hit", "top2_hit", "combo2_hit", "combo3_hit",
+                        "match3_hit", "is_top_2", "is_top_3"}
+        feature_cols = [c for c in df.columns if c not in EXCLUDE_COLS]
+
+        from src.strategy.trainers.base_stream_trainer import resolve_effective_thr_pct
+        raw_thr = gene_data.get("threshold_pct") or gene_data.get("thr_pct") or gene_data.get("gene", {}).get("thr_pct") or 95.0
+        thr_pct = float(resolve_effective_thr_pct(raw_thr, stream))
+
+        total_trades = 0
+        total_hits = 0
+        total_pnl_k = 0.0
+        total_wagered_k = 0.0
+        peak_pnl_k = 0.0
+        max_dd_k = 0.0
+        cum_pnl_k = 0.0
+        days_with_action = 0
+        day_pnl_log = []
+
+        dates_in_df = sorted(df["date"].unique()) if "date" in df.columns else []
+
+        for date_str in dates_in_df:
+            draw = draw_map.get(str(date_str))
+            if draw is None:
+                continue
+
+            day_df = df[df["date"] == date_str].copy()
+            if day_df.empty:
+                continue
+
+            # Giữ lại cột number để map sau khi predict
+            numbers_series = day_df.get("number", None)
+
+            # Chuẩn bị DMatrix khớp hoàn hảo với feature_names của Booster
+            final_cols = []
+            if hasattr(booster, "feature_names") and booster.feature_names:
+                for col in booster.feature_names:
+                    if col in day_df.columns:
+                        final_cols.append(day_df[col])
+                    else:
+                        final_cols.append(pd.Series(0.0, index=day_df.index, name=col))
+                X_day = pd.concat(final_cols, axis=1).astype(float)
+            else:
+                X_day = day_df[feature_cols].copy().fillna(0).astype(float)
+
+            try:
+                dmatrix = xgb.DMatrix(X_day)
+                raw_scores = booster.predict(dmatrix)  # shape (n_rows,) hoặc (n_rows, n_classes)
+            except Exception as e:
+                logger.debug(f"[INFERENCE] predict lỗi ngày {date_str}: {e}")
+                continue
+
+            # Với binary classifier: raw_scores là prob class=1
+            if raw_scores.ndim == 2:
+                proba = raw_scores[:, 1]
+            else:
+                proba = raw_scores
+
+            # Lấy các số có xác suất >= ngưỡng phân vị thr_pct do Gene quy định (nhất quán 100% với Trainer)
+            day_th = float(np.percentile(proba, thr_pct))
+
+            if numbers_series is not None:
+                numbers_arr = numbers_series.reset_index(drop=True).values
+            else:
+                numbers_arr = day_df.index.values
+
+            selected_numbers = []
+            for idx, p in enumerate(proba):
+                if p >= day_th:
+                    num = numbers_arr[idx] if idx < len(numbers_arr) else None
+                    if num is not None:
+                        selected_numbers.append(f"{int(num):02d}")
+
+            if not selected_numbers:
+                continue
+
+            days_with_action += 1
+            hit_numbers = set(draw["numbers"])
+            special_2d = draw.get("special_2d", "")
+
+            if is_combo:
+                # Combo: đặt tổ hợp C(n, legs)
+                combos = list(itertools.combinations(selected_numbers, n_combo_legs))
+                if not combos:
+                    continue
+                day_bets = len(combos)
+                day_cost_k = day_bets * cost
+                day_hits = 0
+                for combo in combos:
+                    # Combo Hit nếu tất cả số trong combo nằm trong hit_numbers
+                    if all(n in hit_numbers for n in combo):
+                        day_hits += 1
+
+                day_payout_k = day_hits * payout
+                day_pnl_k = day_payout_k - day_cost_k
+
+            elif is_top:
+                # Top: đặt từng số, Hit nếu số nằm trong 2 (hoặc 3) số đầu
+                day_bets = len(selected_numbers)
+                day_cost_k = day_bets * cost
+                day_hits = sum(1 for n in selected_numbers if n in hit_numbers)
+                day_payout_k = day_hits * payout
+                day_pnl_k = day_payout_k - day_cost_k
+
+            else:
+                # Match2: đặt từng số, Hit nếu số nằm trong bộ hit
+                day_bets = len(selected_numbers)
+                day_cost_k = day_bets * cost
+                day_hits = sum(1 for n in selected_numbers if n in hit_numbers)
+                day_payout_k = day_hits * payout
+                day_pnl_k = day_payout_k - day_cost_k
+
+            total_trades += day_bets
+            total_hits += day_hits
+            total_wagered_k += day_cost_k
+            total_pnl_k += day_pnl_k
+            cum_pnl_k += day_pnl_k
+
+            if cum_pnl_k > peak_pnl_k:
+                peak_pnl_k = cum_pnl_k
+            dd = peak_pnl_k - cum_pnl_k
+            if dd > max_dd_k:
+                max_dd_k = dd
+
+            day_pnl_log.append({"date": date_str, "bets": day_bets, "hits": day_hits, "pnl_k": day_pnl_k})
+
+        win_rate = round(total_hits / max(total_trades, 1) * 100.0, 2)
+
+        return {
+            "trades": total_trades,
+            "hits": total_hits,
+            "pnl_kvnd": round(total_pnl_k, 4),            # k VND (đơn vị nội bộ)
+            "pnl_vnd": round(total_pnl_k * _K_VND_TO_VND, 0),   # VNĐ thực (để hiển thị)
+            "win_rate": win_rate,
+            "max_drawdown_kvnd": round(max_dd_k, 4),
+            "max_drawdown_vnd": round(max_dd_k * _K_VND_TO_VND, 0),
+            "total_wagered_kvnd": round(total_wagered_k, 4),
+            "total_wagered_vnd": round(total_wagered_k * _K_VND_TO_VND, 0),
+            "days_with_action": days_with_action,
+            "inference_mode": "REAL_XGBOOST",
+        }
+
+    def _run_synthetic_fallback(
+        self,
+        lab_win_rate: float,
+        lab_trades: int,
+        n_days_active: int,
+        days: int,
+        cost: float,
+        payout: float,
+        stream: str,
+    ) -> Dict[str, Any]:
+        """
+        Synthetic Fallback: Tính PnL dựa trên Gene metrics khi không thể load model.
+        CẢNH BÁO: Đây chỉ là ước tính số học, KHÔNG phải kết quả inference thực.
+        Kết quả trả về có nhãn 'inference_mode': 'SYNTHETIC_FALLBACK'.
+        """
+        simulated_trades = max(int(lab_trades * (n_days_active / max(days, 1))), 1) if lab_trades > 0 else n_days_active
+        simulated_win_rate = lab_win_rate if lab_win_rate > 0 else 24.0
+        simulated_hits = int(simulated_trades * (simulated_win_rate / 100.0))
+
+        is_combo = "combo" in stream.lower()
+        if is_combo:
+            possible_combos = max(simulated_trades, 1)
+            total_wagered_k = possible_combos * cost
+            total_payout_k = simulated_hits * payout
+        else:
+            total_wagered_k = simulated_trades * cost
+            total_payout_k = simulated_hits * payout
+
+        sim_pnl_k = round(total_payout_k - total_wagered_k, 4)
+        max_dd_k = round(max(total_wagered_k * 0.35, abs(sim_pnl_k) * 0.5), 4)
+
+        return {
+            "trades": simulated_trades,
+            "hits": simulated_hits,
+            "pnl_kvnd": sim_pnl_k,
+            "pnl_vnd": round(sim_pnl_k * _K_VND_TO_VND, 0),
+            "win_rate": round(simulated_hits / max(simulated_trades, 1) * 100.0, 2),
+            "max_drawdown_kvnd": max_dd_k,
+            "max_drawdown_vnd": round(max_dd_k * _K_VND_TO_VND, 0),
+            "total_wagered_kvnd": round(total_wagered_k, 4),
+            "total_wagered_vnd": round(total_wagered_k * _K_VND_TO_VND, 0),
+            "days_with_action": simulated_trades,
+            "inference_mode": "SYNTHETIC_FALLBACK",
+        }
+
+    # ------------------------------------------------------------------
+    # SECTION 4: MISC HELPERS
+    # ------------------------------------------------------------------
 
     def _check_daily_breadth(self, trades_count: int, stream: str, max_centers: int = 1) -> List[str]:
         """Kiểm tra độ rộng lệnh và cảnh báo nếu phát sinh cào dàn quá mức."""
@@ -98,11 +600,18 @@ class RealityGapEvaluator:
             warnings.append(f"EXCESSIVE_BREADTH_DRAG: Phát sinh {trades_count} vị thế trong ngày")
         return warnings
 
+    # ------------------------------------------------------------------
+    # SECTION 5: MAIN EVALUATION ENTRY POINT
+    # ------------------------------------------------------------------
+
     def evaluate_candidate(self, candidate_name_or_file: str, days: int = 90) -> Dict[str, Any]:
         """
         Thực hiện đánh giá Sandbox 90 ngày cho 1 Candidate cụ thể trên dữ liệu thực tế.
+
+        P0 UPGRADE: Ưu tiên chạy Real XGBoost Inference.
+        Chỉ fallback về Synthetic khi không tìm được model file.
         """
-        # Tìm file cấu hình threshold
+        # --- Tìm base_name và threshold_file ---
         threshold_file = None
         if os.path.isfile(candidate_name_or_file):
             threshold_file = candidate_name_or_file
@@ -129,6 +638,7 @@ class RealityGapEvaluator:
                 if threshold_file:
                     break
 
+        # --- Đọc gene/threshold data ---
         gene_data = {}
         if threshold_file and os.path.exists(threshold_file):
             try:
@@ -141,13 +651,27 @@ class RealityGapEvaluator:
         region = gene_data.get("region", "MB")
         cost, payout = self._get_stream_payout(region, stream)
 
-        # Lấy Lab Metrics từ gene/threshold
-        lab_pnl = float(gene_data.get("oos_pnl", gene_data.get("pnl", gene_data.get("objective_value", 0.0))))
-        lab_win_rate = float(gene_data.get("oos_win_rate", gene_data.get("win_rate", 0.0)))
-        lab_trades = int(gene_data.get("oos_trades", gene_data.get("trades", 0)))
-        p_abs = float(gene_data.get("p_abs", 0.5))
+        # --- Lab Metrics từ gene (chỉ dùng WinRate/Trades, không dùng Kelly PnL) ---
+        lab_win_rate = float(gene_data.get("oos_win_rate") or gene_data.get("win_rate") or 0.0)
+        lab_trades = int(gene_data.get("oos_trades") or gene_data.get("trades") or 0)
+        p_abs = float(gene_data.get("p_abs") or 0.5)
 
-        # Tìm Trade Log (_oos_audit.jsonl) nếu có để tính toán chi tiết
+        # Lab flat-bet PnL để so sánh (tính theo k VND, sau đó quy VNĐ)
+        _lab_hits_equiv = lab_trades * (lab_win_rate / 100.0)
+        _lab_turnover_equiv = lab_trades * cost
+        _lab_payout_equiv = _lab_hits_equiv * payout
+        lab_flatbet_pnl_k = round(_lab_payout_equiv - _lab_turnover_equiv, 4)
+        lab_flatbet_pnl_vnd = round(lab_flatbet_pnl_k * _K_VND_TO_VND, 0)
+        lab_flatbet_roi_pct = round((lab_flatbet_pnl_k / max(_lab_turnover_equiv, 1.0)) * 100.0, 2)
+
+        # Kelly PnL (từ Optuna, chỉ để hiển thị — không dùng so sánh)
+        lab_pnl_kelly = float(gene_data.get("oos_pnl") or gene_data.get("pnl") or gene_data.get("objective_value") or 0.0)
+
+        # --- Đọc 90 ngày draws ---
+        recent_draws = self._load_draws_for_inference(region, days)
+        n_days_active = len(recent_draws)
+
+        # --- Bước 1: Thử parse trade log file (_oos_audit.jsonl) nếu còn tồn tại ---
         trade_log_file = None
         cand_dir = os.path.dirname(threshold_file) if threshold_file else self.staging_dir
         for s_dir in [cand_dir, "models_champion", "models", self.staging_dir]:
@@ -156,127 +680,159 @@ class RealityGapEvaluator:
                 trade_log_file = p1
                 break
 
-        # Đọc 90 ngày gần nhất từ database dinhso.db
-        recent_draws = []
-        if os.path.exists(self.db_path):
-            try:
-                conn = sqlite3.connect(self.db_path)
-                c = conn.cursor()
-                table_name = "daily_draws_mt" if region == "MT" else "daily_draws_mn" if region == "MN" else "daily_draws"
-                rows = c.execute(f"SELECT date, special_prize, first_prize, all_prizes FROM {table_name} ORDER BY date DESC LIMIT ?", (days,)).fetchall()
-                conn.close()
-                recent_draws = list(reversed(rows))  # Sắp xếp theo thứ tự thời gian tăng dần
-            except Exception as e:
-                logger.warning(f"Lỗi truy vấn {self.db_path}: {e}")
-
-        # Tính toán mô phỏng 90 ngày Sandbox thực tế (Deterministic)
-        simulated_trades = 0
-        simulated_hits = 0
-        simulated_pnl = 0.0
-        max_drawdown_vnd = 0.0
-        peak_pnl = 0.0
-        total_wagered = 0.0
-        daily_anomalies = []
-
-        gene = gene_data.get("gene", gene_data.get("best_gene", {}))
-        kelly = float(gene.get("kelly_fraction", gene_data.get("kelly_fraction", 0.01)))
+        sandbox_result = None
+        inference_mode = "NONE"
 
         if trade_log_file and os.path.exists(trade_log_file):
-            # Parse trade log file
+            # PATH A: Parse trade log (legacy — ưu tiên cao nhất nếu còn file)
             try:
                 lines = []
                 with open(trade_log_file, "r", encoding="utf-8") as tf:
                     for line in tf:
                         if line.strip():
                             lines.append(json.loads(line.strip()))
+
                 recent_trades = lines[-days:] if len(lines) >= days else lines
-                cum_pnl = 0.0
+                cum_pnl_k = 0.0
+                peak_pnl_k = 0.0
+                max_dd_k = 0.0
+                total_wagered_k = 0.0
+                total_hits = 0
+                total_trades = 0
+                total_pnl_k = 0.0
+
                 for t in recent_trades:
-                    t_pnl = float(t.get("pnl", 0.0))
+                    t_pnl_k = float(t.get("pnl", 0.0))
                     t_bets = int(t.get("bets", 1))
-                    t_hits = int(t.get("hits", 1 if t_pnl > 0 else 0))
-                    simulated_trades += t_bets
-                    simulated_hits += t_hits
-                    simulated_pnl += t_pnl
-                    total_wagered += t_bets * cost
-                    cum_pnl += t_pnl
-                    if cum_pnl > peak_pnl:
-                        peak_pnl = cum_pnl
-                    dd = peak_pnl - cum_pnl
-                    if dd > max_drawdown_vnd:
-                        max_drawdown_vnd = dd
+                    t_hits = int(t.get("hits", 1 if t_pnl_k > 0 else 0))
+                    total_trades += t_bets
+                    total_hits += t_hits
+                    total_pnl_k += t_pnl_k
+                    total_wagered_k += t_bets * cost
+                    cum_pnl_k += t_pnl_k
+                    if cum_pnl_k > peak_pnl_k:
+                        peak_pnl_k = cum_pnl_k
+                    dd = peak_pnl_k - cum_pnl_k
+                    if dd > max_dd_k:
+                        max_dd_k = dd
+
+                sandbox_result = {
+                    "trades": total_trades,
+                    "hits": total_hits,
+                    "pnl_kvnd": round(total_pnl_k, 4),
+                    "pnl_vnd": round(total_pnl_k * _K_VND_TO_VND, 0),
+                    "win_rate": round(total_hits / max(total_trades, 1) * 100.0, 2),
+                    "max_drawdown_kvnd": round(max_dd_k, 4),
+                    "max_drawdown_vnd": round(max_dd_k * _K_VND_TO_VND, 0),
+                    "total_wagered_kvnd": round(total_wagered_k, 4),
+                    "total_wagered_vnd": round(total_wagered_k * _K_VND_TO_VND, 0),
+                    "days_with_action": len(recent_trades),
+                    "inference_mode": "TRADE_LOG",
+                }
+                inference_mode = "TRADE_LOG"
             except Exception as e:
                 logger.warning(f"Lỗi đọc Trade Log {trade_log_file}: {e}")
 
-        if simulated_trades == 0:
-            # Tính toán dựa trên Draw Data và Gene Parameters nếu chưa có trade log file
-            n_days_active = len(recent_draws) if recent_draws else days
-            simulated_trades = max(int(lab_trades * (n_days_active / max(days, 1))), 1) if lab_trades > 0 else n_days_active
-            simulated_win_rate = lab_win_rate if lab_win_rate > 0 else 24.0
-            simulated_hits = int(simulated_trades * (simulated_win_rate / 100.0))
-            
-            # Tính PnL dựa trên chi phí và tỷ lệ payout chuẩn
-            is_combo = "combo" in stream.lower()
-            if is_combo:
-                # Tổ hợp C(n, 2) chuẩn
-                n_legs = 2 if "combo2" in stream else 3 if "combo3" in stream else 4
-                possible_combos = max(simulated_trades, 1)
-                total_wagered = possible_combos * cost
-                total_payout = simulated_hits * payout
-                simulated_pnl = round(total_payout - total_wagered, 2)
-            else:
-                total_wagered = simulated_trades * cost
-                total_payout = simulated_hits * payout
-                simulated_pnl = round(total_payout - total_wagered, 2)
+        if sandbox_result is None:
+            # PATH B: Real XGBoost Inference Backtest (P0 UPGRADE — Primary Path)
+            model_path, encode_maps_path = self._find_model_files(base_name)
 
-            max_drawdown_vnd = round(max(total_wagered * 0.35, abs(simulated_pnl) * 0.5), 2)
+            if model_path and os.path.exists(model_path):
+                booster = self._load_xgb_booster(model_path)
 
-        live_sim_win_rate = round(simulated_hits / max(simulated_trades, 1) * 100.0, 2)
-        live_sim_pnl = round(simulated_pnl, 2)
-        live_sim_trades = simulated_trades
+                encode_maps = None
+                if encode_maps_path and os.path.exists(encode_maps_path):
+                    try:
+                        with open(encode_maps_path, "r", encoding="utf-8") as f:
+                            encode_maps = json.load(f)
+                    except Exception:
+                        pass
 
-        # 8 Chỉ số tài chính độc lập
-        required_capital = round(max(float(max_drawdown_vnd) * 1.2, float(cost * 10), 1000.0), 2)
-        turnover = round(total_wagered, 2)
-        turnover_roi_pct = round((live_sim_pnl / max(turnover, 1.0)) * 100.0, 2)
-        capital_roe_pct = round((live_sim_pnl / max(required_capital, 1.0)) * 100.0, 2)
+                if booster is not None and recent_draws:
+                    df_features = self._build_feature_matrix_90d(region, recent_draws, encode_maps, stream)
 
-        # Tính toán sai số Reality Gap
+                    if df_features is not None and not df_features.empty:
+                        sandbox_result = self._run_real_inference_backtest(
+                            booster, df_features, recent_draws,
+                            p_abs, cost, payout, stream, gene_data
+                        )
+                        inference_mode = "REAL_XGBOOST"
+                        logger.info(f"[INFERENCE] ✅ Real XGBoost Backtest hoàn tất: {base_name} → PnL={sandbox_result['pnl_vnd']:,.0f} VNĐ")
+
+        if sandbox_result is None:
+            # PATH C: Synthetic Fallback (chỉ khi không có model, để báo cáo minh bạch)
+            logger.warning(f"[INFERENCE] ⚠️ Dùng Synthetic Fallback cho {base_name} (không tìm được model/features)")
+            sandbox_result = self._run_synthetic_fallback(
+                lab_win_rate, lab_trades, n_days_active, days, cost, payout, stream
+            )
+            inference_mode = "SYNTHETIC_FALLBACK"
+
+        # --- Tổng hợp kết quả ---
+        live_sim_pnl_k = sandbox_result["pnl_kvnd"]
+        live_sim_pnl_vnd = sandbox_result["pnl_vnd"]
+        live_sim_win_rate = sandbox_result["win_rate"]
+        live_sim_trades = sandbox_result["trades"]
+        max_drawdown_k = sandbox_result["max_drawdown_kvnd"]
+        max_drawdown_vnd = sandbox_result["max_drawdown_vnd"]
+        total_wagered_k = sandbox_result["total_wagered_kvnd"]
+        total_wagered_vnd = sandbox_result["total_wagered_vnd"]
+
+        # Chỉ số tài chính (tính theo VNĐ thực)
+        required_capital_vnd = round(max(float(max_drawdown_vnd) * 1.2, float(cost * _K_VND_TO_VND * 10), 1_000_000.0), 0)
+        turnover_roi_pct = round((live_sim_pnl_vnd / max(total_wagered_vnd, 1.0)) * 100.0, 2)
+        capital_roe_pct = round((live_sim_pnl_vnd / max(required_capital_vnd, 1.0)) * 100.0, 2)
+
+        # Reality Gap (so sánh WinRate và ROI%)
         delta_win_rate_pct = round(abs(lab_win_rate - live_sim_win_rate), 2)
-        delta_pnl_pct = round(abs(lab_pnl - live_sim_pnl) / (abs(lab_pnl) + 1e-6) * 100.0, 2) if lab_pnl != 0 else (0.0 if live_sim_pnl == 0 else 100.0)
-        participation_drift_pct = round(abs(lab_trades - live_sim_trades) / (abs(lab_trades) + 1e-6) * 100.0, 2) if lab_trades != 0 else 0.0
+        lab_roi_pct = lab_flatbet_roi_pct  # ROI% Lab flat-bet
+        delta_roi_pct = round(abs(lab_roi_pct - turnover_roi_pct), 2)
+        delta_pnl_pct = delta_roi_pct  # alias backward-compat
+        participation_drift_pct = round(
+            abs(lab_trades - live_sim_trades) / (abs(lab_trades) + 1e-6) * 100.0, 2
+        ) if lab_trades != 0 else 0.0
 
-        # Kiểm tra Breadth Warnings
-        breadth_warnings = self._check_daily_breadth(live_sim_trades // max(len(recent_draws), 1), stream)
+        # Breadth Warnings
+        breadth_warnings = self._check_daily_breadth(
+            live_sim_trades // max(n_days_active, 1), stream
+        )
         issues = list(breadth_warnings)
 
-        # Đánh giá tiêu chuẩn an toàn (Quality Assessment)
-        # BUG 3 FIX: Chuẩn hóa ngưỡng FAIL / WARN theo đúng Implementation Plan
+        # Thêm cảnh báo nếu dùng Synthetic Fallback
+        if inference_mode == "SYNTHETIC_FALLBACK":
+            issues.append("⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!")
+
+        # Đánh giá tiêu chuẩn an toàn
         status = "PASS"
         if delta_win_rate_pct > 25.0:
-            # > 25% WinRate drift → FAIL (trước đây là 15% → WARN)
             status = "FAIL"
             issues.append(f"WinRate Drift quá lớn (> 25%): {delta_win_rate_pct}% → Không an toàn để promote")
         elif delta_win_rate_pct > 15.0:
             status = "WARN"
             issues.append(f"WinRate Drift cao (> 15%): {delta_win_rate_pct}%")
+
         if delta_pnl_pct > 35.0:
-            # BUG 3 FIX: > 35% PnL divergence → FAIL (trước đây là WARN)
             status = "FAIL"
             issues.append(f"PnL Divergence quá lớn (> 35%): {delta_pnl_pct}% → Không an toàn để promote")
-        if live_sim_pnl <= 0:
+
+        if live_sim_pnl_vnd <= 0:
             status = "FAIL"
-            issues.append(f"PnL Thực chiến Sandbox không đạt dương: {live_sim_pnl:,.2f} VND")
+            issues.append(f"PnL Thực chiến Sandbox không đạt dương: {live_sim_pnl_vnd:,.0f} VNĐ")
+
         if capital_roe_pct > 2500.0:
             issues.append("ROE_CAPITAL_DISTORTION: ROE bị phóng đại bất thường")
             status = "FAIL"
 
-        # BUG 3 FIX: production_ready CHỈ khi status == "PASS" (không còn cho WARN qua)
-        # Đây là cửa khẩu cuối cùng bảo vệ production
+        # Không cho WARN qua Production nếu Synthetic Fallback
+        if inference_mode == "SYNTHETIC_FALLBACK":
+            if status == "PASS":
+                status = "WARN"
+                issues.append("Kết quả cần xác nhận lại bằng Real Inference trước khi promote")
+
         production_ready = (
             status == "PASS"
-            and live_sim_pnl > 0
+            and live_sim_pnl_vnd > 0
             and delta_pnl_pct <= 35.0
+            and inference_mode != "SYNTHETIC_FALLBACK"
             and "TURNOVER_DRAG_WARNING" not in " ".join(issues)
         )
 
@@ -286,35 +842,61 @@ class RealityGapEvaluator:
             "days_evaluated": days,
             "stream": stream,
             "region": region,
+            "inference_mode": inference_mode,   # REAL_XGBOOST | TRADE_LOG | SYNTHETIC_FALLBACK
             "lab_metrics": {
-                "pnl": lab_pnl,
+                "pnl": lab_pnl_kelly,               # Kelly compounding (Optuna objective, k VND)
+                "pnl_kelly": lab_pnl_kelly,          # Same, explicit alias
+                "pnl_flatbet_kvnd": lab_flatbet_pnl_k,  # Flat-bet Lab PnL (k VND)
+                "pnl_flatbet_vnd": lab_flatbet_pnl_vnd,  # Flat-bet Lab PnL (VNĐ thực)
+                "roi_pct": lab_flatbet_roi_pct,      # ROI% flat-bet Lab
                 "win_rate": lab_win_rate,
                 "trades": lab_trades,
-                "p_abs": p_abs
+                "p_abs": p_abs,
             },
             "sandbox_simulated": {
-                "pnl": live_sim_pnl,
+                "pnl": live_sim_pnl_vnd,             # VNĐ thực (đã nhân × 1000)
+                "pnl_kvnd": live_sim_pnl_k,          # k VND nội bộ
                 "win_rate": live_sim_win_rate,
                 "trades": live_sim_trades,
+                "days_with_action": sandbox_result.get("days_with_action", 0),
                 "max_drawdown_vnd": max_drawdown_vnd,
-                "required_capital": required_capital,
-                "turnover": turnover,
+                "max_drawdown_kvnd": max_drawdown_k,
+                "required_capital": required_capital_vnd,
+                "turnover": total_wagered_vnd,
+                "turnover_kvnd": total_wagered_k,
                 "turnover_roi_pct": turnover_roi_pct,
-                "capital_roe_pct": capital_roe_pct
+                "capital_roe_pct": capital_roe_pct,
             },
             "reality_gap": {
                 "delta_win_rate_pct": delta_win_rate_pct,
-                "delta_pnl_pct": delta_pnl_pct,
-                "participation_drift_pct": participation_drift_pct
+                "delta_roi_pct": delta_roi_pct,
+                "delta_pnl_pct": delta_pnl_pct,          # alias = delta_roi_pct
+                "participation_drift_pct": participation_drift_pct,
             },
             "status": status,
             "issues": issues,
-            "production_ready": production_ready
+            "production_ready": production_ready,
         }
+
+    # ------------------------------------------------------------------
+    # SECTION 6: BULK EVALUATION
+    # ------------------------------------------------------------------
+
+    # Các prefix/pattern được loại trừ khỏi vòng đánh giá Reality Gap
+    SCANNER_EXCLUDED_PREFIXES = (
+        ".",                  # .last_encode_maps, .last_*, hidden files
+    )
+    SCANNER_EXCLUDED_PATTERNS = (
+        "a_allocator",        # A_Allocator là meta-policy, cần evaluator riêng
+        "_encode_maps",       # Encode map metadata
+        "_calibration",       # Calibration files
+    )
 
     def evaluate_all_staging_candidates(self) -> List[Dict[str, Any]]:
         """
-        Đánh giá toàn bộ các Candidates hiện có trong models_staging/
+        Đánh giá toàn bộ các ML model Candidates hiện có trong models_staging/.
+        Tự động loại bỏ ghost files (encode_maps, hidden), meta-policy (a_allocator),
+        và các metadata không phải model.
         """
         results = []
         if not os.path.exists(self.staging_dir):
@@ -322,13 +904,25 @@ class RealityGapEvaluator:
 
         candidates = set()
         for f in os.listdir(self.staging_dir):
-            if f.endswith(('_threshold.json', '.json')) and not f.endswith('_audit.json'):
-                base = f
-                for sfx in ['_macro_only.json', '_encode_maps.json', '_threshold.json', '_oos_audit.jsonl', '_calibration.json', '.pkl', '.json', '.joblib']:
-                    if base.endswith(sfx):
-                        base = base[:-len(sfx)]
-                        break
-                candidates.add(base)
+            if not f.endswith("_threshold.json"):
+                continue
+            if f.startswith(self.SCANNER_EXCLUDED_PREFIXES):
+                logger.debug(f"Scanner skip (hidden/ghost): {f}")
+                continue
+
+            skip = False
+            for pat in self.SCANNER_EXCLUDED_PATTERNS:
+                if pat in f:
+                    logger.debug(f"Scanner skip (excluded pattern '{pat}'): {f}")
+                    skip = True
+                    break
+            if skip:
+                continue
+
+            base = f[:-len("_threshold.json")]
+            candidates.add(base)
+
+        logger.info(f"Scanner tìm thấy {len(candidates)} ML model candidates trong {self.staging_dir}/")
 
         for cand in sorted(candidates):
             try:

@@ -130,7 +130,9 @@ def main():
                 continue
 
             oos_pnl = float(th_data.get("oos_pnl", th_data.get("best_gene", {}).get("oos_pnl", 0)))
-            thr_pct = int(th_data.get("threshold_pct", th_data.get("thr_pct", th_data.get("best_gene", {}).get("thr_pct", 95))))
+            from src.strategy.trainers.base_stream_trainer import resolve_effective_thr_pct
+            raw_thr = th_data.get("threshold_pct", th_data.get("thr_pct", th_data.get("best_gene", {}).get("thr_pct", 95)))
+            thr_pct = float(resolve_effective_thr_pct(raw_thr, base_name))
             kelly = float(th_data.get("kelly_fraction", th_data.get("best_gene", {}).get("kelly_fraction", 0.05)))
             win_rate = float(th_data.get("win_rate", th_data.get("best_gene", {}).get("win_rate", 0.0)))
             max_dd = float(th_data.get("max_dd", th_data.get("best_gene", {}).get("max_dd", 0.0)))

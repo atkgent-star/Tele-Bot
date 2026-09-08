@@ -128,11 +128,6 @@ def evaluate_champion_performance(model_path: str, draw_map: Dict[str, Dict[str,
     with open(thresh_path, "r", encoding="utf-8") as f:
         thr_data = json.load(f)
 
-    # Đọc siêu tham số Gene
-    gene = thr_data.get("best_gene", {})
-    thr_pct = float(gene.get("thr_pct", thr_data.get("threshold_pct", 95)))
-    p_abs_min = float(thr_data.get("p_abs_oos_p10", thr_data.get("p_abs_min", 0.0)))
-    
     # Xác định Region & Stream
     model_name = os.path.basename(base_name)
     parts = model_name.split("_")
@@ -142,6 +137,13 @@ def evaluate_champion_performance(model_path: str, draw_map: Dict[str, Dict[str,
         if s in model_name.lower():
             stream = s
             break
+
+    # Đọc siêu tham số Gene & Giải mã thr_pct
+    from src.strategy.trainers.base_stream_trainer import resolve_effective_thr_pct
+    gene = thr_data.get("best_gene", {})
+    raw_thr = gene.get("thr_pct", thr_data.get("threshold_pct", 95))
+    thr_pct = float(resolve_effective_thr_pct(raw_thr, stream))
+    p_abs_min = float(thr_data.get("p_abs_oos_p10", thr_data.get("p_abs_min", 0.0)))
 
     # Lấy bảng tham số Payout Offline
     payout_cfg = get_payout_config(region, bookmaker)

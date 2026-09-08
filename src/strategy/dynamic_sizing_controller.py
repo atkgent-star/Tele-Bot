@@ -80,9 +80,15 @@ class DynamicSizingController:
         gene = gene or {}
         profile = self._get_stream_profile(stream_name)
 
-        k_base = int(gene.get("top_k_pairs", profile["k_base"]))
-        k_min = int(profile["k_min"])
-        k_max = int(profile["k_max"])
+        if "combo" in stream_name.lower():
+            # Sprint 54: Ưu tiên n_combos_target hoặc thr_pct (số vé) thay vì chỉ top_k_pairs
+            k_base = int(gene.get("n_combos_target", gene.get("top_k", gene.get("top_k_pairs", gene.get("thr_pct", profile["k_base"])))))
+            k_min = int(min(profile["k_min"], k_base))
+            k_max = int(max(profile["k_max"], k_base))
+        else:
+            k_base = int(gene.get("top_k_pairs", profile["k_base"]))
+            k_min = int(profile["k_min"])
+            k_max = int(profile["k_max"])
 
         alpha = float(gene.get("alpha_w1", DEFAULT_ALPHA_W1))
         beta = float(gene.get("beta_entropy", DEFAULT_BETA_ENTROPY))

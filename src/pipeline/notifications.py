@@ -38,6 +38,7 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
         m1_match3_nums = []
         m1_cb2_pairs = []
         m2_cb2_pairs = []
+        m3_cb2_pairs = []
         allocator_nums = []
         m8_consensus_nums = []
         
@@ -50,7 +51,9 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
         for sf in swarm_files:
             try:
                 with open(sf, "r", encoding="utf-8") as f:
-                    if json.load(f).get("oos_pnl", -1) > 0:
+                    d = json.load(f)
+                    pnl_val = d.get("pnl") or d.get("oos_pnl") or d.get("audited_pnl") or d.get("sandbox_pnl") or 0
+                    if float(pnl_val) > 0:
                         swarm_active += 1
             except: pass
         
@@ -89,12 +92,15 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
                     elif name_clean in ["m1_match3", "m1_match_3", "m3_center_match3"]: m1_match3_nums = nums_str[:6]
                     elif "allocator" in name_clean: allocator_nums = nums_str
                     elif "consensus" in name_clean or "m8" in name_clean: m8_consensus_nums = nums_str
+                    elif s.model_name == "m3_combo2" or "m3_combo2" in s.model_name:
+                        if len(nums_str) >= 2:
+                            m3_cb2_pairs = [f"[{p[0]}-{p[1]}]" for p in itertools.combinations(nums_str, 2)]
                     elif s.model_name == "m2_combo2" or "m2_combo2" in s.model_name:
                         if len(nums_str) >= 2:
-                            m2_cb2_pairs = [f"[{p[0]}-{p[1]}]" for p in itertools.combinations(nums_str[:5], 2)]
+                            m2_cb2_pairs = [f"[{p[0]}-{p[1]}]" for p in itertools.combinations(nums_str, 2)]
                     elif s.model_name == "m1_combo2" or "m1_combo2" in s.model_name:
                         if len(nums_str) >= 2:
-                            m1_cb2_pairs = [f"[{p[0]}-{p[1]}]" for p in itertools.combinations(nums_str[:5], 2)]
+                            m1_cb2_pairs = [f"[{p[0]}-{p[1]}]" for p in itertools.combinations(nums_str, 2)]
                 except Exception as ex:
                     print(f"Lỗi parse signal {s.model_name}: {ex}")
         finally:
@@ -137,6 +143,13 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
             
         cb2_display = " 🛑 NO TRADE (Đứng ngoài bảo toàn vốn theo Gene)"
         cb2_lines = []
+        if m3_cb2_pairs:
+            n_m3 = len(m3_cb2_pairs)
+            if n_m3 <= 4:
+                cb2_lines.append(f"• M3 ({n_m3} Cặp Sniper): {', '.join(m3_cb2_pairs)}")
+            else:
+                cb2_lines.append(f"• M3 Top 4 VIP: {', '.join(m3_cb2_pairs[:4])}")
+                cb2_lines.append(f"• M3 Full ({n_m3} Cặp): {', '.join(m3_cb2_pairs)}")
         if m2_cb2_pairs:
             n_m2 = len(m2_cb2_pairs)
             if n_m2 <= 4:

@@ -162,7 +162,7 @@ class CombinatorialPortfolioEngine:
             total_cost=total_cost,
             expected_pnl=expected_pnl,
             expected_roi=expected_roi,
-            metadata={"selection_count": len(orders), "payout_ratio": self.top2_payout}
+            metadata={"selection_count": len(orders), "payout_ratio": f"1:{int(self.top2_payout / self.top2_cost)}"}
         )
 
     def solve_top3(
@@ -400,7 +400,7 @@ class CombinatorialPortfolioEngine:
                 "cost_vnd": c["cost_vnd"],
                 "proba": c["proba"],
                 "expected_value": c["expected_value"],
-                "payout_ratio": f"1:{int(unit_payout)}"
+                "payout_ratio": f"1:{int(unit_payout / unit_cost)}"
             })
             total_cost += c["cost_vnd"]
             expected_pnl += c["expected_value"]

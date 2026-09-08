@@ -133,23 +133,26 @@ def main():
                 "max_l_streak_limit": th_data.get("max_l_streak_limit", 30)
             }
 
-        # Khôi phục đúng Gene ML
-        thr_pct = int(gene.get("thr_pct", gene.get("threshold_pct", 93)))
-        # Đảm bảo thr_pct hợp lý nếu bị kẹt 99%
-        if thr_pct > 98:
+        stream = detect_stream(champ_name)
+        region = detect_region(champ_name)
+        cost, win_payout = PAYOUT_MAP.get(region, {}).get(stream, (23.0, 80.0))
+        target_col = get_target_col(stream)
+
+        # Khôi phục đúng Gene ML & Giải mã thr_pct
+        from src.strategy.trainers.base_stream_trainer import resolve_effective_thr_pct
+        raw_thr = gene.get("thr_pct", gene.get("threshold_pct", 93))
+        thr_pct = float(resolve_effective_thr_pct(raw_thr, stream))
+
+        # Đảm bảo thr_pct hợp lý nếu bị kẹt 99% (chỉ áp dụng cho non-combo stream)
+        if "combo" not in stream and thr_pct > 98:
             print(f"  ⚠️ thr_pct={thr_pct}% quá cao, điều chỉnh về ngưỡng an toàn 95% theo Gene ML.")
-            thr_pct = 95
-            gene["thr_pct"] = 95
+            thr_pct = 95.0
+            gene["thr_pct"] = 95.0
 
         kelly_frac = float(gene.get("kelly_fraction", 0.05))
         if kelly_frac <= 0:
             kelly_frac = 0.05
             gene["kelly_fraction"] = 0.05
-
-        stream = detect_stream(champ_name)
-        region = detect_region(champ_name)
-        cost, win_payout = PAYOUT_MAP.get(region, {}).get(stream, (23.0, 80.0))
-        target_col = get_target_col(stream)
 
         # Load Model
         model = load_model(m_path)
@@ -394,6 +397,10 @@ def main():
         # Cập nhật file _threshold.json
         th_data["threshold_pct"] = thr_pct
         th_data["best_gene"] = gene
+        if is_combo:
+            th_data["thr_pct"] = gene.get("thr_pct", thr_pct)
+            th_data["n_combos_target"] = gene.get("thr_pct")
+            th_data["is_combo"] = True
         th_data["oos_pnl"] = int(total_pnl)
         th_data["n_trades"] = total_bets
         th_data["win_rate"] = win_rate

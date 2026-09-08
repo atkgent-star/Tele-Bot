@@ -509,10 +509,10 @@ def load_all_champions_intelligence() -> list:
             with open(f_path, "r", encoding="utf-8") as fp:
                 d = json.load(fp)
             name = os.path.basename(f_path).replace("_threshold.json", "")
-            gene = d.get("best_gene", {})
-            oos_pnl = d.get("oos_pnl", 0)
-            n_trades = d.get("n_trades", 0)
-            win_rate = d.get("win_rate", 0)
+            gene = d.get("best_gene", d.get("gene", {}))
+            oos_pnl = float(d.get("pnl") or d.get("oos_pnl") or d.get("audited_pnl") or d.get("sandbox_pnl") or 0.0)
+            n_trades = int(d.get("n_trades") or d.get("trades") or d.get("oos_trades") or 0)
+            win_rate = float(d.get("win_rate") or d.get("oos_win_rate") or 0.0)
 
             # Audit check
             audit_info = read_audit_check(f_path)
@@ -672,7 +672,8 @@ def main():
         if failed_audits:
             safe_print("\n🚨 CẢNH BÁO KIỂM ĐỊNH AN TOÀN (PRODUCTION AUDIT FAILURES):")
             for fa in failed_audits:
-                safe_print(f"   🔴 [{fa['name']}]: Recorded={fa['oos_pnl']:,} vs Audited={fa['audit']['audited_pnl']} (Lệch {fa['audit']['pnl_diff_pct']}%)")
+                rec_pnl_str = f"{fa['oos_pnl']:,}" if fa['oos_pnl'] is not None else "N/A"
+                safe_print(f"   🔴 [{fa['name']}]: Recorded={rec_pnl_str} vs Audited={fa['audit']['audited_pnl']} (Lệch {fa['audit']['pnl_diff_pct']}%)")
                 for bp in fa["audit"]["bug_patterns"]:
                     safe_print(f"      ↳ {bp}")
 

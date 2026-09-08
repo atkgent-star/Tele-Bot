@@ -15,6 +15,63 @@ import itertools
 import optuna
 from optuna.samplers import TPESampler
 
+# =======================================================================
+# COMBO STREAM COMBINATORIAL HELPERS (SPRINT 54 / REFACTOR THR_PCT)
+# =======================================================================
+def _inverse_comb(target_combos: int, k: int) -> int:
+    """
+    Suy ngược C(N, k) >= target_combos -> trả về số lượng con số đơn lẻ N nhỏ nhất.
+    Ví dụ:
+      k=2 (Combo 2):
+        target=1  -> N=2  (C(2,2)=1)
+        target=3  -> N=3  (C(3,2)=3)
+        target=6  -> N=4  (C(4,2)=6)
+        target=10 -> N=5  (C(5,2)=10)
+        target=15 -> N=6  (C(6,2)=15)
+      k=3 (Combo 3):
+        target=1  -> N=3  (C(3,3)=1)
+        target=4  -> N=4  (C(4,3)=4)
+        target=10 -> N=5  (C(5,3)=10)
+    """
+    target = max(1, int(target_combos))
+    k_val = max(1, int(k))
+    for N in range(k_val, 101):
+        if math.comb(N, k_val) >= target:
+            return N
+    return 100
+
+def _n_combos_to_thr_pct(n_combos: int, k: int) -> float:
+    """
+    Chuyển đổi số vé combo mục tiêu/ngày sang phân vị tương đương cho np.percentile.
+    Với 100 số (00..99), chọn N số tương ứng phân vị: 100 - N.
+    """
+    n_nums = _inverse_comb(n_combos, k)
+    return max(0.0, float(100 - n_nums))
+
+def resolve_effective_thr_pct(thr_pct_val: Any, stream_name: str = "") -> float:
+    """
+    Giải mã thr_pct sang phân vị [0, 100] dùng cho np.percentile:
+    - Match/Top / Non-Combo: thr_pct_val đã là phân vị (0..95), giữ nguyên.
+    - Combo Stream:
+      + Nếu thr_pct_val <= 20: đây là chuẩn mới (số vé combo/ngày: 1..15 cho cb2, 1..10 cho cb3).
+        Quy đổi sang phân vị: 100 - N_nums.
+      + Nếu thr_pct_val > 20: đây là chuẩn cũ (phân vị 0..99), giữ nguyên.
+    """
+    if thr_pct_val is None:
+        return 85.0
+    try:
+        val = float(thr_pct_val)
+    except (ValueError, TypeError):
+        return 85.0
+
+    st = (stream_name or "").lower()
+    if "combo" in st or "cb" in st:
+        k = 3 if ("combo3" in st or "cb3" in st) else 2
+        if val <= 20:
+            return _n_combos_to_thr_pct(int(val), k)
+        return val
+    return val
+
 class CemeteryAwareSampler(TPESampler):
     """
     SPRINT 42 STEP 3: Cemetery-Aware Sampler (Bản Hoàn Chỉnh)
@@ -925,7 +982,8 @@ class BaseStreamTrainer(ABC):
                 tmp.fit(X_tr, y_tr, **inner_fit_kwargs)
 
                 preds     = tmp.predict_proba(X_v)[:, 1] if hasattr(tmp, 'predict_proba') else tmp.predict(X_v)
-                thr_pct   = params.get("thr_pct", params.get("threshold_pct", 50))
+                raw_thr   = params.get("thr_pct", params.get("threshold_pct", 50))
+                thr_pct   = params.get("_thr_pct_pct", resolve_effective_thr_pct(raw_thr, self.stream_name))
             
                 # [GAP-3 FIX] Tính threshold theo TỪNG NGÀY riêng biệt (nhất quán 100% với Live Trade)
                 unique_dates = np.unique(dates_v)
@@ -1248,9 +1306,15 @@ class BaseStreamTrainer(ABC):
             p_abs_value = 1.0  # Fail-safe default: block trades if 0 OOS bets recorded
             p_abs_method = "no_oos_data_default_block"
 
+        is_cb = ("combo" in self.stream_name.lower() or "cb" in self.stream_name.lower())
+        effective_thr_pct = resolve_effective_thr_pct(gene.get("thr_pct", gene.get("threshold_pct", 85)), self.stream_name)
+
         meta_dict = {
-            "threshold_pct":   gene.get("thr_pct", gene.get("threshold_pct", 85)),
+            "threshold_pct":   round(effective_thr_pct, 2),
+            "thr_pct":         gene.get("thr_pct", gene.get("threshold_pct", 85)),
             "best_gene":       gene,
+            "is_combo":        is_cb,
+            "n_combos_target": gene.get("thr_pct") if is_cb else None,
             "oos_pnl":         int(oos_pnl),
             "p_abs_oos_p10":   p_abs_value,
             "p_abs_method":    p_abs_method,
@@ -1612,7 +1676,7 @@ class BaseStreamTrainer(ABC):
                 # để Holdout 5-năm không bị hiện 0/0 trên Dashboard
                 oos_log_real = []
                 try:
-                    thr_pct = gene.get("thr_pct", 85)
+                    thr_pct = resolve_effective_thr_pct(gene.get("thr_pct", 85), self.stream_name)
                     X_ev = X_full.iloc[-n_ev:]
                     y_ev = y_full.iloc[-n_ev:]
                     features = self.get_features(X_ev.columns.tolist())
@@ -1783,11 +1847,24 @@ class BaseStreamTrainer(ABC):
             hub_seed = int(os.environ.get("HUB_RUN_SEED", 42))
 
             def optuna_objective(trial):
-                is_combo_or_top = ("cb" in self.stream_name.lower() or "combo" in self.stream_name.lower() or "top" in self.stream_name.lower())
+                is_combo_stream = ("cb" in self.stream_name.lower() or "combo" in self.stream_name.lower())
+                is_combo_or_top = (is_combo_stream or "top" in self.stream_name.lower())
                 streak_upper = 80 if is_combo_or_top else 60
                 kelly_low, kelly_high = 0.001, 0.08
-                # thr_pct khớp với GENE_SEARCH_SPACE max=95 trong CemeteryAwareSampler
-                thr_high = 95
+                
+                if is_combo_stream:
+                    k = 3 if ("combo3" in self.stream_name.lower() or "cb3" in self.stream_name.lower()) else 2
+                    max_combos = 15 if k == 2 else 10
+                    thr_pct_gene = trial.suggest_int("thr_pct", 1, max_combos)
+                    thr_pct_eval = _n_combos_to_thr_pct(thr_pct_gene, k)
+                    thr_space_low = 1
+                    thr_space_high = max_combos
+                else:
+                    thr_high = 95
+                    thr_pct_gene = trial.suggest_int("thr_pct", 0, thr_high)
+                    thr_pct_eval = float(thr_pct_gene)
+                    thr_space_low = 0
+                    thr_space_high = thr_high
                 
                 params = {
                     "max_depth":        trial.suggest_int("max_depth", 2, 6),
@@ -1795,7 +1872,8 @@ class BaseStreamTrainer(ABC):
                     "sub":              trial.suggest_float("sub", 0.6, 1.0),
                     "col":              trial.suggest_float("col", 0.6, 1.0),
                     "lambda":           trial.suggest_float("lambda", 0.5, 5.0),
-                    "thr_pct":          trial.suggest_int("thr_pct", 0, thr_high),
+                    "thr_pct":          thr_pct_gene,
+                    "_thr_pct_pct":     thr_pct_eval,
                     "kelly_fraction":   trial.suggest_float("kelly_fraction",  kelly_low, kelly_high, log=True),
                     "max_dd_limit":     trial.suggest_float("max_dd_limit",    0.25, 0.65),
                     "max_l_streak_limit": trial.suggest_int("max_l_streak_limit", 5, streak_upper),
@@ -1811,7 +1889,7 @@ class BaseStreamTrainer(ABC):
                         "sub": {"low": 0.6, "high": 1.0, "log": False},
                         "col": {"low": 0.6, "high": 1.0, "log": False},
                         "lambda": {"low": 0.5, "high": 5.0, "log": False},
-                        "thr_pct": {"low": 0, "high": thr_high, "log": False},
+                        "thr_pct": {"low": thr_space_low, "high": thr_space_high, "log": False},
                         "kelly_fraction": {"low": kelly_low, "high": kelly_high, "log": True},
                         "max_dd_limit": {"low": 0.25, "high": 0.65, "log": False},
                         "max_l_streak_limit": {"low": 5, "high": streak_upper, "log": False},
@@ -1971,7 +2049,7 @@ class BaseStreamTrainer(ABC):
                 gene_key = f"{cand.get('fold_id', 'unknown')}:{json.dumps(gene, sort_keys=True)}"
                 val_preds_map[gene_key] = val_preds
                 
-                _thr_pct = gene.get("thr_pct", gene.get("threshold_pct", 50))
+                _thr_pct = resolve_effective_thr_pct(gene.get("thr_pct", gene.get("threshold_pct", 50)), self.stream_name)
                 
                 # [GAP-3 FIX] Tính threshold theo TỪNG NGÀY riêng biệt cho Outer Gate
                 val_dates = [str(df_val.loc[idx].get("date", "")) for idx in val_kept_idx]

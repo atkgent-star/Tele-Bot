@@ -144,3 +144,53 @@ def test_webhook_done_status_handled_as_terminal(mock_dl, mock_save, mock_load):
     assert saved_state["shards"]["job_shard_3"] == "COMPLETED_NO_CHAMP"
     # Because all shards terminal and no new champ -> status is COMPLETED_NO_CHAMP
     assert saved_state["status"] == "COMPLETED_NO_CHAMP"
+
+
+@patch("src.dinhso_engine._load_cloud_state")
+def test_get_cloud_status_normalizes_rejected_shards(mock_load):
+    """Kiểm tra API /api/pipeline/cloud_status chuẩn hóa tất cả shards REJECTED thành COMPLETED_NO_CHAMP"""
+    mock_load.return_value = {
+        "last_job_id": "job_shard_1",
+        "master_job_id": "master_789",
+        "shards": {
+            "job_shard_1": "REJECTED",
+            "job_shard_2": "REJECTED"
+        },
+        "status": "COMPLETED",
+        "error": None
+    }
+    # Clear cache
+    from src.dinhso_engine import _cloud_status_cache
+    _cloud_status_cache["last_fetch"] = 0
+    _cloud_status_cache["data"] = None
+
+    response = client.get("/api/pipeline/cloud_status")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "COMPLETED_NO_CHAMP"
+    assert data["shards"]["job_shard_1"] == "COMPLETED_NO_CHAMP"
+    assert data["shards"]["job_shard_2"] == "COMPLETED_NO_CHAMP"
+
+
+@patch("src.dinhso_engine._load_cloud_state")
+def test_get_cloud_shards_detail_normalizes_rejected_shards(mock_load):
+    """Kiểm tra API /api/pipeline/cloud-shards chuẩn hóa shard REJECTED thành COMPLETED_NO_CHAMP"""
+    mock_load.return_value = {
+        "last_job_id": "job_shard_1",
+        "master_job_id": "master_789",
+        "shards": {
+            "job_shard_1": "REJECTED"
+        },
+        "status": "COMPLETED",
+        "error": None
+    }
+
+    response = client.get("/api/pipeline/cloud-shards")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["success"] is True
+    assert data["overall_status"] == "COMPLETED_NO_CHAMP"
+    assert len(data["shards"]) == 1
+    assert data["shards"][0]["status"] == "COMPLETED_NO_CHAMP"
+    assert data["completed_shards"] == 1
+

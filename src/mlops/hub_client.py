@@ -138,7 +138,6 @@ def _package_dataset() -> str:
     #  3. Chỉ copy *.json (threshold/gene) và *.joblib (model) cho Champion MỚI NHẤT
     #  4. Giới hạn cứng: Bất kỳ file nào > 50MB → BỎ QUA, log cảnh báo
     # ============================================================
-    MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024  # 50MB hard limit per file
 
     models_champion_dest = os.path.join(STAGING_DIR, "models_champion")
     if os.path.exists(models_champion_dest):
@@ -146,10 +145,7 @@ def _package_dataset() -> str:
     os.makedirs(models_champion_dest, exist_ok=True)
 
     if os.path.exists("models_champion"):
-        # Chỉ lấy các extension hợp lệ — TUYỆT ĐỐI KHÔNG lấy .jsonl và .db
-        ALLOWED_EXTENSIONS = {".json", ".joblib", ".pkl"}
-        FORBIDDEN_EXTENSIONS = {".jsonl", ".db", ".sqlite", ".log", ".txt", ".zip"}
-
+        # Sử dụng constants cấp module: ALLOWED_EXTENSIONS, FORBIDDEN_EXTENSIONS, MAX_FILE_SIZE_BYTES
         copied_count = 0
         skipped_count = 0
         for fname in os.listdir("models_champion"):
@@ -366,17 +362,67 @@ def submit_ml_job(notebook_path: str = None, n_trials: int = 500, project_name: 
 # ============================================================
 # [GAP 4] Download + Auto-Promote Artifact từ Hub
 # ============================================================
-_PROCESSED_JOBS = set()  # Fix G30: Idempotency
+CLOUD_STATE_FILE = "cloud_job_state.json"
+_PROCESSED_JOBS = set()  # Fix G30: Idempotency in-memory
+
+def _is_job_already_processed(job_id: str) -> bool:
+    """Kiểm tra job đã được xử lý chưa từ RAM hoặc cloud_job_state.json"""
+    if job_id in _PROCESSED_JOBS:
+        return True
+    if os.path.exists(CLOUD_STATE_FILE):
+        try:
+            with open(CLOUD_STATE_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                return job_id in set(data.get("processed_jobs", []))
+        except Exception:
+            pass
+    return False
+
+def _record_processed_job(job_id: str):
+    """Ghi nhận job đã xử lý vào RAM và persist sang cloud_job_state.json"""
+    _PROCESSED_JOBS.add(job_id)
+    if os.path.exists(CLOUD_STATE_FILE):
+        try:
+            with open(CLOUD_STATE_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        except Exception:
+            data = {}
+    else:
+        data = {}
+    pj = set(data.get("processed_jobs", []))
+    pj.add(job_id)
+    data["processed_jobs"] = sorted(list(pj))
+    try:
+        with open(CLOUD_STATE_FILE, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2)
+    except Exception as e:
+        logger.warning(f"Không thể ghi processed_jobs vào {CLOUD_STATE_FILE}: {e}")
+
+def _unrecord_processed_job(job_id: str):
+    """Xóa job khỏi danh sách processed khi download thất bại để cho phép thử lại"""
+    _PROCESSED_JOBS.discard(job_id)
+    if os.path.exists(CLOUD_STATE_FILE):
+        try:
+            with open(CLOUD_STATE_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            pj = set(data.get("processed_jobs", []))
+            if job_id in pj:
+                pj.discard(job_id)
+                data["processed_jobs"] = sorted(list(pj))
+                with open(CLOUD_STATE_FILE, "w", encoding="utf-8") as f:
+                    json.dump(data, f, indent=2)
+        except Exception:
+            pass
 
 def download_and_promote(job_id: str) -> str:
     """
     Tải artifact ZIP từ Hub về, giải nén, tự động copy
     các file model Champion (.json/.ubj) vào models_champion/.
     """
-    if job_id in _PROCESSED_JOBS:
+    if _is_job_already_processed(job_id):
         logger.info(f"Job {job_id} đã xử lý rồi, bỏ qua.")
         return ""
-    _PROCESSED_JOBS.add(job_id)
+    _record_processed_job(job_id)
 
     headers = {"Authorization": f"Bearer {API_KEY}"}
     url = f"{HUB_URL}/api/v1/jobs/{job_id}/download-artifact"
@@ -388,7 +434,7 @@ def download_and_promote(job_id: str) -> str:
     except requests.exceptions.RequestException as e:
         detail = e.response.text if hasattr(e, 'response') and e.response else str(e)
         logger.error(f"❌ Lỗi tải Artifact từ Hub: {detail}")
-        _PROCESSED_JOBS.remove(job_id) # Cho phép thử lại
+        _unrecord_processed_job(job_id) # Cho phép thử lại
         raise
 
     # Lưu và giải nén ZIP

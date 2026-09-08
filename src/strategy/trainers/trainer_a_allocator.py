@@ -670,10 +670,11 @@ class AllocatorTrainer(BaseStreamTrainer):
         last_model = None  # FIX #1: Track model của fold CUỐI thành công để tránh scope leak
         db_path = f"sqlite:///models/optuna_wfo_allocator_unified.db"
         from src.config.gene_schema import INITIAL_BANKROLL
-        running_bankroll = INITIAL_BANKROLL
-        peak_bankroll = INITIAL_BANKROLL
 
         for fold in folds:
+            # FIX BUG #6: Reset bankroll trong từng fold để chống rò rỉ vốn chéo (Zero Cross-Fold Contamination)
+            running_bankroll = INITIAL_BANKROLL
+            peak_bankroll = INITIAL_BANKROLL
             logger.info(f"\n[ALLOCATOR WFO] Fold {fold.fold_id}/{len(folds)}: Train {fold.train_start}→{fold.train_end}")
             df_train = df_full.iloc[fold.train_idx].copy()
             df_val   = df_full.iloc[fold.val_idx].copy()
@@ -933,7 +934,12 @@ from typing import Dict, List, Any, Optional, Tuple, Union
 from dataclasses import dataclass
 from src.strategy.swarm_consensus_matrix import SwarmConsensusMatrix, SwarmGeneticHarvester
 from src.strategy.combinatorial_portfolio_engine import CombinatorialPortfolioEngine, TargetType
-from src.strategy.dynamic_leverage_policy import DynamicLeveragePolicy, TradingMode, MAX_EFFECTIVE_EXPOSURE
+from src.strategy.dynamic_leverage_policy import (
+    DynamicLeveragePolicy,
+    TradingMode,
+    MAX_EFFECTIVE_EXPOSURE,
+    compute_stream_divergence
+)
 
 
 def compute_allocator_fitness(
@@ -1045,15 +1051,9 @@ class AllocatorTrainerV2:
         tensor_res = self.matrix_engine.compute_number_tensor(model_predictions, date=date)
         tensor_mat = tensor_res.get("tensor_matrix")
 
-        # Động hóa divergence_score từ ma trận xác suất (nếu có nhiều models)
-        # Column 3 là std_proba, Column 0 là mean_proba
-        if tensor_mat is not None and len(tensor_mat) > 0 and len(model_predictions) > 1:
-            mean_std = float(np.mean(tensor_mat[:, 3]))
-            mean_prob = float(np.mean(tensor_mat[:, 0]))
-            calc_divergence = float(mean_std / (mean_prob + 1e-6))
-            divergence_val = float(np.clip(calc_divergence, 0.05, 0.80))
-        else:
-            divergence_val = 0.20
+        # FIX BUG #1: Tính toán độ phân kỳ bầy đàn phân tách theo luồng (Match2 vs Top2)
+        # Triệt tiêu hiện tượng std xuyên luồng gây divergence = 0.80 và NO_TRADE cứng nhắc mọi ngày
+        divergence_val = compute_stream_divergence(model_predictions)
 
         # Áp dụng base_kelly_fraction từ PolicyGene đang tối ưu
         self.leverage_policy.base_kelly_fraction = float(gene.base_kelly_fraction)
@@ -1357,9 +1357,9 @@ class AllocatorTrainerV2:
                 "synergy_boost_weight": gene.synergy_boost_weight,
                 "anti_sniper_gate": gene.anti_sniper_gate
             },
-            "wfo_certified": True,
-            "cpcv_certified": True,
-            "two_tier_passed": passed,
+            "wfo_certified": bool(gate_result.get("tier1_cpcv_passed", False)),
+            "cpcv_certified": bool(gate_result.get("tier1_cpcv_passed", False)),
+            "two_tier_passed": bool(passed),
             "gate_verification": gate_result
         }
 
@@ -1469,6 +1469,16 @@ class AllocatorTrainerV2:
         os.makedirs("models", exist_ok=True)
         os.makedirs("models_champion", exist_ok=True)
         
+        # FIX BUG #7: Tự động dọn dẹp study cũ bị ô nhiễm bởi Bug #1 (100% trials có value = 0.0)
+        try:
+            old_study = optuna.load_study(study_name="allocator_v2_policy_wfo", storage=db_path)
+            old_vals = [t.value for t in old_study.trials if t.value is not None]
+            if old_vals and all(v == 0.0 for v in old_vals):
+                logger.warning("🧹 [A_ALLOCATOR V2] Phát hiện study cũ chứa 100% trials = 0.0 do Bug #1. Đang reset study...")
+                optuna.delete_study(study_name="allocator_v2_policy_wfo", storage=db_path)
+        except Exception:
+            pass
+
         study = optuna.create_study(
             direction="maximize",
             study_name="allocator_v2_policy_wfo",

@@ -151,16 +151,56 @@ class ModelRegistry:
                 f for f in champion_files 
                 if not any(f.endswith(sfx) or sfx in f for sfx in non_model_suffixes) 
                 and "macro_only" not in f
+                and "cemetery" not in f.replace("\\", "/")
             ]
             
         if champion_files:
-            # Chọn file có PnL cao nhất từ tên file, thử lần lượt từng candidate
-            def _pnl(f):
+            # ---------------------------------------------------------------
+            # SANDBOX-FIRST SCORING (Fix Bug: Lab score != Sandbox PnL)
+            # Ưu tiên 1: Sandbox PnL thực chiến 90 ngày (từ holdout_results.json)
+            # Ưu tiên 2: Sandbox PnL từ file _audit.json
+            # Fallback: Lab score cắt từ tên file (giữ lại để không crash)
+            # ---------------------------------------------------------------
+            holdout_map = self._load_holdout_pnl_map()
+
+            def _sandbox_pnl_score(f: str) -> float:
+                """Trả về Sandbox PnL thực chiến để xếp hạng Champion.
+                Tìm từ 3 nguồn theo thứ tự ưu tiên: holdout_results > audit.json > filename parse.
+                """
+                basename = os.path.splitext(os.path.basename(f))[0]
+                # Ưu tiên 1: holdout_results.json (Sandbox PnL 10Y kiểm định chuẩn nhất)
+                if basename in holdout_map:
+                    return float(holdout_map[basename])
+                # Ưu tiên 2: file _audit.json (Sandbox 90 ngày XGBoost thực)
+                audit_file = f.replace(".json", "_audit.json").replace(".pkl", "_audit.json")
+                if os.path.exists(audit_file):
+                    try:
+                        with open(audit_file, "r", encoding="utf-8") as af:
+                            audit_data = json.load(af)
+                        # Ưu tiên audited.pnl (Sandbox thực) hơn recorded.pnl (Lab)
+                        sandbox_pnl = audit_data.get("audited", {}).get("pnl", None)
+                        if sandbox_pnl is not None:
+                            return float(sandbox_pnl)
+                    except Exception:
+                        pass
+                # Fallback: parse Lab score từ tên file (giữ lại để không crash hoàn toàn)
                 try:
-                    return int(f.split("_win_")[-1].split(".")[0].split("_")[0])
-                except:
-                    return -999999
-            sorted_files = sorted(champion_files, key=_pnl, reverse=True)
+                    lab_score = int(f.split("_win_")[-1].split(".")[0].split("_")[0])
+                    logger.warning(
+                        f"[ModelRegistry] FALLBACK to Lab score for {basename}: "
+                        f"khong tim thay Sandbox PnL trong holdout/audit. "
+                        f"Lab score={lab_score} (co the KHONG phan anh hieu suat thuc)."
+                    )
+                    return float(lab_score)
+                except Exception:
+                    return -999999.0
+
+            sorted_files = sorted(champion_files, key=_sandbox_pnl_score, reverse=True)
+            top3_info = ", ".join(
+                f"{os.path.basename(f)}={_sandbox_pnl_score(f):,.0f}"
+                for f in sorted_files[:3]
+            )
+            logger.info(f"[ModelRegistry] Xep hang Sandbox PnL cho {module}_{stream}: {top3_info}")
             for best_file in sorted_files:
                 try:
                     if best_file.endswith(".pkl"):
@@ -171,6 +211,8 @@ class ModelRegistry:
                         model = _xgb.Booster()
                         model.load_model(best_file)
                         logger.info(f"[ModelRegistry] Loaded champion JSON: {os.path.basename(best_file)}")
+                    model.champion_path = best_file
+                    model.champion_name = os.path.basename(best_file)
                     return model
                 except Exception as e:
                     logger.warning(f"[ModelRegistry] Cannot load champion ({best_file}): {e}")
@@ -178,7 +220,7 @@ class ModelRegistry:
         # 2. Fallback về ubj mới (HF-1)
         latest_ubj = CACHE_DIR / f"{module}_{stream}_latest.ubj"
         if latest_ubj.exists():
-            logger.info(f"♻️ [ModelRegistry] Fallback UBJ: {latest_ubj.name}")
+            logger.info(f"[ModelRegistry] Fallback UBJ: {latest_ubj.name}")
             model = _xgb.Booster()
             model.load_model(latest_ubj)
             return model
@@ -186,11 +228,33 @@ class ModelRegistry:
         # 3. Fallback về pkl cũ
         latest_pkl = CACHE_DIR / f"{module}_{stream}_latest.pkl"
         if latest_pkl.exists():
-            logger.info(f"♻️ [ModelRegistry] Fallback PKL: {latest_pkl.name}")
+            logger.info(f"[ModelRegistry] Fallback PKL: {latest_pkl.name}")
             return joblib.load(latest_pkl)
 
         logger.warning(f"❌ [ModelRegistry] Không tìm thấy model nào cho {module}_{stream}")
         return None
+
+    def _load_holdout_pnl_map(self) -> dict:
+        """Đọc cache/holdout_results.json và trả về {model_name: sandbox_pnl}.
+        Dùng để xếp hạng Champion theo Sandbox PnL thực chiến thay vì Lab score.
+        Tự động cập nhật mỗi khi có Champion mới được train và promote vào holdout_results.
+        """
+        holdout_path = "cache/holdout_results.json"
+        result = {}
+        if not os.path.exists(holdout_path):
+            return result
+        try:
+            with open(holdout_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            for champ in data.get("champions", []):
+                name = champ.get("name", "")
+                # net_pnl la Sandbox PnL da kiem dinh, uu tien nhat
+                pnl = champ.get("net_pnl") or champ.get("oos_pnl") or champ.get("pnl") or 0.0
+                if name:
+                    result[name] = float(pnl)
+        except Exception as e:
+            logger.warning(f"[ModelRegistry] Khong doc duoc holdout_results.json: {e}")
+        return result
 
 if __name__ == "__main__":
     # Test khởi tạo

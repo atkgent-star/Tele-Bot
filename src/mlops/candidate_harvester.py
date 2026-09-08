@@ -172,12 +172,11 @@ class CandidateHarvester:
         filename = f"{candidate_id}_threshold.json"
         target_path = os.path.join(self.staging_dir, filename)
 
-        # BUG 5 FIX: Hard-cap thr_pct <= 95 để khớp với GENE_SEARCH_SPACE_V3 max=95
-        thr_pct = params.get("thr_pct", params.get("threshold_pct", 50.0))
-        try:
-            thr_pct = min(float(thr_pct), 95.0)
-        except Exception:
-            thr_pct = 50.0
+        # SPRINT 54: Giải mã thr_pct và phân vị thực tế cho Combo stream
+        is_combo_stream = ("combo" in stream.lower() or "cb" in stream.lower())
+        from src.strategy.trainers.base_stream_trainer import resolve_effective_thr_pct
+        raw_thr = params.get("thr_pct", params.get("threshold_pct", 50.0))
+        effective_threshold_pct = resolve_effective_thr_pct(raw_thr, stream)
 
         kelly = params.get("kelly_fraction", params.get("base_kelly_fraction", 0.01))
 
@@ -235,8 +234,10 @@ class CandidateHarvester:
             "oos_win_rate": round(win_rate, 2),
             "trades": total_trades,
             "oos_trades": total_trades,
-            "threshold_pct": thr_pct,        # BUG 5 FIX: đã hard-cap <= 95
-            "thr_pct": thr_pct,
+            "threshold_pct": round(effective_threshold_pct, 2),
+            "thr_pct": raw_thr,
+            "n_combos_target": raw_thr if is_combo_stream else None,
+            "is_combo": is_combo_stream,
             "p_abs": p_abs,                  # BUG 2 FIX: từ CIO Cache, không phải 0.0
             "p_abs_source": "cio_cache" if raw_p_abs is None else "gene_params",
             "cpcv_certified": True,

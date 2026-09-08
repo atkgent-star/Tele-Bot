@@ -1008,21 +1008,21 @@ def build_leaderboard() -> list:
             vault_metrics = gate_verif.get("vault_bootstrap", {})
             two_tier_passed = bool(th_data.get("two_tier_passed", False)) and bool(gate_verif.get("passed", False))
 
-            if "oos_pnl" in th_data:
+            if th_data.get("oos_pnl") is not None:
                 raw_alloc_pnl = float(th_data["oos_pnl"])
-            elif "cpcv_metrics" in gate_verif and "mean_pnl" in cpcv_metrics:
+            elif cpcv_metrics.get("mean_pnl") is not None:
                 # mean_pnl trên 180 ngày CPCV
                 raw_alloc_pnl = float(cpcv_metrics["mean_pnl"])
             else:
-                raw_alloc_pnl = float(th_data.get("pnl", 0.0))
+                raw_alloc_pnl = float(th_data.get("pnl") or 0.0)
 
             alloc_pnl = raw_alloc_pnl * 1000.0 if (-1_000_000 < raw_alloc_pnl < 1_000_000 and abs(raw_alloc_pnl) > 0 and abs(raw_alloc_pnl) < 100_000) else raw_alloc_pnl
-            alloc_trades = int(cpcv_metrics.get("total_days", th_data.get("oos_trades", th_data.get("trades", 180))))
-            alloc_wr = float(th_data.get("oos_win_rate", th_data.get("win_rate", 0.0)))
+            alloc_trades = int(cpcv_metrics.get("total_days") or th_data.get("oos_trades") or th_data.get("trades") or 180)
+            alloc_wr = float(th_data.get("oos_win_rate") or th_data.get("win_rate") or 0.0)
             alloc_wins = round(alloc_trades * alloc_wr / 100) if alloc_wr > 0 else 0
-            raw_alloc_dd = float(th_data.get("max_drawdown", abs(vault_metrics.get("lower_bound_95", 36870.0))))
+            raw_alloc_dd = float(th_data.get("max_drawdown") or abs(vault_metrics.get("lower_bound_95", 36870.0)) or 0.0)
             alloc_dd = raw_alloc_dd * 1000.0 if (0 < raw_alloc_dd < 100_000) else raw_alloc_dd
-            alloc_sharpe = float(cpcv_metrics.get("sharpe", th_data.get("sharpe_ratio", 0.0)))
+            alloc_sharpe = float(cpcv_metrics.get("sharpe") or th_data.get("sharpe_ratio") or 0.0)
             best_gene = th_data.get("best_gene", th_data.get("gene", {}))
 
             # --- PRUDEX Score tổng hợp dựa trên portfolio metrics thực tế ---

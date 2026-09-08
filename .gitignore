@@ -14,6 +14,7 @@ astro_cache.json
 models/
 *.zip
 bot_config.json
+*.bak
 
 # ===== ML ARTIFACTS (Không lưu GitHub, dùng Kaggle/S3/GCS) =====
 # Model Champion files — file JSON model có thể lên tới 100MB+

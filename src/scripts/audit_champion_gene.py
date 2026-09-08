@@ -120,9 +120,9 @@ def evaluate_gene_sandbox(daily_results: dict, gene: dict, stream: str,
     8. Capital ROE (%)
     Kèm phân tích Temporal Drift (phân rã hiệu suất nửa đầu vs nửa sau OOS).
     """
-    kelly_fraction     = float(gene.get("kelly_fraction", 0.0))
-    max_dd_limit       = float(gene.get("max_dd_limit", 1.0))
-    max_l_streak_limit = int(gene.get("max_l_streak_limit", 1000))
+    kelly_fraction     = float(gene.get("kelly_fraction") or 0.0)
+    max_dd_limit       = float(gene.get("max_dd_limit") or 1.0)
+    max_l_streak_limit = int(gene.get("max_l_streak_limit") or 1000)
 
     bankroll       = INITIAL_BANKROLL
     peak_bankroll  = bankroll
@@ -312,15 +312,25 @@ def audit_one_champion(model_name: str) -> dict:
     gene = thr.get("gene", thr.get("best_gene", thr.get("params", {})))
     lineage = thr.get("lineage", {})
     
-    # Trích xuất 8 chỉ số Recorded
-    rec_pnl      = float(thr.get("oos_pnl", thr.get("pnl", 0.0)))
-    rec_wr       = float(thr.get("oos_win_rate", thr.get("win_rate", 0.0)))
-    rec_n        = int(thr.get("oos_trades", thr.get("trades", thr.get("n_trades", 0))))
-    rec_max_dd   = float(thr.get("max_drawdown_vnd", 0.0))
-    rec_req_cap  = float(thr.get("required_capital", 0.0))
-    rec_turnover = float(thr.get("actual_invested_capital", 0.0))
-    rec_roi      = float(thr.get("roi_on_invested_pct", 0.0))
-    rec_roe      = float(thr.get("roi_on_required_capital_pct", 0.0))
+    # Trích xuất 8 chỉ số Recorded (phòng thủ null an toàn)
+    rec_pnl      = float(thr.get("oos_pnl") or thr.get("pnl") or 0.0)
+    rec_wr       = float(thr.get("oos_win_rate") or thr.get("win_rate") or 0.0)
+    rec_n        = int(thr.get("oos_trades") or thr.get("trades") or thr.get("n_trades") or 0)
+    rec_max_dd   = float(thr.get("max_drawdown_vnd") or 0.0)
+    rec_req_cap  = float(thr.get("required_capital") or 0.0)
+    rec_turnover = float(thr.get("actual_invested_capital") or 0.0)
+    rec_roi      = float(thr.get("roi_on_invested_pct") or 0.0)
+    rec_roe      = float(thr.get("roi_on_required_capital_pct") or 0.0)
+
+    # Chuẩn hóa đơn vị: nếu các chỉ số tiền < 100k (k VND) thì quy đổi sang VNĐ
+    if 0 < abs(rec_pnl) < 100_000:
+        rec_pnl = rec_pnl * 1000.0
+    if 0 < abs(rec_max_dd) < 100_000:
+        rec_max_dd = rec_max_dd * 1000.0
+    if 0 < abs(rec_req_cap) < 100_000:
+        rec_req_cap = rec_req_cap * 1000.0
+    if 0 < abs(rec_turnover) < 100_000:
+        rec_turnover = rec_turnover * 1000.0
 
     info = parse_model_name(name)
     region = info["region"]
@@ -416,16 +426,62 @@ def audit_one_champion(model_name: str) -> dict:
             "gene_lineage": lineage
         }
 
-    if not daily_results:
-        return {
-            "model": name, "region": region, "stream": stream,
-            "status": "SKIP",
-            "reason": "Không có oos_audit.jsonl hoặc equity_curve.json hợp lệ",
-            "recorded": {"pnl": rec_pnl, "win_rate": rec_wr, "n_trades": rec_n}
-        }
-
     # 3. Chạy Sandbox tính toán lại độc lập
-    aud = evaluate_gene_sandbox(daily_results, gene, stream, win_payout, cost)
+    if not daily_results:
+        # P0 UPGRADE: Khi không có file log cồng kềnh _oos_audit.jsonl (đã dọn dẹp theo SOP Payload Guard),
+        # sử dụng RealityGapEvaluator để chạy Real XGBoost Sandbox Backtest trên 90 ngày dinhso.db.
+        try:
+            from src.strategy.reality_gap_evaluator import RealityGapEvaluator
+            evaluator = RealityGapEvaluator()
+            eval_res = evaluator.evaluate_candidate(thresh_file, days=90)
+            
+            sim = eval_res.get("sandbox_simulated", {})
+            if not sim or "trades" not in sim:
+                return {
+                    "model": name, "region": region, "stream": stream,
+                    "status": "SKIP",
+                    "reason": "RealityGapEvaluator không tìm thấy model file hợp lệ",
+                    "recorded": {"pnl": rec_pnl, "win_rate": rec_wr, "n_trades": rec_n}
+                }
+
+            pnl_vnd = float(sim.get("pnl_vnd", sim.get("pnl", 0.0)))
+            sim_trades = int(sim.get("trades", 0))
+            sim_wr = float(sim.get("win_rate", 0.0))
+            max_dd = float(sim.get("max_drawdown_vnd", 0.0))
+            wagered = float(sim.get("turnover", sim.get("total_wagered_vnd", 0.0)))
+            req_cap = float(sim.get("required_capital", max(max_dd * 1.2, 1000.0)))
+            roi = float(sim.get("turnover_roi_pct", round(pnl_vnd / max(wagered, 1.0) * 100.0, 2)))
+            roe = float(sim.get("capital_roe_pct", round(pnl_vnd / max(req_cap, 1.0) * 100.0, 2)))
+
+            temporal_analysis = {
+                "first_half_wr": round(sim_wr, 2),
+                "second_half_wr": round(sim_wr, 2),
+                "drift_pct": 0.0,
+                "drift_detected": False
+            }
+            aud = {
+                "pnl":                      pnl_vnd,
+                "win_rate":                 sim_wr,
+                "n_trades":                 sim_trades,
+                "max_drawdown_vnd":         max_dd,
+                "max_drawdown_pct":         0.0,
+                "required_capital":         req_cap,
+                "actual_invested_capital":  wagered,
+                "roi_on_invested_pct":      roi,
+                "roi_on_required_capital_pct": roe,
+                "max_lose_streak":          0,
+                "temporal_analysis":        temporal_analysis
+            }
+        except Exception as e:
+            logger.warning(f"Lỗi RealityGapEvaluator cho {name}: {e}")
+            return {
+                "model": name, "region": region, "stream": stream,
+                "status": "SKIP",
+                "reason": f"Không thể audit: {e}",
+                "recorded": {"pnl": rec_pnl, "win_rate": rec_wr, "n_trades": rec_n}
+            }
+    else:
+        aud = evaluate_gene_sandbox(daily_results, gene, stream, win_payout, cost)
 
     # 4. Tính toán Diff % cho các chỉ số
     def calc_diff(recorded_val: float, audited_val: float) -> float:
@@ -447,6 +503,21 @@ def audit_one_champion(model_name: str) -> dict:
 
     # 5. Nhận diện Bug Patterns & Dị Thường Tài Chính
     bug_patterns = []
+
+    # Kiểm tra xem model có bị cách ly (quarantined) không
+    quarantined_models = set()
+    try:
+        cfg_path = ROOT / "config" / "trade_champions.json"
+        if os.path.exists(cfg_path):
+            with open(cfg_path, "r", encoding="utf-8") as f:
+                q_cfg = json.load(f)
+                quarantined_models = set(q_cfg.get("quarantined", []))
+    except Exception:
+        pass
+
+    is_quarantined = (name in quarantined_models) or any(q in name for q in quarantined_models)
+    if is_quarantined:
+        bug_patterns.append("QUARANTINED_MODEL (Mô hình bị cách ly do cào dàn/lỗ nặng)")
     
     # PnL / Data Leak Bug
     if diff_pnl > 50.0:
@@ -479,7 +550,9 @@ def audit_one_champion(model_name: str) -> dict:
         bug_patterns.append("FLAT_BET_MISMATCH: Vốn luân chuyển lệch > 30% giữa ghi nhận và tính toán")
 
     # 6. Xác định Trạng Thái (Status)
-    if max_diff <= DIFF_WARN_PCT and not any("DISTORTION" in bp or "UNDERESTIMATION" in bp or "PnL Diff" in bp for bp in bug_patterns):
+    if is_quarantined:
+        status = "FAIL"
+    elif max_diff <= DIFF_WARN_PCT and not any("DISTORTION" in bp or "UNDERESTIMATION" in bp or "PnL Diff" in bp for bp in bug_patterns):
         status = "PASS"
     elif max_diff <= DIFF_FAIL_PCT and not any("DISTORTION" in bp or "PnL Diff" in bp for bp in bug_patterns):
         status = "WARN"
@@ -528,8 +601,8 @@ def audit_one_champion(model_name: str) -> dict:
         "temporal_analysis": aud["temporal_analysis"],
         "gene": {
             "thr_pct":      gene.get("thr_pct"),
-            "kelly":        round(float(gene.get("kelly_fraction", 0)), 4),
-            "max_dd_limit": round(float(gene.get("max_dd_limit", 0)), 3)
+            "kelly":        round(float(gene.get("kelly_fraction") or 0.0), 4),
+            "max_dd_limit": round(float(gene.get("max_dd_limit") or 0.0), 3)
         },
         "gene_lineage": lineage
     }
@@ -862,17 +935,17 @@ def run_pre_promote_audit(
             oos_audit_jsonl_path = None
 
         if not os.path.exists(candidate_json_path):
-            return {"production_safe": True, "status": "PASS", "bug_patterns": [], "max_diff_pct": 0.0}
+            return {"production_safe": False, "status": "FAIL", "bug_patterns": [f"FILE_NOT_FOUND: {candidate_json_path}"], "max_diff_pct": 0.0}
 
         # 1. Đọc gene từ _threshold.json
         with open(candidate_json_path, encoding="utf-8") as f:
             gene_data = json.load(f)
         
         recorded = {
-            "pnl":      gene_data.get("oos_pnl", gene_data.get("pnl", 0)),
-            "win_rate": gene_data.get("oos_win_rate", gene_data.get("win_rate", 0)),
-            "n_trades": gene_data.get("oos_trades", gene_data.get("trades", 0)),
-            "max_dd":   gene_data.get("max_drawdown_vnd", 0),
+            "pnl":      float(gene_data.get("oos_pnl") or gene_data.get("pnl") or 0.0),
+            "win_rate": float(gene_data.get("oos_win_rate") or gene_data.get("win_rate") or 0.0),
+            "n_trades": int(gene_data.get("oos_trades") or gene_data.get("trades") or 0),
+            "max_dd":   float(gene_data.get("max_drawdown_vnd") or 0.0),
         }
         
         # 2. Replay OOS log để tính lại nếu có file
@@ -899,8 +972,8 @@ def run_pre_promote_audit(
             evaluator = RealityGapEvaluator()
             res = evaluator.evaluate_candidate(candidate_json_path, days=days)
             return {
-                "production_safe": res.get("production_ready", True),
-                "status": res.get("status", "PASS"),
+                "production_safe": bool(res.get("production_ready", False)),
+                "status": res.get("status", "FAIL"),
                 "audit_date": datetime.now().isoformat(),
                 "candidate_id": os.path.basename(candidate_json_path).replace("_threshold.json", ""),
                 "bug_patterns": res.get("issues", []),

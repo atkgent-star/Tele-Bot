@@ -35,7 +35,38 @@ def _get_active_champion_threshold(model_name: str) -> tuple:
         print(f"  [WARN][threshold] Không tìm thấy _threshold.json cho '{model_name}', dùng fallback (thr=97, p_abs=0.0, kelly=0.01)")
         return (97, 0.0, 0.01)
 
+    # Tra cứu Sandbox PnL từ holdout_results.json
+    holdout_map = {}
+    holdout_path = "cache/holdout_results.json"
+    if os.path.exists(holdout_path):
+        try:
+            with open(holdout_path, "r", encoding="utf-8") as hf:
+                hdata = json.load(hf)
+            for c in hdata.get("champions", []):
+                pnl = c.get("net_pnl") or c.get("pnl") or c.get("oos_pnl") or 0.0
+                c_name = c.get("name", "")
+                if c_name:
+                    holdout_map[c_name] = float(pnl)
+        except Exception:
+            pass
+
     def _read_champ_score(path: str) -> float:
+        base_name = os.path.basename(path).replace("_threshold.json", "")
+        # Ưu tiên 1: holdout_results.json
+        if base_name in holdout_map:
+            return holdout_map[base_name]
+        # Ưu tiên 2: _audit.json
+        audit_file = path.replace("_threshold.json", "_audit.json")
+        if os.path.exists(audit_file):
+            try:
+                with open(audit_file, "r", encoding="utf-8") as af:
+                    adata = json.load(af)
+                spnl = adata.get("audited", {}).get("pnl", None)
+                if spnl is not None:
+                    return float(spnl)
+            except Exception:
+                pass
+        # Fallback: đọc từ threshold.json
         try:
             with open(path, "r", encoding="utf-8") as fp:
                 d = json.load(fp)
@@ -57,7 +88,9 @@ def _get_active_champion_threshold(model_name: str) -> tuple:
     try:
         with open(best_file, "r", encoding="utf-8") as f:
             th_data = json.load(f)
-        thr_pct = int(th_data.get("threshold_pct", th_data.get("thr_pct", th_data.get("best_gene", {}).get("thr_pct", 97))))
+        raw_thr_pct = th_data.get("threshold_pct", th_data.get("thr_pct", th_data.get("best_gene", {}).get("thr_pct", 97)))
+        from src.strategy.trainers.base_stream_trainer import resolve_effective_thr_pct
+        thr_pct = float(resolve_effective_thr_pct(raw_thr_pct, model_name))
         raw_p_abs = float(th_data.get("p_abs_oos_p10", th_data.get("p_abs_threshold", th_data.get("p_abs", 0.0))))
         p_abs = raw_p_abs if (0.0 < raw_p_abs <= 1.0) else 0.0
         kelly = float(th_data.get("best_gene", {}).get("kelly_fraction", th_data.get("kelly_fraction", 0.01)))
@@ -69,7 +102,7 @@ def _get_active_champion_threshold(model_name: str) -> tuple:
             p_abs = p_abs_resolved
 
         print(
-            f"  [GENE_THRESHOLD] {model_name}: thr_pct={thr_pct}% "
+            f"  [GENE_THRESHOLD] {model_name}: thr_pct={thr_pct:.1f}% "
             f"| p_abs={p_abs:.4f} | kelly={kelly:.5f} "
             f"| file={os.path.basename(best_file)}"
         )
@@ -179,7 +212,11 @@ def save_all_signals_to_db(proba_dict, m3_allocation, infer_date):
                 
                 is_combo = "combo" in model_name.lower() or "cb" in model_name.lower()
                 is_3d = "top3" in model_name.lower() or "match3" in model_name.lower()
-                min_k = 4 if is_combo else 2
+                if is_combo:
+                    k_combo = 3 if ("combo3" in model_name.lower() or "cb3" in model_name.lower()) else 2
+                    min_k = k_combo
+                else:
+                    min_k = 2
 
                 if not top_nums or len(top_nums) < min_k:
                     top_nums = sorted(probas.items(), key=lambda x: x[1], reverse=True)[:min_k]
@@ -193,7 +230,10 @@ def save_all_signals_to_db(proba_dict, m3_allocation, infer_date):
             if is_3d:
                 max_k = 6
             elif is_combo:
-                max_k = 4  # Chuẩn định lượng: 4 số sinh 6 cặp Combo 2 đẹp nhất
+                # SPRINT 54: Nang cap tu max_k = 4 co dinh sang kich thuoc dong do Gene quyet dinh
+                k_combo = 3 if ("combo3" in model_name.lower() or "cb3" in model_name.lower()) else 2
+                target_nums = max(k_combo, int(round(100.0 - thr_pct)))
+                max_k = max(k_combo, target_nums)
             else:
                 max_k = max(2, min(5, int(round((100 * (100 - thr_pct)) / 100)) or 2))
             top_nums = top_nums[:max_k]

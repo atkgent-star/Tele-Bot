@@ -191,9 +191,9 @@ def load_best_model(prefix, min_pnl: float = None):
         try:
             with open(f, "r", encoding="utf-8") as jf:
                 jdata = json.load(jf)
-                if "oos_pnl" in jdata:
+                if jdata.get("oos_pnl") is not None:
                     return float(jdata["oos_pnl"])
-                if "pnl" in jdata:
+                if jdata.get("pnl") is not None:
                     return float(jdata["pnl"])
         except Exception:
             pass
@@ -440,19 +440,29 @@ def run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_
             module_name = "m3" if "m3_" in model_key else ("m2" if "m2_" in model_key else "m1")
             stream_name = model_key.replace(f"{module_name}_", "")
             
-            patterns = [
-                f"models_champion/*_{module_name}_{stream_name}_win_*_encode_maps.json",
-                f"models_champion/*{module_name}*{stream_name}*win*_encode_maps.json",
-            ]
-            map_files = []
-            for pattern in patterns:
-                map_files.extend(glob.glob(pattern))
-                
-            if map_files:
-                def _pnl(f):
-                    try: return int(f.split("_win_")[-1].split("_encode_maps")[0].split("_")[0])
-                    except: return -999999
-                best_map_file = max(map_files, key=_pnl)
+            # Ưu tiên 1: Exact match từ model.champion_path
+            best_map_file = None
+            if hasattr(model, 'champion_path') and model.champion_path:
+                direct_map = model.champion_path.replace(".json", "_encode_maps.json").replace(".pkl", "_encode_maps.json")
+                if os.path.exists(direct_map):
+                    best_map_file = direct_map
+
+            if not best_map_file:
+                patterns = [
+                    f"models_champion/*_{module_name}_{stream_name}_win_*_encode_maps.json",
+                    f"models_champion/*{module_name}*{stream_name}*win*_encode_maps.json",
+                ]
+                map_files = []
+                for pattern in patterns:
+                    map_files.extend(glob.glob(pattern))
+                    
+                if map_files:
+                    def _pnl(f):
+                        try: return int(f.split("_win_")[-1].split("_encode_maps")[0].split("_")[0])
+                        except: return -999999
+                    best_map_file = max(map_files, key=_pnl)
+
+            if best_map_file:
                 try:
                     with open(best_map_file, "r", encoding="utf-8") as f:
                         encode_maps = json.load(f)
@@ -480,18 +490,27 @@ def run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_
                 current_X = pd.get_dummies(current_X).astype(float)
 
             # S53-5: Tự động nạp PCA Encoder đi kèm Champion Model (nếu có)
-            pca_patterns = [
-                f"models_champion/*_{module_name}_{stream_name}_win_*_pca_encoder.pkl",
-                f"models_champion/*{module_name}*{stream_name}*win*_pca_encoder.pkl",
-            ]
-            pca_files = []
-            for pattern in pca_patterns:
-                pca_files.extend(glob.glob(pattern))
-            if pca_files:
-                def _pca_pnl(f):
-                    try: return int(f.split("_win_")[-1].split("_pca_encoder")[0].split("_")[0])
-                    except: return -999999
-                best_pca_file = max(pca_files, key=_pca_pnl)
+            best_pca_file = None
+            if hasattr(model, 'champion_path') and model.champion_path:
+                direct_pca = model.champion_path.replace(".json", "_pca_encoder.pkl").replace(".pkl", "_pca_encoder.pkl")
+                if os.path.exists(direct_pca):
+                    best_pca_file = direct_pca
+
+            if not best_pca_file:
+                pca_patterns = [
+                    f"models_champion/*_{module_name}_{stream_name}_win_*_pca_encoder.pkl",
+                    f"models_champion/*{module_name}*{stream_name}*win*_pca_encoder.pkl",
+                ]
+                pca_files = []
+                for pattern in pca_patterns:
+                    pca_files.extend(glob.glob(pattern))
+                if pca_files:
+                    def _pca_pnl(f):
+                        try: return int(f.split("_win_")[-1].split("_pca_encoder")[0].split("_")[0])
+                        except: return -999999
+                    best_pca_file = max(pca_files, key=_pca_pnl)
+
+            if best_pca_file:
                 try:
                     import joblib
                     pca_enc = joblib.load(best_pca_file)
@@ -534,7 +553,7 @@ def run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_
 
             if preds is not None:
                 # --- [SPRINT 47 TASK 3] Áp dụng Confidence Gate (P_abs) ---
-                p_abs, p_abs_source = resolve_p_abs(model_key)
+                p_abs, p_abs_source = resolve_p_abs(model_key, best_champion_file=getattr(model, 'champion_path', None))
                 if p_abs_source == "no_source_found":
                     logger.warning(
                         f"[CONFIDENCE-GATE] {model_key}: Không tìm thấy nguồn P_abs nào "

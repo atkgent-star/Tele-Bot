@@ -15,7 +15,12 @@ from typing import Dict, List, Any, Optional, Tuple
 
 from src.strategy.swarm_consensus_matrix import SwarmConsensusMatrix, SwarmGeneticHarvester
 from src.strategy.combinatorial_portfolio_engine import CombinatorialPortfolioEngine, TargetType
-from src.strategy.dynamic_leverage_policy import DynamicLeveragePolicy, TradingMode, MAX_EFFECTIVE_EXPOSURE
+from src.strategy.dynamic_leverage_policy import (
+    DynamicLeveragePolicy,
+    TradingMode,
+    MAX_EFFECTIVE_EXPOSURE,
+    compute_stream_divergence
+)
 
 logger = logging.getLogger(__name__)
 
@@ -116,12 +121,10 @@ class A_Allocator:
             regime_vector=regime_vector
         )
 
-        # S53 H3 FIX: Tự động tính toán độ phân kỳ nội sinh từ Tensor nếu caller không truyền hoặc dùng default
-        tensor_mat = tensor_res.get("tensor_matrix")
-        if (divergence_score is None or divergence_score == 0.15) and tensor_mat is not None and len(tensor_mat) > 0 and len(model_predictions) > 1:
-            mean_std = float(np.mean(tensor_mat[:, 3]))
-            mean_prob = float(np.mean(tensor_mat[:, 0]))
-            effective_divergence = float(np.clip(mean_std / (mean_prob + 1e-6), 0.05, 0.80))
+        # FIX BUG #1: Tự động tính toán độ phân kỳ bầy đàn phân tách theo từng luồng (Match2 vs Top2)
+        # Loại bỏ hiện tượng std xuyên luồng làm divergence chạm trần 0.80 dẫn tới NO_TRADE giả
+        if (divergence_score is None or divergence_score == 0.15) and len(model_predictions) > 1:
+            effective_divergence = compute_stream_divergence(model_predictions)
         else:
             effective_divergence = float(divergence_score)
 

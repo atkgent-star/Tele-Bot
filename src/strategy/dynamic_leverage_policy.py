@@ -7,6 +7,7 @@ hỗ trợ cơ chế tự động đứng ngoài (NO_TRADE) và áp trần an to
 import copy
 import logging
 from typing import Dict, List, Any, Optional, Tuple
+import numpy as np
 
 logger = logging.getLogger(__name__)
 
@@ -89,6 +90,75 @@ def compute_final_stake_fraction(
         )
 
     return float(final_exposure)
+
+
+def compute_stream_divergence(model_predictions: Dict[str, Any]) -> float:
+    """
+    Tính toán độ phân kỳ bầy đàn (Swarm Divergence) chuẩn hóa theo từng luồng Allocate.
+    Tuyệt đối không tính std xuyên luồng giữa Match2 (xác suất ~0.27) và Top2 (xác suất ~0.01),
+    tránh làm ô nhiễm chỉ số phân kỳ và kích hoạt NO_TRADE giả. (Fix Root Cause Bug #1).
+    Chuẩn hóa tỷ lệ biến thiên (CV) của Top2 theo căn bậc hai của tỷ lệ xác suất để đảm bảo
+    Top2 và Match2 cùng nằm trên thang đo rủi ro thống kê đồng nhất.
+    
+    Args:
+        model_predictions: Dict[str, np.ndarray(shape=(100,))]
+        
+    Returns:
+        float: Giá trị divergence chuẩn hóa trong khoảng [0.05, 0.60]
+    """
+    if not model_predictions or len(model_predictions) < 2:
+        return 0.20
+
+    # 1. Nhóm theo tên luồng Allocate (Match2/Combo vs Top2/Top)
+    match2_keys = [k for k in model_predictions if any(s in k.lower() for s in ["match2", "cb2", "lo"])]
+    top2_keys = [k for k in model_predictions if any(s in k.lower() for s in ["top2", "top3", "de"])]
+
+    # 2. Nếu tên không chứa tiền tố luồng, tự động phân cụm theo thang đo xác suất trung bình
+    if not match2_keys and not top2_keys:
+        for k, v in model_predictions.items():
+            arr = np.asarray(v, dtype=np.float32)
+            if len(arr) > 0:
+                m_prob = float(np.mean(arr))
+                if m_prob > 0.08:
+                    match2_keys.append(k)
+                else:
+                    top2_keys.append(k)
+
+    def _calc_group_stats(keys: List[str]) -> Tuple[Optional[float], Optional[float]]:
+        valid_keys = [k for k in keys if len(np.asarray(model_predictions[k])) == 100]
+        if len(valid_keys) < 2:
+            return None, None
+        mat = np.array([model_predictions[k] for k in valid_keys], dtype=np.float32)
+        mean_std = float(np.mean(np.std(mat, axis=0)))
+        mean_prob = float(np.mean(np.mean(mat, axis=0)))
+        div = float(mean_std / (mean_prob + 1e-6))
+        return div, mean_prob
+
+    div_m2, prob_m2 = _calc_group_stats(match2_keys)
+    div_t2, prob_t2 = _calc_group_stats(top2_keys)
+
+    # Chuẩn hóa Top2 về thang đo Match2 khi cả 2 luồng cùng hiện diện (Poisson/Binomial CV Scaling)
+    scaled_t2 = div_t2
+    if div_t2 is not None and prob_t2 is not None and prob_t2 > 0:
+        if prob_m2 is not None and prob_m2 > 0:
+            scale_factor = float(np.sqrt(prob_t2 / prob_m2))
+            scaled_t2 = div_t2 * scale_factor
+
+    valid_divs = []
+    if div_m2 is not None:
+        valid_divs.append(div_m2)
+    if scaled_t2 is not None:
+        valid_divs.append(scaled_t2)
+
+    if valid_divs:
+        final_div = max(valid_divs)
+    else:
+        final_div = 0.20
+
+    if np.isnan(final_div) or np.isinf(final_div):
+        final_div = 0.20
+
+    return float(np.clip(final_div, 0.05, 0.60))
 
 
 class DynamicLeveragePolicy:

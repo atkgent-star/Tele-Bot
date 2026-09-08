@@ -58,19 +58,49 @@ def _get_active_champion_kelly(stream_name: str) -> float:
     Đọc kelly_fraction từ _threshold.json của champion đang active (PnL cao nhất).
     Fallback về 0.10 (10%) nếu không tìm thấy.
     """
-    import glob, json
+    import glob, json, os
     files = glob.glob(f"models_champion/*{stream_name}*_threshold.json")
     if not files:
         return 0.10
 
-    def _extract_pnl(path: str) -> int:
+    # Tra cứu Sandbox PnL từ holdout_results.json
+    holdout_map = {}
+    holdout_path = "cache/holdout_results.json"
+    if os.path.exists(holdout_path):
+        try:
+            with open(holdout_path, "r", encoding="utf-8") as hf:
+                hdata = json.load(hf)
+            for c in hdata.get("champions", []):
+                pnl = c.get("net_pnl") or c.get("pnl") or c.get("oos_pnl") or 0.0
+                c_name = c.get("name", "")
+                if c_name:
+                    holdout_map[c_name] = float(pnl)
+        except Exception:
+            pass
+
+    def _extract_sandbox_pnl(path: str) -> float:
+        base_name = os.path.basename(path).replace("_threshold.json", "")
+        # Ưu tiên 1: holdout_results.json
+        if base_name in holdout_map:
+            return holdout_map[base_name]
+        # Ưu tiên 2: _audit.json
+        audit_file = path.replace("_threshold.json", "_audit.json")
+        if os.path.exists(audit_file):
+            try:
+                with open(audit_file, "r", encoding="utf-8") as af:
+                    adata = json.load(af)
+                spnl = adata.get("audited", {}).get("pnl", None)
+                if spnl is not None:
+                    return float(spnl)
+            except Exception:
+                pass
         try:
             part = path.split("_win_")[-1]
-            return int(part.split("_")[0].split(".")[0])
+            return float(part.split("_")[0].split(".")[0])
         except Exception:
-            return -999_999_999
+            return -999_999_999.0
 
-    best_file = max(files, key=_extract_pnl)
+    best_file = max(files, key=_extract_sandbox_pnl)
     try:
         with open(best_file, "r", encoding="utf-8") as f:
             th_data = json.load(f)
