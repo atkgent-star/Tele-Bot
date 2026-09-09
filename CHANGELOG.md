@@ -5,6 +5,36 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.13.0] - 2026-09-09
+
+### Added
+- **Combo Stream thr_pct Inversion & Dual-Layer Architecture**:
+  - Refactored `thr_pct` in `BaseStreamTrainer` for Combo streams from percentile $[0, 99]$ to linear target ticket count $[1, 15]$ (CB2) and $[1, 10]$ (CB3).
+  - Implemented combinatorial inversion mathematics `_inverse_comb(target_combos, k)` and percentile projection `_n_combos_to_thr_pct(n_combos, k)`.
+  - Added universal decoder `resolve_effective_thr_pct(val, stream)` for seamless backwards and forwards compatibility across all consumers.
+  - Implemented Dual-Layer Metadata representation: saving both `threshold_pct` (effective percentile) and `thr_pct` / `n_combos_target` (target ticket count).
+  - Added `tools/migrate_combo_champions.py` migration utility with automatic `.bak` safety backups.
+  - Added unit test suite `tests/test_combo_thr_pct_refactor.py` (10/10 tests passing).
+  - Added technical architecture document `docs/architecture/combo-stream-dual-layer-architecture.md`.
+  - Added standard operating procedure `docs/sop/sop-combo-stream-governance.md` (`SOP-QUANT-06`).
+
+### Changed & Synchronized
+- **Dynamic Sizing Controller**:
+  - Updated `DynamicSizingController` in `src/strategy/dynamic_sizing_controller.py` to recognize `n_combos_target` and `thr_pct` for Combo streams, eliminating forced fallback to `k_base = 3`.
+- **Database Persistence**:
+  - Replaced hardcoded `max_k = 4` slice in `src/pipeline/db_persistence.py` with dynamic number allocation $N = \max(k, 100 - \text{threshold\_pct})$.
+- **Reality Gap Evaluator**:
+  - Protected `np.percentile` against integer values $\le 20$ by wrapping raw threshold values with `resolve_effective_thr_pct`.
+- **Candidate Harvester**:
+  - Synchronized `CandidateHarvester` in `src/mlops/candidate_harvester.py` to persist dual representation for freshly harvested Optuna trials.
+- **Alerting & Reporting**:
+  - Removed hardcoded `[:5]` pair limit in `src/pipeline/notifications.py` to display all generated combo pairs on Telegram.
+  - Synchronized `recalculate_all_champions_holdout.py`, `report_top10_experts.py`, and `report_champion_performance.py`.
+
+### Verified
+- **Holdout OOS 738-Day Backtest**: 29/29 Champions certified with 100% positive PnL (+40.65M VND for Combo streams).
+- **Quality Gate**: Passed 10-layer QA Pro v4.0 Institutional Gate.
+
 ## [2.12.1] - 2026-09-06
 
 ### Fixed
