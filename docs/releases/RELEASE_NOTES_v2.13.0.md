@@ -10,7 +10,7 @@
 ## 🌟 Điểm Nhấn Bản Phát Hành (Highlights)
 
 ### 1. 🧬 Tái Cấu Trúc Siêu Tham Số Combo: Chuyển Đổi Phân Vị Sang Số Vé Mục Tiêu
-- **Nghịch lý phân vị**: Trước đây, `thr_pct` được định nghĩa là phân vị xác suất $[0, 99]$. Trong luồng chơi tổ hợp (Combo / Xiên), việc này dẫn đến tình trạng Optuna chọn 1 con số đơn lẻ hoặc làm bùng nổ số lượng cặp vé theo hàm tổ hợp bậc 2, buộc code cũ phải hardcode cắt Top-4 số (`max_k = 4`).
+- **Nghịch lý phân vị**: Trước đây, `thr_pct` được định nghĩa là phân vị xác suất $[0, 99]$. Trong luồng chơi tổ hợp (Combo / Combo), việc này dẫn đến tình trạng Optuna chọn 1 con số đơn lẻ hoặc làm bùng nổ số lượng cặp vé theo hàm tổ hợp bậc 2, buộc code cũ phải hardcode cắt Top-4 số (`max_k = 4`).
 - **Toán tổ hợp ngược (`_inverse_comb`)**: Hệ thống chuyển đổi không gian tìm kiếm của Optuna sang **số vé mục tiêu mỗi ngày (Target Ticket Count)**:
   - **Combo 2 (`cb2`)**: $\text{thr\_pct} \in [1, 15]$ cặp vé mỗi ngày.
   - **Combo 3 (`cb3`)**: $\text{thr\_pct} \in [1, 10]$ bộ 3 vé mỗi ngày.

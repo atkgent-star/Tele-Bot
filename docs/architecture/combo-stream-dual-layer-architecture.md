@@ -23,22 +23,22 @@ updated_at: 2026-09-09
 Trước Sprint 54, siêu tham số `thr_pct` được dùng chung cho tất cả các stream với định nghĩa là **phân vị xác suất (percentile)** trong khoảng $[0, 99]$:
 $$\text{Threshold Value} = \text{Percentile}(P, \text{thr\_pct})$$
 
-Trong các luồng đơn lẻ như `match2` (chọn ra các con số có xác suất cao nhất) hoặc `top2`, phân vị xác suất hoạt động rất tốt. Tuy nhiên, đối với luồng **Combo (Vé tổ hợp / Xiên)**:
+Trong các luồng đơn lẻ như `match2` (chọn ra các con số có xác suất cao nhất) hoặc `top2`, phân vị xác suất hoạt động rất tốt. Tuy nhiên, đối với luồng **Combo (Vé tổ hợp / Combo)**:
 1. **Lệch phân phối tổ hợp**: Khi Optuna tìm ra $\text{thr\_pct} \in [90, 99]$, số lượng con số thỏa mãn ngưỡng có thể dao động từ 1 đến 10 số. 
-2. **Số lượng vé bùng nổ theo cấp số nhân**: Số lượng cặp vé thực tế đánh ra là một hàm tổ hợp bậc 2 hoặc bậc 3:
+2. **Số lượng vé bùng nổ theo cấp số nhân**: Số lượng cặp vé thực tế Allocate ra là một hàm tổ hợp bậc 2 hoặc bậc 3:
    $$N_{\text{vé}} = C(N_{\text{số}}, k) = \frac{N_{\text{số}}!}{k!(N_{\text{số}} - k)!}$$
    * Nếu $N_{\text{số}} = 2 \implies 1$ cặp.
    * Nếu $N_{\text{số}} = 4 \implies 6$ cặp.
    * Nếu $N_{\text{số}} = 6 \implies 15$ cặp.
    * Nếu $N_{\text{số}} = 10 \implies 45$ cặp!
 3. **Hardcode `max_k = 4` gây méo mó**: Để hạn chế cháy vốn, code cũ đã hardcode cắt Top-4 số (`max_k = 4`). Việc này vô hiệu hóa nỗ lực tối ưu hóa của Optuna: Dù Optuna chọn phân vị nào thì xuống database vẫn chỉ lấy tối đa 4 số (tức 6 cặp), làm mất tính độc lập và thích ứng theo vốn thực tế.
-4. **Nghịch lý 1 số đơn lẻ**: Khi Optuna chọn phân vị quá cao (ví dụ 99%), chỉ có 1 con số vượt ngưỡng. Một con số đơn lẻ không thể tạo thành một cặp vé xiên 2, dẫn đến 0 lệnh được sinh ra nhưng model vẫn có thể bị tính toán sai lệch PnL.
+4. **Nghịch lý 1 số đơn lẻ**: Khi Optuna chọn phân vị quá cao (ví dụ 99%), chỉ có 1 con số vượt ngưỡng. Một con số đơn lẻ không thể tạo thành một cặp vé Combo 2, dẫn đến 0 lệnh được sinh ra nhưng model vẫn có thể bị tính toán sai lệch PnL.
 
 ---
 
 ## 🧮 2. Cơ Sở Toán Học: Tổ Hợp Ngược (Combinatorial Inversion)
 
-Để trao quyền hoàn toàn cho Machine Learning tự quyết định số lượng vé đánh mỗi ngày dựa trên PnL và tỷ lệ hoàn vốn (Payout), hệ thống chuyển đổi định nghĩa `thr_pct` trong Combo streams thành **Số vé mục tiêu mỗi ngày (Target Ticket Count)**:
+Để trao quyền hoàn toàn cho Machine Learning tự quyết định số lượng vé Allocate mỗi ngày dựa trên PnL và tỷ lệ hoàn vốn (Payout), hệ thống chuyển đổi định nghĩa `thr_pct` trong Combo streams thành **Số vé mục tiêu mỗi ngày (Target Ticket Count)**:
 * **Combo 2 (`cb2`)**: $\text{thr\_pct} \in [1, 15]$ (tối ưu từ 1 cặp đến 15 cặp mỗi ngày).
 * **Combo 3 (`cb3`)**: $\text{thr\_pct} \in [1, 10]$ (tối ưu từ 1 bộ 3 đến 10 bộ 3 mỗi ngày).
 
