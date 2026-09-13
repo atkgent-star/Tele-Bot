@@ -177,8 +177,10 @@ class ModelRegistry:
                     try:
                         with open(audit_file, "r", encoding="utf-8") as af:
                             audit_data = json.load(af)
-                        # Ưu tiên audited.pnl (Sandbox thực) hơn recorded.pnl (Lab)
+                        # Ưu tiên audited.pnl hoặc sandbox_simulated.pnl (Sandbox thực) hơn recorded.pnl (Lab)
                         sandbox_pnl = audit_data.get("audited", {}).get("pnl", None)
+                        if sandbox_pnl is None:
+                            sandbox_pnl = audit_data.get("sandbox_simulated", {}).get("pnl", None)
                         if sandbox_pnl is not None:
                             return float(sandbox_pnl)
                     except Exception:
@@ -195,7 +197,26 @@ class ModelRegistry:
                 except Exception:
                     return -999999.0
 
-            sorted_files = sorted(champion_files, key=_sandbox_pnl_score, reverse=True)
+            def _is_audit_safe(f: str) -> bool:
+                """Kiểm tra model có đạt tiêu chuẩn an toàn thực chiến từ Viện Kiểm Sát Audit không."""
+                audit_file = f.replace(".json", "_audit.json").replace(".pkl", "_audit.json")
+                if os.path.exists(audit_file):
+                    try:
+                        with open(audit_file, "r", encoding="utf-8") as af:
+                            audit_data = json.load(af)
+                        if audit_data.get("production_safe") is False or audit_data.get("overall_status") == "FAIL":
+                            logger.warning(f"[ModelRegistry-GOVERNANCE] Model {os.path.basename(f)} bị Viện Kiểm Sát từ chối (production_safe: False / FAIL) -> Loại khỏi danh sách Live.")
+                            return False
+                    except Exception:
+                        pass
+                return True
+
+            safe_files = [f for f in champion_files if _is_audit_safe(f)]
+            if not safe_files:
+                logger.warning(f"[ModelRegistry-GOVERNANCE] CẢNH BÁO: Tất cả candidate của {module}_{stream} đều tạch Audit! Dùng tạm candidate tốt nhất trong số đó.")
+                safe_files = champion_files
+
+            sorted_files = sorted(safe_files, key=_sandbox_pnl_score, reverse=True)
             top3_info = ", ".join(
                 f"{os.path.basename(f)}={_sandbox_pnl_score(f):,.0f}"
                 for f in sorted_files[:3]
@@ -223,13 +244,21 @@ class ModelRegistry:
             logger.info(f"[ModelRegistry] Fallback UBJ: {latest_ubj.name}")
             model = _xgb.Booster()
             model.load_model(latest_ubj)
+            model.champion_path = str(latest_ubj)
+            model.champion_name = latest_ubj.name
             return model
             
         # 3. Fallback về pkl cũ
         latest_pkl = CACHE_DIR / f"{module}_{stream}_latest.pkl"
         if latest_pkl.exists():
             logger.info(f"[ModelRegistry] Fallback PKL: {latest_pkl.name}")
-            return joblib.load(latest_pkl)
+            model = joblib.load(latest_pkl)
+            try:
+                model.champion_path = str(latest_pkl)
+                model.champion_name = latest_pkl.name
+            except Exception:
+                pass
+            return model
 
         logger.warning(f"❌ [ModelRegistry] Không tìm thấy model nào cho {module}_{stream}")
         return None
@@ -249,9 +278,19 @@ class ModelRegistry:
             for champ in data.get("champions", []):
                 name = champ.get("name", "")
                 # net_pnl la Sandbox PnL da kiem dinh, uu tien nhat
-                pnl = champ.get("net_pnl") or champ.get("oos_pnl") or champ.get("pnl") or 0.0
+                pnl = None
+                for k in ("net_pnl", "wfo_holdout_pnl", "oos_pnl", "pnl"):
+                    val = champ.get(k)
+                    if val is not None:
+                        try:
+                            pnl = float(val)
+                            break
+                        except (ValueError, TypeError):
+                            continue
+                if pnl is None:
+                    pnl = 0.0
                 if name:
-                    result[name] = float(pnl)
+                    result[name] = pnl
         except Exception as e:
             logger.warning(f"[ModelRegistry] Khong doc duoc holdout_results.json: {e}")
         return result

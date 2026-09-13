@@ -13,6 +13,7 @@ def test_autonomous_pipeline_orchestrator(tmp_path):
     
     with patch("src.mlops.autonomous_pipeline.run_pre_promote_audit", return_value=True), \
          patch("src.notifications.telegram_notifier.send_telegram_alert"), \
+         patch("src.notifications.telegram_notifier.send_telegram_document"), \
          patch("src.scripts.ml_inference_runner.run_inference"):
         
         report = orchestrator.run_autonomous_cycle(mode="review", champion_hash="test_cycle_001")

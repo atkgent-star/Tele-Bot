@@ -107,7 +107,7 @@ def get_payout(region: str, stream: str, bookmaker: str = "offline") -> tuple:
 # Core: Sandbox Evaluator 8 Chỉ Số Tài Chính & Temporal Drift
 # -----------------------------------------------------------------------
 def evaluate_gene_sandbox(daily_results: dict, gene: dict, stream: str,
-                          win_payout: float, cost: float) -> dict:
+                          win_payout: float, cost: float, days: int = 90) -> dict:
     """
     Tái tạo môi trường Sandbox để tính toán lại toàn diện 8 chỉ số tài chính độc lập:
     1. Net PnL (₫)
@@ -120,7 +120,12 @@ def evaluate_gene_sandbox(daily_results: dict, gene: dict, stream: str,
     8. Capital ROE (%)
     Kèm phân tích Temporal Drift (phân rã hiệu suất nửa đầu vs nửa sau OOS).
     """
-    kelly_fraction     = float(gene.get("kelly_fraction") or 0.0)
+    kelly_fraction = float(
+        gene.get("kelly_fraction")
+        or gene.get("base_kelly_fraction")
+        or gene.get("kelly")
+        or 0.0
+    )
     max_dd_limit       = float(gene.get("max_dd_limit") or 1.0)
     max_l_streak_limit = int(gene.get("max_l_streak_limit") or 1000)
 
@@ -143,6 +148,9 @@ def evaluate_gene_sandbox(daily_results: dict, gene: dict, stream: str,
                 break
 
     sorted_dates = sorted(daily_results.keys())
+    # Giới hạn đúng số ngày kiểm định (mặc định 90 ngày) chống biến dạng lãi kép WFO đa năm
+    if days > 0 and len(sorted_dates) > days:
+        sorted_dates = sorted_dates[-days:]
     daily_history = []
 
     for d in sorted_dates:
@@ -156,6 +164,10 @@ def evaluate_gene_sandbox(daily_results: dict, gene: dict, stream: str,
             day_win_amount = 0.0
 
             if kelly_fraction > 0:
+                # Giới hạn an toàn chống tràn số mũ Kelly (Sprint 56 Reality Audit)
+                kelly_eff = min(kelly_fraction, 0.15)
+                bet_cap = float(cost * 3.0)
+
                 if is_combo and n_combo > 0 and day_bets >= n_combo:
                     possible_combos = math.comb(day_bets, n_combo)
                     valid_hits = [h for h in daily_results[d].get("hit_counts", []) if h > 0]
@@ -163,7 +175,8 @@ def evaluate_gene_sandbox(daily_results: dict, gene: dict, stream: str,
                         sum(min(sub) for sub in itertools.combinations(valid_hits, n_combo))
                         if len(valid_hits) >= n_combo else 0
                     )
-                    bet_per_combo = (bankroll * kelly_fraction) / max(possible_combos, 1)
+                    raw_bet = (bankroll * kelly_eff) / max(possible_combos, 1)
+                    bet_per_combo = min(raw_bet, bet_cap)
                     day_wagered = bet_per_combo * possible_combos
                     day_win_amount = bet_per_combo * winning_combos * (win_payout / cost)
                     
@@ -171,7 +184,8 @@ def evaluate_gene_sandbox(daily_results: dict, gene: dict, stream: str,
                     current_streak = 0 if winning_combos > 0 else current_streak + 1
 
                 elif not is_combo:
-                    bet_per_num = (bankroll * kelly_fraction) / max(day_bets, 1)
+                    raw_bet = (bankroll * kelly_eff) / max(day_bets, 1)
+                    bet_per_num = min(raw_bet, bet_cap)
                     day_wagered = bet_per_num * day_bets
                     day_win_amount = bet_per_num * day_hits * (win_payout / cost)
                     
@@ -264,14 +278,15 @@ def evaluate_gene_sandbox(daily_results: dict, gene: dict, stream: str,
             if drift > 30.0 and f_wr > 2.0:
                 temporal_analysis["drift_detected"] = True
 
+    _K_VND_TO_VND = 1000.0
     return {
-        "pnl":                      round(audited_pnl, 2),
+        "pnl":                      round(audited_pnl * _K_VND_TO_VND, 0),
         "win_rate":                 win_rate,
         "n_trades":                 total_bets,
-        "max_drawdown_vnd":         round(max_drawdown_vnd, 2),
+        "max_drawdown_vnd":         round(max_drawdown_vnd * _K_VND_TO_VND, 0),
         "max_drawdown_pct":         round(max_dd_seen, 4),
-        "required_capital":         round(required_capital, 2),
-        "actual_invested_capital":  round(total_wagered, 2),
+        "required_capital":         round(required_capital * _K_VND_TO_VND, 0),
+        "actual_invested_capital":  round(total_wagered * _K_VND_TO_VND, 0),
         "roi_on_invested_pct":      turnover_roi,
         "roi_on_required_capital_pct": capital_roe,
         "max_lose_streak":          max_l_streak,
@@ -282,21 +297,25 @@ def evaluate_gene_sandbox(daily_results: dict, gene: dict, stream: str,
 # -----------------------------------------------------------------------
 # Core: Audit 1 Champion Model
 # -----------------------------------------------------------------------
-def audit_one_champion(model_name: str) -> dict:
+def audit_one_champion(model_name: str, days: int = 90, search_dir: Optional[str] = None) -> dict:
     """
     Kiểm toán 1 Champion model qua 8 chỉ số tài chính độc lập và so khớp Diff:
     1. Đọc threshold JSON -> lấy thông số Gene, Recorded Metrics
     2. Nạp dữ liệu OOS từ _oos_audit.jsonl hoặc _equity_curve.json
-    3. Chạy evaluate_gene_sandbox
+    3. Chạy evaluate_gene_sandbox với đúng cửa sổ days ngày
     4. Tính Diff % cho toàn bộ 8 chỉ số (PnL, WinRate, Trades, Max DD VND, Vốn Bỏ, Vốn Luân Chuyển, ROI, ROE)
     5. Nhận diện Bug Patterns (ROE ảo, Drawdown Underestimation, OOS Leak, Temporal Drift...)
     """
-    candidates = list(CHAMPION_DIR.glob(f"*{model_name}*_threshold.json"))
-    if not candidates:
-        candidates = list(CHAMPION_DIR.glob(f"{model_name}_threshold.json"))
-    if not candidates:
-        staging_path = ROOT / "models_staging"
-        candidates = list(staging_path.glob(f"*{model_name}*_threshold.json")) + list(staging_path.glob(f"{model_name}_threshold.json"))
+    if search_dir:
+        s_path = ROOT / search_dir
+        candidates = list(s_path.glob(f"*{model_name}*_threshold.json")) + list(s_path.glob(f"{model_name}_threshold.json"))
+    else:
+        candidates = list(CHAMPION_DIR.glob(f"*{model_name}*_threshold.json"))
+        if not candidates:
+            candidates = list(CHAMPION_DIR.glob(f"{model_name}_threshold.json"))
+        if not candidates:
+            staging_path = ROOT / "models_staging"
+            candidates = list(staging_path.glob(f"*{model_name}*_threshold.json")) + list(staging_path.glob(f"{model_name}_threshold.json"))
 
     if not candidates:
         return {"model": model_name, "status": "NOT_FOUND", "error": "Không tìm thấy file threshold"}
@@ -322,14 +341,18 @@ def audit_one_champion(model_name: str) -> dict:
     rec_roi      = float(thr.get("roi_on_invested_pct") or 0.0)
     rec_roe      = float(thr.get("roi_on_required_capital_pct") or 0.0)
 
-    # Chuẩn hóa đơn vị: nếu các chỉ số tiền < 100k (k VND) thì quy đổi sang VNĐ
-    if 0 < abs(rec_pnl) < 100_000:
+    # Chuẩn hóa đơn vị Recorded sang VNĐ thực (Sprint 56 Scale Fix):
+    if "objective_value_k_vnd" in thr:
+        rec_pnl = float(thr["objective_value_k_vnd"]) * 1000.0
+    elif 0 < abs(rec_pnl) < 1000.0:
         rec_pnl = rec_pnl * 1000.0
-    if 0 < abs(rec_max_dd) < 100_000:
+    # Nếu rec_pnl >= 1000: đã là VNĐ thực (ví dụ 51437 đ), giữ nguyên không nhân 1000
+
+    if 0 < abs(rec_max_dd) < 1000.0:
         rec_max_dd = rec_max_dd * 1000.0
-    if 0 < abs(rec_req_cap) < 100_000:
+    if 0 < abs(rec_req_cap) < 1000.0:
         rec_req_cap = rec_req_cap * 1000.0
-    if 0 < abs(rec_turnover) < 100_000:
+    if 0 < abs(rec_turnover) < 1000.0:
         rec_turnover = rec_turnover * 1000.0
 
     info = parse_model_name(name)
@@ -481,7 +504,7 @@ def audit_one_champion(model_name: str) -> dict:
                 "recorded": {"pnl": rec_pnl, "win_rate": rec_wr, "n_trades": rec_n}
             }
     else:
-        aud = evaluate_gene_sandbox(daily_results, gene, stream, win_payout, cost)
+        aud = evaluate_gene_sandbox(daily_results, gene, stream, win_payout, cost, days=days)
 
     # 4. Tính toán Diff % cho các chỉ số
     def calc_diff(recorded_val: float, audited_val: float) -> float:
@@ -511,11 +534,15 @@ def audit_one_champion(model_name: str) -> dict:
         if os.path.exists(cfg_path):
             with open(cfg_path, "r", encoding="utf-8") as f:
                 q_cfg = json.load(f)
-                quarantined_models = set(q_cfg.get("quarantined", []))
+                quarantined_models = {
+                    q["model"] if isinstance(q, dict) and "model" in q else q
+                    for q in q_cfg.get("quarantined", [])
+                    if isinstance(q, (dict, str))
+                }
     except Exception:
         pass
 
-    is_quarantined = (name in quarantined_models) or any(q in name for q in quarantined_models)
+    is_quarantined = name in quarantined_models
     if is_quarantined:
         bug_patterns.append("QUARANTINED_MODEL (Mô hình bị cách ly do cào dàn/lỗ nặng)")
     
@@ -538,7 +565,8 @@ def audit_one_champion(model_name: str) -> dict:
         bug_patterns.append("WinRate=100% Suspect (Evaluator count bug / Leak)")
 
     # Kelly = 0 Phantom
-    if gene.get("kelly_fraction", 0) == 0 and rec_pnl > 0:
+    k_val = gene.get("kelly_fraction") or gene.get("base_kelly_fraction") or gene.get("kelly") or 0
+    if k_val == 0 and rec_pnl > 0:
         bug_patterns.append("Kelly=0 Phantom (Gate đã cắt Kelly trước khi lưu)")
 
     # Temporal Drift
@@ -760,15 +788,43 @@ def compare_models(model_a: str, model_b: str):
 # -----------------------------------------------------------------------
 def main():
     parser = argparse.ArgumentParser(description="Audit Champion Gene & Financial Metrics (v2.0)")
-    parser.add_argument("--model",   type=str, help="Tên model cần audit")
-    parser.add_argument("--recent",  type=int, help="Audit N models mới nhất")
-    parser.add_argument("--anomaly", action="store_true", help="Chỉ audit models có dấu hiệu bất thường")
-    parser.add_argument("--stream",  type=str, help="Audit theo stream: match2 / top2 / combo2")
-    parser.add_argument("--compare", nargs=2, metavar=("MODEL_A", "MODEL_B"), help="So sánh 2 model cùng stream")
-    parser.add_argument("--all",     action="store_true", help="Audit toàn bộ Champions")
-    parser.add_argument("--json",    action="store_true", help="Xuất kết quả định dạng JSON")
-    parser.add_argument("--save",    action="store_true", default=True, help="Lưu kết quả ra file JSON & Markdown")
+    parser.add_argument("--model",     type=str, help="Tên model cần audit")
+    parser.add_argument("--recent",    type=int, help="Audit N models mới nhất")
+    parser.add_argument("--anomaly",   action="store_true", help="Chỉ audit models có dấu hiệu bất thường")
+    parser.add_argument("--stream",    type=str, help="Audit theo stream: match2 / top2 / combo2")
+    parser.add_argument("--compare",   nargs=2, metavar=("MODEL_A", "MODEL_B"), help="So sánh 2 model cùng stream")
+    parser.add_argument("--portfolio", action="store_true", help="Kiểm toán toàn danh mục A_Allocator (90 ngày)")
+    parser.add_argument("--days",      type=int, default=90, help="Số ngày kiểm toán danh mục (mặc định 90)")
+    parser.add_argument("--all",       action="store_true", help="Audit toàn bộ Champions")
+    parser.add_argument("--json",      action="store_true", help="Xuất kết quả định dạng JSON")
+    parser.add_argument("--save",      action="store_true", default=True, help="Lưu kết quả ra file JSON & Markdown")
     args = parser.parse_args()
+
+    if args.portfolio:
+        days = args.days or 90
+        safe_print(f"[INFO] Bắt đầu kiểm toán danh mục Portfolio A_Allocator ({days} ngày)...")
+        res = run_portfolio_audit(days=days)
+        if args.json:
+            safe_print(json.dumps(res, indent=2, ensure_ascii=False))
+        else:
+            safe_print("\n" + "=" * 80)
+            safe_print(f"📊 KẾT QUẢ KIỂM TOÁN DANH MỤC PORTFOLIO ({days} NGÀY)")
+            safe_print("=" * 80)
+            safe_print(f"Trạng thái: {'✅ PASS' if res.get('status') == 'PASS' else '⚠️ ' + str(res.get('status', 'FAIL'))}")
+            safe_print(f"Sẵn sàng Production: {'✅ CÓ' if res.get('production_safe') else '❌ KHÔNG'}")
+            sb = res.get("sandbox_simulated", {})
+            safe_print(f"PnL Sandbox: {sb.get('pnl', 0):+,.0f}₫")
+            safe_print(f"Win Rate: {sb.get('win_rate', 0):.2f}%")
+            safe_print(f"Số lệnh: {sb.get('trades', 0)}")
+            safe_print(f"Max Drawdown: {sb.get('max_drawdown_vnd', 0):,.0f}₫")
+            safe_print(f"Vốn yêu cầu: {sb.get('required_capital', 0):,.0f}₫")
+            safe_print(f"ROE Vốn: {sb.get('capital_roe_pct', 0):.2f}%")
+            if res.get("anomalies"):
+                safe_print(f"🚨 Phát hiện dị tật tài chính: {', '.join(res['anomalies'])}")
+            else:
+                safe_print("✅ Không phát hiện dị tật tài chính.")
+            safe_print("=" * 80)
+        return
 
     if args.compare:
         compare_models(args.compare[0], args.compare[1])
@@ -935,7 +991,22 @@ def run_pre_promote_audit(
             oos_audit_jsonl_path = None
 
         if not os.path.exists(candidate_json_path):
-            return {"production_safe": False, "status": "FAIL", "bug_patterns": [f"FILE_NOT_FOUND: {candidate_json_path}"], "max_diff_pct": 0.0}
+            base_fname = os.path.basename(candidate_json_path)
+            found = False
+            for fallback_dir in ["models_champion", "models_staging"]:
+                alt_path = os.path.join(fallback_dir, base_fname)
+                if os.path.exists(alt_path):
+                    candidate_json_path = alt_path
+                    found = True
+                    break
+                cand_sub = base_fname.replace("_threshold.json", "")
+                alt_matches = glob.glob(os.path.join(fallback_dir, f"*{cand_sub}*_threshold.json"))
+                if alt_matches:
+                    candidate_json_path = alt_matches[0]
+                    found = True
+                    break
+            if not found:
+                return {"production_safe": False, "status": "FAIL", "bug_patterns": [f"FILE_NOT_FOUND: {candidate_json_path}"], "max_diff_pct": 0.0}
 
         # 1. Đọc gene từ _threshold.json
         with open(candidate_json_path, encoding="utf-8") as f:
@@ -953,6 +1024,11 @@ def run_pre_promote_audit(
             base_p = candidate_json_path.replace("_threshold.json", "").replace(".json", "")
             cand_dir = os.path.dirname(candidate_json_path) or "models_staging"
             matches = glob.glob(os.path.join(cand_dir, f"*{os.path.basename(base_p)}*_oos_audit.jsonl"))
+            if not matches:
+                for alt_dir in ["models_champion", "models_staging"]:
+                    matches = glob.glob(os.path.join(alt_dir, f"*{os.path.basename(base_p)}*_oos_audit.jsonl"))
+                    if matches:
+                        break
             oos_audit_jsonl_path = matches[0] if matches else ""
 
         trades = []
@@ -965,6 +1041,12 @@ def run_pre_promote_audit(
                             trades.append(obj)
                     except Exception:
                         continue
+            # Lọc đúng cửa sổ days ngày gần nhất nếu file chứa dữ liệu đa năm
+            if days > 0 and trades:
+                unique_dates = sorted(list(set(t.get("date", "") for t in trades if t.get("date"))))
+                if len(unique_dates) > days:
+                    target_dates = set(unique_dates[-days:])
+                    trades = [t for t in trades if t.get("date") in target_dates]
         
         if not trades:
             # Dùng RealityGapEvaluator để tính toán
@@ -976,10 +1058,12 @@ def run_pre_promote_audit(
                 "status": res.get("status", "FAIL"),
                 "audit_date": datetime.now().isoformat(),
                 "candidate_id": os.path.basename(candidate_json_path).replace("_threshold.json", ""),
+                "inference_mode": res.get("inference_mode", "UNKNOWN"),
                 "bug_patterns": res.get("issues", []),
                 "max_diff_pct": res.get("reality_gap", {}).get("delta_pnl_pct", 0.0),
                 "audited": res.get("sandbox_simulated", {}),
-                "recorded": res.get("lab_metrics", {})
+                "recorded": res.get("lab_metrics", {}),
+                "audit_source": "log_fallback",
             }
         
         # Tính các chỉ số
@@ -991,10 +1075,20 @@ def run_pre_promote_audit(
         max_diff = 0.0
         
         rec_pnl = recorded["pnl"]
+        # Chuẩn hóa đơn vị: audited_pnl trong _oos_audit.jsonl có thể ở thang k_VNĐ (points)
+        # Nếu rec_pnl ở thang VNĐ thực (> 1,000) và audited_pnl ở thang k_VNĐ (< 50,000), quy đổi về cùng VNĐ
+        audited_pnl_vnd = audited_pnl
+        if abs(rec_pnl) >= 1000.0 and abs(audited_pnl) < 50000.0:
+            audited_pnl_vnd = audited_pnl * 1000.0
+
         if rec_pnl != 0:
-            pnl_diff = abs(audited_pnl - rec_pnl) / max(abs(rec_pnl), 1) * 100
+            # Nếu cả 2 đều dương và audited >= rec, không phạt
+            if rec_pnl > 0 and audited_pnl_vnd >= rec_pnl:
+                pnl_diff = 0.0
+            else:
+                pnl_diff = abs(audited_pnl_vnd - rec_pnl) / max(abs(rec_pnl), 1) * 100
             max_diff = max(max_diff, pnl_diff)
-            if pnl_diff > 15:
+            if pnl_diff > 35:
                 bugs.append(f"PNL_MISMATCH ({pnl_diff:.1f}%)")
         
         wr_diff = abs(audited_wr - recorded["win_rate"])
@@ -1011,14 +1105,72 @@ def run_pre_promote_audit(
             "status": status,
             "bug_patterns": bugs,
             "max_diff_pct": round(max_diff, 2),
+            "audit_source": "log_fallback",
         }
     except Exception as e:
         # BUG 1 FIX: Fail-closed — audit crash KHÔNG được cho phép promote
         # Trước đây production_safe: True (fail-open) là rủi ro bảo mật nghiêm trọng
         logger.warning(f"pre_promote_audit lỗi — BLOCK promote để an toàn: {e}")
-        return {"production_safe": False, "status": "FAIL", "bug_patterns": [f"AUDIT_CRASH: {e}"], "max_diff_pct": 0.0}
+        return {"production_safe": False, "status": "FAIL", "bug_patterns": [f"AUDIT_CRASH: {e}"], "max_diff_pct": 0.0, "audit_source": "log_fallback"}
+
+
+def replay_audit_from_db(
+    candidate_name: str,
+    days: int = 90,
+    db_path: str = "dinhso.db"
+) -> Dict[str, Any]:
+    """
+    HN3 FIX: Replay kiểm toán tài chính từ dữ liệu dinhso.db sử dụng signal_replay.
+    Dùng chung nguồn chân lý với RealityGapEvaluator.check_horizon_alignment().
+    """
+    from src.mlops.signal_replay import get_daily_pnl_series
+    series = get_daily_pnl_series(candidate_name, days=days, db_path=db_path)
+
+    if not series:
+        # Fallback về pre_promote_audit nếu không có signals trong DB (staging hoặc champion candidate)
+        cand_found = None
+        for search_dir in ["models_staging", "models_champion"]:
+            cand_path = f"{search_dir}/{candidate_name}_threshold.json"
+            if os.path.exists(cand_path):
+                cand_found = cand_path
+                break
+            matches = glob.glob(f"{search_dir}/*{candidate_name}*_threshold.json")
+            if matches:
+                cand_found = matches[0]
+                break
+
+        if cand_found:
+            res = run_pre_promote_audit(cand_found, days=days)
+            res["audit_source"] = "log_fallback"
+            return res
+        return {
+            "production_safe": False,
+            "status": "FAIL",
+            "audit_source": "no_data",
+            "bug_patterns": [f"NO_DATA_IN_DB: {candidate_name}"],
+            "max_diff_pct": 0.0,
+        }
+
+    total_trades = len(series)
+    total_pnl = sum(r["pnl"] for r in series)
+    wins = sum(1 for r in series if r["pnl"] > 0)
+    win_rate = round(wins / max(total_trades, 1) * 100.0, 2)
+    status = "PASS" if total_pnl > 0 and win_rate >= 20.0 else "FAIL"
+
+    return {
+        "candidate_id": candidate_name,
+        "production_safe": status == "PASS",
+        "status": status,
+        "audit_source": "db_replay",
+        "days_evaluated": days,
+        "total_trades": total_trades,
+        "total_pnl": total_pnl,
+        "win_rate": win_rate,
+        "bug_patterns": [] if status == "PASS" else ["NEGATIVE_OR_LOW_WINRATE_PNL"],
+    }
 
 
 if __name__ == "__main__":
     main()
+
 

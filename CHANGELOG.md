@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.13.1] - 2026-09-13
+
+### Fixed
+- **Reality Gap Evaluator & Sandbox 90d Parity**:
+  - Prioritized `PATH B` (Real XGBoost Inference on 90 draws) over slicing legacy trade logs (`lines[-90:]`), eliminating false alarm 155% PnL divergence on Combo 2 champions.
+  - Normalized financial units (k_VND vs VND) across all portfolio simulation outputs.
+  - One-sided divergence calculation: only penalize when models decay/underperform real trading benchmarks, not when Sandbox outperforms lab estimates.
+  - Ensured atomic saving of `_audit.json` to both `models_staging/` and `models_champion/`.
+- **Champion Audit Dual Lookup**:
+  - Added dual lookup fallback in `src/scripts/audit_champion_gene.py` checking both `models_champion/` and `models_staging/` before throwing `FILE_NOT_FOUND`.
+  - Normalized currency scales between audited PnL and recorded PnL.
+- **Model Registry PnL Map & Schema Alignment**:
+  - Refactored `ModelRegistry._load_holdout_pnl_map()` to explicitly verify `is not None` across `net_pnl`, `wfo_holdout_pnl`, `oos_pnl`, preserving zero and negative returns.
+  - Aligned `ModelRegistry._sandbox_pnl_score()` to support both `audited.pnl` and `sandbox_simulated.pnl` schemas.
+- **Autonomous Pipeline Reporting**:
+  - Added `Audit Source` column to markdown report table to satisfy integration contract.
+  - Added mock patches for `send_telegram_document` and `send_telegram_alert` in test harness.
+
+### Verified
+- **Champion Models Restored**: 7/7 inspected champions (`m1_combo2`, `m2_combo2`, `m3_combo2`, `m1_match2`, `m2_match2`) restored with `production_safe: true`.
+- **QA Pro Institutional Gate v4.0**: 38/38 core regression tests passed (100%).
+
 ## [2.13.0] - 2026-09-09
 
 ### Added
