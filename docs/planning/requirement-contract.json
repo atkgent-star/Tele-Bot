@@ -701,6 +701,635 @@
           }
         }
       ]
+    },
+    {
+      "feature_id": "FEAT-S56-001",
+      "name": "Resource Governor & Multi-Threading Cap",
+      "epic": "Sprint56-Phase1-QuickWins",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S56-001",
+          "description": "Block RESOURCE GOVERNOR xuat hien TRUOC from src.pipeline.model_inference trong ml_inference_runner.py",
+          "backend_evidence": {
+            "source_file": "src/scripts/ml_inference_runner.py",
+            "grep_pattern": "RESOURCE GOVERNOR",
+            "position_check": "governor_pos < pipeline_import_pos"
+          },
+          "api_evidence": {
+            "endpoint": "",
+            "note": "Pure backend - no HTTP endpoint"
+          },
+          "frontend_evidence": {
+            "component": "",
+            "note": "Pure backend - no frontend"
+          }
+        },
+        {
+          "ac_id": "AC-S56-002",
+          "description": "OMP_NUM_THREADS = cpu_count // 2 khi chay inference",
+          "backend_evidence": {
+            "source_file": "src/scripts/ml_inference_runner.py",
+            "grep_pattern": "OMP_NUM_THREADS",
+            "config_key": "env:OMP_NUM_THREADS"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S56-003",
+          "description": "INFERENCE_BOOSTER_NTHREAD = 2 mac dinh, KHONG bi ghi de boi INFERENCE_MAX_THREADS",
+          "backend_evidence": {
+            "source_file": "src/scripts/ml_inference_runner.py",
+            "grep_pattern": "INFERENCE_BOOSTER_NTHREAD",
+            "config_key": "env:INFERENCE_BOOSTER_NTHREAD"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-S56-002",
+      "name": "RAM Preflight Guard Dynamic Threshold (C1 fix)",
+      "epic": "Sprint56-Phase1-QuickWins",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S56-004",
+          "description": "phase1 threshold = 14745MB (12GB x 1.23), KHONG phai 4096MB cung",
+          "backend_evidence": {
+            "source_file": "src/scripts/ml_inference_runner.py",
+            "grep_pattern": "_EXPECTED_PEAK_RAM_MB",
+            "config_key": "env:SPRINT56_PHASE"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S56-005",
+          "description": "Khi free RAM < threshold, main() return som khong goi load_m1_m2_models",
+          "backend_evidence": {
+            "source_file": "src/scripts/ml_inference_runner.py",
+            "grep_pattern": "if _free_mb < _RAM_MIN_MB"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S56-006",
+          "description": "Telegram alert gui voi format [RAM GUARD] + phase hien tai",
+          "backend_evidence": {
+            "source_file": "src/scripts/ml_inference_runner.py",
+            "grep_pattern": "RAM GUARD"
+          },
+          "api_evidence": {
+            "endpoint": "Telegram Bot API via send_telegram_alert"
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S56-007",
+          "description": "INFERENCE_RAM_MIN_MB env override hoat dong dung",
+          "backend_evidence": {
+            "source_file": "src/scripts/ml_inference_runner.py",
+            "grep_pattern": "INFERENCE_RAM_MIN_MB",
+            "config_key": "env:INFERENCE_RAM_MIN_MB"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-S56-003",
+      "name": "float32 Pre-casting + GC Optimization (H3 fix)",
+      "epic": "Sprint56-Phase1-QuickWins",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S56-008",
+          "description": "day_data_X.astype(float32) duoc goi 1 lan TRUOC vong lap model",
+          "backend_evidence": {
+            "source_file": "src/pipeline/model_inference.py",
+            "grep_pattern": "_X_2d_f32 = day_data_X.astype"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S56-009",
+          "description": "del loaded_models[model_key] trong finally block sau moi model",
+          "backend_evidence": {
+            "source_file": "src/pipeline/model_inference.py",
+            "grep_pattern": "del loaded_models[model_key]"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S56-010",
+          "description": "gc.collect() moi 4 models (_model_count % 4 == 0) + 1 lan sau loop",
+          "backend_evidence": {
+            "source_file": "src/pipeline/model_inference.py",
+            "grep_pattern": "_model_count % 4 == 0"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-S56-004",
+      "name": "XGBoost Booster nthread Independent (H1 fix)",
+      "epic": "Sprint56-Phase1-QuickWins",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S56-011",
+          "description": "xgb.Booster nthread dung INFERENCE_BOOSTER_NTHREAD trong load_champion_by_filename",
+          "backend_evidence": {
+            "source_file": "src/pipeline/model_inference.py",
+            "grep_pattern": "INFERENCE_BOOSTER_NTHREAD"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S56-012",
+          "description": "Khi INFERENCE_BOOSTER_NTHREAD=3, Booster duoc init voi nthread=3",
+          "backend_evidence": {
+            "source_file": "src/pipeline/model_inference.py",
+            "grep_pattern": "nthread"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-S56-005",
+      "name": "subprocess Isolation in autonomous_pipeline (Critical Bug Fix)",
+      "epic": "Sprint56-Phase1-QuickWins",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S56-013",
+          "description": "from src.scripts.ml_inference_runner import run_inference KHONG ton tai trong autonomous_pipeline.py",
+          "backend_evidence": {
+            "source_file": "src/mlops/autonomous_pipeline.py",
+            "grep_pattern": "subprocess.run",
+            "negative_grep": "from src.scripts.ml_inference_runner import run_inference"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S56-014",
+          "description": "subprocess.run duoc goi voi src.scripts.ml_inference_runner",
+          "backend_evidence": {
+            "source_file": "src/mlops/autonomous_pipeline.py",
+            "grep_pattern": "src.scripts.ml_inference_runner"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S56-015",
+          "description": "Log duoc ghi vao logs/post_promote_inference.log",
+          "backend_evidence": {
+            "source_file": "src/mlops/autonomous_pipeline.py",
+            "grep_pattern": "logs/post_promote_inference.log"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S56-016",
+          "description": "TimeoutExpired va CalledProcessError duoc xu ly rieng",
+          "backend_evidence": {
+            "source_file": "src/mlops/autonomous_pipeline.py",
+            "grep_pattern": "TimeoutExpired"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S56-017",
+          "description": "RAM Guard check truoc khi spawn subprocess",
+          "backend_evidence": {
+            "source_file": "src/mlops/autonomous_pipeline.py",
+            "grep_pattern": "_ram_min"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-S56-006",
+      "name": "Polars Lazy Streaming for build_inference_features (M2 fix)",
+      "epic": "Sprint56-Phase2-MemoryOptimization",
+      "priority": "P1",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S56-018",
+          "description": "pl.scan_parquet duoc dung thay vi pl.read_parquet trong feature_building.py",
+          "backend_evidence": {
+            "source_file": "src/pipeline/feature_building.py",
+            "grep_pattern": "pl.scan_parquet"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S56-019",
+          "description": ".collect() chi goi 1 lan o cuoi pipeline, khong intermediate collect",
+          "backend_evidence": {
+            "source_file": "src/pipeline/feature_building.py",
+            "grep_pattern": ".collect("
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S56-020",
+          "description": "Version compatibility: Polars >=0.20 dung streaming engine, <0.20 dung collect(streaming=True)",
+          "backend_evidence": {
+            "source_file": "src/pipeline/feature_building.py",
+            "grep_pattern": "pl.__version__"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-S56-007",
+      "name": "joblib mmap_mode for Large Model Files (M1 fix)",
+      "epic": "Sprint56-Phase2-MemoryOptimization",
+      "priority": "P1",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S56-021",
+          "description": "HierarchicalWrapper.load_bundle(path, mmap_mode=r) duoc dung cho .pkl files sau benchmark confirm",
+          "backend_evidence": {
+            "source_file": "src/pipeline/model_inference.py",
+            "grep_pattern": "mmap_mode"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S56-022",
+          "description": "Benchmark script ton tai tai scripts/benchmark_mmap_mode.py",
+          "backend_evidence": {
+            "source_file": "scripts/benchmark_mmap_mode.py",
+            "grep_pattern": "mmap_mode"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-S56-008",
+      "name": "SubagentContextManager Semaphore (max 2 concurrent)",
+      "epic": "Sprint56-Phase2-MemoryOptimization",
+      "priority": "P1",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S56-023",
+          "description": "_SUBAGENT_SEMAPHORE = threading.Semaphore khai bao o module level",
+          "backend_evidence": {
+            "source_file": "src/pipeline/subagent.py",
+            "grep_pattern": "_SUBAGENT_SEMAPHORE = threading.Semaphore"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S56-024",
+          "description": "with _SUBAGENT_SEMAPHORE bao quanh multiprocessing.get_context",
+          "backend_evidence": {
+            "source_file": "src/pipeline/subagent.py",
+            "grep_pattern": "with _SUBAGENT_SEMAPHORE"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S56-025",
+          "description": "SUBAGENT_MAX_CONCURRENT env control gia tri (default=2)",
+          "backend_evidence": {
+            "source_file": "src/pipeline/subagent.py",
+            "grep_pattern": "SUBAGENT_MAX_CONCURRENT",
+            "config_key": "env:SUBAGENT_MAX_CONCURRENT"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-S56-009",
+      "name": "ONNX Exporter with Calibration Parity Validation (C2 fix)",
+      "epic": "Sprint56-Phase3-ONNXInferenceServer",
+      "priority": "P2",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S56-026",
+          "description": "export_champion_to_onnx() goi validate_onnx_calibration_parity() ben trong",
+          "backend_evidence": {
+            "source_file": "src/mlops/onnx_exporter.py",
+            "grep_pattern": "validate_onnx_calibration_parity"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S56-027",
+          "description": "ECE delta > ONNX_MAX_ECE_DELTA (default=0.005) tra ve False",
+          "backend_evidence": {
+            "source_file": "src/mlops/onnx_exporter.py",
+            "grep_pattern": "_MAX_ECE_DELTA",
+            "config_key": "env:ONNX_MAX_ECE_DELTA"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S56-028",
+          "description": "Export failure KHONG raise exception, chi return False + ghi cache/onnx_export_status.json",
+          "backend_evidence": {
+            "source_file": "src/mlops/onnx_exporter.py",
+            "grep_pattern": "onnx_export_status.json"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S56-029",
+          "description": "Status JSON co key champion_name, value co state/detail/updated_at",
+          "backend_evidence": {
+            "source_file": "src/mlops/onnx_exporter.py",
+            "grep_pattern": "updated_at"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-S56-010",
+      "name": "InferenceServer with Hot-Reload Endpoint (C3 fix)",
+      "epic": "Sprint56-Phase3-ONNXInferenceServer",
+      "priority": "P2",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S56-030",
+          "description": "GET /reload endpoint ton tai trong FastAPI inference_server.py",
+          "backend_evidence": {
+            "source_file": "src/pipeline/inference_server.py",
+            "grep_pattern": "/reload"
+          },
+          "api_evidence": {
+            "endpoint": "GET /reload",
+            "port": "env:INFERENCE_SERVER_PORT=17820"
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S56-031",
+          "description": "_CACHE_LOCK = asyncio.Lock() bao ve concurrent reload",
+          "backend_evidence": {
+            "source_file": "src/pipeline/inference_server.py",
+            "grep_pattern": "_CACHE_LOCK = asyncio.Lock()"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S56-032",
+          "description": "Server chay tren port INFERENCE_SERVER_PORT (default=17820)",
+          "backend_evidence": {
+            "source_file": "src/pipeline/inference_server.py",
+            "grep_pattern": "INFERENCE_SERVER_PORT",
+            "config_key": "env:INFERENCE_SERVER_PORT"
+          },
+          "api_evidence": {
+            "endpoint": "GET /reload",
+            "port": "17820"
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-S56-011",
+      "name": "post_promote_hook calls /reload after promote (C3 fix)",
+      "epic": "Sprint56-Phase3-ONNXInferenceServer",
+      "priority": "P2",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S56-033",
+          "description": "run_post_promote_hook_locked() co call toi /reload endpoint",
+          "backend_evidence": {
+            "source_file": "src/mlops/post_promote_hook.py",
+            "grep_pattern": "/reload"
+          },
+          "api_evidence": {
+            "endpoint": "GET /reload (outgoing call to InferenceServer)"
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S56-034",
+          "description": "Timeout 5s cho reload call, failure khong block promote flow",
+          "backend_evidence": {
+            "source_file": "src/mlops/post_promote_hook.py",
+            "grep_pattern": "timeout"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-S56-012",
+      "name": "RealityGapEvaluator audit correct serving binary (H2 fix)",
+      "epic": "Sprint56-Phase3-ONNXInferenceServer",
+      "priority": "P2",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S56-035",
+          "description": "_resolve_model_for_audit(champion_hash) ton tai trong reality_gap_evaluator.py",
+          "backend_evidence": {
+            "source_file": "src/strategy/reality_gap_evaluator.py",
+            "grep_pattern": "def _resolve_model_for_audit"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S56-036",
+          "description": "Tra ve ONNX path neu onnx_export_status[hash].state == SUCCESS",
+          "backend_evidence": {
+            "source_file": "src/strategy/reality_gap_evaluator.py",
+            "grep_pattern": "REAL_XGBOOST_ONNX_INT8"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S56-037",
+          "description": "PRODUCTION_ELIGIBLE_MODES bao gom REAL_XGBOOST_ONNX_INT8",
+          "backend_evidence": {
+            "source_file": "src/pipeline/model_inference.py",
+            "grep_pattern": "REAL_XGBOOST_ONNX_INT8"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
     }
-  ]
+  ],
+  "last_updated": "2026-09-11T11:30:00+07:00",
+  "sprint56_plan_integrated": true
 }

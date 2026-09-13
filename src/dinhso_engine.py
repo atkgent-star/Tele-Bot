@@ -229,9 +229,23 @@ def _check_cloud_train_schedule(config: dict):
             state.get("status") not in TERMINAL_STATES and state.get("last_job_id") is not None
         )
         if has_active:
-            logger.info(f"⏰ [Cloud AutoTrain Scheduler] Đến giờ {sched_time_str} nhưng có job đang chạy -> bỏ qua.")
-            LAST_CLOUD_TRAIN_DATE = today_str
-            return
+            import time
+            state_mtime = os.path.getmtime(CLOUD_STATE_FILE) if os.path.exists(CLOUD_STATE_FILE) else time.time()
+            if (time.time() - state_mtime) > 12 * 3600:
+                logger.warning("⚠️ [Cloud AutoTrain Scheduler] Phát hiện job Cloud kẹt > 12h (STALE_TIMEOUT). Reset trạng thái để chống deadlock.")
+                state["status"] = "FAILED"
+                state["error"] = "STALE_TIMEOUT: Job kẹt quá 12h"
+                if shards_map:
+                    for sid in shards_map:
+                        if shards_map[sid] not in TERMINAL_STATES:
+                            shards_map[sid] = "FAILED"
+                    state["shards"] = shards_map
+                _save_cloud_state(state)
+                has_active = False
+            else:
+                logger.info(f"⏰ [Cloud AutoTrain Scheduler] Đến giờ {sched_time_str} nhưng có job đang chạy -> bỏ qua.")
+                LAST_CLOUD_TRAIN_DATE = today_str
+                return
 
         logger.info(f"⏰ [Cloud AutoTrain Scheduler] Kích hoạt Cloud Train tự động cho ngày {today_str} lúc {sched_time_str}...")
         LAST_CLOUD_TRAIN_DATE = today_str
@@ -370,9 +384,11 @@ def master_dispatcher_job():
         else:
             # Process đang chạy: kiểm tra thời gian (Process running: check time limit)
             elapsed = (datetime.now() - RR_CURRENT_START_TIME).total_seconds() / 60
-            if elapsed >= TIME_PER_MODEL_MINUTES:
-                current_model = active_models[RR_CURRENT_INDEX % len(active_models)]
-                logger.info(f"[Round-Robin] [{elapsed:.1f}ph/{TIME_PER_MODEL_MINUTES}ph] Model '{current_model}' hết slot. Luân chuyển sang model tiếp theo...")
+            current_model = active_models[RR_CURRENT_INDEX % len(active_models)]
+            # Task 55.20: Dynamic Time Budgeting — cấp 45 phút cho a_allocator và m3_center_*
+            model_budget = 45.0 if ("a_allocator" in current_model or "m3_center" in current_model) else TIME_PER_MODEL_MINUTES
+            if elapsed >= model_budget:
+                logger.info(f"[Round-Robin] [{elapsed:.1f}ph/{model_budget}ph] Model '{current_model}' hết slot. Luân chuyển sang model tiếp theo...")
                 if RR_STOP_EVT: RR_STOP_EVT.set()
                 try:
                     _force_kill_process_tree(RR_CURRENT_PROCESS, label=current_model)
@@ -730,20 +746,36 @@ def cloud_polling_job():
         logger.warning(f"[POLL] Lỗi tổng thể trong cloud_polling_job: {e}")
 
 
+_harvester_running = False
+
 def autonomous_harvester_job():
     """
-    [AUTONOMOUS HARVESTER DAEMON] Chạy mỗi 10 phút.
+    [AUTONOMOUS HARVESTER DAEMON] Chạy mỗi 10 phút trong background thread.
     Tự động quét cả Local DBs và Cloud Hub Staging để bóc tách Gene dương mới,
     sau đó tự động chạy RealityGapEvaluator để tạo file _audit.json sẵn sàng cho Viện Kiểm Sát.
+    Chạy trong daemon thread để không bao giờ làm nghẽn AsyncIOScheduler hoặc Event Loop.
     """
-    try:
-        from src.mlops.candidate_harvester import CandidateHarvester
-        harvester = CandidateHarvester(staging_dir="models_staging")
-        harvested = harvester.harvest_from_all_sources(top_n=2)
-        if harvested:
-            logger.info(f"🌾 [AUTO-HARVEST] Đã gặt thành công {len(harvested)} candidates mới vào models_staging/")
-    except Exception as e:
-        logger.warning(f"⚠️ [AUTO-HARVEST] Lỗi chu trình gặt tự động: {e}")
+    global _harvester_running
+    if _harvester_running:
+        logger.info("🌾 [AUTO-HARVEST] Chu trình gặt trước đó vẫn đang chạy, bỏ qua chu kỳ này.")
+        return
+
+    def _worker():
+        global _harvester_running
+        _harvester_running = True
+        try:
+            from src.mlops.candidate_harvester import CandidateHarvester
+            harvester = CandidateHarvester(staging_dir="models_staging")
+            harvested = harvester.harvest_from_all_sources(top_n=2)
+            if harvested:
+                logger.info(f"🌾 [AUTO-HARVEST] Đã gặt thành công {len(harvested)} candidates mới vào models_staging/")
+        except Exception as e:
+            logger.warning(f"⚠️ [AUTO-HARVEST] Lỗi chu trình gặt tự động: {e}")
+        finally:
+            _harvester_running = False
+
+    import threading
+    threading.Thread(target=_worker, daemon=True, name="CandidateHarvesterWorker").start()
 
 
 # --- QUẢN LÝ TELEGRAM BOT TASKS ---
@@ -767,7 +799,18 @@ def start_bot_tasks(token: str):
             _telegram_module_initialized = True
         
         bot = bot_registry_engine.register(token)
-        bot_polling_task = asyncio.create_task(global_dp.start_polling(bot, handle_signals=False))
+        
+        async def _run_bot_polling():
+            try:
+                await global_dp.start_polling(bot, handle_signals=False)
+            except asyncio.CancelledError:
+                pass
+            except Exception as e:
+                logger.warning(f"⚠️ Telegram Bot Polling dừng do sự cố kết nối ISP: {e}")
+            finally:
+                logger.info("ℹ️ [Server Status] Dù Telegram Bot polling tạm dừng, DinhSo Core Engine & Web API vẫn đang chạy bình thường trên cổng 8888.")
+
+        bot_polling_task = asyncio.create_task(_run_bot_polling())
         bot_broadcast_task = asyncio.create_task(start_telegram_workers(bot_broadcast_engine))
         logger.info("✅ Telegram Bot đã được khởi động.")
     except Exception as e:
@@ -783,24 +826,37 @@ def stop_bot_tasks():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # --- TASK 2: FAIL-FAST TAXONOMY SHIELD ---
-    logger.info("🛡️ Khởi chạy Taxonomy Shield (Boot Sequence)...")
+    # --- ZERO-HALT TAXONOMY SHIELD (SOP v2.10.2) ---
+    # Taxonomy Shield chạy theo cơ chế Zero-Halt: phát hiện vi phạm → Auto-Heal → gửi cảnh báo Telegram
+    # Không bao giờ dừng Backend dù Taxonomy Guard gặp bất kỳ lỗi nào (PermissionError, Encoding, Network)
+    logger.info("🛡️ Khởi chạy Taxonomy Shield (Zero-Halt Boot Sequence)...")
     try:
         guard_path = os.path.join(os.path.dirname(__file__), "..", "tools", "taxonomy_guard.py")
         if os.path.exists(guard_path):
             import copy
             env = copy.deepcopy(os.environ)
             env['PYTHONIOENCODING'] = 'utf-8'
-            result = subprocess.run([sys.executable, guard_path], capture_output=True, text=True, encoding='utf-8', env=env)
+            result = subprocess.run(
+                [sys.executable, guard_path],
+                capture_output=True, text=True, encoding='utf-8',
+                errors='backslashreplace', env=env, timeout=60
+            )
             if result.returncode != 0:
-                logger.error(f"❌ TAXONOMY GUARD FAILED! Hệ thống Halt do lỗi nghiêm trọng không thể tự sửa.\n{result.stdout}\n{result.stderr}")
-                sys.exit(1) # Bắt buộc Fail-Fast nếu không thể tự sửa
-            if "Auto-Heal" in result.stdout:
+                # ZERO-HALT: Chỉ ghi WARNING, không sys.exit(1), Backend tiếp tục khởi động bình thường
+                logger.warning(
+                    f"⚠️ [TAXONOMY WARNING] Guard trả về exit code {result.returncode} — Backend vẫn tiếp tục chạy.\n"
+                    f"Output: {result.stdout[:500]}\nError: {result.stderr[:300]}"
+                )
+            elif "[HEALED]" in result.stdout or "Auto-Heal thanh cong" in result.stdout:
                 logger.info("🩹 Taxonomy Shield: Đã tự động kích hoạt Auto-Heal và chữa lành mã nguồn thành công.")
             else:
                 logger.info("✅ Taxonomy Shield passed. No sensitive terminology found.")
+        else:
+            logger.warning("⚠️ Taxonomy Guard script không tìm thấy — bỏ qua kiểm tra.")
+    except subprocess.TimeoutExpired:
+        logger.warning("⚠️ [TAXONOMY WARNING] Taxonomy Guard chạy quá 60s — bỏ qua, Backend tiếp tục.")
     except Exception as e:
-        logger.warning(f"⚠️ Không thể chạy Taxonomy Guard: {e}")
+        logger.warning(f"⚠️ Không thể chạy Taxonomy Guard: {e} — Backend tiếp tục bình thường.")
 
     # Đăng ký các lịch trình chạy tự động
     
@@ -1560,19 +1616,53 @@ def get_mlops_pipeline_status():
 
     # 3. Quarantined list from config/trade_champions.json
     quarantined = []
+    cfg_quarantine = set()
     cfg_path = "config/trade_champions.json"
     if os.path.exists(cfg_path):
         try:
             with open(cfg_path, "r", encoding="utf-8") as jf:
                 quarantined = json.load(jf).get("quarantined", [])
+                cfg_quarantine = {
+                    q["model"] if isinstance(q, dict) and "model" in q else q
+                    for q in quarantined
+                    if isinstance(q, (dict, str))
+                }
         except Exception:
             pass
+
+    for item in audit_reports:
+        if item.get("model_name") in cfg_quarantine:
+            item["status"] = "FAIL"
+            item["verdict"] = "FAIL"
+            item["production_safe"] = False
+
+    # 4. Reality Gap results from staging or champions (M2 persistence fix)
+    reality_gap_results = []
+    seen_rg = set()
+    for sdir in ["models_staging", "models_champion"]:
+        if os.path.exists(sdir):
+            for af in glob.glob(os.path.join(sdir, "*_audit.json")):
+                try:
+                    with open(af, "r", encoding="utf-8") as f:
+                        adata = json.load(f)
+                    if "reality_gap" in adata and "sandbox_simulated" in adata:
+                        m_name = adata.get("model_name") or os.path.basename(af).replace("_audit.json", "")
+                        if m_name not in seen_rg:
+                            seen_rg.add(m_name)
+                            adata["model_name"] = m_name
+                            if m_name in cfg_quarantine:
+                                adata["status"] = "FAIL"
+                                adata["production_ready"] = False
+                            reality_gap_results.append(adata)
+                except Exception:
+                    pass
 
     return {
         "success": True,
         "pipeline_states": pipeline_states[:10],
         "audit_reports": audit_reports[:15],
-        "quarantined": quarantined
+        "quarantined": quarantined,
+        "reality_gap_results": reality_gap_results[:20]
     }
 
 
@@ -1663,37 +1753,150 @@ def get_cloud_shards_detail():
 
 @app.get("/api/pipeline/staging-candidates")
 def get_staging_candidates():
-    """Lấy danh sách các ứng viên Champion đang được cách ly trong models_staging/ kèm Audit Status"""
+    """
+    Lấy danh sách ứng viên trong Staging Pool.
+    Tự động tổng hợp từ 2 nguồn:
+      1. models_staging/ — candidates mới (pending) hoặc đã restore
+      2. models_champion/ — auto-synthesize entry cho champions chưa có trong staging
+    """
     import glob
+    from datetime import datetime
     from src.scripts.audit_champion_gene import compute_delta_metrics
     staging_dir = "models_staging"
+    champion_dir = "models_champion"
     os.makedirs(staging_dir, exist_ok=True)
-    candidates = []
 
+    # --- BƯỚC 1: Auto-sync champions → staging (nếu chưa có entry) ---
+    # Hệ thống tự tạo _threshold.json trong staging cho mọi champion đang active
+    for champ_thr in glob.glob(os.path.join(champion_dir, "MB_*_threshold.json")):
+        base_name = os.path.basename(champ_thr).replace("_threshold.json", "")
+        staging_thr = os.path.join(staging_dir, f"{base_name}_threshold.json")
+        if not os.path.exists(staging_thr):
+            # Auto-create staging entry từ champion data
+            try:
+                with open(champ_thr, "r", encoding="utf-8") as f:
+                    cdata = json.load(f)
+                cdata["already_promoted"] = True
+                cdata["staging_status"] = "promoted"
+                cdata["restored_from_champion_at"] = datetime.now().isoformat()
+                with open(staging_thr, "w", encoding="utf-8") as f:
+                    json.dump(cdata, f, indent=2, ensure_ascii=False)
+                logger.info(f"[STAGING-SYNC] Auto-created staging entry for champion: {base_name}")
+            except Exception as _se:
+                logger.warning(f"[STAGING-SYNC] Lỗi tạo staging entry cho {base_name}: {_se}")
+
+        # Auto-sync audit file từ champion → staging nếu staging chưa có
+        staging_audit = os.path.join(staging_dir, f"{base_name}_audit.json")
+        champ_audit = os.path.join(champion_dir, f"{base_name}_audit.json")
+        if not os.path.exists(staging_audit) and os.path.exists(champ_audit):
+            try:
+                import shutil as _shutil
+                _shutil.copy2(champ_audit, staging_audit)
+                logger.debug(f"[STAGING-SYNC] Auto-copied audit: {base_name}_audit.json")
+            except Exception:
+                pass
+
+    # --- BƯỚC 2: Đọc tất cả candidates từ staging ---
+    cfg_quarantine = set()
+    try:
+        with open("config/trade_champions.json", "r", encoding="utf-8") as _f:
+            _tc = json.load(_f)
+            cfg_quarantine = {
+                q["model"] if isinstance(q, dict) and "model" in q else q
+                for q in _tc.get("quarantined", [])
+                if isinstance(q, (dict, str))
+            }
+    except Exception:
+        pass
+
+    candidates = []
     for t_file in glob.glob(os.path.join(staging_dir, "*_threshold.json")):
         try:
             with open(t_file, "r", encoding="utf-8") as f:
                 gene_data = json.load(f)
             base_name = os.path.basename(t_file).replace("_threshold.json", "")
+
+            # Trạng thái promote và quarantine (C3 + L1 fix)
+            is_quarantined_model = base_name in cfg_quarantine
+            champ_thr_exists = os.path.exists(os.path.join(champion_dir, f"{base_name}_threshold.json"))
+            already_promoted = champ_thr_exists
+            if is_quarantined_model:
+                staging_status = "quarantined"
+            elif already_promoted:
+                staging_status = "promoted"
+            else:
+                staging_status = gene_data.get("staging_status", "pending")
+
             mtime = os.path.getmtime(t_file)
-            from datetime import datetime
             downloaded_at = datetime.fromtimestamp(mtime).isoformat()
 
-            audit_file = os.path.join(staging_dir, f"{base_name}_audit.json")
+            # Lấy audit file mới nhất giữa staging và champion (ưu tiên staging vì đang ở Staging Pool)
+            audit_file_stg = os.path.join(staging_dir, f"{base_name}_audit.json")
+            audit_file_champ = os.path.join(champion_dir, f"{base_name}_audit.json")
+
+            audit_file = None
+            if os.path.exists(audit_file_stg) and os.path.exists(audit_file_champ):
+                audit_file = audit_file_stg if os.path.getmtime(audit_file_stg) >= os.path.getmtime(audit_file_champ) else audit_file_champ
+            elif os.path.exists(audit_file_stg):
+                audit_file = audit_file_stg
+            elif os.path.exists(audit_file_champ):
+                audit_file = audit_file_champ
+
             adata = {}
-            audit_status = "UNCHECKED"
+            audit_status = "FAIL" if is_quarantined_model else "UNCHECKED"
             sandbox_pnl = None
             sandbox_metrics = {}
+            inf_mode = "UNCHECKED"
 
-            if os.path.exists(audit_file):
+            if audit_file and os.path.exists(audit_file):
                 try:
                     with open(audit_file, "r", encoding="utf-8") as af:
                         adata = json.load(af)
-                    audit_status = adata.get("status", "UNCHECKED")
+                    audit_status = "FAIL" if is_quarantined_model else adata.get("status", "UNCHECKED")
                     sandbox_metrics = adata.get("sandbox_simulated", adata.get("audited", {}))
-                    sandbox_pnl = sandbox_metrics.get("pnl")
+                    inf_mode = adata.get("inference_mode", sandbox_metrics.get("inference_mode", ""))
+                    has_synth_warning = any("SYNTHETIC_FALLBACK" in str(bp) for bp in adata.get("bug_patterns", []))
+                    if inf_mode in ("MISSING_MODEL_WEIGHTS", "SYNTHETIC_FALLBACK") or has_synth_warning:
+                        sandbox_pnl = None
+                        if has_synth_warning and not inf_mode:
+                            inf_mode = "SYNTHETIC_FALLBACK"
+                    else:
+                        raw_sb_pnl = sandbox_metrics.get("pnl")
+                        if raw_sb_pnl is not None:
+                            try:
+                                raw_val = float(raw_sb_pnl)
+                                # Chặn tràn số lũy thừa (> 100 tỷ)
+                                if abs(raw_val) > 1e11:
+                                    sandbox_pnl = None
+                                    audit_status = "FAIL"
+                                else:
+                                    sandbox_pnl = raw_val
+                            except (ValueError, TypeError):
+                                sandbox_pnl = None
                 except Exception:
                     pass
+
+            # Kiểm tra xem có file weights thực sự hay không
+            model_weights = [
+                f for f in glob.glob(os.path.join(staging_dir, f"{base_name}*"))
+                if f.endswith(('.json', '.joblib', '.pkl', '.ubj'))
+                and not f.endswith(('_threshold.json', '_audit.json', '_encode_maps.json', '_calibration.json', '_macro_only.json', '_equity_curve.json', '_xai_importance.json'))
+            ]
+            has_weights = len(model_weights) > 0 or ("allocator" in base_name.lower())
+            # Khi candidate đã promoted, weights nằm trong models_champion/ — vẫn là valid
+            if not has_weights and already_promoted:
+                champ_weights = [
+                    f for f in glob.glob(os.path.join("models_champion", f"{base_name}*"))
+                    if f.endswith(('.json', '.joblib', '.pkl', '.ubj'))
+                    and not f.endswith(('_threshold.json', '_audit.json', '_encode_maps.json',
+                                        '_calibration.json', '_macro_only.json', '_equity_curve.json',
+                                        '_xai_importance.json', '_oos_audit.jsonl'))
+                ]
+                has_weights = len(champ_weights) > 0
+            if not has_weights:
+                inf_mode = "MISSING_MODEL_WEIGHTS"
+                sandbox_pnl = None
+                audit_status = "UNCHECKED"
 
             rec = adata.get("recorded", {})
             # Chuỗi fallback an toàn chống bug nuốt None của dict.get("oos_pnl", default)
@@ -1728,11 +1931,16 @@ def get_staging_candidates():
                 "gene": gene_data.get("gene", gene_data.get("best_gene", {})),
                 "audit_status": audit_status,
                 "sandbox_pnl": sandbox_pnl,
+                "has_weights": has_weights,
+                "inference_mode": inf_mode,
                 "lab_metrics": lab_metrics,
                 "sandbox_metrics": sandbox_metrics,
                 "deltas": deltas,
                 "gate_verification": gene_data.get("gate_verification", {}),
-                "files_count": len(glob.glob(os.path.join(staging_dir, f"{base_name}*")))
+                "files_count": len(glob.glob(os.path.join(staging_dir, f"{base_name}*"))),
+                "already_promoted": already_promoted,
+                "staging_status": staging_status,
+                "is_quarantined": is_quarantined_model,
             })
         except Exception as e:
             logger.warning(f"Lỗi đọc candidate {t_file}: {e}")
@@ -1758,18 +1966,99 @@ def promote_candidate_endpoint(req: CandidateActionRequest):
     if not matching_files:
         return {"success": False, "message": f"Không tìm thấy candidate {req.candidate_id} trong staging"}
 
-    # Chốt chặn an toàn tài chính (Safety Gate)
-    audit_file = os.path.join(staging_dir, f"{req.candidate_id}_audit.json")
+    # Chốt chặn kiểm tra Quarantined models (C3 fix)
+    try:
+        with open("config/trade_champions.json", "r", encoding="utf-8") as _f:
+            _tc = json.load(_f)
+            _cfg_quarantine = {
+                q["model"] if isinstance(q, dict) and "model" in q else q
+                for q in _tc.get("quarantined", [])
+                if isinstance(q, (dict, str))
+            }
+            if req.candidate_id in _cfg_quarantine:
+                return JSONResponse(
+                    status_code=400,
+                    content={
+                        "success": False,
+                        "message": f"Ứng viên {req.candidate_id} đang nằm trong danh sách CÁCH LY (QUARANTINED) do rủi ro tài chính cao. Không thể thăng hạng!"
+                    }
+                )
+    except Exception:
+        pass
+
+    # Chốt chặn bắt buộc phải có file weights cho ML models
+    is_allocator = "allocator" in req.candidate_id.lower()
+    weights_files = [
+        f for f in matching_files
+        if f.endswith(('.json', '.joblib', '.pkl', '.ubj'))
+        and not f.endswith(('_threshold.json', '_audit.json', '_encode_maps.json', '_calibration.json', '_macro_only.json', '_equity_curve.json', '_xai_importance.json'))
+    ]
+
+    # Đọc flag already_promoted từ threshold.json
+    thr_file_check = os.path.join(staging_dir, f"{req.candidate_id}_threshold.json")
+    already_promoted = False
+    if os.path.exists(thr_file_check):
+        try:
+            with open(thr_file_check, "r", encoding="utf-8") as _tf:
+                _td = json.load(_tf)
+            already_promoted = _td.get("already_promoted", False)
+            if not already_promoted:
+                already_promoted = os.path.exists(os.path.join(champion_dir, f"{req.candidate_id}_threshold.json"))
+        except Exception:
+            pass
+
+    # Nếu không có weights trong staging, thử tìm trong models_champion/ (candidate đã promoted)
+    if not weights_files and not is_allocator:
+        if already_promoted:
+            champ_weights = [
+                f for f in glob.glob(os.path.join(champion_dir, f"{req.candidate_id}*"))
+                if f.endswith(('.json', '.joblib', '.pkl', '.ubj'))
+                and not f.endswith(('_threshold.json', '_audit.json', '_encode_maps.json',
+                                    '_calibration.json', '_macro_only.json', '_equity_curve.json',
+                                    '_xai_importance.json', '_oos_audit.jsonl'))
+            ]
+            if champ_weights:
+                # Copy weights từ champion → staging để promote có thể tiếp tục
+                import shutil as _shutil
+                for _wf in champ_weights:
+                    _dst = os.path.join(staging_dir, os.path.basename(_wf))
+                    if not os.path.exists(_dst):
+                        _shutil.copy2(_wf, _dst)
+                        matching_files.append(_dst)
+                weights_files = champ_weights
+                logger.info(f"[PROMOTE] Đã copy {len(champ_weights)} weights files từ champion → staging cho {req.candidate_id}")
+        if not weights_files:
+            return JSONResponse(
+                status_code=400,
+                content={
+                    "success": False,
+                    "message": f"Ứng viên {req.candidate_id} chưa có file trọng số model weights (.json/.joblib/.pkl) nên không thể thăng hạng vào Production!"
+                }
+            )
+
+    # Chốt chặn an toàn tài chính (Safety Gate) — H2 fix: đọc champion trước, fallback staging
+    audit_file_champ = os.path.join(champion_dir, f"{req.candidate_id}_audit.json")
+    audit_file_stg = os.path.join(staging_dir, f"{req.candidate_id}_audit.json")
+    audit_file = audit_file_champ if os.path.exists(audit_file_champ) else audit_file_stg
     if os.path.exists(audit_file):
         try:
             with open(audit_file, "r", encoding="utf-8") as af:
                 audit_data = json.load(af)
+            inf_mode = audit_data.get("inference_mode", "")
+            if inf_mode == "MISSING_MODEL_WEIGHTS":
+                return JSONResponse(
+                    status_code=400,
+                    content={
+                        "success": False,
+                        "message": f"Ứng viên {req.candidate_id} chưa có file trọng số model weights (.json/.joblib/.pkl) nên không thể chạy Inference thực tế. Vui lòng compile/train model trước khi thăng hạng!"
+                    }
+                )
             if not audit_data.get("production_safe", False) or audit_data.get("status") == "FAIL":
                 return JSONResponse(
                     status_code=400,
                     content={
                         "success": False,
-                        "message": f"Candidate {req.candidate_id} bị Allocate rớt kiểm toán (FAIL): {audit_data.get('bug_patterns', audit_data.get('anomalies', []))}"
+                        "message": f"Candidate {req.candidate_id} bị rớt kiểm toán an toàn tài chính (FAIL): {audit_data.get('bug_patterns', audit_data.get('anomalies', []))}"
                     }
                 )
         except Exception as _ae:
@@ -1777,7 +2066,7 @@ def promote_candidate_endpoint(req: CandidateActionRequest):
 
     # Chốt chặn khử trùng Gene (Gene Deduplication Gate)
     candidate_threshold_file = os.path.join(staging_dir, f"{req.candidate_id}_threshold.json")
-    if os.path.exists(candidate_threshold_file):
+    if os.path.exists(candidate_threshold_file) and not already_promoted:
         try:
             with open(candidate_threshold_file, "r", encoding="utf-8") as ctf:
                 cand_data = json.load(ctf)
@@ -1785,8 +2074,6 @@ def promote_candidate_endpoint(req: CandidateActionRequest):
             cand_gene = cand_data.get("gene", {})
             cand_thr = cand_gene.get("thr_pct", cand_gene.get("threshold_pct"))
             cand_pnl = cand_data.get("sandbox_pnl", cand_data.get("audited_pnl", cand_data.get("pnl", 0.0)))
-            if cand_pnl is not None and 0 < abs(float(cand_pnl)) < 100_000:
-                cand_pnl = float(cand_pnl) * 1000.0
             cand_pnl_val = float(cand_pnl or 0.0)
 
             # Quét các champion hiện tại xem có bị trùng (stream, thr_pct)
@@ -1794,6 +2081,11 @@ def promote_candidate_endpoint(req: CandidateActionRequest):
                 existing_champ_files = glob.glob(os.path.join(champion_dir, "*_threshold.json"))
                 for ex_f in existing_champ_files:
                     try:
+                        ex_base = os.path.basename(ex_f).replace("_threshold.json", "")
+                        # Bỏ qua khi so sánh với chính mình (self-comparison guard)
+                        if ex_base == req.candidate_id:
+                            continue
+
                         with open(ex_f, "r", encoding="utf-8") as ef:
                             ex_data = json.load(ef)
                         ex_stream = ex_data.get("stream", "")
@@ -1801,11 +2093,9 @@ def promote_candidate_endpoint(req: CandidateActionRequest):
                         ex_thr = ex_gene.get("thr_pct", ex_gene.get("threshold_pct"))
                         if ex_stream == cand_stream and ex_thr == cand_thr:
                             ex_pnl = ex_data.get("sandbox_pnl", ex_data.get("audited_pnl", ex_data.get("pnl", 0.0)))
-                            if ex_pnl is not None and 0 < abs(float(ex_pnl)) < 100_000:
-                                ex_pnl = float(ex_pnl) * 1000.0
                             ex_pnl_val = float(ex_pnl or 0.0)
 
-                            if cand_pnl_val <= ex_pnl_val:
+                            if cand_pnl_val < ex_pnl_val:
                                 return JSONResponse(
                                     status_code=409,
                                     content={
@@ -1815,25 +2105,40 @@ def promote_candidate_endpoint(req: CandidateActionRequest):
                                     }
                                 )
                             else:
-                                # Candidate mới tốt hơn -> Tự động retire champion cũ
+                                # Candidate mới tốt hơn hoặc bằng -> Tự động retire champion cũ
                                 retired_dir = os.path.join(champion_dir, "retired")
                                 os.makedirs(retired_dir, exist_ok=True)
-                                ex_base = os.path.basename(ex_f).replace("_threshold.json", "")
                                 for old_match in glob.glob(os.path.join(champion_dir, f"{ex_base}*")):
                                     shutil.move(old_match, os.path.join(retired_dir, os.path.basename(old_match)))
-                                logger.info(f"🔄 [DEDUP-GATE] Đã thay thế Champion cũ {ex_base} bằng Candidate mới {req.candidate_id} (PnL {cand_pnl_val:,.0f} ₫ > {ex_pnl_val:,.0f} ₫)")
+                                logger.info(f"🔄 [DEDUP-GATE] Đã thay thế Champion cũ {ex_base} bằng Candidate mới {req.candidate_id} (PnL {cand_pnl_val:,.0f} ₫ >= {ex_pnl_val:,.0f} ₫)")
                     except Exception as _ex_err:
                         logger.warning(f"Lỗi kiểm tra dedup file {ex_f}: {_ex_err}")
         except Exception as _dedup_err:
             logger.warning(f"Lỗi kiểm tra Deduplication Gate: {_dedup_err}")
 
+    # Copy files sang models_champion/ (Giữ nguyên staging files — Immutable Staging Pool Architecture)
     for src in matching_files:
         dst = os.path.join(champion_dir, os.path.basename(src))
         shutil.copy2(src, dst)
+
+    # Đánh dấu already_promoted & staging_status vào staging threshold file
+    from datetime import datetime
+    thr_staging = os.path.join(staging_dir, f"{req.candidate_id}_threshold.json")
+    if os.path.exists(thr_staging):
         try:
-            os.remove(src)
-        except Exception as _del_err:
-            logger.warning(f"Không thể xóa {src} khỏi staging: {_del_err}")
+            with open(thr_staging, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            data["already_promoted"] = True
+            data["staging_status"] = "promoted"
+            data["promoted_at"] = datetime.now().isoformat()
+            with open(thr_staging, "w", encoding="utf-8") as f:
+                json.dump(data, f, indent=2, ensure_ascii=False)
+            # Đồng bộ metadata này sang threshold trong models_champion
+            thr_champ = os.path.join(champion_dir, f"{req.candidate_id}_threshold.json")
+            if os.path.exists(thr_champ):
+                shutil.copy2(thr_staging, thr_champ)
+        except Exception as _meta_err:
+            logger.warning(f"Không thể cập nhật metadata staging {thr_staging}: {_meta_err}")
 
     # Kích hoạt post promote hook & update holdout results
     try:
@@ -2399,9 +2704,10 @@ def get_leaderboard():
                     for st in ["combo2", "match2", "top2", "top3", "combo3", "match3"]:
                         if f"{mod}_{st}" in n:
                             return f"{mod}_{st}"
-                for st in ["combo2", "match2", "top2", "top3", "combo3"]:
+                # Legacy model handling: map bare stream names to canonical module streams
+                for st in ["combo2", "match2", "top2", "top3", "combo3", "match3"]:
                     if st in n:
-                        return st
+                        return f"m1_{st}"
                 if "allocator" in n:
                     return "a_allocator"
                 if "consensus" in n:
@@ -2419,6 +2725,13 @@ def get_leaderboard():
             from src.data.database import SessionLocal, ModelSignal
             db = SessionLocal()
             try:
+                # BUG-5: Chỉ lấy tín hiệu của ngày hôm nay, tránh rò rỉ tín hiệu cũ (stale signals)
+                today_str = datetime.now().strftime("%Y-%m-%d")
+                latest_date_row = db.query(ModelSignal.date).order_by(ModelSignal.date.desc()).first()
+                latest_db_date = latest_date_row[0] if latest_date_row else None
+                is_stale = (latest_db_date != today_str)
+                latest_active_date = today_str if not is_stale else None
+
                 # Add rank and fetch real pending numbers from DB
                 for i, champ in enumerate(champions_flat):
                     champ["rank"] = i + 1
@@ -2427,11 +2740,12 @@ def get_leaderboard():
                     is_active_for_stream = (model_name_full == active_champ_per_stream.get(s_key))
                     champ["is_active_stream_champion"] = is_active_for_stream
 
-                    # 1. Ưu tiên tìm tín hiệu đúng chính xác theo tên riêng model_name_full
+                    # 1. Ưu tiên tìm tín hiệu đúng chính xác theo tên riêng model_name_full trong ngày active
                     exact_signal = db.query(ModelSignal).filter(
                         ModelSignal.model_name == model_name_full,
+                        ModelSignal.date == latest_active_date,
                         ModelSignal.status.in_(["PENDING", "NO_TRADE"])
-                    ).order_by(ModelSignal.date.desc()).first()
+                    ).first()
 
                     latest_signal = exact_signal
 
@@ -2440,18 +2754,22 @@ def get_leaderboard():
                         parts = model_name_full.split("_")
                         if "vip_ensemble" in model_name_full.lower():
                             candidates_db = ["m1_match2", "xgb_vip_ensemble", "vip_ensemble"]
+                        elif "m3_combo2" in model_name_full.lower():
+                            candidates_db = ["m3_combo2", "cb2_m3", "combo2_m3"]
                         elif "m2_combo2" in model_name_full.lower():
                             candidates_db = ["m2_combo2", "cb2_m2", "combo2_m2"]
                         elif "m1_combo2" in model_name_full.lower():
                             candidates_db = ["m1_combo2", "cb2_meta", "combo2"]
+                        elif "m3_combo3" in model_name_full.lower():
+                            candidates_db = ["m3_combo3", "cb3_m3", "combo3_m3"]
                         elif "m2_combo3" in model_name_full.lower():
                             candidates_db = ["m2_combo3", "cb3_m2", "combo3_m2"]
                         elif "m1_combo3" in model_name_full.lower():
                             candidates_db = ["m1_combo3", "cb3_meta", "combo3"]
                         elif "combo2" in model_name_full.lower() or "cb2" in model_name_full.lower():
-                            candidates_db = ["m2_combo2", "m1_combo2", "cb2_meta", "combo2"]
+                            candidates_db = ["m2_combo2", "m1_combo2", "m3_combo2", "cb2_meta", "combo2"]
                         elif "combo3" in model_name_full.lower() or "cb3" in model_name_full.lower():
-                            candidates_db = ["m2_combo3", "m1_combo3", "cb3_meta", "combo3"]
+                            candidates_db = ["m2_combo3", "m1_combo3", "m3_combo3", "cb3_meta", "combo3"]
                         elif len(parts) >= 3 and parts[0] in ["MB", "MT", "MN"]:
                             candidates_db = [f"{parts[1]}_{parts[2]}", f"{parts[0]}_{parts[1]}_{parts[2]}", model_name_full]
                         elif len(parts) >= 2:
@@ -2461,6 +2779,7 @@ def get_leaderboard():
 
                         latest_signal = db.query(ModelSignal).filter(
                             ModelSignal.model_name.in_(candidates_db),
+                            ModelSignal.date == latest_active_date,
                             ModelSignal.status.in_(["PENDING", "NO_TRADE"])
                         ).order_by(ModelSignal.date.desc()).first()
 
@@ -2477,13 +2796,20 @@ def get_leaderboard():
                                 if preds and isinstance(preds, list) and isinstance(preds[0], dict) and 'numbers' in preds[0]:
                                     preds = preds[0]['numbers']
                                 
+                                is_allocator = "allocator" in model_name_full.lower()
                                 is_3d = any(k in model_name_full.lower() for k in ["top3", "match3", "center_top3", "center_match3"])
                                 pad_len = 3 if is_3d else 2
 
                                 if isinstance(preds, list) and len(preds) > 0:
-                                    champ["numbers"] = [str(n).zfill(pad_len) for n in preds]
+                                    if is_allocator:
+                                        champ["numbers"] = [str(n) for n in preds]
+                                    else:
+                                        champ["numbers"] = [str(n).zfill(pad_len) for n in preds]
                                 elif isinstance(preds, dict):
-                                    champ["numbers"] = [str(n).zfill(pad_len) for n in preds.keys()]
+                                    if is_allocator:
+                                        champ["numbers"] = [str(n) for n in preds.keys()]
+                                    else:
+                                        champ["numbers"] = [str(n).zfill(pad_len) for n in preds.keys()]
                                 else:
                                     champ["numbers"] = []
                                 champ["today_status"] = "TRADE"

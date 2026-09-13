@@ -16,6 +16,10 @@ if sys.platform == "win32":
 
 logger = logging.getLogger(__name__)
 
+# Model tiêu thụ output của model khác — loại trừ để tránh self-loop (INF-4 / H3)
+META_MODELS = {"a_allocator", "m8_consensus"}
+
+
 from src.mlops.model_registry import ModelRegistry
 from src.strategy.m8_consensus_engineer import build_consensus_matrix, get_champions
 from src.config.m8_constants import M8_MODEL_PATH, M8_TOP_K_M2, M8_TOP_K_T2
@@ -31,12 +35,14 @@ def load_champion_by_filename(filename: str):
         try:
             if filename.endswith(".pkl"):
                 from src.strategy.trainers.hierarchical_trainer import HierarchicalWrapper
-                model = HierarchicalWrapper.load_bundle(path)
-                logger.info(f"[LOAD] Champion loaded (PKL bundle): {filename}")
+                model = HierarchicalWrapper.load_bundle(path, mmap_mode='r')
+                logger.info(f"[LOAD] Champion loaded (PKL bundle with mmap): {filename}")
             else:
-                model = xgb.Booster()
+                # H1 fix: đọc INFERENCE_BOOSTER_NTHREAD (biến riêng, không phải INFERENCE_MAX_THREADS)
+                _nthread = int(os.environ.get("INFERENCE_BOOSTER_NTHREAD", "2"))
+                model = xgb.Booster({"nthread": _nthread})
                 model.load_model(path)
-                logger.info(f"[LOAD] Champion loaded (JSON): {filename}")
+                logger.info(f"[LOAD] Champion loaded (JSON): {filename} (nthread={_nthread})")
             return model
         except Exception as e:
             logger.error(f"[ERROR] Cannot load {filename}: {e}")
@@ -365,10 +371,15 @@ def _save_today_gate_status(model_key: str, status_record: dict):
     cache_file = "cache/today_confidence_status.json"
     os.makedirs("cache", exist_ok=True)
     all_status = {}
+    today_prefix = str(pd.Timestamp.now().date())
     if os.path.exists(cache_file):
         try:
             with open(cache_file, "r", encoding="utf-8") as f:
-                all_status = json.load(f)
+                raw_data = json.load(f)
+                # Dọn dẹp các bản ghi cũ của ngày hôm trước để tránh stale leak
+                for k, v in raw_data.items():
+                    if isinstance(v, dict) and str(v.get("updated_at", "")).startswith(today_prefix):
+                        all_status[k] = v
         except Exception:
             all_status = {}
     all_status[model_key] = status_record
@@ -425,14 +436,31 @@ def run_m3_on_the_fly():
     return m3_allocation
 
 def run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_3d=None, day_data_numbers_3d=None):
-    """Suy luận M1, M2 kết hợp Confidence Gate (P_abs)"""
+    """Suy luận M1, M2 kết hợp Confidence Gate (P_abs) — Tối ưu RAM float32, copy-on-demand & chu kỳ GC (Sprint 56 Phase 1)"""
+    import gc
     proba_dict = {}
     print("\n⚡ Đang chạy Suy luận M1+M2...")
-    for model_key, model in loaded_models.items():
+
+    # Pre-cast các cột số sang float32 MỘT LẦN (giảm 50% RAM so với float64, bảo toàn cột string cho encoding)
+    def _downcast_numeric_to_float32(df):
+        if df is None:
+            return None
+        float_cols = df.select_dtypes(include=['float64']).columns
+        if len(float_cols) > 0:
+            df = df.copy()
+            df[float_cols] = df[float_cols].astype('float32')
+        return df
+
+    _X_2d_f32 = _downcast_numeric_to_float32(day_data_X)
+    _X_3d_f32 = _downcast_numeric_to_float32(day_data_X_3d)
+
+    _model_count = 0
+    for model_key, model in list(loaded_models.items()):
         try:
-            is_3d = ("top3" in model_key or "match3" in model_key) and day_data_X_3d is not None and day_data_numbers_3d is not None
-            current_X = day_data_X_3d.copy() if is_3d else day_data_X.copy()
+            is_3d = ("top3" in model_key or "match3" in model_key) and _X_3d_f32 is not None and day_data_numbers_3d is not None
+            current_X = _X_3d_f32 if is_3d else _X_2d_f32
             current_numbers = day_data_numbers_3d if is_3d else day_data_numbers
+            _is_copied = False
             
             # --- Áp dụng Label Encoding cho model mới ---
             import glob, json
@@ -470,24 +498,31 @@ def run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_
                     print(f"Lỗi đọc {best_map_file}: {e}")
                     
             if encode_maps:
+                if not _is_copied and current_X is not None:
+                    current_X = current_X.copy()
+                    _is_copied = True
                 for col, mapping in encode_maps.items():
-                    if col in current_X.columns:
+                    if current_X is not None and col in current_X.columns:
                         current_X[col] = current_X[col].astype(str).map(mapping).fillna(-1).astype(int)
             
             # Universal fallback: encode mọi cột object/string còn lại (bazi, qimen, v.v.)
             # bằng Label Encoding on-the-fly để XGBoost không nhận string, kèm Warning
-            unmapped_cols = current_X.select_dtypes(include=['object', 'category']).columns.tolist()
+            unmapped_cols = current_X.select_dtypes(include=['object', 'category']).columns.tolist() if current_X is not None else []
             if unmapped_cols:
                 logger.warning(f"[ENCODE_MAPS WARNING] Model {model_key} thiếu encode_maps cho các cột: {unmapped_cols}. Đang dùng fallback encoding.")
+                if not _is_copied and current_X is not None:
+                    current_X = current_X.copy()
+                    _is_copied = True
                 for col in unmapped_cols:
                     unique_vals = sorted(current_X[col].astype(str).unique())
                     val_map = {v: i for i, v in enumerate(unique_vals)}
                     current_X[col] = current_X[col].astype(str).map(val_map).fillna(-1)
             
-            try:
-                current_X = current_X.astype(float)
-            except Exception:
-                current_X = pd.get_dummies(current_X).astype(float)
+            if current_X is not None:
+                try:
+                    current_X = current_X.astype("float32")
+                except Exception:
+                    current_X = pd.get_dummies(current_X).astype("float32")
 
             # S53-5: Tự động nạp PCA Encoder đi kèm Champion Model (nếu có)
             best_pca_file = None
@@ -514,6 +549,9 @@ def run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_
                 try:
                     import joblib
                     pca_enc = joblib.load(best_pca_file)
+                    if not _is_copied and current_X is not None:
+                        current_X = current_X.copy()
+                        _is_copied = True
                     features_base = [c for c in current_X.columns if not c.startswith("pca_dim_")]
                     pca_transformed = pca_enc.transform(current_X[features_base].fillna(0.0).values)
                     for i in range(5):
@@ -524,12 +562,17 @@ def run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_
             preds = None
             if hasattr(model, 'predict_proba'):
                 feats = getattr(model, "feature_names_in_", None)
-                X_input = current_X.copy()
                 if feats is not None:
-                    missing = [f for f in feats if f not in X_input.columns]
-                    for m in missing:
-                        X_input[m] = 0
-                    X_input = X_input[list(feats)]
+                    missing = [f for f in feats if f not in current_X.columns]
+                    if missing:
+                        X_input = current_X.copy()
+                        for m in missing:
+                            X_input[m] = 0
+                        X_input = X_input[list(feats)]
+                    else:
+                        X_input = current_X[list(feats)]
+                else:
+                    X_input = current_X
                 
                 # BUG GAP FIX: Inject context cho HierarchicalWrapper
                 if hasattr(model, 'set_predict_context'):
@@ -539,12 +582,17 @@ def run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_
 
             elif hasattr(model, 'predict') and not str(type(model)).find("Booster") != -1 and not hasattr(model, 'feature_names'):
                 feats = getattr(model, "feature_names_in_", None)
-                X_input = current_X.copy()
                 if feats is not None:
-                    missing = [f for f in feats if f not in X_input.columns]
-                    for m in missing:
-                        X_input[m] = 0
-                    X_input = X_input[list(feats)]
+                    missing = [f for f in feats if f not in current_X.columns]
+                    if missing:
+                        X_input = current_X.copy()
+                        for m in missing:
+                            X_input[m] = 0
+                        X_input = X_input[list(feats)]
+                    else:
+                        X_input = current_X[list(feats)]
+                else:
+                    X_input = current_X
                 preds = model.predict(X_input)
             else:
                 dmatrix = adapt_dmatrix_for_model(current_X, model)
@@ -590,6 +638,15 @@ def run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_
                     }
         except Exception as e:
             print(f"⚠️ Lỗi suy luận {model_key}: {e}")
+        finally:
+            # Giải phóng model và GC chu kỳ để giữ RAM an toàn
+            if model_key in loaded_models:
+                del loaded_models[model_key]
+            _model_count += 1
+            if _model_count % 4 == 0:
+                gc.collect()
+
+    gc.collect()
     return proba_dict
 
 def run_allocator(proba_dict, infer_date=None):
@@ -606,6 +663,8 @@ def run_allocator(proba_dict, infer_date=None):
         # Chuyển đổi proba_dict sang format model_predictions Dict[model_name -> np.ndarray(100,)]
         model_preds = {}
         for m_name, p_map in proba_dict.items():
+            if m_name in META_MODELS:
+                continue
             if isinstance(p_map, dict):
                 arr = np.zeros(100, dtype=float)
                 for k, v in p_map.items():

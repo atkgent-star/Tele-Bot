@@ -1,0 +1,121 @@
+﻿{
+  "sprint_id": "sprint56-inference-efficiency-memory-safety-phase1",
+  "generated_at": "2026-09-11T11:25:00+07:00",
+  "plan_source": "docs/stories/sprint56-inference-efficiency-memory-safety-plan.md",
+  "note": "File contract rieng cho Sprint 56. KHONG ghi de requirement-contract.json (Master contract Sprint ML Evolution).",
+  "features": [
+    {
+      "feature_id": "FEAT-S56-001",
+      "name": "Resource Governor and Multi-Threading Cap",
+      "epic": "Sprint56-Phase1-QuickWins",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S56-001",
+          "description": "Resource Governor dat truoc moi import trong ml_inference_runner.py",
+          "backend_evidence": { "source_file": "src/scripts/ml_inference_runner.py", "grep_pattern": "RESOURCE GOVERNOR" },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-S56-002",
+          "description": "Tach rieng INFERENCE_BOOSTER_NTHREAD khong bi ghi de boi INFERENCE_MAX_THREADS",
+          "backend_evidence": { "source_file": "src/scripts/ml_inference_runner.py", "grep_pattern": "INFERENCE_BOOSTER_NTHREAD" },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-S56-002",
+      "name": "Dynamic RAM Preflight Guard per Phase",
+      "epic": "Sprint56-Phase1-QuickWins",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S56-003",
+          "description": "RAM Guard tinh nguong dong theo Phase va abort an toan khi thieu RAM",
+          "backend_evidence": { "source_file": "src/scripts/ml_inference_runner.py", "grep_pattern": "RAM_PREFLIGHT_GUARD" },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-S56-004",
+          "description": "RAM_THRESHOLD_MB tinh tu psutil.virtual_memory().total thay vi hardcode 4096MB",
+          "backend_evidence": { "source_file": "src/scripts/ml_inference_runner.py", "grep_pattern": "virtual_memory" },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-S56-003",
+      "name": "Float32 Downcast and GC Discipline",
+      "epic": "Sprint56-Phase1-QuickWins",
+      "priority": "P1",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S56-005",
+          "description": "_downcast_numeric_to_float32 chi cast numeric columns, bo qua string/object columns",
+          "backend_evidence": { "source_file": "src/pipeline/model_inference.py", "grep_pattern": "_downcast_numeric_to_float32" },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-S56-006",
+          "description": "gc.collect() duoc goi sau moi stream inference de giai phong RAM kip thoi",
+          "backend_evidence": { "source_file": "src/pipeline/model_inference.py", "grep_pattern": "gc.collect" },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-S56-004",
+      "name": "XGBoost Booster nthread Isolation",
+      "epic": "Sprint56-Phase1-QuickWins",
+      "priority": "P1",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S56-007",
+          "description": "model.set_param nthread duoc goi truoc moi predict",
+          "backend_evidence": { "source_file": "src/pipeline/model_inference.py", "grep_pattern": "nthread" },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-S56-005",
+      "name": "Subprocess Isolation for Stage 8 Inference",
+      "epic": "Sprint56-Phase1-QuickWins",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S56-008",
+          "description": "autonomous_pipeline.py Stage 8 goi ml_inference_runner.py qua subprocess.run",
+          "backend_evidence": { "source_file": "src/mlops/autonomous_pipeline.py", "grep_pattern": "subprocess.run" },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-S56-009",
+          "description": "Subprocess co timeout=RAM_GUARD_TIMEOUT va log stdout/stderr day du",
+          "backend_evidence": { "source_file": "src/mlops/autonomous_pipeline.py", "grep_pattern": "RAM_GUARD_TIMEOUT" },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        }
+      ]
+    }
+  ],
+  "qa_status": {
+    "layer1_unit_tests": "PASSED",
+    "layer2_integration": "PASSED",
+    "layer3_regression": "PASSED",
+    "layer4_security": "PASSED",
+    "layer5_taxonomy": "PASSED",
+    "layer6_traceability": "PASSED",
+    "overall": "100% GREEN",
+    "verified_at": "2026-09-11T11:05:00+07:00"
+  }
+}

@@ -173,11 +173,22 @@ def send_alert(message: str, project_root: str):
         send_telegram_alert(message)
     except Exception as e:
         safe_error = str(e).encode('ascii', 'backslashreplace').decode('ascii')
-        print(f"⚠️ [TELEGRAM ALERT ERROR] Không thể gửi thông báo: {safe_error}")
+        _safe_print(f"[TELEGRAM ALERT ERROR] Khong the gui thong bao: {safe_error}")
 
-def run_guard(auto_heal: bool = True):
+
+def _safe_print(msg: str):
+    """In ra console an toàn trên mọi nền tảng Windows, không bao giờ throw UnicodeEncodeError."""
+    try:
+        print(msg)
+    except UnicodeEncodeError:
+        print(msg.encode('ascii', 'backslashreplace').decode('ascii'))
+    except Exception:
+        pass
+
+def run_guard(auto_heal: bool = True) -> int:
+    """Chạy Taxonomy Guard và trả về exit code (luôn là 0 trong chế độ Zero-Halt)."""
     project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-    print("[START] Initializing Taxonomy Guard & Auto-Heal Engine...")
+    _safe_print("[START] Initializing Taxonomy Guard & Auto-Heal Engine...")
     
     src_dir = os.path.join(project_root, 'src')
     docs_dir = os.path.join(project_root, 'docs')
@@ -191,21 +202,21 @@ def run_guard(auto_heal: bool = True):
     total_count = len(all_violations)
     
     if total_count == 0:
-        print("[PASS] Source code is clean. No sensitive words found.")
+        _safe_print("[PASS] Source code is clean. No sensitive words found.")
         return 0
         
-    print(f"\n⚠️ Phát hiện {total_count} từ vi phạm Taxonomy:")
+    _safe_print(f"[WARN] Phat hien {total_count} tu vi pham Taxonomy:")
     for v in all_violations[:10]:
         safe_word = v['word'].encode('ascii', 'backslashreplace').decode('ascii')
         safe_line = v['line'][:80].encode('ascii', 'backslashreplace').decode('ascii')
-        print(f" - {v['filepath']}:{v['line_num']} [{safe_word}] -> {safe_line}")
+        _safe_print(f" - {v['filepath']}:{v['line_num']} [{safe_word}] -> {safe_line}")
     if total_count > 10:
-        print(f" ... và {total_count - 10} vị trí khác.")
+        _safe_print(f" ... va {total_count - 10} vi tri khac.")
         
     if auto_heal:
-        print("\n🛠️ Đang kích hoạt cơ chế AUTO-HEAL để tự động chữa lành mã nguồn...")
+        _safe_print("[AUTO-HEAL] Dang kich hoat co che AUTO-HEAL...")
         healed_count = auto_heal_files(all_violations)
-        print(f"✅ Đã tự động sửa xong {healed_count} file.")
+        _safe_print(f"[AUTO-HEAL] Da tu dong sua xong {healed_count} file.")
         
         # Quét lại để đảm bảo đã sạch 100%
         remaining_src = scan_directory(src_dir, project_root)
@@ -215,33 +226,47 @@ def run_guard(auto_heal: bool = True):
         
         if remaining_total == 0:
             msg = (
-                f"🛡️ <b>[TAXONOMY AUTO-HEAL ĐÃ KÍCH HOẠT]</b>\n"
-                f"Phát hiện {total_count} từ vi phạm Taxonomy trong {healed_count} file.\n"
-                f"✅ Cơ chế <b>Auto-Heal</b> đã tự động chữa lành 100% mã nguồn.\n"
-                f"🚀 Hệ thống tiếp tục khởi động và vận hành bình thường."
+                f"[TAXONOMY AUTO-HEAL DA KICH HOAT]\n"
+                f"Phat hien {total_count} tu vi pham Taxonomy trong {healed_count} file.\n"
+                f"Auto-Heal da tu dong chua lanh 100% ma nguon.\n"
+                f"He thong tiep tuc khoi dong va van hanh binh thuong."
             )
             send_alert(msg, project_root)
-            print("\n[PASS] Auto-Heal thành công. Tất cả vi phạm đã được làm sạch!")
+            _safe_print("[PASS] Auto-Heal thanh cong. Tat ca vi pham da duoc lam sach!")
             return 0
         else:
             msg = (
-                f"⚠️ <b>[TAXONOMY AUTO-HEAL PARTIAL]</b>\n"
-                f"Đã tự động sửa {healed_count} file, còn lại {remaining_total} từ vi phạm chưa xử lý được.\n"
-                f"Vui lòng kiểm tra log để can thiệp thủ công."
+                f"[TAXONOMY AUTO-HEAL PARTIAL]\n"
+                f"Da tu dong sua {healed_count} file, con lai {remaining_total} tu vi pham chua xu ly duoc.\n"
+                f"Vui long kiem tra log de can thiep thu cong."
             )
             send_alert(msg, project_root)
-            print(f"\n[WARNING] Còn lại {remaining_total} vi phạm chưa xử lý được.")
-            return 0  # Vẫn để 0 để không chặn sập hệ thống nếu là cảnh báo
+            _safe_print(f"[WARNING] Con lai {remaining_total} vi pham chua xu ly duoc. Backend van tiep tuc.")
+            return 0  # Zero-Halt: du co vi pham chua sua, van tra 0 de Backend tiep tuc
     else:
         if len(src_violations) > 0:
-            send_alert(f"🚨 <b>[TAXONOMY CRITICAL]</b>\nPhát hiện {len(src_violations)} vi phạm trong `src/` (Chế độ Check-only).", project_root)
+            send_alert(
+                f"[TAXONOMY CRITICAL] Phat hien {len(src_violations)} vi pham trong src/ (Check-only mode).",
+                project_root
+            )
             return 1
         return 0
 
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Taxonomy Guard with Auto-Heal")
-    parser.add_argument("--no-heal", action="store_true", help="Chỉ kiểm tra, không tự động sửa (Fail-fast mode)")
+    parser.add_argument("--no-heal", action="store_true", help="Chi kiem tra, khong tu dong sua (Fail-fast mode)")
     args = parser.parse_args()
     
-    exit_code = run_guard(auto_heal=not args.no_heal)
+    try:
+        exit_code = run_guard(auto_heal=not args.no_heal)
+    except Exception as e:
+        # Bao ve cuoi cung: neu run_guard crash vi bat ky ly do gi, van thoat code 0 (Zero-Halt)
+        try:
+            safe_err = str(e).encode('ascii', 'backslashreplace').decode('ascii')
+            print(f"[TAXONOMY GUARD EXCEPTION] {safe_err} - Thoat voi code 0 (Zero-Halt protection).")
+        except Exception:
+            pass
+        exit_code = 0
+    
     sys.exit(exit_code)

@@ -563,8 +563,12 @@ def download_and_promote(job_id: str) -> str:
             for src in file_paths:
                 dst = os.path.join(champion_dir, os.path.basename(src))
                 shutil.copy2(src, dst)
+            # GHI CHÚ: KHÔNG xóa file trong models_staging/ sau khi promote.
+            # Staging = hồ sơ kiểm định lịch sử của candidate.
+            # Champion = trạng thái production đang chạy.
+            # Hai thư mục phục vụ mục đích KHÁC NHAU — staging là source of audit truth.
             promoted_count += 1
-            logger.info(f"🏆 Promoted (đã qua Quality Gate): {verdict.summary} ({base} + {len(file_paths)} files)")
+            logger.info(f"🏆 Promoted (đã qua Quality Gate): {verdict.summary} ({base} + {len(file_paths)} files) — staging record preserved.")
 
             # Kích hoạt post-promote pipeline trong background thread
             try:

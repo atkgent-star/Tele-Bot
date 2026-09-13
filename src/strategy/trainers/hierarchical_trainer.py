@@ -47,22 +47,30 @@ class HierarchicalWrapper:
         logger.info(f"[HierarchicalWrapper] Bundle saved: {path} (macro + {len(self.micro_models)} micro models)")
 
     @classmethod
-    def load_bundle(cls, path: str, original_df=None):
+    def load_bundle(cls, path: str, original_df=None, mmap_mode=None):
         """Load HierarchicalWrapper từ file pkl được tạo bởi save_bundle().
         
         Args:
             path: Đường dẫn đến file .pkl
             original_df: DataFrame đầy đủ để inject cho predict_proba (có thể inject sau).
+            mmap_mode: Chế độ memory-mapping cho joblib ('r' để tiết kiệm RAM, default None).
         """
         import joblib
-        bundle = joblib.load(path)
+        try:
+            bundle = joblib.load(path, mmap_mode=mmap_mode) if mmap_mode else joblib.load(path)
+        except Exception as _mmap_err:
+            if mmap_mode:
+                logger.warning(f"[HierarchicalWrapper] mmap_mode={mmap_mode} failed ({_mmap_err}), falling back to normal load")
+                bundle = joblib.load(path)
+            else:
+                raise
         instance = cls(
             macro_model=bundle["macro_model"],
             micro_models=bundle["micro_models"],
             stream_name=bundle["stream_name"],
             original_df=original_df,
         )
-        logger.info(f"[HierarchicalWrapper] Bundle loaded: {path} (macro + {len(instance.micro_models)} micro models)")
+        logger.info(f"[HierarchicalWrapper] Bundle loaded: {path} (macro + {len(instance.micro_models)} micro models, mmap_mode={mmap_mode})")
         return instance
 
     def set_predict_context(self, numbers: np.ndarray):

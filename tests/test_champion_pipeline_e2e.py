@@ -124,12 +124,11 @@ def test_default_safe_gate_blocks_unfinished_champion(synthetic_champion_fixture
     # Trạng thái ban đầu: Chưa có hoặc pending -> False
     assert is_champion_trade_ready(gene_hash) is False
 
-    # Mark 3 stages done, còn 1 stage pending -> vẫn False
-    mark_stage(gene_hash, "holdout_refresh", "done")
-    mark_stage(gene_hash, "audit", "done")
-    mark_stage(gene_hash, "quarantine_check", "done")
+    # Mark tất cả stages trừ stage cuối done -> vẫn False
+    for s in STAGES[:-1]:
+        mark_stage(gene_hash, s, "done")
     assert is_champion_trade_ready(gene_hash) is False
 
     # Mark nốt stage cuối -> True
-    mark_stage(gene_hash, "inference", "done")
+    mark_stage(gene_hash, STAGES[-1], "done")
     assert is_champion_trade_ready(gene_hash) is True

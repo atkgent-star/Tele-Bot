@@ -917,7 +917,7 @@ def build_leaderboard() -> list:
                 new_max_dd = int((np.maximum.accumulate(cum_with_zero) - cum_with_zero).max())
                 stats["max_drawdown_vnd"] = new_max_dd
                 stats["max_drawdown"] = new_max_dd
-                stats["actual_capital_required"] = new_max_dd * 1000
+                stats["actual_capital_required"] = new_max_dd
 
             # --- Update date_range để hiển thị đến ngày live ---
             dr_str = stats.get("date_range", "")

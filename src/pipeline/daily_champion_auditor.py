@@ -75,14 +75,14 @@ def run_audit_for_model(model_name: str) -> dict:
     try:
         result = subprocess.run(
             cmd, cwd=str(ROOT),
-            capture_output=True, text=True, timeout=120,
+            capture_output=True, text=True, timeout=300,
             encoding="utf-8", errors="replace"
         )
         output = (result.stdout or "") + (result.stderr or "")
         status = "OK" if result.returncode == 0 else "ERROR"
         return {"status": status, "output": output, "returncode": result.returncode}
     except subprocess.TimeoutExpired:
-        return {"status": "TIMEOUT", "output": "Audit bị timeout sau 120 giây", "returncode": -1}
+        return {"status": "TIMEOUT", "output": "Audit bị timeout sau 300 giây", "returncode": -1}
     except Exception as e:
         return {"status": "ERROR", "output": str(e), "returncode": -1}
 
@@ -139,7 +139,10 @@ def find_new_champions(since_dt: datetime, audited_set: set) -> list:
 
 
 def _quarantine_model(model_name: str):
-    """Bỏ tick model khỏi config/trade_champions.json và lưu lý do cách ly."""
+    """Bỏ tick model khỏi config/trade_champions.json và lưu lý do cách ly.
+    
+    Idempotent: Nếu model đã có trong quarantine list, không append thêm.
+    """
     config_path = ROOT / "config" / "trade_champions.json"
     if not config_path.exists():
         return
@@ -150,11 +153,17 @@ def _quarantine_model(model_name: str):
         if model_name in selected:
             selected.remove(model_name)
         cfg["selected_models"] = selected
-        cfg.setdefault("quarantined", []).append({
-            "model": model_name,
-            "quarantined_at": datetime.now().isoformat(),
-            "reason": "daily_audit_fail"
-        })
+        # --- BUG FIX: Idempotency guard — chỉ append nếu chưa có trong danh sách ---
+        existing_quarantined = {q["model"] for q in cfg.get("quarantined", [])}
+        if model_name not in existing_quarantined:
+            cfg.setdefault("quarantined", []).append({
+                "model": model_name,
+                "quarantined_at": datetime.now().isoformat(),
+                "reason": "daily_audit_fail"
+            })
+        else:
+            logger.warning(f"[QUARANTINE] Model {model_name} đã có trong danh sách cách ly — bỏ qua duplicate")
+            # Vẫn ghi file để cập nhật selected_models nếu cần
         # Atomic write
         tmp_file = str(config_path) + ".tmp"
         with open(tmp_file, "w", encoding="utf-8") as f:

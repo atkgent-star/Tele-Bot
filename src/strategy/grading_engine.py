@@ -145,7 +145,7 @@ def evaluate_daily_predictions(target_date: Optional[str] = None):
                 # is_top3   : Top3 / 3-Digit (3 chữ số cuối giải ĐB)
                 is_top3    = any(k in model_name for k in ["top_3", "top3", "3cang", "3_cang", "l3_cang"])
                 # Combo và M8 giữ nguyên
-                is_xien    = any(k in model_name for k in ["combo_2", "combo_3", "combo2", "combo3", "xien", "cb2_meta", "cb3_meta"])
+                is_xien    = any(k in model_name for k in ["combo_2", "combo_3", "combo2", "combo3", "xien", "cb2_meta", "cb3_meta", "cb2", "cb3", "cb4"])
                 is_m8_combo = "m8_consensus" in model_name
                 # ─────────────────────────────────────────────────────────────────
 
@@ -154,10 +154,13 @@ def evaluate_daily_predictions(target_date: Optional[str] = None):
                     actuals = get_actual_lo_results(db, date_str, region, digits=3)
                 elif is_match2:
                     actuals = get_actual_lo_results(db, date_str, region, digits=2)
+                elif is_xien or is_m8_combo:
+                    # Combo và Combo bắt buộc đối soát với toàn bộ 27 giải Combo Tô
+                    actuals = get_actual_lo_results(db, date_str, region, digits=2)
                 elif is_top3:
                     actuals = get_actual_results(db, date_str, region, digits=3)
                 else:
-                    # Top2, Combo, M8 → 2 chữ số
+                    # Top2 mặc định → 2 chữ số giải Đặc Biệt
                     actuals = get_actual_results(db, date_str, region, digits=2)
 
                 if not actuals:
@@ -190,23 +193,47 @@ def evaluate_daily_predictions(target_date: Optional[str] = None):
                 elif is_xien or is_m8_combo:
                     cost_per_num   = float(payouts.get("combo2_cost", 50.0))
                     reward_per_num = float(payouts.get("combo2_payout", 500.0))
-                    if is_m8_combo and isinstance(raw, list) and len(raw) > 0 and isinstance(raw[0], dict):
-                        stream = raw[0].get("stream", "combo_2")
-                        if stream in ("combo_3", "combo3", "cb3"):
-                            cost_per_num   = float(payouts.get("combo3_cost", 50.0))
-                            reward_per_num = float(payouts.get("combo3_payout", 2000.0))
+                    if (is_m8_combo or is_xien) and ("combo3" in model_name or "cb3" in model_name or "combo3" in model_name):
+                        cost_per_num   = float(payouts.get("combo3_cost", 50.0))
+                        reward_per_num = float(payouts.get("combo3_payout", 2000.0))
                 else:  # Top2 mặc định
                     cost_per_num   = float(payouts.get("top2_cost", 10.0))
                     reward_per_num = float(payouts.get("top2_payout", 700.0))
 
                 # Tính kết quả PnL theo loại stream
-                if is_match2 or is_match3:
+                if is_xien:
+                    # Combo / Combo: Duyệt tổ hợp C(n, k), thắng khi toàn bộ số trong cặp/bộ đều nổ trong 27 giải
+                    import itertools
+                    k_combo = 3 if ("combo3" in model_name or "combo_3" in model_name or "cb3" in model_name) else 2
+                    pairs = []
+                    if any("-" in str(p) for p in preds):
+                        for p in preds:
+                            parts = [str(x).strip().zfill(2) for x in str(p).replace("[", "").replace("]", "").split("-") if str(x).strip()]
+                            if len(parts) >= k_combo:
+                                pairs.append(parts[:k_combo])
+                    elif len(preds) >= k_combo:
+                        clean_nums = [str(x).zfill(2) for x in preds]
+                        pairs = [list(c) for c in itertools.combinations(clean_nums, k_combo)]
+
+                    if pairs:
+                        winning_combos = sum(1 for combo in pairs if all(num in actuals for num in combo))
+                        total_cost = len(pairs) * cost_per_num
+                        total_reward = winning_combos * reward_per_num
+                        net_pnl = total_reward - total_cost
+                        is_win = winning_combos > 0
+                    else:
+                        total_cost = 0.0
+                        total_reward = 0.0
+                        net_pnl = 0.0
+                        is_win = False
+                elif is_match2 or is_match3:
                     # Match: đếm số nháy thực tế
                     total_hits = sum(actuals.count(p) for p in preds)
                     total_cost   = len(preds) * cost_per_num
                     total_reward = total_hits * reward_per_num
                     net_pnl = total_reward - total_cost
-                    is_win  = total_hits > 0
+                    # Lệnh được tính là WIN nếu PnL dương (hoặc ít nhất hòa vốn với 1 số đơn lẻ)
+                    is_win  = (net_pnl > 0) if ("allocator" in model_name or len(preds) > 3) else (total_hits > 0)
                 elif is_m8_combo:
                     # Combo: tất cả số trong combo phải về mới thắng
                     hits   = [p for p in preds if p in actuals]
@@ -215,7 +242,7 @@ def evaluate_daily_predictions(target_date: Optional[str] = None):
                     total_reward = reward_per_num if is_win else 0.0
                     net_pnl      = total_reward - total_cost
                 else:
-                    # Top2, Top3, Xien: chỉ cần 1 số về là thắng
+                    # Top2, Top3: chỉ cần 1 số về là thắng
                     hits = [p for p in preds if p in actuals]
                     total_cost   = len(preds) * cost_per_num
                     total_reward = len(hits) * reward_per_num

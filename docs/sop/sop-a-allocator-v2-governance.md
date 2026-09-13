@@ -9,7 +9,7 @@ robots: index, follow
 ### (Standard Operating Procedure: A_Allocator V2 Governance & Capital Management)
 
 > **Mã Quy Trình**: `SOP-QUANT-05`  
-> **Phiên Bản**: 2.0 (Real ML & Zero Synthetic Noise Edition)  
+> **Phiên Bản**: 2.13.2 (INF-2 Fixed & Soft-Gate Certified Edition)  
 > **Đối Tượng Thực Hiện**: Quant Researcher, MLOps Engineer & Automated Orchestrator  
 > **Thời Gian Thực Hiện**: Định kỳ huấn luyện hàng tuần hoặc khi thị trường chuyển pha
 
@@ -19,6 +19,7 @@ robots: index, follow
 
 ::: tip 💡 MỤC TIÊU CỐT LÕI
 Đảm bảo chu trình huấn luyện mô hình phân bổ vốn của A_Allocator V2 sử dụng hoàn toàn dữ liệu dự báo thực tế và 27 giải thưởng thực, tuân thủ nghiêm ngặt Two-Tier Soft-Gate, triệt tiêu nguy cơ ghi đè hỏng kho Champion qua cơ chế cách ly `staging/gate_fail/`, và vận hành nạp vốn động an toàn.
+*(Phiên bản 2.13.2: Chuẩn hóa tên tệp Champion thành `MB_a_allocator_v2_threshold.json` và nạp gene qua Single Source of Truth `_DEFAULT_ALLOCATOR_POLICY`).*
 :::
 
 ---
@@ -30,7 +31,7 @@ sequenceDiagram
     autonumber
     actor Quant as Quant / Orchestrator
     participant Tr as AAllocatorTrainer
-    participant Harv as _build_real_preds_cache
+    participant Harv as run_allocator()
     participant Gate as Two-Tier Soft-Gate
     participant Champ as models_champion/
     participant Quar as staging/gate_fail/
@@ -41,7 +42,7 @@ sequenceDiagram
     Harv-->>Tr: Trả về Cache Dự Báo Thực Tế
     Tr->>Gate: Đánh giá PolicyGene (Sharpe, MaxDD, WinRate, PnL, DSR)
     alt Vượt Qua Soft-Gate (PASS)
-        Gate->>Champ: Lưu a_allocator_champion.json
+        Gate->>Champ: Lưu MB_a_allocator_v2_threshold.json
     else Không Đạt Tiêu Chuẩn (FAIL)
         Gate->>Quar: Cách ly failed_gene_<timestamp>.json
     end

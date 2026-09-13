@@ -1,0 +1,3399 @@
+{
+  "run_id": "cycle_20260909_081123",
+  "mode": "review",
+  "started_at": "2026-09-09T08:11:23.694123",
+  "stages_completed": [
+    "1_train",
+    "2_staging_ingestion",
+    "3_reality_gap_sandbox",
+    "4_financial_audit"
+  ],
+  "status": "RUNNING",
+  "details": {
+    "harvested_count": 7,
+    "candidates_found": 76,
+    "sandbox_evaluations": [
+      {
+        "model_name": "MB_combo2_win_54454938_1329_combo2",
+        "evaluated_at": "2026-09-09T08:11:23.745824",
+        "days_evaluated": 90,
+        "stream": "combo2",
+        "region": "MB",
+        "inference_mode": "SYNTHETIC_FALLBACK",
+        "lab_metrics": {
+          "pnl": 54454938.0,
+          "pnl_kelly": 54454938.0,
+          "pnl_flatbet_kvnd": 6250.5,
+          "pnl_flatbet_vnd": 6250500.0,
+          "roi_pct": 138.9,
+          "win_rate": 23.89,
+          "trades": 90,
+          "p_abs": 0.2
+        },
+        "sandbox_simulated": {
+          "pnl": 6000000.0,
+          "pnl_kvnd": 6000.0,
+          "win_rate": 23.33,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 3000000.0,
+          "max_drawdown_kvnd": 3000.0,
+          "required_capital": 3600000.0,
+          "turnover": 4500000.0,
+          "turnover_kvnd": 4500.0,
+          "turnover_roi_pct": 133.33,
+          "capital_roe_pct": 166.67
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 0.56,
+          "delta_roi_pct": 5.57,
+          "delta_pnl_pct": 5.57,
+          "participation_drift_pct": 0.0
+        },
+        "status": "WARN",
+        "issues": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ],
+        "production_ready": false
+      },
+      {
+        "model_name": "MB_combo2_win_58692518_1328_combo2",
+        "evaluated_at": "2026-09-09T08:11:23.751825",
+        "days_evaluated": 90,
+        "stream": "combo2",
+        "region": "MB",
+        "inference_mode": "SYNTHETIC_FALLBACK",
+        "lab_metrics": {
+          "pnl": 58692518.0,
+          "pnl_kelly": 58692518.0,
+          "pnl_flatbet_kvnd": 6169.5,
+          "pnl_flatbet_vnd": 6169500.0,
+          "roi_pct": 137.1,
+          "win_rate": 23.71,
+          "trades": 90,
+          "p_abs": 0.2
+        },
+        "sandbox_simulated": {
+          "pnl": 6000000.0,
+          "pnl_kvnd": 6000.0,
+          "win_rate": 23.33,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 3000000.0,
+          "max_drawdown_kvnd": 3000.0,
+          "required_capital": 3600000.0,
+          "turnover": 4500000.0,
+          "turnover_kvnd": 4500.0,
+          "turnover_roi_pct": 133.33,
+          "capital_roe_pct": 166.67
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 0.38,
+          "delta_roi_pct": 3.77,
+          "delta_pnl_pct": 3.77,
+          "participation_drift_pct": 0.0
+        },
+        "status": "WARN",
+        "issues": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ],
+        "production_ready": false
+      },
+      {
+        "model_name": "MB_m1_combo2_win_114_0271_m1_combo2",
+        "evaluated_at": "2026-09-09T08:11:23.755331",
+        "days_evaluated": 90,
+        "stream": "m1_combo2",
+        "region": "MB",
+        "inference_mode": "SYNTHETIC_FALLBACK",
+        "lab_metrics": {
+          "pnl": 113539.0,
+          "pnl_kelly": 113539.0,
+          "pnl_flatbet_kvnd": 6525.0,
+          "pnl_flatbet_vnd": 6525000.0,
+          "roi_pct": 145.0,
+          "win_rate": 24.5,
+          "trades": 90,
+          "p_abs": 0.2
+        },
+        "sandbox_simulated": {
+          "pnl": 6500000.0,
+          "pnl_kvnd": 6500.0,
+          "win_rate": 24.44,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 3250000.0,
+          "max_drawdown_kvnd": 3250.0,
+          "required_capital": 3900000.0,
+          "turnover": 4500000.0,
+          "turnover_kvnd": 4500.0,
+          "turnover_roi_pct": 144.44,
+          "capital_roe_pct": 166.67
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 0.06,
+          "delta_roi_pct": 0.56,
+          "delta_pnl_pct": 0.56,
+          "participation_drift_pct": 0.0
+        },
+        "status": "WARN",
+        "issues": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ],
+        "production_ready": false
+      },
+      {
+        "model_name": "MB_m1_combo2_win_116_0458_m1_combo2",
+        "evaluated_at": "2026-09-09T08:11:23.759009",
+        "days_evaluated": 90,
+        "stream": "m1_combo2",
+        "region": "MB",
+        "inference_mode": "SYNTHETIC_FALLBACK",
+        "lab_metrics": {
+          "pnl": 116296.0,
+          "pnl_kelly": 116296.0,
+          "pnl_flatbet_kvnd": 6097.5,
+          "pnl_flatbet_vnd": 6097500.0,
+          "roi_pct": 135.5,
+          "win_rate": 23.55,
+          "trades": 90,
+          "p_abs": 0.2
+        },
+        "sandbox_simulated": {
+          "pnl": 6000000.0,
+          "pnl_kvnd": 6000.0,
+          "win_rate": 23.33,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 3000000.0,
+          "max_drawdown_kvnd": 3000.0,
+          "required_capital": 3600000.0,
+          "turnover": 4500000.0,
+          "turnover_kvnd": 4500.0,
+          "turnover_roi_pct": 133.33,
+          "capital_roe_pct": 166.67
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 0.22,
+          "delta_roi_pct": 2.17,
+          "delta_pnl_pct": 2.17,
+          "participation_drift_pct": 0.0
+        },
+        "status": "WARN",
+        "issues": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ],
+        "production_ready": false
+      },
+      {
+        "model_name": "MB_m1_combo2_win_270_0166_m1_combo2",
+        "evaluated_at": "2026-09-09T08:11:23.762101",
+        "days_evaluated": 90,
+        "stream": "m1_combo2",
+        "region": "MB",
+        "inference_mode": "SYNTHETIC_FALLBACK",
+        "lab_metrics": {
+          "pnl": 270066.0,
+          "pnl_kelly": 270066.0,
+          "pnl_flatbet_kvnd": 5908.5,
+          "pnl_flatbet_vnd": 5908500.0,
+          "roi_pct": 131.3,
+          "win_rate": 23.13,
+          "trades": 90,
+          "p_abs": 0.2
+        },
+        "sandbox_simulated": {
+          "pnl": 5500000.0,
+          "pnl_kvnd": 5500.0,
+          "win_rate": 22.22,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 2750000.0,
+          "max_drawdown_kvnd": 2750.0,
+          "required_capital": 3300000.0,
+          "turnover": 4500000.0,
+          "turnover_kvnd": 4500.0,
+          "turnover_roi_pct": 122.22,
+          "capital_roe_pct": 166.67
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 0.91,
+          "delta_roi_pct": 9.08,
+          "delta_pnl_pct": 9.08,
+          "participation_drift_pct": 0.0
+        },
+        "status": "WARN",
+        "issues": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ],
+        "production_ready": false
+      },
+      {
+        "model_name": "MB_m1_combo2_win_28_0181_m1_combo2",
+        "evaluated_at": "2026-09-09T08:11:23.765170",
+        "days_evaluated": 90,
+        "stream": "m1_combo2",
+        "region": "MB",
+        "inference_mode": "SYNTHETIC_FALLBACK",
+        "lab_metrics": {
+          "pnl": 28423.0,
+          "pnl_kelly": 28423.0,
+          "pnl_flatbet_kvnd": 6322.5,
+          "pnl_flatbet_vnd": 6322500.0,
+          "roi_pct": 140.5,
+          "win_rate": 24.05,
+          "trades": 90,
+          "p_abs": 0.2
+        },
+        "sandbox_simulated": {
+          "pnl": 6000000.0,
+          "pnl_kvnd": 6000.0,
+          "win_rate": 23.33,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 3000000.0,
+          "max_drawdown_kvnd": 3000.0,
+          "required_capital": 3600000.0,
+          "turnover": 4500000.0,
+          "turnover_kvnd": 4500.0,
+          "turnover_roi_pct": 133.33,
+          "capital_roe_pct": 166.67
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 0.72,
+          "delta_roi_pct": 7.17,
+          "delta_pnl_pct": 7.17,
+          "participation_drift_pct": 0.0
+        },
+        "status": "WARN",
+        "issues": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ],
+        "production_ready": false
+      },
+      {
+        "model_name": "MB_m1_combo2_win_3_0046_m1_combo2",
+        "evaluated_at": "2026-09-09T08:11:23.768146",
+        "days_evaluated": 90,
+        "stream": "m1_combo2",
+        "region": "MB",
+        "inference_mode": "SYNTHETIC_FALLBACK",
+        "lab_metrics": {
+          "pnl": 3399.0,
+          "pnl_kelly": 3399.0,
+          "pnl_flatbet_kvnd": 5526.0,
+          "pnl_flatbet_vnd": 5526000.0,
+          "roi_pct": 122.8,
+          "win_rate": 22.28,
+          "trades": 90,
+          "p_abs": 0.2
+        },
+        "sandbox_simulated": {
+          "pnl": 5500000.0,
+          "pnl_kvnd": 5500.0,
+          "win_rate": 22.22,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 2750000.0,
+          "max_drawdown_kvnd": 2750.0,
+          "required_capital": 3300000.0,
+          "turnover": 4500000.0,
+          "turnover_kvnd": 4500.0,
+          "turnover_roi_pct": 122.22,
+          "capital_roe_pct": 166.67
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 0.06,
+          "delta_roi_pct": 0.58,
+          "delta_pnl_pct": 0.58,
+          "participation_drift_pct": 0.0
+        },
+        "status": "WARN",
+        "issues": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ],
+        "production_ready": false
+      },
+      {
+        "model_name": "MB_m1_combo2_win_44_0120_m1_combo2",
+        "evaluated_at": "2026-09-09T08:11:23.771043",
+        "days_evaluated": 90,
+        "stream": "m1_combo2",
+        "region": "MB",
+        "inference_mode": "SYNTHETIC_FALLBACK",
+        "lab_metrics": {
+          "pnl": 44099.0,
+          "pnl_kelly": 44099.0,
+          "pnl_flatbet_kvnd": 5796.0,
+          "pnl_flatbet_vnd": 5796000.0,
+          "roi_pct": 128.8,
+          "win_rate": 22.88,
+          "trades": 90,
+          "p_abs": 0.2
+        },
+        "sandbox_simulated": {
+          "pnl": 5500000.0,
+          "pnl_kvnd": 5500.0,
+          "win_rate": 22.22,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 2750000.0,
+          "max_drawdown_kvnd": 2750.0,
+          "required_capital": 3300000.0,
+          "turnover": 4500000.0,
+          "turnover_kvnd": 4500.0,
+          "turnover_roi_pct": 122.22,
+          "capital_roe_pct": 166.67
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 0.66,
+          "delta_roi_pct": 6.58,
+          "delta_pnl_pct": 6.58,
+          "participation_drift_pct": 0.0
+        },
+        "status": "WARN",
+        "issues": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ],
+        "production_ready": false
+      },
+      {
+        "model_name": "MB_m1_combo2_win_66_0256_m1_combo2",
+        "evaluated_at": "2026-09-09T08:11:23.774477",
+        "days_evaluated": 90,
+        "stream": "m1_combo2",
+        "region": "MB",
+        "inference_mode": "SYNTHETIC_FALLBACK",
+        "lab_metrics": {
+          "pnl": 66074.0,
+          "pnl_kelly": 66074.0,
+          "pnl_flatbet_kvnd": 6462.0,
+          "pnl_flatbet_vnd": 6462000.0,
+          "roi_pct": 143.6,
+          "win_rate": 24.36,
+          "trades": 90,
+          "p_abs": 0.2
+        },
+        "sandbox_simulated": {
+          "pnl": 6000000.0,
+          "pnl_kvnd": 6000.0,
+          "win_rate": 23.33,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 3000000.0,
+          "max_drawdown_kvnd": 3000.0,
+          "required_capital": 3600000.0,
+          "turnover": 4500000.0,
+          "turnover_kvnd": 4500.0,
+          "turnover_roi_pct": 133.33,
+          "capital_roe_pct": 166.67
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 1.03,
+          "delta_roi_pct": 10.27,
+          "delta_pnl_pct": 10.27,
+          "participation_drift_pct": 0.0
+        },
+        "status": "WARN",
+        "issues": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ],
+        "production_ready": false
+      },
+      {
+        "model_name": "MB_m1_combo2_win_75_0294_m1_combo2",
+        "evaluated_at": "2026-09-09T08:11:23.776827",
+        "days_evaluated": 90,
+        "stream": "m1_combo2",
+        "region": "MB",
+        "inference_mode": "SYNTHETIC_FALLBACK",
+        "lab_metrics": {
+          "pnl": 74601.0,
+          "pnl_kelly": 74601.0,
+          "pnl_flatbet_kvnd": 6745.5,
+          "pnl_flatbet_vnd": 6745500.0,
+          "roi_pct": 149.9,
+          "win_rate": 24.99,
+          "trades": 90,
+          "p_abs": 0.2
+        },
+        "sandbox_simulated": {
+          "pnl": 6500000.0,
+          "pnl_kvnd": 6500.0,
+          "win_rate": 24.44,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 3250000.0,
+          "max_drawdown_kvnd": 3250.0,
+          "required_capital": 3900000.0,
+          "turnover": 4500000.0,
+          "turnover_kvnd": 4500.0,
+          "turnover_roi_pct": 144.44,
+          "capital_roe_pct": 166.67
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 0.55,
+          "delta_roi_pct": 5.46,
+          "delta_pnl_pct": 5.46,
+          "participation_drift_pct": 0.0
+        },
+        "status": "WARN",
+        "issues": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ],
+        "production_ready": false
+      },
+      {
+        "model_name": "MB_m1_combo2_win_92_0415_m1_combo2",
+        "evaluated_at": "2026-09-09T08:11:23.779364",
+        "days_evaluated": 90,
+        "stream": "m1_combo2",
+        "region": "MB",
+        "inference_mode": "SYNTHETIC_FALLBACK",
+        "lab_metrics": {
+          "pnl": 92435.0,
+          "pnl_kelly": 92435.0,
+          "pnl_flatbet_kvnd": 6349.5,
+          "pnl_flatbet_vnd": 6349500.0,
+          "roi_pct": 141.1,
+          "win_rate": 24.11,
+          "trades": 90,
+          "p_abs": 0.2
+        },
+        "sandbox_simulated": {
+          "pnl": 6000000.0,
+          "pnl_kvnd": 6000.0,
+          "win_rate": 23.33,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 3000000.0,
+          "max_drawdown_kvnd": 3000.0,
+          "required_capital": 3600000.0,
+          "turnover": 4500000.0,
+          "turnover_kvnd": 4500.0,
+          "turnover_roi_pct": 133.33,
+          "capital_roe_pct": 166.67
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 0.78,
+          "delta_roi_pct": 7.77,
+          "delta_pnl_pct": 7.77,
+          "participation_drift_pct": 0.0
+        },
+        "status": "WARN",
+        "issues": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ],
+        "production_ready": false
+      },
+      {
+        "model_name": "MB_m1_combo2_win_9_0043_m1_combo2",
+        "evaluated_at": "2026-09-09T08:11:23.783016",
+        "days_evaluated": 90,
+        "stream": "m1_combo2",
+        "region": "MB",
+        "inference_mode": "SYNTHETIC_FALLBACK",
+        "lab_metrics": {
+          "pnl": 8887.0,
+          "pnl_kelly": 8887.0,
+          "pnl_flatbet_kvnd": 5701.5,
+          "pnl_flatbet_vnd": 5701500.0,
+          "roi_pct": 126.7,
+          "win_rate": 22.67,
+          "trades": 90,
+          "p_abs": 0.2
+        },
+        "sandbox_simulated": {
+          "pnl": 5500000.0,
+          "pnl_kvnd": 5500.0,
+          "win_rate": 22.22,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 2750000.0,
+          "max_drawdown_kvnd": 2750.0,
+          "required_capital": 3300000.0,
+          "turnover": 4500000.0,
+          "turnover_kvnd": 4500.0,
+          "turnover_roi_pct": 122.22,
+          "capital_roe_pct": 166.67
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 0.45,
+          "delta_roi_pct": 4.48,
+          "delta_pnl_pct": 4.48,
+          "participation_drift_pct": 0.0
+        },
+        "status": "WARN",
+        "issues": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ],
+        "production_ready": false
+      },
+      {
+        "model_name": "MB_m1_match2_win_146_0225_m1_match2",
+        "evaluated_at": "2026-09-09T08:11:23.786270",
+        "days_evaluated": 90,
+        "stream": "m1_match2",
+        "region": "MB",
+        "inference_mode": "SYNTHETIC_FALLBACK",
+        "lab_metrics": {
+          "pnl": 145866.0,
+          "pnl_kelly": 145866.0,
+          "pnl_flatbet_kvnd": 586.8,
+          "pnl_flatbet_vnd": 586800.0,
+          "roi_pct": 5.67,
+          "win_rate": 30.38,
+          "trades": 90,
+          "p_abs": 0.5746
+        },
+        "sandbox_simulated": {
+          "pnl": 450000.0,
+          "pnl_kvnd": 450.0,
+          "win_rate": 30.0,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 3622500.0,
+          "max_drawdown_kvnd": 3622.5,
+          "required_capital": 4347000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 4.35,
+          "capital_roe_pct": 10.35
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 0.38,
+          "delta_roi_pct": 1.32,
+          "delta_pnl_pct": 1.32,
+          "participation_drift_pct": 0.0
+        },
+        "status": "WARN",
+        "issues": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ],
+        "production_ready": false
+      },
+      {
+        "model_name": "MB_m1_match2_win_164_0064_m1_match2",
+        "evaluated_at": "2026-09-09T08:11:23.806047",
+        "days_evaluated": 90,
+        "stream": "m1_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "lab_metrics": {
+          "pnl": 163541.0,
+          "pnl_kelly": 163541.0,
+          "pnl_flatbet_kvnd": 644.4,
+          "pnl_flatbet_vnd": 644400.0,
+          "roi_pct": 6.23,
+          "win_rate": 30.54,
+          "trades": 90,
+          "p_abs": 0.5746
+        },
+        "sandbox_simulated": {
+          "pnl": 730000.0,
+          "pnl_kvnd": 730.0,
+          "win_rate": 35.56,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 184000.0,
+          "max_drawdown_kvnd": 184.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 7.05,
+          "capital_roe_pct": 63.48
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 5.02,
+          "delta_roi_pct": 0.82,
+          "delta_pnl_pct": 0.82,
+          "participation_drift_pct": 0.0
+        },
+        "status": "PASS",
+        "issues": [],
+        "production_ready": true
+      },
+      {
+        "model_name": "MB_m1_match2_win_1917_0538_m1_match2",
+        "evaluated_at": "2026-09-09T08:11:23.832478",
+        "days_evaluated": 90,
+        "stream": "m1_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "lab_metrics": {
+          "pnl": 1916513.0,
+          "pnl_kelly": 1916513.0,
+          "pnl_flatbet_kvnd": 813.6,
+          "pnl_flatbet_vnd": 813600.0,
+          "roi_pct": 7.86,
+          "win_rate": 31.01,
+          "trades": 90,
+          "p_abs": 0.5746
+        },
+        "sandbox_simulated": {
+          "pnl": 330000.0,
+          "pnl_kvnd": 330.0,
+          "win_rate": 30.0,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 277000.0,
+          "max_drawdown_kvnd": 277.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 3.19,
+          "capital_roe_pct": 28.7
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 1.01,
+          "delta_roi_pct": 4.67,
+          "delta_pnl_pct": 4.67,
+          "participation_drift_pct": 0.0
+        },
+        "status": "PASS",
+        "issues": [],
+        "production_ready": true
+      },
+      {
+        "model_name": "MB_m1_match2_win_278_0192_m1_match2",
+        "evaluated_at": "2026-09-09T08:11:23.841609",
+        "days_evaluated": 90,
+        "stream": "m1_match2",
+        "region": "MB",
+        "inference_mode": "SYNTHETIC_FALLBACK",
+        "lab_metrics": {
+          "pnl": 278159.0,
+          "pnl_kelly": 278159.0,
+          "pnl_flatbet_kvnd": 309.6,
+          "pnl_flatbet_vnd": 309600.0,
+          "roi_pct": 2.99,
+          "win_rate": 29.61,
+          "trades": 90,
+          "p_abs": 0.5746
+        },
+        "sandbox_simulated": {
+          "pnl": 50000.0,
+          "pnl_kvnd": 50.0,
+          "win_rate": 28.89,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 3622500.0,
+          "max_drawdown_kvnd": 3622.5,
+          "required_capital": 4347000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 0.48,
+          "capital_roe_pct": 1.15
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 0.72,
+          "delta_roi_pct": 2.51,
+          "delta_pnl_pct": 2.51,
+          "participation_drift_pct": 0.0
+        },
+        "status": "WARN",
+        "issues": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ],
+        "production_ready": false
+      },
+      {
+        "model_name": "MB_m1_match2_win_337_0392_m1_match2",
+        "evaluated_at": "2026-09-09T08:11:23.851956",
+        "days_evaluated": 90,
+        "stream": "m1_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "lab_metrics": {
+          "pnl": 336991.0,
+          "pnl_kelly": 336991.0,
+          "pnl_flatbet_kvnd": 324.0,
+          "pnl_flatbet_vnd": 324000.0,
+          "roi_pct": 3.13,
+          "win_rate": 29.65,
+          "trades": 90,
+          "p_abs": 0.5746
+        },
+        "sandbox_simulated": {
+          "pnl": 570000.0,
+          "pnl_kvnd": 570.0,
+          "win_rate": 36.67,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 161000.0,
+          "max_drawdown_kvnd": 161.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 5.51,
+          "capital_roe_pct": 49.57
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 7.02,
+          "delta_roi_pct": 2.38,
+          "delta_pnl_pct": 2.38,
+          "participation_drift_pct": 0.0
+        },
+        "status": "PASS",
+        "issues": [],
+        "production_ready": true
+      },
+      {
+        "model_name": "MB_m1_match2_win_41_0357_m1_match2",
+        "evaluated_at": "2026-09-09T08:11:23.874298",
+        "days_evaluated": 90,
+        "stream": "m1_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "lab_metrics": {
+          "pnl": 40987.0,
+          "pnl_kelly": 40987.0,
+          "pnl_flatbet_kvnd": 90.0,
+          "pnl_flatbet_vnd": 90000.0,
+          "roi_pct": 0.87,
+          "win_rate": 29.0,
+          "trades": 90,
+          "p_abs": 0.5746
+        },
+        "sandbox_simulated": {
+          "pnl": 330000.0,
+          "pnl_kvnd": 330.0,
+          "win_rate": 30.0,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 324000.0,
+          "max_drawdown_kvnd": 324.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 3.19,
+          "capital_roe_pct": 28.7
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 1.0,
+          "delta_roi_pct": 2.32,
+          "delta_pnl_pct": 2.32,
+          "participation_drift_pct": 0.0
+        },
+        "status": "PASS",
+        "issues": [],
+        "production_ready": true
+      },
+      {
+        "model_name": "MB_m1_match2_win_421_0215_m1_match2",
+        "evaluated_at": "2026-09-09T08:11:23.880139",
+        "days_evaluated": 90,
+        "stream": "m1_match2",
+        "region": "MB",
+        "inference_mode": "SYNTHETIC_FALLBACK",
+        "lab_metrics": {
+          "pnl": 421271.0,
+          "pnl_kelly": 421271.0,
+          "pnl_flatbet_kvnd": 655.2,
+          "pnl_flatbet_vnd": 655200.0,
+          "roi_pct": 6.33,
+          "win_rate": 30.57,
+          "trades": 90,
+          "p_abs": 0.5746
+        },
+        "sandbox_simulated": {
+          "pnl": 450000.0,
+          "pnl_kvnd": 450.0,
+          "win_rate": 30.0,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 3622500.0,
+          "max_drawdown_kvnd": 3622.5,
+          "required_capital": 4347000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 4.35,
+          "capital_roe_pct": 10.35
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 0.57,
+          "delta_roi_pct": 1.98,
+          "delta_pnl_pct": 1.98,
+          "participation_drift_pct": 0.0
+        },
+        "status": "WARN",
+        "issues": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ],
+        "production_ready": false
+      },
+      {
+        "model_name": "MB_m1_match2_win_42_0097_m1_match2",
+        "evaluated_at": "2026-09-09T08:11:23.902523",
+        "days_evaluated": 90,
+        "stream": "m1_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "lab_metrics": {
+          "pnl": 42147.0,
+          "pnl_kelly": 42147.0,
+          "pnl_flatbet_kvnd": 216.0,
+          "pnl_flatbet_vnd": 216000.0,
+          "roi_pct": 2.09,
+          "win_rate": 29.35,
+          "trades": 90,
+          "p_abs": 0.5746
+        },
+        "sandbox_simulated": {
+          "pnl": 1450000.0,
+          "pnl_kvnd": 1450.0,
+          "win_rate": 40.0,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 161000.0,
+          "max_drawdown_kvnd": 161.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 14.01,
+          "capital_roe_pct": 126.09
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 10.65,
+          "delta_roi_pct": 11.92,
+          "delta_pnl_pct": 11.92,
+          "participation_drift_pct": 0.0
+        },
+        "status": "PASS",
+        "issues": [],
+        "production_ready": true
+      },
+      {
+        "model_name": "MB_m1_match2_win_447_0265_m1_match2",
+        "evaluated_at": "2026-09-09T08:11:23.909359",
+        "days_evaluated": 90,
+        "stream": "m1_match2",
+        "region": "MB",
+        "inference_mode": "SYNTHETIC_FALLBACK",
+        "lab_metrics": {
+          "pnl": 447035.0,
+          "pnl_kelly": 447035.0,
+          "pnl_flatbet_kvnd": -61.2,
+          "pnl_flatbet_vnd": -61200.0,
+          "roi_pct": -0.59,
+          "win_rate": 28.58,
+          "trades": 90,
+          "p_abs": 0.5746
+        },
+        "sandbox_simulated": {
+          "pnl": -350000.0,
+          "pnl_kvnd": -350.0,
+          "win_rate": 27.78,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 3622500.0,
+          "max_drawdown_kvnd": 3622.5,
+          "required_capital": 4347000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": -3.38,
+          "capital_roe_pct": -8.05
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 0.8,
+          "delta_roi_pct": 2.79,
+          "delta_pnl_pct": 2.79,
+          "participation_drift_pct": 0.0
+        },
+        "status": "FAIL",
+        "issues": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "PnL Thực chiến Sandbox không đạt dương: -350,000 VNĐ"
+        ],
+        "production_ready": false
+      },
+      {
+        "model_name": "MB_m1_match2_win_513_0420_m1_match2",
+        "evaluated_at": "2026-09-09T08:11:23.912993",
+        "days_evaluated": 90,
+        "stream": "m1_match2",
+        "region": "MB",
+        "inference_mode": "SYNTHETIC_FALLBACK",
+        "lab_metrics": {
+          "pnl": 512599.0,
+          "pnl_kelly": 512599.0,
+          "pnl_flatbet_kvnd": -288.0,
+          "pnl_flatbet_vnd": -288000.0,
+          "roi_pct": -2.78,
+          "win_rate": 27.95,
+          "trades": 90,
+          "p_abs": 0.5746
+        },
+        "sandbox_simulated": {
+          "pnl": -350000.0,
+          "pnl_kvnd": -350.0,
+          "win_rate": 27.78,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 3622500.0,
+          "max_drawdown_kvnd": 3622.5,
+          "required_capital": 4347000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": -3.38,
+          "capital_roe_pct": -8.05
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 0.17,
+          "delta_roi_pct": 0.6,
+          "delta_pnl_pct": 0.6,
+          "participation_drift_pct": 0.0
+        },
+        "status": "FAIL",
+        "issues": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "PnL Thực chiến Sandbox không đạt dương: -350,000 VNĐ"
+        ],
+        "production_ready": false
+      },
+      {
+        "model_name": "MB_m1_match2_win_538_0202_m1_match2",
+        "evaluated_at": "2026-09-09T08:11:23.933909",
+        "days_evaluated": 90,
+        "stream": "m1_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "lab_metrics": {
+          "pnl": 537656.0,
+          "pnl_kelly": 537656.0,
+          "pnl_flatbet_kvnd": 993.6,
+          "pnl_flatbet_vnd": 993600.0,
+          "roi_pct": 9.6,
+          "win_rate": 31.51,
+          "trades": 90,
+          "p_abs": 0.5746
+        },
+        "sandbox_simulated": {
+          "pnl": 570000.0,
+          "pnl_kvnd": 570.0,
+          "win_rate": 30.0,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 207000.0,
+          "max_drawdown_kvnd": 207.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 5.51,
+          "capital_roe_pct": 49.57
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 1.51,
+          "delta_roi_pct": 4.09,
+          "delta_pnl_pct": 4.09,
+          "participation_drift_pct": 0.0
+        },
+        "status": "PASS",
+        "issues": [],
+        "production_ready": true
+      },
+      {
+        "model_name": "MB_m1_match2_win_572_0205_m1_match2",
+        "evaluated_at": "2026-09-09T08:11:23.956736",
+        "days_evaluated": 90,
+        "stream": "m1_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "lab_metrics": {
+          "pnl": 572059.0,
+          "pnl_kelly": 572059.0,
+          "pnl_flatbet_kvnd": 1062.0,
+          "pnl_flatbet_vnd": 1062000.0,
+          "roi_pct": 10.26,
+          "win_rate": 31.7,
+          "trades": 90,
+          "p_abs": 0.5746
+        },
+        "sandbox_simulated": {
+          "pnl": 10000.0,
+          "pnl_kvnd": 10.0,
+          "win_rate": 25.56,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 451000.0,
+          "max_drawdown_kvnd": 451.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 0.1,
+          "capital_roe_pct": 0.87
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 6.14,
+          "delta_roi_pct": 10.16,
+          "delta_pnl_pct": 10.16,
+          "participation_drift_pct": 0.0
+        },
+        "status": "PASS",
+        "issues": [],
+        "production_ready": true
+      },
+      {
+        "model_name": "MB_m1_match2_win_588_0196_m1_match2",
+        "evaluated_at": "2026-09-09T08:11:23.980542",
+        "days_evaluated": 90,
+        "stream": "m1_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "lab_metrics": {
+          "pnl": 588138.0,
+          "pnl_kelly": 588138.0,
+          "pnl_flatbet_kvnd": -0.0,
+          "pnl_flatbet_vnd": -0.0,
+          "roi_pct": -0.0,
+          "win_rate": 28.75,
+          "trades": 90,
+          "p_abs": 0.5746
+        },
+        "sandbox_simulated": {
+          "pnl": 490000.0,
+          "pnl_kvnd": 490.0,
+          "win_rate": 33.33,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 299000.0,
+          "max_drawdown_kvnd": 299.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 4.73,
+          "capital_roe_pct": 42.61
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 4.58,
+          "delta_roi_pct": 4.73,
+          "delta_pnl_pct": 4.73,
+          "participation_drift_pct": 0.0
+        },
+        "status": "PASS",
+        "issues": [],
+        "production_ready": true
+      },
+      {
+        "model_name": "MB_m1_match2_win_588_0673_m1_match2",
+        "evaluated_at": "2026-09-09T08:11:24.004458",
+        "days_evaluated": 90,
+        "stream": "m1_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "lab_metrics": {
+          "pnl": 588138.0,
+          "pnl_kelly": 588138.0,
+          "pnl_flatbet_kvnd": -0.0,
+          "pnl_flatbet_vnd": -0.0,
+          "roi_pct": -0.0,
+          "win_rate": 28.75,
+          "trades": 90,
+          "p_abs": 0.5746
+        },
+        "sandbox_simulated": {
+          "pnl": 490000.0,
+          "pnl_kvnd": 490.0,
+          "win_rate": 33.33,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 299000.0,
+          "max_drawdown_kvnd": 299.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 4.73,
+          "capital_roe_pct": 42.61
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 4.58,
+          "delta_roi_pct": 4.73,
+          "delta_pnl_pct": 4.73,
+          "participation_drift_pct": 0.0
+        },
+        "status": "PASS",
+        "issues": [],
+        "production_ready": true
+      },
+      {
+        "model_name": "MB_m1_match2_win_78_0374_m1_match2",
+        "evaluated_at": "2026-09-09T08:11:24.010120",
+        "days_evaluated": 90,
+        "stream": "m1_match2",
+        "region": "MB",
+        "inference_mode": "SYNTHETIC_FALLBACK",
+        "lab_metrics": {
+          "pnl": 78351.0,
+          "pnl_kelly": 78351.0,
+          "pnl_flatbet_kvnd": 439.2,
+          "pnl_flatbet_vnd": 439200.0,
+          "roi_pct": 4.24,
+          "win_rate": 29.97,
+          "trades": 90,
+          "p_abs": 0.5746
+        },
+        "sandbox_simulated": {
+          "pnl": 50000.0,
+          "pnl_kvnd": 50.0,
+          "win_rate": 28.89,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 3622500.0,
+          "max_drawdown_kvnd": 3622.5,
+          "required_capital": 4347000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 0.48,
+          "capital_roe_pct": 1.15
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 1.08,
+          "delta_roi_pct": 3.76,
+          "delta_pnl_pct": 3.76,
+          "participation_drift_pct": 0.0
+        },
+        "status": "WARN",
+        "issues": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ],
+        "production_ready": false
+      },
+      {
+        "model_name": "MB_m1_match2_win_7_0270_m1_match2",
+        "evaluated_at": "2026-09-09T08:11:24.014086",
+        "days_evaluated": 90,
+        "stream": "m1_match2",
+        "region": "MB",
+        "inference_mode": "SYNTHETIC_FALLBACK",
+        "lab_metrics": {
+          "pnl": 7113.0,
+          "pnl_kelly": 7113.0,
+          "pnl_flatbet_kvnd": 108.0,
+          "pnl_flatbet_vnd": 108000.0,
+          "roi_pct": 1.04,
+          "win_rate": 29.05,
+          "trades": 90,
+          "p_abs": 0.5746
+        },
+        "sandbox_simulated": {
+          "pnl": 50000.0,
+          "pnl_kvnd": 50.0,
+          "win_rate": 28.89,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 3622500.0,
+          "max_drawdown_kvnd": 3622.5,
+          "required_capital": 4347000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 0.48,
+          "capital_roe_pct": 1.15
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 0.16,
+          "delta_roi_pct": 0.56,
+          "delta_pnl_pct": 0.56,
+          "participation_drift_pct": 0.0
+        },
+        "status": "WARN",
+        "issues": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ],
+        "production_ready": false
+      },
+      {
+        "model_name": "MB_m1_match2_win_86_0051_m1_match2",
+        "evaluated_at": "2026-09-09T08:11:24.033084",
+        "days_evaluated": 90,
+        "stream": "m1_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "lab_metrics": {
+          "pnl": 86214.0,
+          "pnl_kelly": 86214.0,
+          "pnl_flatbet_kvnd": 345.6,
+          "pnl_flatbet_vnd": 345600.0,
+          "roi_pct": 3.34,
+          "win_rate": 29.71,
+          "trades": 90,
+          "p_abs": 0.5746
+        },
+        "sandbox_simulated": {
+          "pnl": 330000.0,
+          "pnl_kvnd": 330.0,
+          "win_rate": 30.0,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 348000.0,
+          "max_drawdown_kvnd": 348.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 3.19,
+          "capital_roe_pct": 28.7
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 0.29,
+          "delta_roi_pct": 0.15,
+          "delta_pnl_pct": 0.15,
+          "participation_drift_pct": 0.0
+        },
+        "status": "PASS",
+        "issues": [],
+        "production_ready": true
+      },
+      {
+        "model_name": "MB_m2_combo2_win_1410_0318_m2_combo2",
+        "evaluated_at": "2026-09-09T08:11:24.055395",
+        "days_evaluated": 90,
+        "stream": "m2_combo2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "lab_metrics": {
+          "pnl": 1410090.0,
+          "pnl_kelly": 1410090.0,
+          "pnl_flatbet_kvnd": 7110.0,
+          "pnl_flatbet_vnd": 7110000.0,
+          "roi_pct": 158.0,
+          "win_rate": 25.8,
+          "trades": 90,
+          "p_abs": 0.2
+        },
+        "sandbox_simulated": {
+          "pnl": 125000.0,
+          "pnl_kvnd": 125.0,
+          "win_rate": 11.11,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 30000.0,
+          "max_drawdown_kvnd": 30.0,
+          "required_capital": 1000000.0,
+          "turnover": 4500000.0,
+          "turnover_kvnd": 4500.0,
+          "turnover_roi_pct": 2.78,
+          "capital_roe_pct": 12.5
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 14.69,
+          "delta_roi_pct": 155.22,
+          "delta_pnl_pct": 155.22,
+          "participation_drift_pct": 0.0
+        },
+        "status": "FAIL",
+        "issues": [
+          "PnL Divergence quá lớn (> 35%): 155.22% → Không an toàn để promote"
+        ],
+        "production_ready": false
+      },
+      {
+        "model_name": "MB_m2_combo2_win_27_0194_m2_combo2",
+        "evaluated_at": "2026-09-09T08:11:24.061298",
+        "days_evaluated": 90,
+        "stream": "m2_combo2",
+        "region": "MB",
+        "inference_mode": "SYNTHETIC_FALLBACK",
+        "lab_metrics": {
+          "pnl": 26591.0,
+          "pnl_kelly": 26591.0,
+          "pnl_flatbet_kvnd": 6678.0,
+          "pnl_flatbet_vnd": 6678000.0,
+          "roi_pct": 148.4,
+          "win_rate": 24.84,
+          "trades": 90,
+          "p_abs": 0.2
+        },
+        "sandbox_simulated": {
+          "pnl": 6500000.0,
+          "pnl_kvnd": 6500.0,
+          "win_rate": 24.44,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 3250000.0,
+          "max_drawdown_kvnd": 3250.0,
+          "required_capital": 3900000.0,
+          "turnover": 4500000.0,
+          "turnover_kvnd": 4500.0,
+          "turnover_roi_pct": 144.44,
+          "capital_roe_pct": 166.67
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 0.4,
+          "delta_roi_pct": 3.96,
+          "delta_pnl_pct": 3.96,
+          "participation_drift_pct": 0.0
+        },
+        "status": "WARN",
+        "issues": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ],
+        "production_ready": false
+      },
+      {
+        "model_name": "MB_m2_combo2_win_51_0069_m2_combo2",
+        "evaluated_at": "2026-09-09T08:11:24.064588",
+        "days_evaluated": 90,
+        "stream": "m2_combo2",
+        "region": "MB",
+        "inference_mode": "SYNTHETIC_FALLBACK",
+        "lab_metrics": {
+          "pnl": 50636.0,
+          "pnl_kelly": 50636.0,
+          "pnl_flatbet_kvnd": 6534.0,
+          "pnl_flatbet_vnd": 6534000.0,
+          "roi_pct": 145.2,
+          "win_rate": 24.52,
+          "trades": 90,
+          "p_abs": 0.2
+        },
+        "sandbox_simulated": {
+          "pnl": 6500000.0,
+          "pnl_kvnd": 6500.0,
+          "win_rate": 24.44,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 3250000.0,
+          "max_drawdown_kvnd": 3250.0,
+          "required_capital": 3900000.0,
+          "turnover": 4500000.0,
+          "turnover_kvnd": 4500.0,
+          "turnover_roi_pct": 144.44,
+          "capital_roe_pct": 166.67
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 0.08,
+          "delta_roi_pct": 0.76,
+          "delta_pnl_pct": 0.76,
+          "participation_drift_pct": 0.0
+        },
+        "status": "WARN",
+        "issues": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ],
+        "production_ready": false
+      },
+      {
+        "model_name": "MB_m2_combo2_win_95_0212_m2_combo2",
+        "evaluated_at": "2026-09-09T08:11:24.067901",
+        "days_evaluated": 90,
+        "stream": "m2_combo2",
+        "region": "MB",
+        "inference_mode": "SYNTHETIC_FALLBACK",
+        "lab_metrics": {
+          "pnl": 94724.0,
+          "pnl_kelly": 94724.0,
+          "pnl_flatbet_kvnd": 6642.0,
+          "pnl_flatbet_vnd": 6642000.0,
+          "roi_pct": 147.6,
+          "win_rate": 24.76,
+          "trades": 90,
+          "p_abs": 0.2
+        },
+        "sandbox_simulated": {
+          "pnl": 6500000.0,
+          "pnl_kvnd": 6500.0,
+          "win_rate": 24.44,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 3250000.0,
+          "max_drawdown_kvnd": 3250.0,
+          "required_capital": 3900000.0,
+          "turnover": 4500000.0,
+          "turnover_kvnd": 4500.0,
+          "turnover_roi_pct": 144.44,
+          "capital_roe_pct": 166.67
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 0.32,
+          "delta_roi_pct": 3.16,
+          "delta_pnl_pct": 3.16,
+          "participation_drift_pct": 0.0
+        },
+        "status": "WARN",
+        "issues": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ],
+        "production_ready": false
+      },
+      {
+        "model_name": "MB_m2_match2_win_15_0129_m2_match2",
+        "evaluated_at": "2026-09-09T08:11:24.086798",
+        "days_evaluated": 90,
+        "stream": "m2_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "lab_metrics": {
+          "pnl": 15139.0,
+          "pnl_kelly": 15139.0,
+          "pnl_flatbet_kvnd": 284.4,
+          "pnl_flatbet_vnd": 284400.0,
+          "roi_pct": 2.75,
+          "win_rate": 29.54,
+          "trades": 90,
+          "p_abs": 0.5582
+        },
+        "sandbox_simulated": {
+          "pnl": -70000.0,
+          "pnl_kvnd": -70.0,
+          "win_rate": 25.56,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 462000.0,
+          "max_drawdown_kvnd": 462.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": -0.68,
+          "capital_roe_pct": -6.09
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 3.98,
+          "delta_roi_pct": 3.43,
+          "delta_pnl_pct": 3.43,
+          "participation_drift_pct": 0.0
+        },
+        "status": "FAIL",
+        "issues": [
+          "PnL Thực chiến Sandbox không đạt dương: -70,000 VNĐ"
+        ],
+        "production_ready": false
+      },
+      {
+        "model_name": "MB_m3_combo2_win_111_0065_m3_combo2",
+        "evaluated_at": "2026-09-09T08:11:24.098762",
+        "days_evaluated": 90,
+        "stream": "m3_combo2",
+        "region": "MB",
+        "inference_mode": "SYNTHETIC_FALLBACK",
+        "lab_metrics": {
+          "pnl": 111476.0,
+          "pnl_kelly": 111476.0,
+          "pnl_flatbet_kvnd": 6021.0,
+          "pnl_flatbet_vnd": 6021000.0,
+          "roi_pct": 133.8,
+          "win_rate": 23.38,
+          "trades": 90,
+          "p_abs": 0.2
+        },
+        "sandbox_simulated": {
+          "pnl": 6000000.0,
+          "pnl_kvnd": 6000.0,
+          "win_rate": 23.33,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 3000000.0,
+          "max_drawdown_kvnd": 3000.0,
+          "required_capital": 3600000.0,
+          "turnover": 4500000.0,
+          "turnover_kvnd": 4500.0,
+          "turnover_roi_pct": 133.33,
+          "capital_roe_pct": 166.67
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 0.05,
+          "delta_roi_pct": 0.47,
+          "delta_pnl_pct": 0.47,
+          "participation_drift_pct": 0.0
+        },
+        "status": "WARN",
+        "issues": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ],
+        "production_ready": false
+      },
+      {
+        "model_name": "MB_m3_combo2_win_125_0250_m3_combo2",
+        "evaluated_at": "2026-09-09T08:11:24.102067",
+        "days_evaluated": 90,
+        "stream": "m3_combo2",
+        "region": "MB",
+        "inference_mode": "SYNTHETIC_FALLBACK",
+        "lab_metrics": {
+          "pnl": 125303.0,
+          "pnl_kelly": 125303.0,
+          "pnl_flatbet_kvnd": 5850.0,
+          "pnl_flatbet_vnd": 5850000.0,
+          "roi_pct": 130.0,
+          "win_rate": 23.0,
+          "trades": 90,
+          "p_abs": 0.2
+        },
+        "sandbox_simulated": {
+          "pnl": 5500000.0,
+          "pnl_kvnd": 5500.0,
+          "win_rate": 22.22,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 2750000.0,
+          "max_drawdown_kvnd": 2750.0,
+          "required_capital": 3300000.0,
+          "turnover": 4500000.0,
+          "turnover_kvnd": 4500.0,
+          "turnover_roi_pct": 122.22,
+          "capital_roe_pct": 166.67
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 0.78,
+          "delta_roi_pct": 7.78,
+          "delta_pnl_pct": 7.78,
+          "participation_drift_pct": 0.0
+        },
+        "status": "WARN",
+        "issues": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ],
+        "production_ready": false
+      },
+      {
+        "model_name": "MB_m3_combo2_win_134_0069_m3_combo2",
+        "evaluated_at": "2026-09-09T08:11:24.105812",
+        "days_evaluated": 90,
+        "stream": "m3_combo2",
+        "region": "MB",
+        "inference_mode": "SYNTHETIC_FALLBACK",
+        "lab_metrics": {
+          "pnl": 133712.0,
+          "pnl_kelly": 133712.0,
+          "pnl_flatbet_kvnd": 5886.0,
+          "pnl_flatbet_vnd": 5886000.0,
+          "roi_pct": 130.8,
+          "win_rate": 23.08,
+          "trades": 90,
+          "p_abs": 0.2
+        },
+        "sandbox_simulated": {
+          "pnl": 5500000.0,
+          "pnl_kvnd": 5500.0,
+          "win_rate": 22.22,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 2750000.0,
+          "max_drawdown_kvnd": 2750.0,
+          "required_capital": 3300000.0,
+          "turnover": 4500000.0,
+          "turnover_kvnd": 4500.0,
+          "turnover_roi_pct": 122.22,
+          "capital_roe_pct": 166.67
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 0.86,
+          "delta_roi_pct": 8.58,
+          "delta_pnl_pct": 8.58,
+          "participation_drift_pct": 0.0
+        },
+        "status": "WARN",
+        "issues": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ],
+        "production_ready": false
+      },
+      {
+        "model_name": "MB_m3_combo2_win_142_0011_m3_combo2",
+        "evaluated_at": "2026-09-09T08:11:24.109664",
+        "days_evaluated": 90,
+        "stream": "m3_combo2",
+        "region": "MB",
+        "inference_mode": "SYNTHETIC_FALLBACK",
+        "lab_metrics": {
+          "pnl": 141961.0,
+          "pnl_kelly": 141961.0,
+          "pnl_flatbet_kvnd": 5647.5,
+          "pnl_flatbet_vnd": 5647500.0,
+          "roi_pct": 125.5,
+          "win_rate": 22.55,
+          "trades": 90,
+          "p_abs": 0.2
+        },
+        "sandbox_simulated": {
+          "pnl": 5500000.0,
+          "pnl_kvnd": 5500.0,
+          "win_rate": 22.22,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 2750000.0,
+          "max_drawdown_kvnd": 2750.0,
+          "required_capital": 3300000.0,
+          "turnover": 4500000.0,
+          "turnover_kvnd": 4500.0,
+          "turnover_roi_pct": 122.22,
+          "capital_roe_pct": 166.67
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 0.33,
+          "delta_roi_pct": 3.28,
+          "delta_pnl_pct": 3.28,
+          "participation_drift_pct": 0.0
+        },
+        "status": "WARN",
+        "issues": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ],
+        "production_ready": false
+      },
+      {
+        "model_name": "MB_m3_combo2_win_149_0198_m3_combo2",
+        "evaluated_at": "2026-09-09T08:11:24.113223",
+        "days_evaluated": 90,
+        "stream": "m3_combo2",
+        "region": "MB",
+        "inference_mode": "SYNTHETIC_FALLBACK",
+        "lab_metrics": {
+          "pnl": 149050.0,
+          "pnl_kelly": 149050.0,
+          "pnl_flatbet_kvnd": 5958.0,
+          "pnl_flatbet_vnd": 5958000.0,
+          "roi_pct": 132.4,
+          "win_rate": 23.24,
+          "trades": 90,
+          "p_abs": 0.2
+        },
+        "sandbox_simulated": {
+          "pnl": 5500000.0,
+          "pnl_kvnd": 5500.0,
+          "win_rate": 22.22,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 2750000.0,
+          "max_drawdown_kvnd": 2750.0,
+          "required_capital": 3300000.0,
+          "turnover": 4500000.0,
+          "turnover_kvnd": 4500.0,
+          "turnover_roi_pct": 122.22,
+          "capital_roe_pct": 166.67
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 1.02,
+          "delta_roi_pct": 10.18,
+          "delta_pnl_pct": 10.18,
+          "participation_drift_pct": 0.0
+        },
+        "status": "WARN",
+        "issues": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ],
+        "production_ready": false
+      },
+      {
+        "model_name": "MB_m3_combo2_win_224_0330_m3_combo2",
+        "evaluated_at": "2026-09-09T08:11:24.116787",
+        "days_evaluated": 90,
+        "stream": "m3_combo2",
+        "region": "MB",
+        "inference_mode": "SYNTHETIC_FALLBACK",
+        "lab_metrics": {
+          "pnl": 223675.0,
+          "pnl_kelly": 223675.0,
+          "pnl_flatbet_kvnd": 6624.0,
+          "pnl_flatbet_vnd": 6624000.0,
+          "roi_pct": 147.2,
+          "win_rate": 24.72,
+          "trades": 90,
+          "p_abs": 0.2
+        },
+        "sandbox_simulated": {
+          "pnl": 6500000.0,
+          "pnl_kvnd": 6500.0,
+          "win_rate": 24.44,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 3250000.0,
+          "max_drawdown_kvnd": 3250.0,
+          "required_capital": 3900000.0,
+          "turnover": 4500000.0,
+          "turnover_kvnd": 4500.0,
+          "turnover_roi_pct": 144.44,
+          "capital_roe_pct": 166.67
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 0.28,
+          "delta_roi_pct": 2.76,
+          "delta_pnl_pct": 2.76,
+          "participation_drift_pct": 0.0
+        },
+        "status": "WARN",
+        "issues": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ],
+        "production_ready": false
+      },
+      {
+        "model_name": "MB_m3_combo2_win_26_0113_m3_combo2",
+        "evaluated_at": "2026-09-09T08:11:24.120557",
+        "days_evaluated": 90,
+        "stream": "m3_combo2",
+        "region": "MB",
+        "inference_mode": "SYNTHETIC_FALLBACK",
+        "lab_metrics": {
+          "pnl": 26487.0,
+          "pnl_kelly": 26487.0,
+          "pnl_flatbet_kvnd": 6196.5,
+          "pnl_flatbet_vnd": 6196500.0,
+          "roi_pct": 137.7,
+          "win_rate": 23.77,
+          "trades": 90,
+          "p_abs": 0.2
+        },
+        "sandbox_simulated": {
+          "pnl": 6000000.0,
+          "pnl_kvnd": 6000.0,
+          "win_rate": 23.33,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 3000000.0,
+          "max_drawdown_kvnd": 3000.0,
+          "required_capital": 3600000.0,
+          "turnover": 4500000.0,
+          "turnover_kvnd": 4500.0,
+          "turnover_roi_pct": 133.33,
+          "capital_roe_pct": 166.67
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 0.44,
+          "delta_roi_pct": 4.37,
+          "delta_pnl_pct": 4.37,
+          "participation_drift_pct": 0.0
+        },
+        "status": "WARN",
+        "issues": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ],
+        "production_ready": false
+      },
+      {
+        "model_name": "MB_m3_combo2_win_39_0217_m3_combo2",
+        "evaluated_at": "2026-09-09T08:11:24.124285",
+        "days_evaluated": 90,
+        "stream": "m3_combo2",
+        "region": "MB",
+        "inference_mode": "SYNTHETIC_FALLBACK",
+        "lab_metrics": {
+          "pnl": 38648.0,
+          "pnl_kelly": 38648.0,
+          "pnl_flatbet_kvnd": 5827.5,
+          "pnl_flatbet_vnd": 5827500.0,
+          "roi_pct": 129.5,
+          "win_rate": 22.95,
+          "trades": 90,
+          "p_abs": 0.2
+        },
+        "sandbox_simulated": {
+          "pnl": 5500000.0,
+          "pnl_kvnd": 5500.0,
+          "win_rate": 22.22,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 2750000.0,
+          "max_drawdown_kvnd": 2750.0,
+          "required_capital": 3300000.0,
+          "turnover": 4500000.0,
+          "turnover_kvnd": 4500.0,
+          "turnover_roi_pct": 122.22,
+          "capital_roe_pct": 166.67
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 0.73,
+          "delta_roi_pct": 7.28,
+          "delta_pnl_pct": 7.28,
+          "participation_drift_pct": 0.0
+        },
+        "status": "WARN",
+        "issues": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ],
+        "production_ready": false
+      },
+      {
+        "model_name": "MB_m3_combo2_win_41_0046_m3_combo2",
+        "evaluated_at": "2026-09-09T08:11:24.127622",
+        "days_evaluated": 90,
+        "stream": "m3_combo2",
+        "region": "MB",
+        "inference_mode": "SYNTHETIC_FALLBACK",
+        "lab_metrics": {
+          "pnl": 41488.0,
+          "pnl_kelly": 41488.0,
+          "pnl_flatbet_kvnd": 6367.5,
+          "pnl_flatbet_vnd": 6367500.0,
+          "roi_pct": 141.5,
+          "win_rate": 24.15,
+          "trades": 90,
+          "p_abs": 0.2
+        },
+        "sandbox_simulated": {
+          "pnl": 6000000.0,
+          "pnl_kvnd": 6000.0,
+          "win_rate": 23.33,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 3000000.0,
+          "max_drawdown_kvnd": 3000.0,
+          "required_capital": 3600000.0,
+          "turnover": 4500000.0,
+          "turnover_kvnd": 4500.0,
+          "turnover_roi_pct": 133.33,
+          "capital_roe_pct": 166.67
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 0.82,
+          "delta_roi_pct": 8.17,
+          "delta_pnl_pct": 8.17,
+          "participation_drift_pct": 0.0
+        },
+        "status": "WARN",
+        "issues": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ],
+        "production_ready": false
+      },
+      {
+        "model_name": "MB_m3_combo2_win_59_0114_m3_combo2",
+        "evaluated_at": "2026-09-09T08:11:24.131010",
+        "days_evaluated": 90,
+        "stream": "m3_combo2",
+        "region": "MB",
+        "inference_mode": "SYNTHETIC_FALLBACK",
+        "lab_metrics": {
+          "pnl": 58558.0,
+          "pnl_kelly": 58558.0,
+          "pnl_flatbet_kvnd": 6993.0,
+          "pnl_flatbet_vnd": 6993000.0,
+          "roi_pct": 155.4,
+          "win_rate": 25.54,
+          "trades": 90,
+          "p_abs": 0.2
+        },
+        "sandbox_simulated": {
+          "pnl": 6500000.0,
+          "pnl_kvnd": 6500.0,
+          "win_rate": 24.44,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 3250000.0,
+          "max_drawdown_kvnd": 3250.0,
+          "required_capital": 3900000.0,
+          "turnover": 4500000.0,
+          "turnover_kvnd": 4500.0,
+          "turnover_roi_pct": 144.44,
+          "capital_roe_pct": 166.67
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 1.1,
+          "delta_roi_pct": 10.96,
+          "delta_pnl_pct": 10.96,
+          "participation_drift_pct": 0.0
+        },
+        "status": "WARN",
+        "issues": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ],
+        "production_ready": false
+      },
+      {
+        "model_name": "MB_m3_combo2_win_64_0042_m3_combo2",
+        "evaluated_at": "2026-09-09T08:11:24.134026",
+        "days_evaluated": 90,
+        "stream": "m3_combo2",
+        "region": "MB",
+        "inference_mode": "SYNTHETIC_FALLBACK",
+        "lab_metrics": {
+          "pnl": 64007.0,
+          "pnl_kelly": 64007.0,
+          "pnl_flatbet_kvnd": 5517.0,
+          "pnl_flatbet_vnd": 5517000.0,
+          "roi_pct": 122.6,
+          "win_rate": 22.26,
+          "trades": 90,
+          "p_abs": 0.2
+        },
+        "sandbox_simulated": {
+          "pnl": 5500000.0,
+          "pnl_kvnd": 5500.0,
+          "win_rate": 22.22,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 2750000.0,
+          "max_drawdown_kvnd": 2750.0,
+          "required_capital": 3300000.0,
+          "turnover": 4500000.0,
+          "turnover_kvnd": 4500.0,
+          "turnover_roi_pct": 122.22,
+          "capital_roe_pct": 166.67
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 0.04,
+          "delta_roi_pct": 0.38,
+          "delta_pnl_pct": 0.38,
+          "participation_drift_pct": 0.0
+        },
+        "status": "WARN",
+        "issues": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ],
+        "production_ready": false
+      },
+      {
+        "model_name": "MB_m3_combo2_win_811_0239_m3_combo2",
+        "evaluated_at": "2026-09-09T08:11:24.136952",
+        "days_evaluated": 90,
+        "stream": "m3_combo2",
+        "region": "MB",
+        "inference_mode": "SYNTHETIC_FALLBACK",
+        "lab_metrics": {
+          "pnl": 810507.0,
+          "pnl_kelly": 810507.0,
+          "pnl_flatbet_kvnd": 6606.0,
+          "pnl_flatbet_vnd": 6606000.0,
+          "roi_pct": 146.8,
+          "win_rate": 24.68,
+          "trades": 90,
+          "p_abs": 0.2
+        },
+        "sandbox_simulated": {
+          "pnl": 6500000.0,
+          "pnl_kvnd": 6500.0,
+          "win_rate": 24.44,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 3250000.0,
+          "max_drawdown_kvnd": 3250.0,
+          "required_capital": 3900000.0,
+          "turnover": 4500000.0,
+          "turnover_kvnd": 4500.0,
+          "turnover_roi_pct": 144.44,
+          "capital_roe_pct": 166.67
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 0.24,
+          "delta_roi_pct": 2.36,
+          "delta_pnl_pct": 2.36,
+          "participation_drift_pct": 0.0
+        },
+        "status": "WARN",
+        "issues": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ],
+        "production_ready": false
+      },
+      {
+        "model_name": "MB_m3_match2_win_104_0338_m3_match2",
+        "evaluated_at": "2026-09-09T08:11:24.152498",
+        "days_evaluated": 90,
+        "stream": "m3_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "lab_metrics": {
+          "pnl": 103691.0,
+          "pnl_kelly": 103691.0,
+          "pnl_flatbet_kvnd": 291.6,
+          "pnl_flatbet_vnd": 291600.0,
+          "roi_pct": 2.82,
+          "win_rate": 29.56,
+          "trades": 90,
+          "p_abs": 0.5795
+        },
+        "sandbox_simulated": {
+          "pnl": 250000.0,
+          "pnl_kvnd": 250.0,
+          "win_rate": 30.0,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 382000.0,
+          "max_drawdown_kvnd": 382.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 2.42,
+          "capital_roe_pct": 21.74
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 0.44,
+          "delta_roi_pct": 0.4,
+          "delta_pnl_pct": 0.4,
+          "participation_drift_pct": 0.0
+        },
+        "status": "PASS",
+        "issues": [],
+        "production_ready": true
+      },
+      {
+        "model_name": "MB_m3_match2_win_113_0341_m3_match2",
+        "evaluated_at": "2026-09-09T08:11:24.167162",
+        "days_evaluated": 90,
+        "stream": "m3_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "lab_metrics": {
+          "pnl": 113253.0,
+          "pnl_kelly": 113253.0,
+          "pnl_flatbet_kvnd": 306.0,
+          "pnl_flatbet_vnd": 306000.0,
+          "roi_pct": 2.96,
+          "win_rate": 29.6,
+          "trades": 90,
+          "p_abs": 0.5795
+        },
+        "sandbox_simulated": {
+          "pnl": -150000.0,
+          "pnl_kvnd": -150.0,
+          "win_rate": 24.44,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 579000.0,
+          "max_drawdown_kvnd": 579.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": -1.45,
+          "capital_roe_pct": -13.04
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 5.16,
+          "delta_roi_pct": 4.41,
+          "delta_pnl_pct": 4.41,
+          "participation_drift_pct": 0.0
+        },
+        "status": "FAIL",
+        "issues": [
+          "PnL Thực chiến Sandbox không đạt dương: -150,000 VNĐ"
+        ],
+        "production_ready": false
+      },
+      {
+        "model_name": "MB_m3_match2_win_207_0421_m3_match2",
+        "evaluated_at": "2026-09-09T08:11:24.183711",
+        "days_evaluated": 90,
+        "stream": "m3_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "lab_metrics": {
+          "pnl": 207024.0,
+          "pnl_kelly": 207024.0,
+          "pnl_flatbet_kvnd": 770.4,
+          "pnl_flatbet_vnd": 770400.0,
+          "roi_pct": 7.44,
+          "win_rate": 30.89,
+          "trades": 90,
+          "p_abs": 0.5795
+        },
+        "sandbox_simulated": {
+          "pnl": 90000.0,
+          "pnl_kvnd": 90.0,
+          "win_rate": 27.78,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 462000.0,
+          "max_drawdown_kvnd": 462.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 0.87,
+          "capital_roe_pct": 7.83
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 3.11,
+          "delta_roi_pct": 6.57,
+          "delta_pnl_pct": 6.57,
+          "participation_drift_pct": 0.0
+        },
+        "status": "PASS",
+        "issues": [],
+        "production_ready": true
+      },
+      {
+        "model_name": "MB_m3_match2_win_208_0399_m3_match2",
+        "evaluated_at": "2026-09-09T08:11:24.203522",
+        "days_evaluated": 90,
+        "stream": "m3_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "lab_metrics": {
+          "pnl": 207768.0,
+          "pnl_kelly": 207768.0,
+          "pnl_flatbet_kvnd": 716.4,
+          "pnl_flatbet_vnd": 716400.0,
+          "roi_pct": 6.92,
+          "win_rate": 30.74,
+          "trades": 90,
+          "p_abs": 0.5795
+        },
+        "sandbox_simulated": {
+          "pnl": 330000.0,
+          "pnl_kvnd": 330.0,
+          "win_rate": 28.89,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 324000.0,
+          "max_drawdown_kvnd": 324.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 3.19,
+          "capital_roe_pct": 28.7
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 1.85,
+          "delta_roi_pct": 3.73,
+          "delta_pnl_pct": 3.73,
+          "participation_drift_pct": 0.0
+        },
+        "status": "PASS",
+        "issues": [],
+        "production_ready": true
+      },
+      {
+        "model_name": "MB_m3_match2_win_215_0120_m3_match2",
+        "evaluated_at": "2026-09-09T08:11:24.221947",
+        "days_evaluated": 90,
+        "stream": "m3_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "lab_metrics": {
+          "pnl": 214705.0,
+          "pnl_kelly": 214705.0,
+          "pnl_flatbet_kvnd": 856.8,
+          "pnl_flatbet_vnd": 856800.0,
+          "roi_pct": 8.28,
+          "win_rate": 31.13,
+          "trades": 90,
+          "p_abs": 0.5795
+        },
+        "sandbox_simulated": {
+          "pnl": 170000.0,
+          "pnl_kvnd": 170.0,
+          "win_rate": 28.89,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 439000.0,
+          "max_drawdown_kvnd": 439.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 1.64,
+          "capital_roe_pct": 14.78
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 2.24,
+          "delta_roi_pct": 6.64,
+          "delta_pnl_pct": 6.64,
+          "participation_drift_pct": 0.0
+        },
+        "status": "PASS",
+        "issues": [],
+        "production_ready": true
+      },
+      {
+        "model_name": "MB_m3_match2_win_220_0273_m3_match2",
+        "evaluated_at": "2026-09-09T08:11:24.241808",
+        "days_evaluated": 90,
+        "stream": "m3_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "lab_metrics": {
+          "pnl": 219744.0,
+          "pnl_kelly": 219744.0,
+          "pnl_flatbet_kvnd": 781.2,
+          "pnl_flatbet_vnd": 781200.0,
+          "roi_pct": 7.55,
+          "win_rate": 30.92,
+          "trades": 90,
+          "p_abs": 0.5795
+        },
+        "sandbox_simulated": {
+          "pnl": 490000.0,
+          "pnl_kvnd": 490.0,
+          "win_rate": 34.44,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 209000.0,
+          "max_drawdown_kvnd": 209.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 4.73,
+          "capital_roe_pct": 42.61
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 3.52,
+          "delta_roi_pct": 2.82,
+          "delta_pnl_pct": 2.82,
+          "participation_drift_pct": 0.0
+        },
+        "status": "PASS",
+        "issues": [],
+        "production_ready": true
+      },
+      {
+        "model_name": "MB_m3_match2_win_264_0283_m3_match2",
+        "evaluated_at": "2026-09-09T08:11:24.259138",
+        "days_evaluated": 90,
+        "stream": "m3_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "lab_metrics": {
+          "pnl": 263784.0,
+          "pnl_kelly": 263784.0,
+          "pnl_flatbet_kvnd": 594.0,
+          "pnl_flatbet_vnd": 594000.0,
+          "roi_pct": 5.74,
+          "win_rate": 30.4,
+          "trades": 90,
+          "p_abs": 0.5795
+        },
+        "sandbox_simulated": {
+          "pnl": 490000.0,
+          "pnl_kvnd": 490.0,
+          "win_rate": 30.0,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 230000.0,
+          "max_drawdown_kvnd": 230.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 4.73,
+          "capital_roe_pct": 42.61
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 0.4,
+          "delta_roi_pct": 1.01,
+          "delta_pnl_pct": 1.01,
+          "participation_drift_pct": 0.0
+        },
+        "status": "PASS",
+        "issues": [],
+        "production_ready": true
+      },
+      {
+        "model_name": "MB_m3_match2_win_300_0344_m3_match2",
+        "evaluated_at": "2026-09-09T08:11:24.282524",
+        "days_evaluated": 90,
+        "stream": "m3_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "lab_metrics": {
+          "pnl": 299621.0,
+          "pnl_kelly": 299621.0,
+          "pnl_flatbet_kvnd": 1321.2,
+          "pnl_flatbet_vnd": 1321200.0,
+          "roi_pct": 12.77,
+          "win_rate": 32.42,
+          "trades": 90,
+          "p_abs": 0.5795
+        },
+        "sandbox_simulated": {
+          "pnl": 810000.0,
+          "pnl_kvnd": 810.0,
+          "win_rate": 38.89,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 265000.0,
+          "max_drawdown_kvnd": 265.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 7.83,
+          "capital_roe_pct": 70.43
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 6.47,
+          "delta_roi_pct": 4.94,
+          "delta_pnl_pct": 4.94,
+          "participation_drift_pct": 0.0
+        },
+        "status": "PASS",
+        "issues": [],
+        "production_ready": true
+      },
+      {
+        "model_name": "MB_m3_match2_win_337_0474_m3_match2",
+        "evaluated_at": "2026-09-09T08:11:24.299914",
+        "days_evaluated": 90,
+        "stream": "m3_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "lab_metrics": {
+          "pnl": 336552.0,
+          "pnl_kelly": 336552.0,
+          "pnl_flatbet_kvnd": 1256.4,
+          "pnl_flatbet_vnd": 1256400.0,
+          "roi_pct": 12.14,
+          "win_rate": 32.24,
+          "trades": 90,
+          "p_abs": 0.5795
+        },
+        "sandbox_simulated": {
+          "pnl": 730000.0,
+          "pnl_kvnd": 730.0,
+          "win_rate": 36.67,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 288000.0,
+          "max_drawdown_kvnd": 288.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 7.05,
+          "capital_roe_pct": 63.48
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 4.43,
+          "delta_roi_pct": 5.09,
+          "delta_pnl_pct": 5.09,
+          "participation_drift_pct": 0.0
+        },
+        "status": "PASS",
+        "issues": [],
+        "production_ready": true
+      },
+      {
+        "model_name": "MB_m3_match2_win_4_0279_m3_match2",
+        "evaluated_at": "2026-09-09T08:11:24.303471",
+        "days_evaluated": 90,
+        "stream": "m3_match2",
+        "region": "MB",
+        "inference_mode": "SYNTHETIC_FALLBACK",
+        "lab_metrics": {
+          "pnl": 3779.0,
+          "pnl_kelly": 3779.0,
+          "pnl_flatbet_kvnd": 82.8,
+          "pnl_flatbet_vnd": 82800.0,
+          "roi_pct": 0.8,
+          "win_rate": 28.98,
+          "trades": 90,
+          "p_abs": 0.5795
+        },
+        "sandbox_simulated": {
+          "pnl": 50000.0,
+          "pnl_kvnd": 50.0,
+          "win_rate": 28.89,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 3622500.0,
+          "max_drawdown_kvnd": 3622.5,
+          "required_capital": 4347000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 0.48,
+          "capital_roe_pct": 1.15
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 0.09,
+          "delta_roi_pct": 0.32,
+          "delta_pnl_pct": 0.32,
+          "participation_drift_pct": 0.0
+        },
+        "status": "WARN",
+        "issues": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ],
+        "production_ready": false
+      },
+      {
+        "model_name": "MB_m3_match2_win_51_0225_m3_match2",
+        "evaluated_at": "2026-09-09T08:11:24.305732",
+        "days_evaluated": 90,
+        "stream": "m3_match2",
+        "region": "MB",
+        "inference_mode": "SYNTHETIC_FALLBACK",
+        "lab_metrics": {
+          "pnl": 51437.0,
+          "pnl_kelly": 51437.0,
+          "pnl_flatbet_kvnd": 100.8,
+          "pnl_flatbet_vnd": 100800.0,
+          "roi_pct": 0.97,
+          "win_rate": 29.03,
+          "trades": 90,
+          "p_abs": 0.5795
+        },
+        "sandbox_simulated": {
+          "pnl": 50000.0,
+          "pnl_kvnd": 50.0,
+          "win_rate": 28.89,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 3622500.0,
+          "max_drawdown_kvnd": 3622.5,
+          "required_capital": 4347000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 0.48,
+          "capital_roe_pct": 1.15
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 0.14,
+          "delta_roi_pct": 0.49,
+          "delta_pnl_pct": 0.49,
+          "participation_drift_pct": 0.0
+        },
+        "status": "WARN",
+        "issues": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ],
+        "production_ready": false
+      },
+      {
+        "model_name": "MB_m3_match2_win_575_0336_m3_match2",
+        "evaluated_at": "2026-09-09T08:11:24.327206",
+        "days_evaluated": 90,
+        "stream": "m3_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "lab_metrics": {
+          "pnl": 574744.0,
+          "pnl_kelly": 574744.0,
+          "pnl_flatbet_kvnd": 1288.8,
+          "pnl_flatbet_vnd": 1288800.0,
+          "roi_pct": 12.45,
+          "win_rate": 32.33,
+          "trades": 90,
+          "p_abs": 0.5795
+        },
+        "sandbox_simulated": {
+          "pnl": 650000.0,
+          "pnl_kvnd": 650.0,
+          "win_rate": 33.33,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 315000.0,
+          "max_drawdown_kvnd": 315.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 6.28,
+          "capital_roe_pct": 56.52
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 1.0,
+          "delta_roi_pct": 6.17,
+          "delta_pnl_pct": 6.17,
+          "participation_drift_pct": 0.0
+        },
+        "status": "PASS",
+        "issues": [],
+        "production_ready": true
+      },
+      {
+        "model_name": "MB_m3_match2_win_619_0290_m3_match2",
+        "evaluated_at": "2026-09-09T08:11:24.343205",
+        "days_evaluated": 90,
+        "stream": "m3_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "lab_metrics": {
+          "pnl": 618530.0,
+          "pnl_kelly": 618530.0,
+          "pnl_flatbet_kvnd": 270.0,
+          "pnl_flatbet_vnd": 270000.0,
+          "roi_pct": 2.61,
+          "win_rate": 29.5,
+          "trades": 90,
+          "p_abs": 0.5795
+        },
+        "sandbox_simulated": {
+          "pnl": 170000.0,
+          "pnl_kvnd": 170.0,
+          "win_rate": 27.78,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 358000.0,
+          "max_drawdown_kvnd": 358.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 1.64,
+          "capital_roe_pct": 14.78
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 1.72,
+          "delta_roi_pct": 0.97,
+          "delta_pnl_pct": 0.97,
+          "participation_drift_pct": 0.0
+        },
+        "status": "PASS",
+        "issues": [],
+        "production_ready": true
+      },
+      {
+        "model_name": "MB_m3_match2_win_855_0439_m3_match2",
+        "evaluated_at": "2026-09-09T08:11:24.357997",
+        "days_evaluated": 90,
+        "stream": "m3_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "lab_metrics": {
+          "pnl": 855101.0,
+          "pnl_kelly": 855101.0,
+          "pnl_flatbet_kvnd": 2102.4,
+          "pnl_flatbet_vnd": 2102400.0,
+          "roi_pct": 20.31,
+          "win_rate": 34.59,
+          "trades": 90,
+          "p_abs": 0.5795
+        },
+        "sandbox_simulated": {
+          "pnl": 730000.0,
+          "pnl_kvnd": 730.0,
+          "win_rate": 32.22,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 185000.0,
+          "max_drawdown_kvnd": 185.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 7.05,
+          "capital_roe_pct": 63.48
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 2.37,
+          "delta_roi_pct": 13.26,
+          "delta_pnl_pct": 13.26,
+          "participation_drift_pct": 0.0
+        },
+        "status": "PASS",
+        "issues": [],
+        "production_ready": true
+      },
+      {
+        "model_name": "MB_m3_match2_win_87_0060_m3_match2",
+        "evaluated_at": "2026-09-09T08:11:24.363783",
+        "days_evaluated": 90,
+        "stream": "m3_match2",
+        "region": "MB",
+        "inference_mode": "SYNTHETIC_FALLBACK",
+        "lab_metrics": {
+          "pnl": 86625.0,
+          "pnl_kelly": 86625.0,
+          "pnl_flatbet_kvnd": 309.6,
+          "pnl_flatbet_vnd": 309600.0,
+          "roi_pct": 2.99,
+          "win_rate": 29.61,
+          "trades": 90,
+          "p_abs": 0.5795
+        },
+        "sandbox_simulated": {
+          "pnl": 50000.0,
+          "pnl_kvnd": 50.0,
+          "win_rate": 28.89,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 3622500.0,
+          "max_drawdown_kvnd": 3622.5,
+          "required_capital": 4347000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 0.48,
+          "capital_roe_pct": 1.15
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 0.72,
+          "delta_roi_pct": 2.51,
+          "delta_pnl_pct": 2.51,
+          "participation_drift_pct": 0.0
+        },
+        "status": "WARN",
+        "issues": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ],
+        "production_ready": false
+      },
+      {
+        "model_name": "MB_m3_match2_win_98_0012_m3_match2",
+        "evaluated_at": "2026-09-09T08:11:24.379242",
+        "days_evaluated": 90,
+        "stream": "m3_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "lab_metrics": {
+          "pnl": 97957.0,
+          "pnl_kelly": 97957.0,
+          "pnl_flatbet_kvnd": 759.6,
+          "pnl_flatbet_vnd": 759600.0,
+          "roi_pct": 7.34,
+          "win_rate": 30.86,
+          "trades": 90,
+          "p_abs": 0.5795
+        },
+        "sandbox_simulated": {
+          "pnl": 810000.0,
+          "pnl_kvnd": 810.0,
+          "win_rate": 37.78,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 335000.0,
+          "max_drawdown_kvnd": 335.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 7.83,
+          "capital_roe_pct": 70.43
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 6.92,
+          "delta_roi_pct": 0.49,
+          "delta_pnl_pct": 0.49,
+          "participation_drift_pct": 0.0
+        },
+        "status": "PASS",
+        "issues": [],
+        "production_ready": true
+      },
+      {
+        "model_name": "MB_match2_win_320_114786_match2",
+        "evaluated_at": "2026-09-09T08:11:24.397152",
+        "days_evaluated": 90,
+        "stream": "match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "lab_metrics": {
+          "pnl": 319823.0,
+          "pnl_kelly": 319823.0,
+          "pnl_flatbet_kvnd": -410.4,
+          "pnl_flatbet_vnd": -410400.0,
+          "roi_pct": -3.97,
+          "win_rate": 27.61,
+          "trades": 90,
+          "p_abs": 0.5746
+        },
+        "sandbox_simulated": {
+          "pnl": 810000.0,
+          "pnl_kvnd": 810.0,
+          "win_rate": 36.67,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 207000.0,
+          "max_drawdown_kvnd": 207.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 7.83,
+          "capital_roe_pct": 70.43
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 9.06,
+          "delta_roi_pct": 11.8,
+          "delta_pnl_pct": 11.8,
+          "participation_drift_pct": 0.0
+        },
+        "status": "PASS",
+        "issues": [],
+        "production_ready": true
+      },
+      {
+        "model_name": "MB_match2_win_793_114737_match2",
+        "evaluated_at": "2026-09-09T08:11:24.414716",
+        "days_evaluated": 90,
+        "stream": "match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "lab_metrics": {
+          "pnl": 793281.0,
+          "pnl_kelly": 793281.0,
+          "pnl_flatbet_kvnd": -115.2,
+          "pnl_flatbet_vnd": -115200.0,
+          "roi_pct": -1.11,
+          "win_rate": 28.43,
+          "trades": 90,
+          "p_abs": 0.5746
+        },
+        "sandbox_simulated": {
+          "pnl": -550000.0,
+          "pnl_kvnd": -550.0,
+          "win_rate": 21.11,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 594000.0,
+          "max_drawdown_kvnd": 594.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": -5.31,
+          "capital_roe_pct": -47.83
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 7.32,
+          "delta_roi_pct": 4.2,
+          "delta_pnl_pct": 4.2,
+          "participation_drift_pct": 0.0
+        },
+        "status": "FAIL",
+        "issues": [
+          "PnL Thực chiến Sandbox không đạt dương: -550,000 VNĐ"
+        ],
+        "production_ready": false
+      }
+    ],
+    "audit_summaries": [
+      {
+        "candidate": "MB_a_allocator_v2_win_61_0093_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "PnL Divergence quá lớn (> 35%): 50.56% → Không an toàn để promote"
+        ]
+      },
+      {
+        "candidate": "MB_a_allocator_v2_win_61_0094_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "PnL Divergence quá lớn (> 35%): 50.56% → Không an toàn để promote"
+        ]
+      },
+      {
+        "candidate": "MB_a_allocator_v2_win_61_0145_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "PnL Divergence quá lớn (> 35%): 50.56% → Không an toàn để promote"
+        ]
+      },
+      {
+        "candidate": "MB_a_allocator_v2_win_61_0146_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "PnL Divergence quá lớn (> 35%): 50.56% → Không an toàn để promote"
+        ]
+      },
+      {
+        "candidate": "MB_a_allocator_v2_win_61_0160_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "PnL Divergence quá lớn (> 35%): 50.56% → Không an toàn để promote"
+        ]
+      },
+      {
+        "candidate": "MB_a_allocator_v2_win_61_0172_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "PnL Divergence quá lớn (> 35%): 50.56% → Không an toàn để promote"
+        ]
+      },
+      {
+        "candidate": "MB_a_allocator_v2_win_61_0182_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "PnL Divergence quá lớn (> 35%): 50.56% → Không an toàn để promote"
+        ]
+      },
+      {
+        "candidate": "MB_a_allocator_v2_win_61_0188_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "PnL Divergence quá lớn (> 35%): 50.56% → Không an toàn để promote"
+        ]
+      },
+      {
+        "candidate": "MB_a_allocator_v2_win_61_0195_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "PnL Divergence quá lớn (> 35%): 50.56% → Không an toàn để promote"
+        ]
+      },
+      {
+        "candidate": "MB_a_allocator_v2_win_61_0198_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "PnL Divergence quá lớn (> 35%): 50.56% → Không an toàn để promote"
+        ]
+      },
+      {
+        "candidate": "MB_a_allocator_v2_win_75_0205_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "PnL Divergence quá lớn (> 35%): 50.56% → Không an toàn để promote"
+        ]
+      },
+      {
+        "candidate": "MB_a_allocator_v2_win_75_0207_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "PnL Divergence quá lớn (> 35%): 50.56% → Không an toàn để promote"
+        ]
+      },
+      {
+        "candidate": "MB_combo2_win_54454938_1329_combo2",
+        "production_safe": false,
+        "status": "WARN",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ]
+      },
+      {
+        "candidate": "MB_combo2_win_58692518_1328_combo2",
+        "production_safe": false,
+        "status": "WARN",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ]
+      },
+      {
+        "candidate": "MB_m1_combo2_win_114_0271_m1_combo2",
+        "production_safe": false,
+        "status": "WARN",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ]
+      },
+      {
+        "candidate": "MB_m1_combo2_win_116_0458_m1_combo2",
+        "production_safe": false,
+        "status": "WARN",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ]
+      },
+      {
+        "candidate": "MB_m1_combo2_win_270_0166_m1_combo2",
+        "production_safe": false,
+        "status": "WARN",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ]
+      },
+      {
+        "candidate": "MB_m1_combo2_win_28_0181_m1_combo2",
+        "production_safe": false,
+        "status": "WARN",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ]
+      },
+      {
+        "candidate": "MB_m1_combo2_win_3_0046_m1_combo2",
+        "production_safe": false,
+        "status": "WARN",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ]
+      },
+      {
+        "candidate": "MB_m1_combo2_win_44_0120_m1_combo2",
+        "production_safe": false,
+        "status": "WARN",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ]
+      },
+      {
+        "candidate": "MB_m1_combo2_win_66_0256_m1_combo2",
+        "production_safe": false,
+        "status": "WARN",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ]
+      },
+      {
+        "candidate": "MB_m1_combo2_win_75_0294_m1_combo2",
+        "production_safe": false,
+        "status": "WARN",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ]
+      },
+      {
+        "candidate": "MB_m1_combo2_win_92_0415_m1_combo2",
+        "production_safe": false,
+        "status": "WARN",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ]
+      },
+      {
+        "candidate": "MB_m1_combo2_win_9_0043_m1_combo2",
+        "production_safe": false,
+        "status": "WARN",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ]
+      },
+      {
+        "candidate": "MB_m1_match2_win_146_0225_m1_match2",
+        "production_safe": false,
+        "status": "WARN",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ]
+      },
+      {
+        "candidate": "MB_m1_match2_win_164_0064_m1_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": []
+      },
+      {
+        "candidate": "MB_m1_match2_win_1917_0538_m1_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": []
+      },
+      {
+        "candidate": "MB_m1_match2_win_278_0192_m1_match2",
+        "production_safe": false,
+        "status": "WARN",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ]
+      },
+      {
+        "candidate": "MB_m1_match2_win_337_0392_m1_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": []
+      },
+      {
+        "candidate": "MB_m1_match2_win_41_0357_m1_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": []
+      },
+      {
+        "candidate": "MB_m1_match2_win_421_0215_m1_match2",
+        "production_safe": false,
+        "status": "WARN",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ]
+      },
+      {
+        "candidate": "MB_m1_match2_win_42_0097_m1_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": []
+      },
+      {
+        "candidate": "MB_m1_match2_win_447_0265_m1_match2",
+        "production_safe": false,
+        "status": "FAIL",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "PnL Thực chiến Sandbox không đạt dương: -350,000 VNĐ"
+        ]
+      },
+      {
+        "candidate": "MB_m1_match2_win_513_0420_m1_match2",
+        "production_safe": false,
+        "status": "FAIL",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "PnL Thực chiến Sandbox không đạt dương: -350,000 VNĐ"
+        ]
+      },
+      {
+        "candidate": "MB_m1_match2_win_538_0202_m1_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": []
+      },
+      {
+        "candidate": "MB_m1_match2_win_572_0205_m1_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": []
+      },
+      {
+        "candidate": "MB_m1_match2_win_588_0196_m1_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": []
+      },
+      {
+        "candidate": "MB_m1_match2_win_588_0673_m1_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": []
+      },
+      {
+        "candidate": "MB_m1_match2_win_78_0374_m1_match2",
+        "production_safe": false,
+        "status": "WARN",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ]
+      },
+      {
+        "candidate": "MB_m1_match2_win_7_0270_m1_match2",
+        "production_safe": false,
+        "status": "WARN",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ]
+      },
+      {
+        "candidate": "MB_m1_match2_win_86_0051_m1_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": []
+      },
+      {
+        "candidate": "MB_m2_combo2_win_1410_0318_m2_combo2",
+        "production_safe": false,
+        "status": "FAIL",
+        "bug_patterns": [
+          "PnL Divergence quá lớn (> 35%): 155.22% → Không an toàn để promote"
+        ]
+      },
+      {
+        "candidate": "MB_m2_combo2_win_27_0194_m2_combo2",
+        "production_safe": false,
+        "status": "WARN",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ]
+      },
+      {
+        "candidate": "MB_m2_combo2_win_51_0069_m2_combo2",
+        "production_safe": false,
+        "status": "WARN",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ]
+      },
+      {
+        "candidate": "MB_m2_combo2_win_95_0212_m2_combo2",
+        "production_safe": false,
+        "status": "WARN",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ]
+      },
+      {
+        "candidate": "MB_m2_match2_win_15_0129_m2_match2",
+        "production_safe": false,
+        "status": "FAIL",
+        "bug_patterns": [
+          "PnL Thực chiến Sandbox không đạt dương: -70,000 VNĐ"
+        ]
+      },
+      {
+        "candidate": "MB_m3_combo2_win_111_0065_m3_combo2",
+        "production_safe": false,
+        "status": "WARN",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ]
+      },
+      {
+        "candidate": "MB_m3_combo2_win_125_0250_m3_combo2",
+        "production_safe": false,
+        "status": "WARN",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ]
+      },
+      {
+        "candidate": "MB_m3_combo2_win_134_0069_m3_combo2",
+        "production_safe": false,
+        "status": "WARN",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ]
+      },
+      {
+        "candidate": "MB_m3_combo2_win_142_0011_m3_combo2",
+        "production_safe": false,
+        "status": "WARN",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ]
+      },
+      {
+        "candidate": "MB_m3_combo2_win_149_0198_m3_combo2",
+        "production_safe": false,
+        "status": "WARN",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ]
+      },
+      {
+        "candidate": "MB_m3_combo2_win_224_0330_m3_combo2",
+        "production_safe": false,
+        "status": "WARN",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ]
+      },
+      {
+        "candidate": "MB_m3_combo2_win_26_0113_m3_combo2",
+        "production_safe": false,
+        "status": "WARN",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ]
+      },
+      {
+        "candidate": "MB_m3_combo2_win_39_0217_m3_combo2",
+        "production_safe": false,
+        "status": "WARN",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ]
+      },
+      {
+        "candidate": "MB_m3_combo2_win_41_0046_m3_combo2",
+        "production_safe": false,
+        "status": "WARN",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ]
+      },
+      {
+        "candidate": "MB_m3_combo2_win_59_0114_m3_combo2",
+        "production_safe": false,
+        "status": "WARN",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ]
+      },
+      {
+        "candidate": "MB_m3_combo2_win_64_0042_m3_combo2",
+        "production_safe": false,
+        "status": "WARN",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ]
+      },
+      {
+        "candidate": "MB_m3_combo2_win_811_0239_m3_combo2",
+        "production_safe": false,
+        "status": "WARN",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ]
+      },
+      {
+        "candidate": "MB_m3_match2_win_104_0338_m3_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": []
+      },
+      {
+        "candidate": "MB_m3_match2_win_113_0341_m3_match2",
+        "production_safe": false,
+        "status": "FAIL",
+        "bug_patterns": [
+          "PnL Thực chiến Sandbox không đạt dương: -150,000 VNĐ"
+        ]
+      },
+      {
+        "candidate": "MB_m3_match2_win_207_0421_m3_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": []
+      },
+      {
+        "candidate": "MB_m3_match2_win_208_0399_m3_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": []
+      },
+      {
+        "candidate": "MB_m3_match2_win_215_0120_m3_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": []
+      },
+      {
+        "candidate": "MB_m3_match2_win_220_0273_m3_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": []
+      },
+      {
+        "candidate": "MB_m3_match2_win_264_0283_m3_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": []
+      },
+      {
+        "candidate": "MB_m3_match2_win_300_0344_m3_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": []
+      },
+      {
+        "candidate": "MB_m3_match2_win_337_0474_m3_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": []
+      },
+      {
+        "candidate": "MB_m3_match2_win_4_0279_m3_match2",
+        "production_safe": false,
+        "status": "WARN",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ]
+      },
+      {
+        "candidate": "MB_m3_match2_win_51_0225_m3_match2",
+        "production_safe": false,
+        "status": "WARN",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ]
+      },
+      {
+        "candidate": "MB_m3_match2_win_575_0336_m3_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": []
+      },
+      {
+        "candidate": "MB_m3_match2_win_619_0290_m3_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": []
+      },
+      {
+        "candidate": "MB_m3_match2_win_855_0439_m3_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": []
+      },
+      {
+        "candidate": "MB_m3_match2_win_87_0060_m3_match2",
+        "production_safe": false,
+        "status": "WARN",
+        "bug_patterns": [
+          "⚠️ SYNTHETIC_FALLBACK: Không tìm được model XGBoost — PnL là ước tính số học, KHÔNG phải inference thực!",
+          "Kết quả cần xác nhận lại bằng Real Inference trước khi promote"
+        ]
+      },
+      {
+        "candidate": "MB_m3_match2_win_98_0012_m3_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": []
+      },
+      {
+        "candidate": "MB_match2_win_320_114786_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": []
+      },
+      {
+        "candidate": "MB_match2_win_793_114737_match2",
+        "production_safe": false,
+        "status": "FAIL",
+        "bug_patterns": [
+          "PnL Thực chiến Sandbox không đạt dương: -550,000 VNĐ"
+        ]
+      }
+    ],
+    "allowlist": [
+      "MB_m1_match2_win_164_0064_m1_match2",
+      "MB_m1_match2_win_1917_0538_m1_match2",
+      "MB_m1_match2_win_337_0392_m1_match2",
+      "MB_m1_match2_win_41_0357_m1_match2",
+      "MB_m1_match2_win_42_0097_m1_match2",
+      "MB_m1_match2_win_538_0202_m1_match2",
+      "MB_m1_match2_win_572_0205_m1_match2",
+      "MB_m1_match2_win_588_0196_m1_match2",
+      "MB_m1_match2_win_588_0673_m1_match2",
+      "MB_m1_match2_win_86_0051_m1_match2",
+      "MB_m3_match2_win_104_0338_m3_match2",
+      "MB_m3_match2_win_207_0421_m3_match2",
+      "MB_m3_match2_win_208_0399_m3_match2",
+      "MB_m3_match2_win_215_0120_m3_match2",
+      "MB_m3_match2_win_220_0273_m3_match2",
+      "MB_m3_match2_win_264_0283_m3_match2",
+      "MB_m3_match2_win_300_0344_m3_match2",
+      "MB_m3_match2_win_337_0474_m3_match2",
+      "MB_m3_match2_win_575_0336_m3_match2",
+      "MB_m3_match2_win_619_0290_m3_match2",
+      "MB_m3_match2_win_855_0439_m3_match2",
+      "MB_m3_match2_win_98_0012_m3_match2",
+      "MB_match2_win_320_114786_match2"
+    ]
+  }
+}

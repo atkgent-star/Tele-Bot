@@ -1,6 +1,13 @@
+import os
+import threading
 import multiprocessing
 import queue as queue_module
 import time
+
+# Module-level semaphore — threading.Semaphore an toàn hơn multiprocessing.Semaphore
+# cho pattern blocking call này (spawn là synchronous từ góc nhìn caller)
+_MAX_CONCURRENT_SUBAGENTS = int(os.environ.get("SUBAGENT_MAX_CONCURRENT", "2"))
+_SUBAGENT_SEMAPHORE = threading.Semaphore(_MAX_CONCURRENT_SUBAGENTS)
 
 def _isolated_ml_run(config: dict, result_queue: multiprocessing.Queue):
     """
@@ -75,45 +82,46 @@ class SubagentContextManager:
     """
     
     def run_with_isolation(self, config: dict, timeout_sec: int = 300) -> dict:
-        # Dùng spawn context để tránh fork issues và Windows Queue size limit
-        ctx = multiprocessing.get_context("spawn")
-        q = ctx.Queue()
-        p = ctx.Process(target=_isolated_ml_run, args=(config, q))
-        p.start()
+        with _SUBAGENT_SEMAPHORE:
+            # Dùng spawn context để tránh fork issues và Windows Queue size limit
+            ctx = multiprocessing.get_context("spawn")
+            q = ctx.Queue()
+            p = ctx.Process(target=_isolated_ml_run, args=(config, q))
+            p.start()
 
-        try:
-            # [EPIC 6] Fail-Fast Polling
-            # Thay vì q.get(timeout=300) chặn 300s, ta sẽ poll 1 giây.
-            # Nếu child process crash (segfault, v.v.), p.is_alive() sẽ False ngay, không phải chờ.
-            start_time = time.time()
-            result = None
-            while p.is_alive():
-                if time.time() - start_time > timeout_sec:
-                    p.terminate()
-                    p.join(timeout=2)
-                    if p.is_alive():
-                        p.kill()
-                    raise TimeoutError(f"Subagent hang/OOM after {timeout_sec}s — Killed (PID={p.pid})")
-                
-                try:
-                    result = q.get(timeout=1)
-                    break
-                except queue_module.Empty:
-                    continue
-            
-            # Xử lý trường hợp process chết mà queue vẫn rỗng (crash)
-            if result is None:
-                # Cố gắng vét queue lần cuối (có thể tiến trình đã ghi queue xong nhưng chết ngay)
-                try:
-                    result = q.get(timeout=1)
-                except queue_module.Empty:
-                    raise RuntimeError("Subagent crashed (segfault or abruptly terminated)")
+            try:
+                # [EPIC 6] Fail-Fast Polling
+                # Thay vì q.get(timeout=300) chặn 300s, ta sẽ poll 1 giây.
+                # Nếu child process crash (segfault, v.v.), p.is_alive() sẽ False ngay, không phải chờ.
+                start_time = time.time()
+                result = None
+                while p.is_alive():
+                    if time.time() - start_time > timeout_sec:
+                        p.terminate()
+                        p.join(timeout=2)
+                        if p.is_alive():
+                            p.kill()
+                        raise TimeoutError(f"Subagent hang/OOM after {timeout_sec}s — Killed (PID={p.pid})")
                     
-        except TimeoutError:
-            raise
+                    try:
+                        result = q.get(timeout=1)
+                        break
+                    except queue_module.Empty:
+                        continue
+                
+                # Xử lý trường hợp process chết mà queue vẫn rỗng (crash)
+                if result is None:
+                    # Cố gắng vét queue lần cuối (có thể tiến trình đã ghi queue xong nhưng chết ngay)
+                    try:
+                        result = q.get(timeout=1)
+                    except queue_module.Empty:
+                        raise RuntimeError("Subagent crashed (segfault or abruptly terminated)")
+                        
+            except TimeoutError:
+                raise
 
-        # [Council Fix] join có timeout để phát hiện Zombie
-        p.join(timeout=10)
-        exit_code = p.exitcode  # None = still alive, 0 = success, -N = signal
-        
-        return {**result, "subagent_pid": p.pid, "subagent_exit_code": exit_code}
+            # [Council Fix] join có timeout để phát hiện Zombie
+            p.join(timeout=10)
+            exit_code = p.exitcode  # None = still alive, 0 = success, -N = signal
+            
+            return {**result, "subagent_pid": p.pid, "subagent_exit_code": exit_code}

@@ -1,0 +1,27 @@
+{
+  "run_id": "cycle_20260910_224430",
+  "mode": "review",
+  "started_at": "2026-09-10T22:44:30.124831",
+  "stages_completed": [
+    "1_train",
+    "2_staging_ingestion",
+    "3_reality_gap_sandbox",
+    "4_financial_audit",
+    "5_unified_report",
+    "6_telegram_alert",
+    "7_promotion_gate",
+    "8_live_inference"
+  ],
+  "status": "COMPLETED",
+  "details": {
+    "harvested_count": 0,
+    "candidates_found": 0,
+    "sandbox_evaluations": [],
+    "audit_summaries": [],
+    "allowlist": [],
+    "promotion_status": "AWAITING_HUMAN_APPROVAL",
+    "promoted_count": 0,
+    "live_inference": "SKIPPED_NO_PROMOTION"
+  },
+  "completed_at": "2026-09-10T22:46:23.278173"
+}

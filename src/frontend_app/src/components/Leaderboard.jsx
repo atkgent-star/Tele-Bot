@@ -252,9 +252,9 @@ function ChampionRow({ champ, idx, isExpanded, onToggleExpand }) {
                 </span>
               )}
               {isAuditFail && (
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-500/20 border border-rose-500/40 text-rose-300 shadow-sm" title={`⚠️ Cảnh báo kiểm toán: Lệch PnL ${audit.pnl_diff_pct}% so với Sandbox Backtest — Đã tự động cách ly`}>
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-500/20 border border-rose-500/40 text-rose-300 shadow-sm" title={`⚠️ Cảnh báo kiểm toán: Lệch PnL ${audit.pnl_diff_pct ?? '?'}% so với Sandbox Backtest — Đã tự động cách ly`}>
                   <AlertTriangle size={10} className="text-rose-400" />
-                  Quarantined {audit.pnl_diff_pct !== null && `(${audit.pnl_diff_pct}%)`}
+                  Quarantined {audit.pnl_diff_pct != null && `(${audit.pnl_diff_pct}%)`}
                 </span>
               )}
               {(!audit.has_audit || audit.status === 'UNCHECKED') && (
@@ -411,13 +411,17 @@ function ChampionRow({ champ, idx, isExpanded, onToggleExpand }) {
             const nameLower = (champ.name || '').toLowerCase();
             const streamLower = (champ.stream_type || '').toLowerCase();
             const isCombo2 = nameLower.includes('combo2') || nameLower.includes('cb2') || streamLower.includes('combo2') || streamLower.includes('cb2');
-            const isCombo3 = nameLower.includes('combo3') || nameLower.includes('cb3') || streamLower.includes('combo3') || streamLower.includes('combo3');
+            const isCombo3 = nameLower.includes('combo3') || nameLower.includes('cb3') || streamLower.includes('combo3') || streamLower.includes('cb3'); // Fix: typo duplicate 'combo3' -> 'cb3'
 
             if (isCombo2) {
               const pairs = [];
-              for (let i = 0; i < nums.length; i++) {
-                for (let j = i + 1; j < nums.length; j++) {
-                  pairs.push(`${String(nums[i]).padStart(2, '0')}-${String(nums[j]).padStart(2, '0')}`);
+              if (nums.some(n => String(n).includes('-'))) {
+                nums.forEach(n => pairs.push(String(n).replace(/[\[\]]/g, '')));
+              } else {
+                for (let i = 0; i < nums.length; i++) {
+                  for (let j = i + 1; j < nums.length; j++) {
+                    pairs.push(`${String(nums[i]).padStart(2, '0')}-${String(nums[j]).padStart(2, '0')}`);
+                  }
                 }
               }
               return (
@@ -425,7 +429,7 @@ function ChampionRow({ champ, idx, isExpanded, onToggleExpand }) {
                   {pairs.map((pair, i) => (
                     <span
                       key={i}
-                      className="px-1.5 py-0.5 flex items-center justify-center rounded-md bg-[#14141c] border border-amber-500/50 text-amber-300 font-bold text-[11px] shadow-sm font-mono tracking-tight hover:border-amber-400 hover:scale-105 transition-all cursor-default"
+                      className="px-2 py-0.5 min-w-[2.75rem] h-7 flex items-center justify-center rounded-md bg-[#14141c] border border-amber-500/50 text-amber-300 font-bold text-xs shadow-sm font-mono tracking-tight hover:border-amber-400 hover:scale-105 transition-all cursor-default"
                       title={`Cặp Combo 2 #${i + 1}: ${pair}`}
                     >
                       {pair}
@@ -437,10 +441,14 @@ function ChampionRow({ champ, idx, isExpanded, onToggleExpand }) {
 
             if (isCombo3) {
               const triplets = [];
-              for (let i = 0; i < nums.length; i++) {
-                for (let j = i + 1; j < nums.length; j++) {
-                  for (let k = j + 1; k < nums.length; k++) {
-                    triplets.push(`${nums[i]}-${nums[j]}-${nums[k]}`);
+              if (nums.some(n => String(n).includes('-'))) {
+                nums.forEach(n => triplets.push(String(n).replace(/[\[\]]/g, '')));
+              } else {
+                for (let i = 0; i < nums.length; i++) {
+                  for (let j = i + 1; j < nums.length; j++) {
+                    for (let k = j + 1; k < nums.length; k++) {
+                      triplets.push(`${String(nums[i]).padStart(2, '0')}-${String(nums[j]).padStart(2, '0')}-${String(nums[k]).padStart(2, '0')}`);
+                    }
                   }
                 }
               }
@@ -449,7 +457,7 @@ function ChampionRow({ champ, idx, isExpanded, onToggleExpand }) {
                   {triplets.map((trip, i) => (
                     <span
                       key={i}
-                      className="px-1.5 py-0.5 flex items-center justify-center rounded-md bg-[#14141c] border border-amber-500/50 text-amber-300 font-bold text-[10px] shadow-sm font-mono tracking-tight hover:border-amber-400 hover:scale-105 transition-all cursor-default"
+                      className="px-2 py-0.5 min-w-[3.5rem] h-7 flex items-center justify-center rounded-md bg-[#14141c] border border-amber-500/50 text-amber-300 font-bold text-xs shadow-sm font-mono tracking-tight hover:border-amber-400 hover:scale-105 transition-all cursor-default"
                       title={`Bộ Combo 3 #${i + 1}: ${trip}`}
                     >
                       {trip}
@@ -462,18 +470,24 @@ function ChampionRow({ champ, idx, isExpanded, onToggleExpand }) {
             const is3D = nameLower.includes('top3') || nameLower.includes('match3') || nameLower.includes('center_top3') || nameLower.includes('center_match3') || streamLower.includes('top3') || streamLower.includes('match3');
             return (
               <div className="flex flex-wrap gap-1 justify-center items-center max-w-[260px] mx-auto py-1">
-                {nums.map((n, i) => (
-                  <span
-                    key={i}
-                    className={`flex items-center justify-center rounded-lg bg-[#14141c] border shadow-sm font-mono font-bold ${
-                      is3D 
-                        ? 'px-2 py-1 border-sky-500/40 text-sky-300 text-xs' 
-                        : 'w-7 h-7 border-amber-500/40 text-amber-300 text-xs'
-                    }`}
-                  >
-                    {String(n).padStart(is3D ? 3 : 2, '0')}
-                  </span>
-                ))}
+                {nums.map((n, i) => {
+                  const s = String(n).replace(/[\[\]]/g, '');
+                  const hasHyphen = s.includes('-');
+                  return (
+                    <span
+                      key={i}
+                      className={`flex items-center justify-center rounded-lg bg-[#14141c] border shadow-sm font-mono font-bold ${
+                        hasHyphen
+                          ? 'px-2 py-0.5 min-w-[2.75rem] h-7 border-purple-500/50 text-purple-300 text-xs tracking-tight'
+                          : is3D 
+                            ? 'px-2 py-1 min-w-[2.2rem] h-7 border-sky-500/40 text-sky-300 text-xs' 
+                            : 'w-7 h-7 border-amber-500/40 text-amber-300 text-xs'
+                      }`}
+                    >
+                      {hasHyphen ? s : s.padStart(is3D ? 3 : 2, '0')}
+                    </span>
+                  );
+                })}
               </div>
             );
           })()}
@@ -1014,7 +1028,7 @@ export default function Leaderboard() {
                 {kpis.liveCount} <span className="text-xs font-normal text-gray-400">mô hình</span>
               </p>
               <p className={`text-xs font-mono font-semibold mt-0.5 ${kpis.totalLivePnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                Net: {kpis.totalLivePnl >= 0 ? '+' : ''}{kpis.totalLivePnl}K
+                Net: {formatPnLDisplay(kpis.totalLivePnl)}
               </p>
             </div>
           </div>

@@ -11,7 +11,7 @@ import json
 import sqlite3
 import logging
 import numpy as np
-from typing import List, Dict, Any, Optional, Union
+from typing import List, Dict, Any, Optional, Union, Tuple
 from datetime import datetime
 
 logger = logging.getLogger("CandidateHarvester")
@@ -22,9 +22,95 @@ class CandidateHarvester:
     Tự động bóc tách Top trials tốt nhất từ Optuna SQLite DBs sang models_staging/.
     """
 
-    def __init__(self, staging_dir: str = "models_staging"):
+    # F-C FIX: Ngưỡng tham số tối thiểu và danh sách alias khái niệm (CN1)
+    MIN_GENE_PARAMS = 3
+    GENE_SIMILARITY_THRESHOLD = 0.85
+    CORE_PARAM_ALIASES = {
+        "threshold": {"thr_pct", "threshold_pct"},
+        "kelly":     {"kelly_fraction", "base_kelly_fraction"}
+    }
+
+    def __init__(self, staging_dir: str = "models_staging", champion_dir: str = "models_champion"):
         self.staging_dir = staging_dir
+        self.champion_dir = champion_dir
+        self._champion_gene_cache: Optional[List[Dict[str, Any]]] = None
         os.makedirs(self.staging_dir, exist_ok=True)
+
+    def _has_required_gene_semantics(self, params: dict) -> Tuple[bool, set]:
+        """CN1: Validate theo KHÁI NIỆM, không theo tên tham số tuyệt đối."""
+        missing_concepts = set()
+        for concept, aliases in self.CORE_PARAM_ALIASES.items():
+            if not (aliases & set(params.keys())):
+                missing_concepts.add(concept)
+        return (len(missing_concepts) == 0, missing_concepts)
+
+    def _load_champion_genes(self) -> List[Dict[str, Any]]:
+        """Nạp gene params + sandbox PnL của tất cả Champions đang active (F-B)."""
+        if self._champion_gene_cache is not None:
+            return self._champion_gene_cache
+        champions = []
+        champ_root = getattr(self, "champion_dir", "models_champion")
+        if os.path.exists(champ_root):
+            for f in os.listdir(champ_root):
+                if f.endswith("_threshold.json") and "retired" not in f:
+                    try:
+                        with open(os.path.join(champ_root, f), encoding="utf-8") as fp:
+                            data = json.load(fp)
+                        # Fallback chuỗi an toàn nếu Champion chưa chạy reality gap sandbox_pnl
+                        sandbox_pnl = data.get("sandbox_pnl")
+                        if sandbox_pnl is None:
+                            sandbox_pnl = data.get("audited_pnl") or data.get("oos_pnl") or data.get("pnl")
+                        if sandbox_pnl is None and "gate_verification" in data:
+                            gv = data["gate_verification"]
+                            if isinstance(gv, dict):
+                                sandbox_pnl = gv.get("vault_bootstrap", {}).get("mean_pnl") or gv.get("cpcv_metrics", {}).get("mean_pnl")
+                        if sandbox_pnl is None:
+                            logger.warning(f"[F-B] Champion {f} hoàn toàn thiếu PnL — bỏ qua Cross-Champion Gate")
+                            continue
+                        champions.append({
+                            "name": data.get("model_name", f),
+                            "stream": data.get("stream", ""),
+                            "gene": data.get("gene", data.get("best_gene", {})),
+                            "sandbox_pnl": float(sandbox_pnl)
+                        })
+                    except Exception:
+                        pass
+        self._champion_gene_cache = champions
+        return champions
+
+    def _gene_similarity(self, gene_a: Dict[str, Any], gene_b: Dict[str, Any]) -> float:
+        """Tính tỷ lệ tham số số học giống nhau giữa 2 Gene.
+        - HN2 FIX: kiểm tra isinstance TRƯỚC khi cast float (tránh crash gene nhãn/string)
+        - MN1 FIX: mẫu số dùng common_keys (không dùng union toàn bộ — tránh pha loãng Feature Mask)
+        """
+        keys_a = set(gene_a.keys())
+        keys_b = set(gene_b.keys())
+        common_keys = keys_a & keys_b
+        if not common_keys:
+            return 0.0
+        # HN2 FIX: isinstance check TRƯỚC, float cast SAU
+        matches = sum(
+            1 for k in common_keys
+            if isinstance(gene_a.get(k), (int, float)) and isinstance(gene_b.get(k), (int, float))
+            and round(float(gene_a[k]), 3) == round(float(gene_b[k]), 3)
+        )
+        # MN1 FIX: mẫu số là common_keys, không phải union (tránh pha loãng bởi Feature Mask)
+        return matches / len(common_keys)
+
+    def _is_inferior_clone(self, candidate_gene: Dict[str, Any], candidate_sandbox_pnl: float,
+                           stream: str) -> Tuple[bool, str]:
+        """F-B: Chặn candidate trùng Gene nhưng kém PnL hơn Champion cùng stream."""
+        for champ in self._load_champion_genes():
+            champ_stream = champ.get("stream", "")
+            if champ_stream and stream and champ_stream != stream and stream not in champ_stream and champ_stream not in stream:
+                continue
+            sim = self._gene_similarity(candidate_gene, champ.get("gene", {}))
+            if sim >= self.GENE_SIMILARITY_THRESHOLD:
+                if candidate_sandbox_pnl <= champ.get("sandbox_pnl", 0.0):
+                    return True, (f"Gene {sim:.0%} giống {champ.get('name')} "
+                                  f"nhưng PnL {candidate_sandbox_pnl:,.0f} <= "
+                                  f"Champion {champ.get('sandbox_pnl', 0.0):,.0f}")
+        return False, ""
 
     def _extract_stream_name(self, db_path: str) -> str:
         """Trích xuất tên stream từ tên file database."""
@@ -150,13 +236,26 @@ class CandidateHarvester:
                 return rate
         return 0.02  # Safe default nếu không xác định được stream
 
-    def _write_candidate_file(self, stream: str, trial: Dict[str, Any], region: str = "MB") -> str:
+    def _write_candidate_file(self, stream: str, trial: Dict[str, Any], region: str = "MB", already_promoted: bool = False) -> str:
         """Ghi file cấu hình candidate vào models_staging/."""
         t_id = trial["trial_id"]
         val = trial["value"]
         params = trial["params"]
         user_attrs = trial.get("user_attrs", {})
         gene_hash = f"{t_id:04d}_{stream}"
+
+        # F-C FIX: Validate số lượng và khái niệm tham số Gene bắt buộc (CN1)
+        if len(params) < self.MIN_GENE_PARAMS:
+            logger.warning(
+                f"[THIN-GENE-BLOCKED] {stream} trial {t_id}: Gene chỉ có {len(params)} params "
+                f"(yêu cầu >= {self.MIN_GENE_PARAMS}). Trial bị interrupt sớm hoặc thiếu dữ liệu."
+            )
+            return None
+
+        ok, missing_concepts = self._has_required_gene_semantics(params)
+        if not ok:
+            logger.warning(f"[MISSING-GENE-CONCEPTS] {stream} trial {t_id}: Thiếu khái niệm bắt buộc: {missing_concepts}")
+            return None
 
         # Trích xuất win_rate từ Optuna trial attributes nếu có
         raw_wr = user_attrs.get("inner_win_rate", user_attrs.get("oos_win_rate", user_attrs.get("win_rate", 28.5)))
@@ -172,9 +271,16 @@ class CandidateHarvester:
         filename = f"{candidate_id}_threshold.json"
         target_path = os.path.join(self.staging_dir, filename)
 
-        # SPRINT 54: Giải mã thr_pct và phân vị thực tế cho Combo stream
+        # SPRINT 54 / M-2 FIX: Giải mã thr_pct an toàn, bọc try/except tránh crash khi XGBoost DLL lỗi
         is_combo_stream = ("combo" in stream.lower() or "cb" in stream.lower())
-        from src.strategy.trainers.base_stream_trainer import resolve_effective_thr_pct
+        try:
+            from src.strategy.trainers.base_stream_trainer import resolve_effective_thr_pct
+        except Exception:
+            def resolve_effective_thr_pct(val, st=""):
+                try:
+                    return float(val) if val is not None else 85.0
+                except Exception:
+                    return 85.0
         raw_thr = params.get("thr_pct", params.get("threshold_pct", 50.0))
         effective_threshold_pct = resolve_effective_thr_pct(raw_thr, stream)
 
@@ -245,7 +351,10 @@ class CandidateHarvester:
             "p_abs_oos_p10": p_abs,
             "gene": params,
             "best_gene": params,
-            "harvested_at": datetime.now().isoformat()
+            "harvested_at": datetime.now().isoformat(),
+            # Trạng thái staging: đã promote lên champion hay đang chờ kiểm định
+            "already_promoted": already_promoted,
+            "staging_status": "promoted" if already_promoted else "pending",
         }
 
         with open(target_path, "w", encoding="utf-8") as f:
@@ -253,6 +362,87 @@ class CandidateHarvester:
 
         logger.info(f"🌾 [Harvested] Đã trích xuất Candidate: {filename} (Val: {val:,.2f} | OOS PnL: {oos_pnl} | WR: {win_rate:.2f}% | P_abs: {p_abs:.4f})")
         return target_path
+
+    _RETIRED_SET: Optional[set] = None
+
+    @classmethod
+    def _get_retired_set(cls) -> set:
+        """Tải và cache danh sách tên file trong retired/ và cemetery/."""
+        if cls._RETIRED_SET is None:
+            s = set()
+            retired_roots = ["models_champion/retired", "models_champion/cemetery"]
+            for r_root in retired_roots:
+                if os.path.exists(r_root):
+                    for root, _, files in os.walk(r_root):
+                        for rf in files:
+                            s.add(rf)
+            cls._RETIRED_SET = s
+        return cls._RETIRED_SET
+
+    def _is_blacklisted_or_zombie(self, candidate_id: str, gene_hash: str) -> bool:
+        """Kiểm tra candidate có nằm trong danh sách khai trừ/cách ly/nghĩa trang hay không (đệ quy + cached)."""
+        # Chốt cứng danh sách zombie cực đoan đã bị khai trừ
+        HARD_BLOCKED_HASHES = {"1328_combo2", "1329_combo2", "58692518_1328", "54454938_1329"}
+        if any(bh in candidate_id or bh in gene_hash for bh in HARD_BLOCKED_HASHES):
+            return True
+
+        # 1. Kiểm tra cache/evolution_cemetery.jsonl
+        cemetery_file = "cache/evolution_cemetery.jsonl"
+        if os.path.exists(cemetery_file):
+            try:
+                with open(cemetery_file, "r", encoding="utf-8") as cf:
+                    for line in cf:
+                        if line.strip():
+                            entry = json.loads(line.strip())
+                            cid = str(entry.get("candidate_id", entry.get("champion_id", "")))
+                            if cid and (cid == candidate_id or gene_hash in cid or cid in candidate_id):
+                                return True
+            except Exception:
+                pass
+
+        # 2. Kiểm tra qua tập hợp cache các mô hình đã nghỉ hưu (retired/ & cemetery/)
+        retired_set = self._get_retired_set()
+        for rf in retired_set:
+            if candidate_id in rf or gene_hash in rf:
+                return True
+        return False
+
+    def _find_weights_file(self, candidate_id: str, gene_hash: str) -> Optional[str]:
+        """
+        Kiểm tra xem có file model weights thực sự (.json, .joblib, .pkl, .ubj) hay không.
+        Chỉ tìm kiếm trong các nguồn cấp model hợp lệ (models, models/cloud_artifacts, models_champion).
+        TUYỆT ĐỐI KHÔNG tìm trong models_champion/retired.
+        """
+        # Kiểm tra trước trong chính staging_dir xem đã có weights chưa
+        meta_suffixes = (
+            '_threshold.json', '_audit.json', '_encode_maps.json', 
+            '_calibration.json', '_macro_only.json', '_equity_curve.json', '_xai_importance.json'
+        )
+        for ext in ['.json', '.joblib', '.pkl', '.ubj']:
+            p_staging = os.path.join(self.staging_dir, f"{candidate_id}{ext}")
+            if os.path.exists(p_staging) and not p_staging.endswith(meta_suffixes):
+                return p_staging
+            # Thử tìm theo gene_hash trong staging
+            if os.path.exists(self.staging_dir):
+                for fname in os.listdir(self.staging_dir):
+                    if gene_hash in fname and fname.endswith(ext) and not fname.endswith(meta_suffixes):
+                        return os.path.join(self.staging_dir, fname)
+
+        # Nếu chưa có trong staging, tìm trong các kho model nguồn (models, cloud_artifacts, active models_champion)
+        source_dirs = ["models", "models/cloud_artifacts", "models_champion"]
+        for s_dir in source_dirs:
+            if not os.path.exists(s_dir):
+                continue
+            for ext in ['.json', '.joblib', '.pkl', '.ubj']:
+                p = os.path.join(s_dir, f"{candidate_id}{ext}")
+                if os.path.exists(p) and not p.endswith(meta_suffixes):
+                    return p
+                # Thử tìm theo gene_hash (chỉ ở root của s_dir, không vào retired/)
+                for fname in os.listdir(s_dir):
+                    fpath = os.path.join(s_dir, fname)
+                    if os.path.isfile(fpath) and gene_hash in fname and fname.endswith(ext) and not fname.endswith(meta_suffixes):
+                        return fpath
+        return None
 
     AUXILIARY_STREAMS = {"center_top3", "center_match3", "center"}
 
@@ -266,8 +456,54 @@ class CandidateHarvester:
         top_trials = self._query_top_trials(db_path, top_n=top_n)
         harvested_paths = []
         for trial in top_trials:
-            path = self._write_candidate_file(stream, trial, region=region)
-            harvested_paths.append(path)
+            t_id = trial["trial_id"]
+            gene_hash = f"{t_id:04d}_{stream}"
+            safe_val = int(round(trial["value"])) if not (np.isnan(trial["value"]) or np.isinf(trial["value"])) else 0
+            candidate_id = f"{region}_{stream}_win_{safe_val}_{gene_hash}"
+
+            # 0. Kiểm tra xem candidate này đÃ tồn tại trong models_champion
+            # Nếu có: vẫn harvest (ghi file staging) nhưng đánh dấu already_promoted=True
+            # Để Staging Pool hiển thị đầy đủ lịch sử, không bỏ trống hồ sơ candidate
+            champ_thr = os.path.join(self.champion_dir, f"{candidate_id}_threshold.json")
+            already_promoted = os.path.exists(champ_thr)
+
+            # 1. Chặn đào mộ Zombie / Disqualified / Cemetery models
+            if self._is_blacklisted_or_zombie(candidate_id, gene_hash):
+                logger.warning(f"🚫 [ZOMBIE-BLOCK] Bỏ qua {candidate_id} vì đã nằm trong danh sách khai trừ/nghĩa trang.")
+                continue
+
+            # 1.5. Chặn bản sao kém hơn Champion cùng stream (F-B)
+            # Nhưng: Nếu candidate này ĐÃ là Champion thì không cần clone-block
+            if not already_promoted:
+                val_pnl = float(trial.get("value", 0.0)) * 1000.0 if (0 < abs(float(trial.get("value", 0.0))) < 100_000) else float(trial.get("value", 0.0))
+                is_clone, clone_reason = self._is_inferior_clone(trial.get("params", {}), val_pnl, stream)
+                if is_clone:
+                    logger.warning(f"🚫 [CLONE-BLOCK] Bỏ qua {candidate_id}: {clone_reason}")
+                    continue
+
+            # 2. Kiểm tra file weights thực tế
+            is_allocator = "a_allocator" in stream.lower() or "allocator" in stream.lower()
+            weights_file = self._find_weights_file(candidate_id, gene_hash)
+            if not weights_file and not is_allocator:
+                logger.debug(f"⏭️ [NO-WEIGHTS] Bỏ qua trial {t_id} của {stream} vì không tìm thấy file trọng số model weights.")
+                continue
+
+            # Nếu tìm thấy weights ở thư mục khác, copy vào staging để candidate tự hoàn chỉnh
+            if weights_file and os.path.dirname(os.path.abspath(weights_file)) != os.path.abspath(self.staging_dir):
+                import shutil
+                ext = os.path.splitext(weights_file)[1]
+                target_weights = os.path.join(self.staging_dir, f"{candidate_id}{ext}")
+                try:
+                    shutil.copy2(weights_file, target_weights)
+                    logger.info(f"📦 [WEIGHTS-COPIED] Đã copy model weights từ {weights_file} sang {target_weights}")
+                except Exception as _ce:
+                    logger.warning(f"Không thể copy weights: {_ce}")
+
+            path = self._write_candidate_file(stream, trial, region=region, already_promoted=already_promoted)
+            if path is not None:
+                status_label = "🏆 [ALREADY-PROMOTED]" if already_promoted else "🌱 [NEW-CANDIDATE]"
+                logger.info(f"{status_label} {candidate_id} → {path}")
+                harvested_paths.append(path)
         return harvested_paths
 
     def harvest_from_all_dbs(

@@ -12,6 +12,16 @@ robots: index, follow
 
 ---
 
+## 👥 0. Tri Thức Người Dùng & Sơ Đồ Vận Hành (Knowledge Foundation)
+
+| Tài Liệu | Mô Tả | Đường Dẫn Nhanh |
+|:---|:---|:---:|
+| **Hồ Sơ Chân Dung Người Dùng (Personas)** | Chân dung 3 vai trò nòng cốt: Quant ML Researcher, Fund Risk Governor, Production DevOps Operator. | [`quant-trader-persona.md`](file:///e:/GrowMindset/Dinh%20so/docs/personas/quant-trader-persona.md) |
+| **Mục Tiêu Nghiệp Vụ Cốt Lõi (JTBD)** | Khung Jobs-To-Be-Done cho chu trình MLOps tự học, quản trị vốn thực và kiểm định thể chế. | [`mlops-continuous-learning.md`](file:///e:/GrowMindset/Dinh%20so/docs/jtbd/mlops-continuous-learning.md) |
+| **Sơ Đồ Quy Trình Khép Kín 8 Tầng (Flows)** | Sơ đồ Mermaid & Trình tự Sequence từ thu hoạch, kiểm toán Sandbox, thăng hạng đến Live Inference. | [`mlops-closed-loop-flow.md`](file:///e:/GrowMindset/Dinh%20so/docs/flows/mlops-closed-loop-flow.md) |
+
+---
+
 ## 🏛️ 1. Tài Liệu Kiến Trúc Kỹ Thuật (Architecture & Design)
 
 | Tài Liệu | Mô Tả | Đường Dẫn Nhanh |
@@ -55,6 +65,8 @@ robots: index, follow
 | Tài Liệu | Nội Dung Chính | Đường Dẫn |
 |:---|:---|:---:|
 | **Báo Cáo QA Pro v4.0 (Institutional Gate)** | Kiểm định 10 tầng thể chế đạt 100% Green, 320/320 tests pass, 36/36 ACs 3-Tier compliance. | [`qa-pro-report-20260906.md`](file:///e:/GrowMindset/Dinh%20so/docs/qa/qa-pro-report-20260906.md) |
+| **Báo Cáo QA Pro v4.0 (A_Allocator Hotfix)** | Kiểm định 10 tầng thể chế cho Sprint A_Allocator Hotfix v1.1 đạt 100% Green (17/17 ACs verified). | [`qa-pro-report-20260914-a-allocator-hotfix.md`](file:///e:/GrowMindset/Dinh%20so/docs/qa/qa-pro-report-20260914-a-allocator-hotfix.md) |
+| **Kế Hoạch Sprint A_Allocator Hotfix Plan v1.1** | Kế hoạch toàn diện 4 Phase giải quyết dứt điểm 10 lỗi kỹ thuật của A_Allocator và MLOps Dashboard. | [`sprint-a-allocator-hotfix-plan.md`](file:///e:/GrowMindset/Dinh%20so/docs/stories/sprint-a-allocator-hotfix-plan.md) |
 | **Release Notes v2.12.1** | Điểm nhấn phát hành v2.12.1: Windows CRT Fix, Concurrency Hardening, A_Allocator 2.0 Real ML. | [`RELEASE_NOTES_v2.12.1.md`](file:///e:/GrowMindset/Dinh%20so/docs/releases/RELEASE_NOTES_v2.12.1.md) |
 
 ---

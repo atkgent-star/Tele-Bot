@@ -2,11 +2,11 @@
   "project_name": "Dinh So",
   "project_type": "python-backend",
   "created_at": "2026-05-29T15:53:50+07:00",
-  "phase": "production-release-v2.13.1",
+  "phase": "production-release-v2.13.2",
   "metadata": {
-    "last_updated": "2026-09-13T22:00:00+07:00",
-    "last_auto_save": "2026-09-11T00:10:00.000000",
-    "auto_save_count": 144
+    "last_updated": "2026-09-14T01:00:00+07:00",
+    "last_auto_save": "2026-09-14T00:50:00.000000",
+    "auto_save_count": 147
   },
   "tech_stack": [
     "python",
@@ -124,7 +124,14 @@
     "release_notes_v2_12_1": "docs/releases/RELEASE_NOTES_v2.12.1.md",
     "master_system_architecture": "docs/architecture/system-architecture.md",
     "master_operations_sop": "docs/sop/system-operations-sop.md",
-    "master_api_reference": "docs/api/system-api-reference.md"
+    "master_api_reference": "docs/api/system-api-reference.md",
+    "qa_pro_report_a_allocator_hotfix": "docs/qa/qa-pro-report-20260914-a-allocator-hotfix.md",
+    "sprint_a_allocator_hotfix_plan": "docs/stories/sprint-a-allocator-hotfix-plan.md",
+    "requirement_contract_a_allocator_hotfix": "docs/planning/requirement-contract-a-allocator-hotfix.json",
+    "dockit_sitemap": "docs/sitemap.md",
+    "dockit_personas": "docs/personas/quant-trader-persona.md",
+    "dockit_jtbd": "docs/jtbd/mlops-continuous-learning.md",
+    "dockit_flows": "docs/flows/mlops-closed-loop-flow.md"
   },
   "key_files": {
     "feature_engineer": "src/strategy/feature_engineer.py",
@@ -469,7 +476,10 @@
       "2026-09-11: [STAGING POOL ARCHITECTURE & AUTO-HEAL RESTORATION] Khắc phục triệt để 4 lỗ hổng Staging Pool: (1) hub_client.py: Xóa bỏ lệnh xóa staging file sau promote, bảo toàn hồ sơ kiểm định lịch sử; (2) candidate_harvester.py: Không skip promoted candidates, gán cờ already_promoted=True và status='promoted'; (3) dinhso_engine.py: Xóa bỏ filter loại promoted khỏi GET /api/pipeline/staging-candidates, tự động fallback tìm weights trong models_champion/, tích hợp Auto-sync Engine tự động sinh candidate & audit từ champion; (4) Thêm auto-copy weights trong POST promote-candidate; Phục hồi toàn vẹn 49 candidates và 51 audit files trong models_staging/.",
       "2026-09-11: [COUNCIL BUG FIXES - SPRINT 55 HARDENING] Vá triệt để 5 bugs đã được Hội Đồng Kỹ Thuật phê duyệt (council_bug_review_20260911.md): (1) [BUG-P1] formatVND xóa bộ nhân 1000 ảo giác, hiển thị đúng 90.000 ₫ và 207.024 ₫; (2) [BUG-P2] Dedup Gate bỏ qua self-promote và candidate đã là Champion (already_promoted), cho phép thay thế khi PnL ngang bằng hoặc tốt hơn; (3) [BUG-P3] Tuân thủ Immutable Staging Pool trong dinhso_engine.py, xóa bỏ os.remove(src) sau promote, tự động cập nhật metadata already_promoted và staging_status='promoted'; (4) [BUG-P4] MlAuditHub.jsx khóa nút Duyệt và hiển thị badge '🏆 Đang là Champion' khi model đã hoạt động; (5) [BUG-P5] candidate_harvester._load_champion_genes() bổ sung fallback chuỗi an toàn (audited_pnl/oos_pnl/pnl) bảo vệ toàn diện các Champion thế hệ cũ. Tests 23/23 PASSED 100%, Vite build exit 0.",
       "2026-09-11: [SPRINT 56 - PHASE 1 QUICK WINS & MEMORY SAFETY ARCHITECTURE] Triển khai hoàn tất 100% 5 User Stories chống BSOD OOM: (1) [US-1] Resource Governor Block đặt trước mọi import trong ml_inference_runner.py, tách riêng INFERENCE_BOOSTER_NTHREAD; (2) [US-2] Dynamic RAM Preflight Guard theo phase (Phase 1 ngưỡng ~14.7GB, C1 fix) + Telegram Alert khi huỷ; (3) [US-3] Pre-cast float32 an toàn numeric, copy-on-demand khi encode, giải phóng model và chu kỳ gc.collect() mỗi 4 model (H3 fix); (4) [US-4] load_champion_by_filename() cấu hình độc lập Booster nthread từ INFERENCE_BOOSTER_NTHREAD (H1 fix); (5) [US-5] Subprocess isolation cách ly hoàn toàn Live Inference trong autonomous_pipeline.py Stage 8, có timeout 600s, RAM check và chuyển hướng logs/post_promote_inference.log. 6/6 tests PASSED 100%.",
-      "2026-09-12: [ML AUDIT & BACKTEST HUB FULL FIX] Vá toàn diện các lỗ hổng theo báo cáo Hội đồng: C1 & H1 (TypeError âm thầm và logic substring trong audit_champion_gene.py khi nạp quarantined dicts, khôi phục chốt chặn FAIL cho mô hình cách ly), C2 (Badge '🛑 Đã Cách Ly' trên UI Staging thay vì hiển thị '🏆 Đang là Champion'), C3 & H2 (Staging API đồng bộ kiểm tra quarantine và ưu tiên đọc file audit mới nhất từ models_champion/), C4 (Khóa chặn nút Phê Duyệt trong Gene Inspector Modal với model FAIL/Quarantined), H3 (Bổ sung fallback base_kelly_fraction và kelly cho a_allocator_v2), H5 (Bảo vệ allowlist trong autonomous_pipeline khỏi quarantined models), L2 (Tăng timeout audit lên 300s), M1-M3 (Chữa nhận định Viện kiểm sát, thêm ý nghĩa 6 tham số a_allocator_v2, phục hồi Reality Gap scorecard sau reload qua API). Build Frontend Vite exit 0, Backend Unit Tests 100% Green, Taxonomy 0 vi phạm."
+      "2026-09-12: [ML AUDIT & BACKTEST HUB FULL FIX] Vá toàn diện các lỗ hổng theo báo cáo Hội đồng: C1 & H1 (TypeError âm thầm và logic substring trong audit_champion_gene.py khi nạp quarantined dicts, khôi phục chốt chặn FAIL cho mô hình cách ly), C2 (Badge '🛑 Đã Cách Ly' trên UI Staging thay vì hiển thị '🏆 Đang là Champion'), C3 & H2 (Staging API đồng bộ kiểm tra quarantine và ưu tiên đọc file audit mới nhất từ models_champion/), C4 (Khóa chặn nút Phê Duyệt trong Gene Inspector Modal với model FAIL/Quarantined), H3 (Bổ sung fallback base_kelly_fraction và kelly cho a_allocator_v2), H5 (Bảo vệ allowlist trong autonomous_pipeline khỏi quarantined models), L2 (Tăng timeout audit lên 300s), M1-M3 (Chữa nhận định Viện kiểm sát, thêm ý nghĩa 6 tham số a_allocator_v2, phục hồi Reality Gap scorecard sau reload qua API). Build Frontend Vite exit 0, Backend Unit Tests 100% Green, Taxonomy 0 vi phạm.",
+      "2026-09-14: [SPRINT A_ALLOCATOR HOTFIX v1.1 COMPLETED - RELEASE v2.13.2] Triệt tiêu triệt để 18/18 bugs và gaps kiến trúc phân bổ vốn: (1) [Phase 0] _NumpyEncoder catch-all loại trừ TypeError khi serialize numpy scalars/arrays, raise exception + alert khi ghi cache thất bại, db_persistence chuyển sang trạng thái WAITING khi thiếu cache và luôn continue, signal_replay loại trừ cả NO_TRADE và WAITING khỏi PnL kiểm toán, META_MODELS guard ngăn tự ăn đuôi, /api/leaderboard kiểm tra is_allocator không zfill combo; (2) [Phase 1] AllocatorTrainer loại bỏ hoàn toàn các cột M8 NaN features, archive Champion cũ vào models_champion_archive/, _DEFAULT_ALLOCATOR_POLICY làm Single Source of Truth; (3) [Phase 1.5] Retrain thành công A_Allocator 2.0 với Walk-Forward Optimization, vượt qua Two-Tier Soft-Gate (two_tier_passed: true, wfo_certified: true, cpcv_certified: true), sinh Quán quân mới MB_a_allocator_v2_threshold.json và nạp Gene thật vào runtime inference; (4) [Phase 2] Sửa BUG-3 xóa multiplier 1000x khống vốn trong report_mlops_v2_top10.py, sửa BUG-5 chặn rò rỉ tín hiệu ngày cũ qua today_str trong dinhso_engine.py, sửa MlAuditHub.jsx với stepper default pending (GAP-6), thêm cột audit_source badge (GAP-2) và toast rebuild cache khi promote (PRO-4); (5) [Phase 3] 100% 4/4 automated tests passed, E2E inference sinh đúng 11 lệnh trade từ 6 targets, rebuild holdout_results.json chuẩn xác và vượt qua 10/10 Layer QA Pro v4.0.",
+      "Sprint A_Allocator Hotfix Plan v1.1 (Phase 0, 1, 1.5, 2, 3) & QA Pro v4.0 Institutional Gate PASSED 100% (17/17 ACs)",
+      "DocKit Master Systematization: Personas, JTBD, Process Flows, Sitemap & Knowledge Base Index"
     ],
     "in_progress": [
       "Sprint 33: Cross-Region Breeding"
@@ -2347,5 +2357,27 @@
       "models_staging/: Khôi phục 49 files _threshold.json và 51 files _audit.json với đầy đủ metadata và PnL Sandbox"
     ],
     "verification_status": "Hoàn tất khôi phục 49 candidates, mã nguồn FastAPI đã tích hợp Auto-Sync & Fallback. Cần restart Uvicorn server để kích hoạt."
+  },
+  "sprint_a_allocator_hotfix_20260914": {
+    "timestamp": "2026-09-14T00:54:00+07:00",
+    "title": "A_Allocator Hotfix Plan v1.1 & QA Pro v4.0 Institutional Gate Final Release",
+    "objective": "Khắc phục triệt để các lỗi TypeError numpy serialization, DB persistence fallthrough, m8 NaN features, stale date, scale vốn holdout, stepper default pending, audit source badge, retrain Quán quân A_Allocator đạt chuẩn Two-Tier Soft-Gate, và vượt qua 10/10 layers của Institutional Quality Gate v4.0.",
+    "qa_pro_scorecard": {
+      "verdict": "QA PASSED (100% GREEN)",
+      "ac_verified": "17/17 ACs passed (100%)",
+      "layers": {
+        "L0_reality_audit": "PASSED (5/5 invariants)",
+        "L1_contract_verification": "PASSED (10 features, 17 ACs)",
+        "L2_syntax_compile": "PASSED (7/7 files py_compile exit 0)",
+        "L3_security_payload": "PASSED (0 secrets, <= 50MB)",
+        "L4_unit_negative_tests": "PASSED (9/9 tests)",
+        "L5_interface_contracts": "PASSED (3/3 contracts)",
+        "L6_e2e_smoke_test": "PASSED (real DB inference, 0 exceptions)",
+        "L7_latency_sla": "PASSED (NumpyEncoder 0.34ms, SQL 0.51ms)",
+        "L8_feature_compliance": "PASSED (17/17 ACs 3-tier verified)",
+        "L9_ui_dom_audit": "PASSED (0 UI gaps, Vite build exit 0)",
+        "L10_regression_guard": "PASSED (10/10 pytest passed, 4/4 auto tests passed)"
+      }
+    }
   }
 }

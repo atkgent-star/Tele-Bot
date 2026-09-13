@@ -458,13 +458,23 @@ def generate_action_tags(champion: dict) -> list:
     else:
         tags.append("❌ ACTION_NEGATIVE_PNL")
 
-    # 3. Regime Decay
+    # 3. Regime Decay Check (Cảnh báo suy thoái phân phối gần đây)
     if oos.get("regime_decay_warning"):
         tags.append("⚠️ ACTION_REGIME_DECAY")
 
-    # 4. Sniper / Penalty Syndrome
-    thr = gene.get("thr_pct", 0)
-    kelly = gene.get("kelly_fraction", 0)
+    # 4. Excessive Breadth Drag Check (Cảnh báo Allocate quá rộng gây bào mòn vốn)
+    anomalies = audit.get("anomalies", []) or []
+    bug_patterns = audit.get("bug_patterns", []) or []
+    sample_days = oos.get("sample_days", 90) or 90
+    recent_trades = oos.get("recent_trades", 0) or 0
+    if "EXCESSIVE_BREADTH_DRAG" in anomalies or "EXCESSIVE_BREADTH_DRAG" in bug_patterns:
+        tags.append("⚠️ ACTION_EXCESSIVE_BREADTH")
+    elif sample_days > 0 and recent_trades > sample_days * 20:
+        tags.append("⚠️ ACTION_EXCESSIVE_BREADTH")
+
+    # 5. Sniper / Penalty Syndrome
+    thr = gene.get("thr_pct", gene.get("threshold_pct", 0))
+    kelly = gene.get("kelly_fraction", gene.get("base_kelly_fraction", 0))
     if isinstance(thr, (int, float)) and thr >= 97 and isinstance(kelly, (int, float)) and kelly < 0.003:
         tags.append("🟡 ACTION_SNIPER_MICRO_STAKE")
 
@@ -663,8 +673,13 @@ def main():
             else:
                 audit_display = f"⚪ {audit_st}"
 
-            primary_tag = c["action_tags"][0] if c["action_tags"] else "NONE"
-            row = f"{c['name']:<40} {pnl_str:>12} {sharpe_str:>7} {win_str:>7} {recent_pnl_str:>10} {audit_display:<15} {primary_tag}"
+            # Hiển thị trực tiếp cảnh báo suy thoái (Regime Decay) và rủi ro vốn (Excessive Breadth)
+            warning_tags = [t for t in c["action_tags"] if t.startswith("⚠️") or t.startswith("🔴")]
+            if warning_tags:
+                display_tag = " ".join(warning_tags)
+            else:
+                display_tag = c["action_tags"][0] if c["action_tags"] else "NONE"
+            row = f"{c['name']:<40} {pnl_str:>12} {sharpe_str:>7} {win_str:>7} {recent_pnl_str:>10} {audit_display:<15} {display_tag}"
             safe_print(row)
 
         # Print Critical Audit Alerts

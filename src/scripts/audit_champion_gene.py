@@ -1121,6 +1121,7 @@ def replay_audit_from_db(
 ) -> Dict[str, Any]:
     """
     HN3 FIX: Replay kiểm toán tài chính từ dữ liệu dinhso.db sử dụng signal_replay.
+    C3 FIX: Loại trừ các trạng thái NO_TRADE và WAITING khỏi chuỗi PnL kiểm toán.
     Dùng chung nguồn chân lý với RealityGapEvaluator.check_horizon_alignment().
     """
     from src.mlops.signal_replay import get_daily_pnl_series

@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.13.2] - 2026-09-14
+
+### Fixed
+- **A_Allocator 2.0 Facade Inference**:
+  - `_NumpyEncoder` catch-all xử lý an toàn mọi numpy scalars và arrays (`np.bool_`, `np.int64`, `np.float32/64`, `np.ndarray`), loại bỏ triệt để lỗi `TypeError`.
+  - `db_persistence.py` khắc phục fallthrough: khối `a_allocator` luôn kết thúc bằng `continue`, ghi trạng thái `WAITING` khi thiếu cache thay vì fallthrough vào logic mặc định.
+  - `signal_replay.py`: SQL filter loại trừ cả `NO_TRADE` và `WAITING` khỏi chuỗi PnL kiểm toán.
+  - `META_MODELS` guard: Module-level constant loại trừ `a_allocator` và `m8_consensus` khỏi `proba_dict` để chống vòng lặp tự tham chiếu.
+  - `dinhso_engine.py`: Thêm `is_allocator` check bảo toàn chuỗi combo orders trên Leaderboard không bị `zfill(2)` làm méo mó.
+- **ML Training & Two-Tier Soft-Gate**:
+  - `trainer_a_allocator.py`: Xóa bỏ hoàn toàn các cột `m8_*` NaN features khỏi `get_features()`.
+  - Sao lưu an toàn Champion cũ vào `models_champion_archive/` chống rủi ro Train-Serve Skew.
+  - `_DEFAULT_ALLOCATOR_POLICY` làm Single Source of Truth cho các tham số phân bổ, phát cảnh báo log warning khi thiếu gene.
+  - Huấn luyện thành công Quán quân `MB_a_allocator_v2_threshold.json` đạt chuẩn Two-Tier Soft-Gate (`Kelly=0.02076`, `Threshold=96%`, `two_tier_passed=True`).
+- **MLOps Dashboard & UI**:
+  - `report_mlops_v2_top10.py`: Sửa BUG-3 xóa bỏ multiplier `* 1000`, đưa `actual_capital_required` về đúng quy mô vốn thực tế.
+  - `dinhso_engine.py`: Sửa BUG-5 stale date check với `today_str`, hiển thị nhãn chờ tín hiệu hôm nay cho dữ liệu ngày cũ.
+  - `MlAuditHub.jsx`: 8-stage stepper fallback mặc định sang `pending`, thêm cột `audit_source` với badge `WFO`/`Holdout`/`Sandbox`, và toast rebuild cache khi promote.
+
+### Verified
+- **QA Pro Institutional Gate v4.0**: Vượt qua trọn vẹn 10/10 layers với 17/17 ACs 3-tier compliance (Backend + API + Frontend) và 10 pytest regression tests passed 100%.
+
 ## [2.13.1] - 2026-09-13
 
 ### Fixed

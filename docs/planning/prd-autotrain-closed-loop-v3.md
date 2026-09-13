@@ -113,3 +113,9 @@
 - **NFR-001 (Payload Safety)**: Payload đóng gói upload Cloud không vượt quá 50MB, loại trừ 100% `.jsonl` và `.db`.
 - **NFR-002 (Idempotency)**: Tất cả thao tác ghi trạng thái và chuyển đổi model phải được bảo vệ bởi `filelock` chống Race Condition.
 - **NFR-003 (Default-Safe)**: Model chưa được kiểm toán và phê duyệt tuyệt đối không được nạp vào Live Trade Inference.
+
+---
+
+## 7. Audit & Forensic Reports
+- 📑 [Báo Cáo Kiểm Định Chu Trình 8 Chặng (09/09/2026)](file:///e:/GrowMindset/Dinh%20so/docs/analysis/features/closed-loop-mlops-v3-audit.md)
+

@@ -1,0 +1,1208 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Báo Cáo Kiểm Toán Toàn Diện Staging Candidates</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: #0f172a;
+            color: #e2e8f0;
+            line-height: 1.6;
+            padding: 24px;
+            max-width: 1300px;
+            margin: 0 auto;
+        }
+        h1, h2, h3, h4 {
+            color: #38bdf8;
+            border-bottom: 1px solid #334155;
+            padding-bottom: 8px;
+        }
+        h1 { font-size: 26px; }
+        h2 { font-size: 20px; margin-top: 32px; }
+        h3 { font-size: 16px; margin-top: 24px; color: #f59e0b; }
+        blockquote {
+            background: #1e293b;
+            border-left: 4px solid #38bdf8;
+            margin: 16px 0;
+            padding: 12px 20px;
+            border-radius: 4px;
+            color: #94a3b8;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+            background: #1e293b;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
+            font-size: 13px;
+        }
+        th, td {
+            padding: 10px 14px;
+            text-align: left;
+            border-bottom: 1px solid #334155;
+        }
+        th {
+            background-color: #0f172a;
+            color: #38bdf8;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border-bottom: 2px solid #475569;
+        }
+        tr:hover {
+            background-color: #243248;
+        }
+        code {
+            background: #090d16;
+            color: #38bdf8;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
+            font-size: 12px;
+        }
+        strong {
+            color: #f8fafc;
+        }
+    </style>
+</head>
+<body>
+    <hr />
+<p>title: "Báo Cáo Kiểm Toán Toàn Diện Các Ứng Viên Staging Pool (ML Audit &amp; Reality Gap Report)"
+date: "2026-09-12"
+author: "Viện Kiểm Sát MLOps &amp; Hội Đồng Kỹ Thuật DinhSo"
+status: "Official Audit"
+version: "2.13.0"
+target_pool: "models_staging/ (49 candidates)"</p>
+<hr />
+<h1>🔬 BÁO CÁO KIỂM TOÁN TOÀN DIỆN CANDIDATE STAGING POOL (ML AUDIT &amp; REALITY GAP)</h1>
+<blockquote>
+<p><strong>Mục tiêu cốt lõi (Core Purpose):</strong> Đối soát độc lập 8 chỉ số tài chính giữa dữ liệu ghi nhận phòng thí nghiệm (Optuna Lab OOS) và kết quả mô phỏng thực chiến Sandbox 90 ngày trên dữ liệu mở thưởng thực tế <code>dinhso.db</code> cho toàn bộ 49 ứng viên trong Staging Pool, phân loại chính xác các mô hình đạt chuẩn và làm rõ lý do loại bỏ/nâng hạng.</p>
+</blockquote>
+<h2>📌 1. EXECUTIVE SUMMARY (TỔNG QUAN HỒ SƠ 49 ỨNG VIÊN)</h2>
+<ul>
+<li><strong>Tổng số ứng viên trong Staging Pool:</strong> <code>49</code> mô hình.</li>
+<li><strong>🟢 Đủ điều kiện thăng hạng (Promote Ready):</strong> <code>1</code> mô hình (<code>MB_m3_match2_win_51_0225_m3_match2</code>).</li>
+<li><strong>🟡 Gene tiềm năng có lãi nhưng thiếu Weights (Cần Cloud Retrain):</strong> <code>24</code> mô hình.</li>
+<li><strong>🔴 Bị loại do Lỗ vốn thực chiến Sandbox 90d:</strong> <code>6</code> mô hình (Bị lỗ vốn ngoài đời thực).</li>
+<li><strong>🔴 Bị loại do danh sách Cách ly (Quarantined):</strong> <code>0</code> mô hình (Policy genes cũ rủi ro cao).</li>
+<li><strong>⚪ Bộ phân bổ vốn gốc:</strong> <code>18</code> mô hình (<code>MB_a_allocator_v2</code>).</li>
+</ul>
+<h3>🚨 Giải Trình Dị Thường Dữ Liệu: Vạch Trần Ảo Giác 2,295 Tỷ Của MB_match2_win_793</h3>
+<blockquote>
+<p>[!CAUTION]
+<strong>Hiện tượng:</strong> Trong báo cáo nháp trước đó, <code>MB_match2_win_793_114737_match2</code> hiển thị số lãi <code>2,295 tỷ đồng</code> trong cột 90 ngày.
+<strong>Nguyên nhân kỹ thuật:</strong> Script kiểm toán cũ đã nạp nhầm file nhật ký Walk-Forward cũ gần 3 năm (<code>_oos_audit.jsonl</code> gồm <strong>3.691 lệnh từ 2024 đến 2026</strong>) còn lưu trong <code>models_champion/</code> và chạy công thức lãi kép Kelly qua 3.691 lệnh đó, sau đó lại gán nhãn vào cột 90 ngày!
+<strong>Sự thật thực chiến 90 ngày (Reality):</strong> Khi kiểm toán thực sự trên <strong>90 ngày gần nhất</strong> với đúng <strong>90 lệnh</strong>, <code>MB_match2_win_793</code> chỉ đạt WinRate <strong>21.11%</strong> (suy thoái từ 28.43%) và <strong>BỊ LỖ VỐN THỰC SỰ: <code>-550.000 VNĐ</code></strong>. Do đó candidate này <strong>BỊ LOẠI BỎ HOÀN TOÀN</strong>.</p>
+</blockquote>
+<hr />
+<h2>📊 2. BẢNG TỔNG HỢP KIỂM TOÁN TÀI CHÍNH CHUẨN XÁC 90 NGÀY CHO 49 CANDIDATES</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: center;">STT</th>
+<th style="text-align: left;">Model Name</th>
+<th style="text-align: center;">Stream</th>
+<th style="text-align: center;">Weights</th>
+<th style="text-align: center;">Recorded PnL (Lab)</th>
+<th style="text-align: center;">Audited PnL (90d)</th>
+<th style="text-align: center;">WinRate (Lab ➔ Aud)</th>
+<th style="text-align: center;">Max Drawdown (₫)</th>
+<th style="text-align: center;">Phân Loại</th>
+<th style="text-align: left;">Lý Do Quyết Định Chi Tiết &amp; Hướng Xử Lý</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;"><code>MB_m3_match2_win_51_0225_m3_match2</code></td>
+<td style="text-align: center;"><code>m3_match2</code></td>
+<td style="text-align: center;">✅ CÓ</td>
+<td style="text-align: center;">51,437 ₫</td>
+<td style="text-align: center;">17,470,000 ₫</td>
+<td style="text-align: center;">29.0% ➔ <strong>34.1%</strong></td>
+<td style="text-align: center;">5,495,000 ₫</td>
+<td style="text-align: center;">🟢 PROMOTE</td>
+<td style="text-align: left;">Đạt chuẩn 100%: Có Model Weights thực, PnL Sandbox 90d dương (+17.47M), WinRate thực tế 34.1% &gt; Lab (29.0%), MaxDD an toàn.</td>
+</tr>
+<tr>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;"><code>MB_m1_match2_win_7_0270_m1_match2</code></td>
+<td style="text-align: center;"><code>m1_match2</code></td>
+<td style="text-align: center;">❌ THIẾU</td>
+<td style="text-align: center;">7,113 ₫</td>
+<td style="text-align: center;">6,040,000 ₫</td>
+<td style="text-align: center;">29.1% ➔ <strong>31.8%</strong></td>
+<td style="text-align: center;">6,285,000 ₫</td>
+<td style="text-align: center;">🟡 NEED_CLOUD_TRAIN</td>
+<td style="text-align: left;">Chờ Cloud Train: Lãi Sandbox tốt (+6,040,000 ₫) nhưng THIẾU FILE WEIGHTS (.json/.pkl Booster). Chặn promote để tránh Synthetic Fallback.</td>
+</tr>
+<tr>
+<td style="text-align: center;">3</td>
+<td style="text-align: left;"><code>MB_m1_match2_win_42_0097_m1_match2</code></td>
+<td style="text-align: center;"><code>m1_match2</code></td>
+<td style="text-align: center;">❌ THIẾU</td>
+<td style="text-align: center;">42,147 ₫</td>
+<td style="text-align: center;">1,450,000 ₫</td>
+<td style="text-align: center;">29.4% ➔ <strong>40.0%</strong></td>
+<td style="text-align: center;">161,000 ₫</td>
+<td style="text-align: center;">🟡 NEED_CLOUD_TRAIN</td>
+<td style="text-align: left;">Chờ Cloud Train: Lãi Sandbox tốt (+1,450,000 ₫) nhưng THIẾU FILE WEIGHTS (.json/.pkl Booster). Chặn promote để tránh Synthetic Fallback.</td>
+</tr>
+<tr>
+<td style="text-align: center;">4</td>
+<td style="text-align: left;"><code>MB_m3_match2_win_300_0344_m3_match2</code></td>
+<td style="text-align: center;"><code>m3_match2</code></td>
+<td style="text-align: center;">❌ THIẾU</td>
+<td style="text-align: center;">299,621 ₫</td>
+<td style="text-align: center;">810,000 ₫</td>
+<td style="text-align: center;">32.4% ➔ <strong>38.9%</strong></td>
+<td style="text-align: center;">265,000 ₫</td>
+<td style="text-align: center;">🟡 NEED_CLOUD_TRAIN</td>
+<td style="text-align: left;">Chờ Cloud Train: Lãi Sandbox tốt (+810,000 ₫) nhưng THIẾU FILE WEIGHTS (.json/.pkl Booster). Chặn promote để tránh Synthetic Fallback.</td>
+</tr>
+<tr>
+<td style="text-align: center;">5</td>
+<td style="text-align: left;"><code>MB_m3_match2_win_98_0012_m3_match2</code></td>
+<td style="text-align: center;"><code>m3_match2</code></td>
+<td style="text-align: center;">❌ THIẾU</td>
+<td style="text-align: center;">97,957 ₫</td>
+<td style="text-align: center;">810,000 ₫</td>
+<td style="text-align: center;">30.9% ➔ <strong>37.8%</strong></td>
+<td style="text-align: center;">335,000 ₫</td>
+<td style="text-align: center;">🟡 NEED_CLOUD_TRAIN</td>
+<td style="text-align: left;">Chờ Cloud Train: Lãi Sandbox tốt (+810,000 ₫) nhưng THIẾU FILE WEIGHTS (.json/.pkl Booster). Chặn promote để tránh Synthetic Fallback.</td>
+</tr>
+<tr>
+<td style="text-align: center;">6</td>
+<td style="text-align: left;"><code>MB_match2_win_320_114786_match2</code></td>
+<td style="text-align: center;"><code>match2</code></td>
+<td style="text-align: center;">❌ THIẾU</td>
+<td style="text-align: center;">319,823 ₫</td>
+<td style="text-align: center;">810,000 ₫</td>
+<td style="text-align: center;">27.6% ➔ <strong>36.7%</strong></td>
+<td style="text-align: center;">207,000 ₫</td>
+<td style="text-align: center;">🟡 NEED_CLOUD_TRAIN</td>
+<td style="text-align: left;">Chờ Cloud Train: Lãi Sandbox tốt (+810,000 ₫) nhưng THIẾU FILE WEIGHTS (.json/.pkl Booster). Chặn promote để tránh Synthetic Fallback.</td>
+</tr>
+<tr>
+<td style="text-align: center;">7</td>
+<td style="text-align: left;"><code>MB_m3_match2_win_337_0474_m3_match2</code></td>
+<td style="text-align: center;"><code>m3_match2</code></td>
+<td style="text-align: center;">❌ THIẾU</td>
+<td style="text-align: center;">336,552 ₫</td>
+<td style="text-align: center;">730,000 ₫</td>
+<td style="text-align: center;">32.2% ➔ <strong>36.7%</strong></td>
+<td style="text-align: center;">288,000 ₫</td>
+<td style="text-align: center;">🟡 NEED_CLOUD_TRAIN</td>
+<td style="text-align: left;">Chờ Cloud Train: Lãi Sandbox tốt (+730,000 ₫) nhưng THIẾU FILE WEIGHTS (.json/.pkl Booster). Chặn promote để tránh Synthetic Fallback.</td>
+</tr>
+<tr>
+<td style="text-align: center;">8</td>
+<td style="text-align: left;"><code>MB_m3_match2_win_855_0439_m3_match2</code></td>
+<td style="text-align: center;"><code>m3_match2</code></td>
+<td style="text-align: center;">❌ THIẾU</td>
+<td style="text-align: center;">855,101 ₫</td>
+<td style="text-align: center;">730,000 ₫</td>
+<td style="text-align: center;">34.6% ➔ <strong>32.2%</strong></td>
+<td style="text-align: center;">185,000 ₫</td>
+<td style="text-align: center;">🟡 NEED_CLOUD_TRAIN</td>
+<td style="text-align: left;">Chờ Cloud Train: Lãi Sandbox tốt (+730,000 ₫) nhưng THIẾU FILE WEIGHTS (.json/.pkl Booster). Chặn promote để tránh Synthetic Fallback.</td>
+</tr>
+<tr>
+<td style="text-align: center;">9</td>
+<td style="text-align: left;"><code>MB_m3_match2_win_575_0336_m3_match2</code></td>
+<td style="text-align: center;"><code>m3_match2</code></td>
+<td style="text-align: center;">❌ THIẾU</td>
+<td style="text-align: center;">574,744 ₫</td>
+<td style="text-align: center;">650,000 ₫</td>
+<td style="text-align: center;">32.3% ➔ <strong>33.3%</strong></td>
+<td style="text-align: center;">315,000 ₫</td>
+<td style="text-align: center;">🟡 NEED_CLOUD_TRAIN</td>
+<td style="text-align: left;">Chờ Cloud Train: Lãi Sandbox tốt (+650,000 ₫) nhưng THIẾU FILE WEIGHTS (.json/.pkl Booster). Chặn promote để tránh Synthetic Fallback.</td>
+</tr>
+<tr>
+<td style="text-align: center;">10</td>
+<td style="text-align: left;"><code>MB_m1_match2_win_538_0202_m1_match2</code></td>
+<td style="text-align: center;"><code>m1_match2</code></td>
+<td style="text-align: center;">❌ THIẾU</td>
+<td style="text-align: center;">537,656 ₫</td>
+<td style="text-align: center;">570,000 ₫</td>
+<td style="text-align: center;">31.5% ➔ <strong>30.0%</strong></td>
+<td style="text-align: center;">207,000 ₫</td>
+<td style="text-align: center;">🟡 NEED_CLOUD_TRAIN</td>
+<td style="text-align: left;">Chờ Cloud Train: Lãi Sandbox tốt (+570,000 ₫) nhưng THIẾU FILE WEIGHTS (.json/.pkl Booster). Chặn promote để tránh Synthetic Fallback.</td>
+</tr>
+<tr>
+<td style="text-align: center;">11</td>
+<td style="text-align: left;"><code>MB_m1_match2_win_588_0196_m1_match2</code></td>
+<td style="text-align: center;"><code>m1_match2</code></td>
+<td style="text-align: center;">❌ THIẾU</td>
+<td style="text-align: center;">588,138 ₫</td>
+<td style="text-align: center;">490,000 ₫</td>
+<td style="text-align: center;">28.8% ➔ <strong>33.3%</strong></td>
+<td style="text-align: center;">299,000 ₫</td>
+<td style="text-align: center;">🟡 NEED_CLOUD_TRAIN</td>
+<td style="text-align: left;">Chờ Cloud Train: Lãi Sandbox tốt (+490,000 ₫) nhưng THIẾU FILE WEIGHTS (.json/.pkl Booster). Chặn promote để tránh Synthetic Fallback.</td>
+</tr>
+<tr>
+<td style="text-align: center;">12</td>
+<td style="text-align: left;"><code>MB_m1_match2_win_588_0673_m1_match2</code></td>
+<td style="text-align: center;"><code>m1_match2</code></td>
+<td style="text-align: center;">❌ THIẾU</td>
+<td style="text-align: center;">588,138 ₫</td>
+<td style="text-align: center;">490,000 ₫</td>
+<td style="text-align: center;">28.8% ➔ <strong>33.3%</strong></td>
+<td style="text-align: center;">299,000 ₫</td>
+<td style="text-align: center;">🟡 NEED_CLOUD_TRAIN</td>
+<td style="text-align: left;">Chờ Cloud Train: Lãi Sandbox tốt (+490,000 ₫) nhưng THIẾU FILE WEIGHTS (.json/.pkl Booster). Chặn promote để tránh Synthetic Fallback.</td>
+</tr>
+<tr>
+<td style="text-align: center;">13</td>
+<td style="text-align: left;"><code>MB_m3_match2_win_220_0273_m3_match2</code></td>
+<td style="text-align: center;"><code>m3_match2</code></td>
+<td style="text-align: center;">❌ THIẾU</td>
+<td style="text-align: center;">219,744 ₫</td>
+<td style="text-align: center;">490,000 ₫</td>
+<td style="text-align: center;">30.9% ➔ <strong>34.4%</strong></td>
+<td style="text-align: center;">209,000 ₫</td>
+<td style="text-align: center;">🟡 NEED_CLOUD_TRAIN</td>
+<td style="text-align: left;">Chờ Cloud Train: Lãi Sandbox tốt (+490,000 ₫) nhưng THIẾU FILE WEIGHTS (.json/.pkl Booster). Chặn promote để tránh Synthetic Fallback.</td>
+</tr>
+<tr>
+<td style="text-align: center;">14</td>
+<td style="text-align: left;"><code>MB_m3_match2_win_264_0283_m3_match2</code></td>
+<td style="text-align: center;"><code>m3_match2</code></td>
+<td style="text-align: center;">❌ THIẾU</td>
+<td style="text-align: center;">263,784 ₫</td>
+<td style="text-align: center;">490,000 ₫</td>
+<td style="text-align: center;">30.4% ➔ <strong>30.0%</strong></td>
+<td style="text-align: center;">230,000 ₫</td>
+<td style="text-align: center;">🟡 NEED_CLOUD_TRAIN</td>
+<td style="text-align: left;">Chờ Cloud Train: Lãi Sandbox tốt (+490,000 ₫) nhưng THIẾU FILE WEIGHTS (.json/.pkl Booster). Chặn promote để tránh Synthetic Fallback.</td>
+</tr>
+<tr>
+<td style="text-align: center;">15</td>
+<td style="text-align: left;"><code>MB_m1_match2_win_41_0357_m1_match2</code></td>
+<td style="text-align: center;"><code>m1_match2</code></td>
+<td style="text-align: center;">❌ THIẾU</td>
+<td style="text-align: center;">40,987 ₫</td>
+<td style="text-align: center;">330,000 ₫</td>
+<td style="text-align: center;">29.0% ➔ <strong>30.0%</strong></td>
+<td style="text-align: center;">324,000 ₫</td>
+<td style="text-align: center;">🟡 NEED_CLOUD_TRAIN</td>
+<td style="text-align: left;">Chờ Cloud Train: Lãi Sandbox tốt (+330,000 ₫) nhưng THIẾU FILE WEIGHTS (.json/.pkl Booster). Chặn promote để tránh Synthetic Fallback.</td>
+</tr>
+<tr>
+<td style="text-align: center;">16</td>
+<td style="text-align: left;"><code>MB_m1_match2_win_86_0051_m1_match2</code></td>
+<td style="text-align: center;"><code>m1_match2</code></td>
+<td style="text-align: center;">❌ THIẾU</td>
+<td style="text-align: center;">86,214 ₫</td>
+<td style="text-align: center;">330,000 ₫</td>
+<td style="text-align: center;">29.7% ➔ <strong>30.0%</strong></td>
+<td style="text-align: center;">348,000 ₫</td>
+<td style="text-align: center;">🟡 NEED_CLOUD_TRAIN</td>
+<td style="text-align: left;">Chờ Cloud Train: Lãi Sandbox tốt (+330,000 ₫) nhưng THIẾU FILE WEIGHTS (.json/.pkl Booster). Chặn promote để tránh Synthetic Fallback.</td>
+</tr>
+<tr>
+<td style="text-align: center;">17</td>
+<td style="text-align: left;"><code>MB_m3_match2_win_208_0399_m3_match2</code></td>
+<td style="text-align: center;"><code>m3_match2</code></td>
+<td style="text-align: center;">❌ THIẾU</td>
+<td style="text-align: center;">207,768 ₫</td>
+<td style="text-align: center;">330,000 ₫</td>
+<td style="text-align: center;">30.7% ➔ <strong>28.9%</strong></td>
+<td style="text-align: center;">324,000 ₫</td>
+<td style="text-align: center;">🟡 NEED_CLOUD_TRAIN</td>
+<td style="text-align: left;">Chờ Cloud Train: Lãi Sandbox tốt (+330,000 ₫) nhưng THIẾU FILE WEIGHTS (.json/.pkl Booster). Chặn promote để tránh Synthetic Fallback.</td>
+</tr>
+<tr>
+<td style="text-align: center;">18</td>
+<td style="text-align: left;"><code>MB_m3_match2_win_104_0338_m3_match2</code></td>
+<td style="text-align: center;"><code>m3_match2</code></td>
+<td style="text-align: center;">❌ THIẾU</td>
+<td style="text-align: center;">103,691 ₫</td>
+<td style="text-align: center;">250,000 ₫</td>
+<td style="text-align: center;">29.6% ➔ <strong>30.0%</strong></td>
+<td style="text-align: center;">382,000 ₫</td>
+<td style="text-align: center;">🟡 NEED_CLOUD_TRAIN</td>
+<td style="text-align: left;">Chờ Cloud Train: Lãi Sandbox tốt (+250,000 ₫) nhưng THIẾU FILE WEIGHTS (.json/.pkl Booster). Chặn promote để tránh Synthetic Fallback.</td>
+</tr>
+<tr>
+<td style="text-align: center;">19</td>
+<td style="text-align: left;"><code>MB_m3_match2_win_215_0120_m3_match2</code></td>
+<td style="text-align: center;"><code>m3_match2</code></td>
+<td style="text-align: center;">❌ THIẾU</td>
+<td style="text-align: center;">214,705 ₫</td>
+<td style="text-align: center;">170,000 ₫</td>
+<td style="text-align: center;">31.1% ➔ <strong>28.9%</strong></td>
+<td style="text-align: center;">439,000 ₫</td>
+<td style="text-align: center;">🟡 NEED_CLOUD_TRAIN</td>
+<td style="text-align: left;">Chờ Cloud Train: Lãi Sandbox tốt (+170,000 ₫) nhưng THIẾU FILE WEIGHTS (.json/.pkl Booster). Chặn promote để tránh Synthetic Fallback.</td>
+</tr>
+<tr>
+<td style="text-align: center;">20</td>
+<td style="text-align: left;"><code>MB_m3_match2_win_619_0290_m3_match2</code></td>
+<td style="text-align: center;"><code>m3_match2</code></td>
+<td style="text-align: center;">❌ THIẾU</td>
+<td style="text-align: center;">618,530 ₫</td>
+<td style="text-align: center;">170,000 ₫</td>
+<td style="text-align: center;">29.5% ➔ <strong>27.8%</strong></td>
+<td style="text-align: center;">358,000 ₫</td>
+<td style="text-align: center;">🟡 NEED_CLOUD_TRAIN</td>
+<td style="text-align: left;">Chờ Cloud Train: Lãi Sandbox tốt (+170,000 ₫) nhưng THIẾU FILE WEIGHTS (.json/.pkl Booster). Chặn promote để tránh Synthetic Fallback.</td>
+</tr>
+<tr>
+<td style="text-align: center;">21</td>
+<td style="text-align: left;"><code>MB_m2_combo2_win_1410_0318_m2_combo2</code></td>
+<td style="text-align: center;"><code>m2_combo2</code></td>
+<td style="text-align: center;">❌ THIẾU</td>
+<td style="text-align: center;">3,010 ₫</td>
+<td style="text-align: center;">125,000 ₫</td>
+<td style="text-align: center;">25.8% ➔ <strong>11.1%</strong></td>
+<td style="text-align: center;">30,000 ₫</td>
+<td style="text-align: center;">🟡 NEED_CLOUD_TRAIN</td>
+<td style="text-align: left;">Chờ Cloud Train: Lãi Sandbox tốt (+125,000 ₫) nhưng THIẾU FILE WEIGHTS (.json/.pkl Booster). Chặn promote để tránh Synthetic Fallback.</td>
+</tr>
+<tr>
+<td style="text-align: center;">22</td>
+<td style="text-align: left;"><code>MB_m1_combo2_win_0_0012_m1_combo2</code></td>
+<td style="text-align: center;"><code>m1_combo2</code></td>
+<td style="text-align: center;">❌ THIẾU</td>
+<td style="text-align: center;">1,197 ₫</td>
+<td style="text-align: center;">90,000 ₫</td>
+<td style="text-align: center;">25.9% ➔ <strong>10.0%</strong></td>
+<td style="text-align: center;">12,000 ₫</td>
+<td style="text-align: center;">🟡 NEED_CLOUD_TRAIN</td>
+<td style="text-align: left;">Chờ Cloud Train: Lãi Sandbox tốt (+90,000 ₫) nhưng THIẾU FILE WEIGHTS (.json/.pkl Booster). Chặn promote để tránh Synthetic Fallback.</td>
+</tr>
+<tr>
+<td style="text-align: center;">23</td>
+<td style="text-align: left;"><code>MB_m3_match2_win_207_0421_m3_match2</code></td>
+<td style="text-align: center;"><code>m3_match2</code></td>
+<td style="text-align: center;">❌ THIẾU</td>
+<td style="text-align: center;">207,024 ₫</td>
+<td style="text-align: center;">90,000 ₫</td>
+<td style="text-align: center;">30.9% ➔ <strong>27.8%</strong></td>
+<td style="text-align: center;">462,000 ₫</td>
+<td style="text-align: center;">🟡 NEED_CLOUD_TRAIN</td>
+<td style="text-align: left;">Chờ Cloud Train: Lãi Sandbox tốt (+90,000 ₫) nhưng THIẾU FILE WEIGHTS (.json/.pkl Booster). Chặn promote để tránh Synthetic Fallback.</td>
+</tr>
+<tr>
+<td style="text-align: center;">24</td>
+<td style="text-align: left;"><code>MB_m3_combo2_win_0_0037_m3_combo2</code></td>
+<td style="text-align: center;"><code>m3_combo2</code></td>
+<td style="text-align: center;">❌ THIẾU</td>
+<td style="text-align: center;">582 ₫</td>
+<td style="text-align: center;">60,000 ₫</td>
+<td style="text-align: center;">24.4% ➔ <strong>7.8%</strong></td>
+<td style="text-align: center;">9,000 ₫</td>
+<td style="text-align: center;">🟡 NEED_CLOUD_TRAIN</td>
+<td style="text-align: left;">Chờ Cloud Train: Lãi Sandbox tốt (+60,000 ₫) nhưng THIẾU FILE WEIGHTS (.json/.pkl Booster). Chặn promote để tránh Synthetic Fallback.</td>
+</tr>
+<tr>
+<td style="text-align: center;">25</td>
+<td style="text-align: left;"><code>MB_m1_match2_win_572_0205_m1_match2</code></td>
+<td style="text-align: center;"><code>m1_match2</code></td>
+<td style="text-align: center;">❌ THIẾU</td>
+<td style="text-align: center;">572,059 ₫</td>
+<td style="text-align: center;">10,000 ₫</td>
+<td style="text-align: center;">31.7% ➔ <strong>25.6%</strong></td>
+<td style="text-align: center;">451,000 ₫</td>
+<td style="text-align: center;">🟡 NEED_CLOUD_TRAIN</td>
+<td style="text-align: left;">Chờ Cloud Train: Lãi Sandbox tốt (+10,000 ₫) nhưng THIẾU FILE WEIGHTS (.json/.pkl Booster). Chặn promote để tránh Synthetic Fallback.</td>
+</tr>
+<tr>
+<td style="text-align: center;">26</td>
+<td style="text-align: left;"><code>MB_m1_match2_win_164_0064_m1_match2</code></td>
+<td style="text-align: center;"><code>m1_match2</code></td>
+<td style="text-align: center;">❌ THIẾU</td>
+<td style="text-align: center;">0 ₫</td>
+<td style="text-align: center;">0 ₫</td>
+<td style="text-align: center;">0.0% ➔ <strong>0.0%</strong></td>
+<td style="text-align: center;">0 ₫</td>
+<td style="text-align: center;">🔴 REJECT_PNL</td>
+<td style="text-align: left;">Bị loại: Lỗ vốn thực chiến 90 ngày (0 ₫ &lt;= 0). Overfit Lab, loại bỏ bảo vệ vốn.</td>
+</tr>
+<tr>
+<td style="text-align: center;">27</td>
+<td style="text-align: left;"><code>MB_m1_match2_win_1917_0538_m1_match2</code></td>
+<td style="text-align: center;"><code>m1_match2</code></td>
+<td style="text-align: center;">❌ THIẾU</td>
+<td style="text-align: center;">0 ₫</td>
+<td style="text-align: center;">0 ₫</td>
+<td style="text-align: center;">0.0% ➔ <strong>0.0%</strong></td>
+<td style="text-align: center;">0 ₫</td>
+<td style="text-align: center;">🔴 REJECT_PNL</td>
+<td style="text-align: left;">Bị loại: Lỗ vốn thực chiến 90 ngày (0 ₫ &lt;= 0). Overfit Lab, loại bỏ bảo vệ vốn.</td>
+</tr>
+<tr>
+<td style="text-align: center;">28</td>
+<td style="text-align: left;"><code>MB_m1_match2_win_337_0392_m1_match2</code></td>
+<td style="text-align: center;"><code>m1_match2</code></td>
+<td style="text-align: center;">❌ THIẾU</td>
+<td style="text-align: center;">0 ₫</td>
+<td style="text-align: center;">0 ₫</td>
+<td style="text-align: center;">0.0% ➔ <strong>0.0%</strong></td>
+<td style="text-align: center;">0 ₫</td>
+<td style="text-align: center;">🔴 REJECT_PNL</td>
+<td style="text-align: left;">Bị loại: Lỗ vốn thực chiến 90 ngày (0 ₫ &lt;= 0). Overfit Lab, loại bỏ bảo vệ vốn.</td>
+</tr>
+<tr>
+<td style="text-align: center;">29</td>
+<td style="text-align: left;"><code>MB_m2_match2_win_15_0129_m2_match2</code></td>
+<td style="text-align: center;"><code>m2_match2</code></td>
+<td style="text-align: center;">❌ THIẾU</td>
+<td style="text-align: center;">3,720 ₫</td>
+<td style="text-align: center;">-70,000 ₫</td>
+<td style="text-align: center;">29.5% ➔ <strong>25.6%</strong></td>
+<td style="text-align: center;">462,000 ₫</td>
+<td style="text-align: center;">🔴 REJECT_PNL</td>
+<td style="text-align: left;">Bị loại: Lỗ vốn thực chiến 90 ngày (-70,000 ₫ &lt;= 0). Overfit Lab, loại bỏ bảo vệ vốn.</td>
+</tr>
+<tr>
+<td style="text-align: center;">30</td>
+<td style="text-align: left;"><code>MB_m3_match2_win_113_0341_m3_match2</code></td>
+<td style="text-align: center;"><code>m3_match2</code></td>
+<td style="text-align: center;">❌ THIẾU</td>
+<td style="text-align: center;">5,076 ₫</td>
+<td style="text-align: center;">-150,000 ₫</td>
+<td style="text-align: center;">29.6% ➔ <strong>24.4%</strong></td>
+<td style="text-align: center;">579,000 ₫</td>
+<td style="text-align: center;">🔴 REJECT_PNL</td>
+<td style="text-align: left;">Bị loại: Lỗ vốn thực chiến 90 ngày (-150,000 ₫ &lt;= 0). Overfit Lab, loại bỏ bảo vệ vốn.</td>
+</tr>
+<tr>
+<td style="text-align: center;">31</td>
+<td style="text-align: left;"><code>MB_match2_win_793_114737_match2</code></td>
+<td style="text-align: center;"><code>match2</code></td>
+<td style="text-align: center;">❌ THIẾU</td>
+<td style="text-align: center;">20,867 ₫</td>
+<td style="text-align: center;">-550,000 ₫</td>
+<td style="text-align: center;">28.4% ➔ <strong>21.1%</strong></td>
+<td style="text-align: center;">594,000 ₫</td>
+<td style="text-align: center;">🔴 REJECT_PNL</td>
+<td style="text-align: left;">Bị loại: Lỗ vốn thực chiến 90 ngày (-550,000 ₫ &lt;= 0). Overfit Lab, loại bỏ bảo vệ vốn.</td>
+</tr>
+<tr>
+<td style="text-align: center;">32</td>
+<td style="text-align: left;"><code>MB_a_allocator_v2</code></td>
+<td style="text-align: center;"><code>unified_allocator</code></td>
+<td style="text-align: center;">✅ CÓ</td>
+<td style="text-align: center;">0 ₫</td>
+<td style="text-align: center;">9,614,100 ₫</td>
+<td style="text-align: center;">0.0% ➔ <strong>26.7%</strong></td>
+<td style="text-align: center;">5,589,000 ₫</td>
+<td style="text-align: center;">⚪ ALLOCATOR</td>
+<td style="text-align: left;">Bộ phân bổ vốn tĩnh gốc.</td>
+</tr>
+<tr>
+<td style="text-align: center;">33</td>
+<td style="text-align: left;"><code>MB_a_allocator_v2_win_0_0012_a_allocator_v2</code></td>
+<td style="text-align: center;"><code>a_allocator_v2</code></td>
+<td style="text-align: center;">✅ CÓ</td>
+<td style="text-align: center;">79 ₫</td>
+<td style="text-align: center;">9,614,100 ₫</td>
+<td style="text-align: center;">28.5% ➔ <strong>26.7%</strong></td>
+<td style="text-align: center;">5,589,000 ₫</td>
+<td style="text-align: center;">⚪ ALLOCATOR</td>
+<td style="text-align: left;">Bộ phân bổ vốn tĩnh gốc.</td>
+</tr>
+<tr>
+<td style="text-align: center;">34</td>
+<td style="text-align: left;"><code>MB_a_allocator_v2_win_0_0117_a_allocator_v2</code></td>
+<td style="text-align: center;"><code>a_allocator_v2</code></td>
+<td style="text-align: center;">✅ CÓ</td>
+<td style="text-align: center;">79 ₫</td>
+<td style="text-align: center;">9,614,100 ₫</td>
+<td style="text-align: center;">28.5% ➔ <strong>26.7%</strong></td>
+<td style="text-align: center;">5,589,000 ₫</td>
+<td style="text-align: center;">⚪ ALLOCATOR</td>
+<td style="text-align: left;">Bộ phân bổ vốn tĩnh gốc.</td>
+</tr>
+<tr>
+<td style="text-align: center;">35</td>
+<td style="text-align: left;"><code>MB_a_allocator_v2_win_0_0195_a_allocator_v2</code></td>
+<td style="text-align: center;"><code>a_allocator_v2</code></td>
+<td style="text-align: center;">✅ CÓ</td>
+<td style="text-align: center;">79 ₫</td>
+<td style="text-align: center;">9,614,100 ₫</td>
+<td style="text-align: center;">28.5% ➔ <strong>26.7%</strong></td>
+<td style="text-align: center;">5,589,000 ₫</td>
+<td style="text-align: center;">⚪ ALLOCATOR</td>
+<td style="text-align: left;">Bộ phân bổ vốn tĩnh gốc.</td>
+</tr>
+<tr>
+<td style="text-align: center;">36</td>
+<td style="text-align: left;"><code>MB_a_allocator_v2_win_61_0088_a_allocator_v2</code></td>
+<td style="text-align: center;"><code>a_allocator_v2</code></td>
+<td style="text-align: center;">✅ CÓ</td>
+<td style="text-align: center;">60,536 ₫</td>
+<td style="text-align: center;">9,614,100 ₫</td>
+<td style="text-align: center;">28.5% ➔ <strong>26.7%</strong></td>
+<td style="text-align: center;">5,589,000 ₫</td>
+<td style="text-align: center;">⚪ ALLOCATOR</td>
+<td style="text-align: left;">Bộ phân bổ vốn tĩnh gốc.</td>
+</tr>
+<tr>
+<td style="text-align: center;">37</td>
+<td style="text-align: left;"><code>MB_a_allocator_v2_win_61_0093_a_allocator_v2</code></td>
+<td style="text-align: center;"><code>a_allocator_v2</code></td>
+<td style="text-align: center;">✅ CÓ</td>
+<td style="text-align: center;">60,536 ₫</td>
+<td style="text-align: center;">9,614,100 ₫</td>
+<td style="text-align: center;">28.5% ➔ <strong>26.7%</strong></td>
+<td style="text-align: center;">5,589,000 ₫</td>
+<td style="text-align: center;">⚪ ALLOCATOR</td>
+<td style="text-align: left;">Bộ phân bổ vốn tĩnh gốc.</td>
+</tr>
+<tr>
+<td style="text-align: center;">38</td>
+<td style="text-align: left;"><code>MB_a_allocator_v2_win_61_0094_a_allocator_v2</code></td>
+<td style="text-align: center;"><code>a_allocator_v2</code></td>
+<td style="text-align: center;">✅ CÓ</td>
+<td style="text-align: center;">60,541 ₫</td>
+<td style="text-align: center;">9,614,100 ₫</td>
+<td style="text-align: center;">28.5% ➔ <strong>26.7%</strong></td>
+<td style="text-align: center;">5,589,000 ₫</td>
+<td style="text-align: center;">⚪ ALLOCATOR</td>
+<td style="text-align: left;">Bộ phân bổ vốn tĩnh gốc.</td>
+</tr>
+<tr>
+<td style="text-align: center;">39</td>
+<td style="text-align: left;"><code>MB_a_allocator_v2_win_61_0145_a_allocator_v2</code></td>
+<td style="text-align: center;"><code>a_allocator_v2</code></td>
+<td style="text-align: center;">✅ CÓ</td>
+<td style="text-align: center;">60,532 ₫</td>
+<td style="text-align: center;">9,614,100 ₫</td>
+<td style="text-align: center;">28.5% ➔ <strong>26.7%</strong></td>
+<td style="text-align: center;">5,589,000 ₫</td>
+<td style="text-align: center;">⚪ ALLOCATOR</td>
+<td style="text-align: left;">Bộ phân bổ vốn tĩnh gốc.</td>
+</tr>
+<tr>
+<td style="text-align: center;">40</td>
+<td style="text-align: left;"><code>MB_a_allocator_v2_win_61_0146_a_allocator_v2</code></td>
+<td style="text-align: center;"><code>a_allocator_v2</code></td>
+<td style="text-align: center;">✅ CÓ</td>
+<td style="text-align: center;">60,536 ₫</td>
+<td style="text-align: center;">9,614,100 ₫</td>
+<td style="text-align: center;">28.5% ➔ <strong>26.7%</strong></td>
+<td style="text-align: center;">5,589,000 ₫</td>
+<td style="text-align: center;">⚪ ALLOCATOR</td>
+<td style="text-align: left;">Bộ phân bổ vốn tĩnh gốc.</td>
+</tr>
+<tr>
+<td style="text-align: center;">41</td>
+<td style="text-align: left;"><code>MB_a_allocator_v2_win_61_0160_a_allocator_v2</code></td>
+<td style="text-align: center;"><code>a_allocator_v2</code></td>
+<td style="text-align: center;">✅ CÓ</td>
+<td style="text-align: center;">60,542 ₫</td>
+<td style="text-align: center;">9,614,100 ₫</td>
+<td style="text-align: center;">28.5% ➔ <strong>26.7%</strong></td>
+<td style="text-align: center;">5,589,000 ₫</td>
+<td style="text-align: center;">⚪ ALLOCATOR</td>
+<td style="text-align: left;">Bộ phân bổ vốn tĩnh gốc.</td>
+</tr>
+<tr>
+<td style="text-align: center;">42</td>
+<td style="text-align: left;"><code>MB_a_allocator_v2_win_61_0172_a_allocator_v2</code></td>
+<td style="text-align: center;"><code>a_allocator_v2</code></td>
+<td style="text-align: center;">✅ CÓ</td>
+<td style="text-align: center;">60,523 ₫</td>
+<td style="text-align: center;">9,614,100 ₫</td>
+<td style="text-align: center;">28.5% ➔ <strong>26.7%</strong></td>
+<td style="text-align: center;">5,589,000 ₫</td>
+<td style="text-align: center;">⚪ ALLOCATOR</td>
+<td style="text-align: left;">Bộ phân bổ vốn tĩnh gốc.</td>
+</tr>
+<tr>
+<td style="text-align: center;">43</td>
+<td style="text-align: left;"><code>MB_a_allocator_v2_win_61_0182_a_allocator_v2</code></td>
+<td style="text-align: center;"><code>a_allocator_v2</code></td>
+<td style="text-align: center;">✅ CÓ</td>
+<td style="text-align: center;">60,541 ₫</td>
+<td style="text-align: center;">9,614,100 ₫</td>
+<td style="text-align: center;">28.5% ➔ <strong>26.7%</strong></td>
+<td style="text-align: center;">5,589,000 ₫</td>
+<td style="text-align: center;">⚪ ALLOCATOR</td>
+<td style="text-align: left;">Bộ phân bổ vốn tĩnh gốc.</td>
+</tr>
+<tr>
+<td style="text-align: center;">44</td>
+<td style="text-align: left;"><code>MB_a_allocator_v2_win_61_0188_a_allocator_v2</code></td>
+<td style="text-align: center;"><code>a_allocator_v2</code></td>
+<td style="text-align: center;">✅ CÓ</td>
+<td style="text-align: center;">60,512 ₫</td>
+<td style="text-align: center;">9,614,100 ₫</td>
+<td style="text-align: center;">28.5% ➔ <strong>26.7%</strong></td>
+<td style="text-align: center;">5,589,000 ₫</td>
+<td style="text-align: center;">⚪ ALLOCATOR</td>
+<td style="text-align: left;">Bộ phân bổ vốn tĩnh gốc.</td>
+</tr>
+<tr>
+<td style="text-align: center;">45</td>
+<td style="text-align: left;"><code>MB_a_allocator_v2_win_61_0190_a_allocator_v2</code></td>
+<td style="text-align: center;"><code>a_allocator_v2</code></td>
+<td style="text-align: center;">✅ CÓ</td>
+<td style="text-align: center;">60,536 ₫</td>
+<td style="text-align: center;">9,614,100 ₫</td>
+<td style="text-align: center;">28.5% ➔ <strong>26.7%</strong></td>
+<td style="text-align: center;">5,589,000 ₫</td>
+<td style="text-align: center;">⚪ ALLOCATOR</td>
+<td style="text-align: left;">Bộ phân bổ vốn tĩnh gốc.</td>
+</tr>
+<tr>
+<td style="text-align: center;">46</td>
+<td style="text-align: left;"><code>MB_a_allocator_v2_win_61_0195_a_allocator_v2</code></td>
+<td style="text-align: center;"><code>a_allocator_v2</code></td>
+<td style="text-align: center;">✅ CÓ</td>
+<td style="text-align: center;">60,542 ₫</td>
+<td style="text-align: center;">9,614,100 ₫</td>
+<td style="text-align: center;">28.5% ➔ <strong>26.7%</strong></td>
+<td style="text-align: center;">5,589,000 ₫</td>
+<td style="text-align: center;">⚪ ALLOCATOR</td>
+<td style="text-align: left;">Bộ phân bổ vốn tĩnh gốc.</td>
+</tr>
+<tr>
+<td style="text-align: center;">47</td>
+<td style="text-align: left;"><code>MB_a_allocator_v2_win_61_0198_a_allocator_v2</code></td>
+<td style="text-align: center;"><code>a_allocator_v2</code></td>
+<td style="text-align: center;">✅ CÓ</td>
+<td style="text-align: center;">60,542 ₫</td>
+<td style="text-align: center;">9,614,100 ₫</td>
+<td style="text-align: center;">28.5% ➔ <strong>26.7%</strong></td>
+<td style="text-align: center;">5,589,000 ₫</td>
+<td style="text-align: center;">⚪ ALLOCATOR</td>
+<td style="text-align: left;">Bộ phân bổ vốn tĩnh gốc.</td>
+</tr>
+<tr>
+<td style="text-align: center;">48</td>
+<td style="text-align: left;"><code>MB_a_allocator_v2_win_75_0205_a_allocator_v2</code></td>
+<td style="text-align: center;"><code>a_allocator_v2</code></td>
+<td style="text-align: center;">✅ CÓ</td>
+<td style="text-align: center;">74,923 ₫</td>
+<td style="text-align: center;">9,614,100 ₫</td>
+<td style="text-align: center;">28.5% ➔ <strong>26.7%</strong></td>
+<td style="text-align: center;">5,589,000 ₫</td>
+<td style="text-align: center;">⚪ ALLOCATOR</td>
+<td style="text-align: left;">Bộ phân bổ vốn tĩnh gốc.</td>
+</tr>
+<tr>
+<td style="text-align: center;">49</td>
+<td style="text-align: left;"><code>MB_a_allocator_v2_win_75_0207_a_allocator_v2</code></td>
+<td style="text-align: center;"><code>a_allocator_v2</code></td>
+<td style="text-align: center;">✅ CÓ</td>
+<td style="text-align: center;">74,825 ₫</td>
+<td style="text-align: center;">9,614,100 ₫</td>
+<td style="text-align: center;">28.5% ➔ <strong>26.7%</strong></td>
+<td style="text-align: center;">5,589,000 ₫</td>
+<td style="text-align: center;">⚪ ALLOCATOR</td>
+<td style="text-align: left;">Bộ phân bổ vốn tĩnh gốc.</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2>🔍 3. PHÂN TÍCH CHUYÊN SÂU CÁC ỨNG VIÊN TRỌNG ĐIỂM (SCREENSHOT AUDIT)</h2>
+<h3>📍 Candidate: <code>MB_m3_match2_win_51_0225_m3_match2</code></h3>
+<ul>
+<li><strong>Phân hệ / Stream:</strong> <code>m3_match2</code></li>
+<li><strong>Tình trạng Model Weights:</strong> ✅ Có file Weights hoàn chỉnh</li>
+<li><strong>Cấu hình Policy Gene:</strong> <code>threshold_pct = 91.0%</code>, <code>p_abs = 0.5795</code></li>
+<li><strong>Phân loại kiểm định:</strong> <strong>🟢 PROMOTE</strong></li>
+</ul>
+<h4>Đối Soát 8 Chỉ Số Tài Chính Cốt Lõi (90 Ngày Thực Chiến):</h4>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Chỉ Số Cốt Lõi</th>
+<th style="text-align: center;">Ghi Nhận (Lab Optuna)</th>
+<th style="text-align: center;">Kiểm Định (Sandbox 90d)</th>
+<th style="text-align: center;">Độ Lệch (%)</th>
+<th style="text-align: left;">Nhận Định Viện Kiểm Sát</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>1. Net PnL (₫)</strong></td>
+<td style="text-align: center;"><code>51,437 ₫</code></td>
+<td style="text-align: center;"><strong><code>17,470,000 ₫</code></strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">🟢 Lãi thực chiến vượt trội</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>2. Tỷ Lệ Thắng (Win Rate)</strong></td>
+<td style="text-align: center;"><code>29.03%</code></td>
+<td style="text-align: center;"><strong><code>34.06%</code></strong></td>
+<td style="text-align: center;"><code>5.03%</code></td>
+<td style="text-align: left;">🟢 An toàn</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>3. Tổng Số Lệnh (Trades)</strong></td>
+<td style="text-align: center;"><code>90</code></td>
+<td style="text-align: center;"><strong><code>822</code></strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">Số lượng phân bổ thực tế</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>4. Max Drawdown (₫)</strong></td>
+<td style="text-align: center;"><code>N/A</code></td>
+<td style="text-align: center;"><strong><code>5,495,000 ₫</code></strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">Sụt giảm vốn lớn nhất từ đỉnh trong 90 ngày</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>5. Vốn Thực Bỏ (Required Cap)</strong></td>
+<td style="text-align: center;"><code>N/A</code></td>
+<td style="text-align: center;"><strong><code>6,594,000 ₫</code></strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">Tiền túi tối thiểu phải nạp để chịu nhiệt drawdown</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>6. Vốn Luân Chuyển (Turnover)</strong></td>
+<td style="text-align: center;"><code>N/A</code></td>
+<td style="text-align: center;"><strong><code>94,530,000 ₫</code></strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">Tổng tiền cược tích lũy quay vòng</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>7. Turnover ROI (%)</strong></td>
+<td style="text-align: center;"><code>N/A</code></td>
+<td style="text-align: center;"><strong><code>18.48%</code></strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">Tỷ suất sinh lời trên mỗi đồng vốn cược luân chuyển</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>8. Capital ROE (%)</strong></td>
+<td style="text-align: center;"><code>N/A</code></td>
+<td style="text-align: center;"><strong><code>264.94%</code></strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">Tỷ suất hoàn vốn trên số vốn đệm thực bỏ</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Phát hiện dị thường:</strong> <code>[]</code></li>
+<li><strong>Hành động đề xuất:</strong> Đạt chuẩn 100%: Có Model Weights thực, PnL Sandbox 90d dương (+17.47M), WinRate thực tế 34.1% &gt; Lab (29.0%), MaxDD an toàn.</li>
+</ul>
+<h3>📍 Candidate: <code>MB_m1_match2_win_7_0270_m1_match2</code></h3>
+<ul>
+<li><strong>Phân hệ / Stream:</strong> <code>m1_match2</code></li>
+<li><strong>Tình trạng Model Weights:</strong> ❌ Không có Weights thực tế (Chỉ có gene JSON)</li>
+<li><strong>Cấu hình Policy Gene:</strong> <code>threshold_pct = 95.0%</code>, <code>p_abs = 0.5746</code></li>
+<li><strong>Phân loại kiểm định:</strong> <strong>🟡 NEED_CLOUD_TRAIN</strong></li>
+</ul>
+<h4>Đối Soát 8 Chỉ Số Tài Chính Cốt Lõi (90 Ngày Thực Chiến):</h4>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Chỉ Số Cốt Lõi</th>
+<th style="text-align: center;">Ghi Nhận (Lab Optuna)</th>
+<th style="text-align: center;">Kiểm Định (Sandbox 90d)</th>
+<th style="text-align: center;">Độ Lệch (%)</th>
+<th style="text-align: left;">Nhận Định Viện Kiểm Sát</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>1. Net PnL (₫)</strong></td>
+<td style="text-align: center;"><code>7,113 ₫</code></td>
+<td style="text-align: center;"><strong><code>6,040,000 ₫</code></strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">🟢 Lãi thực chiến vượt trội</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>2. Tỷ Lệ Thắng (Win Rate)</strong></td>
+<td style="text-align: center;"><code>29.05%</code></td>
+<td style="text-align: center;"><strong><code>31.75%</code></strong></td>
+<td style="text-align: center;"><code>2.70%</code></td>
+<td style="text-align: left;">🟢 An toàn</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>3. Tổng Số Lệnh (Trades)</strong></td>
+<td style="text-align: center;"><code>90</code></td>
+<td style="text-align: center;"><strong><code>504</code></strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">Số lượng phân bổ thực tế</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>4. Max Drawdown (₫)</strong></td>
+<td style="text-align: center;"><code>N/A</code></td>
+<td style="text-align: center;"><strong><code>6,285,000 ₫</code></strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">Sụt giảm vốn lớn nhất từ đỉnh trong 90 ngày</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>5. Vốn Thực Bỏ (Required Cap)</strong></td>
+<td style="text-align: center;"><code>N/A</code></td>
+<td style="text-align: center;"><strong><code>7,542,000 ₫</code></strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">Tiền túi tối thiểu phải nạp để chịu nhiệt drawdown</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>6. Vốn Luân Chuyển (Turnover)</strong></td>
+<td style="text-align: center;"><code>N/A</code></td>
+<td style="text-align: center;"><strong><code>57,960,000 ₫</code></strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">Tổng tiền cược tích lũy quay vòng</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>7. Turnover ROI (%)</strong></td>
+<td style="text-align: center;"><code>N/A</code></td>
+<td style="text-align: center;"><strong><code>10.42%</code></strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">Tỷ suất sinh lời trên mỗi đồng vốn cược luân chuyển</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>8. Capital ROE (%)</strong></td>
+<td style="text-align: center;"><code>N/A</code></td>
+<td style="text-align: center;"><strong><code>80.08%</code></strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">Tỷ suất hoàn vốn trên số vốn đệm thực bỏ</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Phát hiện dị thường:</strong> <code>[]</code></li>
+<li><strong>Hành động đề xuất:</strong> Chờ Cloud Train: Lãi Sandbox tốt (+6,040,000 ₫) nhưng THIẾU FILE WEIGHTS (.json/.pkl Booster). Chặn promote để tránh Synthetic Fallback.</li>
+</ul>
+<h3>📍 Candidate: <code>MB_match2_win_320_114786_match2</code></h3>
+<ul>
+<li><strong>Phân hệ / Stream:</strong> <code>match2</code></li>
+<li><strong>Tình trạng Model Weights:</strong> ❌ Không có Weights thực tế (Chỉ có gene JSON)</li>
+<li><strong>Cấu hình Policy Gene:</strong> <code>threshold_pct = 99.0%</code>, <code>p_abs = 0.5746</code></li>
+<li><strong>Phân loại kiểm định:</strong> <strong>🟡 NEED_CLOUD_TRAIN</strong></li>
+</ul>
+<h4>Đối Soát 8 Chỉ Số Tài Chính Cốt Lõi (90 Ngày Thực Chiến):</h4>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Chỉ Số Cốt Lõi</th>
+<th style="text-align: center;">Ghi Nhận (Lab Optuna)</th>
+<th style="text-align: center;">Kiểm Định (Sandbox 90d)</th>
+<th style="text-align: center;">Độ Lệch (%)</th>
+<th style="text-align: left;">Nhận Định Viện Kiểm Sát</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>1. Net PnL (₫)</strong></td>
+<td style="text-align: center;"><code>319,823 ₫</code></td>
+<td style="text-align: center;"><strong><code>810,000 ₫</code></strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">🟢 Lãi thực chiến vượt trội</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>2. Tỷ Lệ Thắng (Win Rate)</strong></td>
+<td style="text-align: center;"><code>27.61%</code></td>
+<td style="text-align: center;"><strong><code>36.67%</code></strong></td>
+<td style="text-align: center;"><code>9.06%</code></td>
+<td style="text-align: left;">🟢 An toàn</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>3. Tổng Số Lệnh (Trades)</strong></td>
+<td style="text-align: center;"><code>90</code></td>
+<td style="text-align: center;"><strong><code>90</code></strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">Số lượng phân bổ thực tế</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>4. Max Drawdown (₫)</strong></td>
+<td style="text-align: center;"><code>N/A</code></td>
+<td style="text-align: center;"><strong><code>207,000 ₫</code></strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">Sụt giảm vốn lớn nhất từ đỉnh trong 90 ngày</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>5. Vốn Thực Bỏ (Required Cap)</strong></td>
+<td style="text-align: center;"><code>N/A</code></td>
+<td style="text-align: center;"><strong><code>1,150,000 ₫</code></strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">Tiền túi tối thiểu phải nạp để chịu nhiệt drawdown</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>6. Vốn Luân Chuyển (Turnover)</strong></td>
+<td style="text-align: center;"><code>N/A</code></td>
+<td style="text-align: center;"><strong><code>10,350,000 ₫</code></strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">Tổng tiền cược tích lũy quay vòng</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>7. Turnover ROI (%)</strong></td>
+<td style="text-align: center;"><code>N/A</code></td>
+<td style="text-align: center;"><strong><code>7.83%</code></strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">Tỷ suất sinh lời trên mỗi đồng vốn cược luân chuyển</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>8. Capital ROE (%)</strong></td>
+<td style="text-align: center;"><code>N/A</code></td>
+<td style="text-align: center;"><strong><code>70.43%</code></strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">Tỷ suất hoàn vốn trên số vốn đệm thực bỏ</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Phát hiện dị thường:</strong> <code>[]</code></li>
+<li><strong>Hành động đề xuất:</strong> Chờ Cloud Train: Lãi Sandbox tốt (+810,000 ₫) nhưng THIẾU FILE WEIGHTS (.json/.pkl Booster). Chặn promote để tránh Synthetic Fallback.</li>
+</ul>
+<h3>📍 Candidate: <code>MB_m2_match2_win_15_0129_m2_match2</code></h3>
+<ul>
+<li><strong>Phân hệ / Stream:</strong> <code>m2_match2</code></li>
+<li><strong>Tình trạng Model Weights:</strong> ❌ Không có Weights thực tế (Chỉ có gene JSON)</li>
+<li><strong>Cấu hình Policy Gene:</strong> <code>threshold_pct = 95.0%</code>, <code>p_abs = 0.5582</code></li>
+<li><strong>Phân loại kiểm định:</strong> <strong>🔴 REJECT_PNL</strong></li>
+</ul>
+<h4>Đối Soát 8 Chỉ Số Tài Chính Cốt Lõi (90 Ngày Thực Chiến):</h4>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Chỉ Số Cốt Lõi</th>
+<th style="text-align: center;">Ghi Nhận (Lab Optuna)</th>
+<th style="text-align: center;">Kiểm Định (Sandbox 90d)</th>
+<th style="text-align: center;">Độ Lệch (%)</th>
+<th style="text-align: left;">Nhận Định Viện Kiểm Sát</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>1. Net PnL (₫)</strong></td>
+<td style="text-align: center;"><code>3,720 ₫</code></td>
+<td style="text-align: center;"><strong><code>-70,000 ₫</code></strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">🔴 Lỗ vốn thực chiến</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>2. Tỷ Lệ Thắng (Win Rate)</strong></td>
+<td style="text-align: center;"><code>29.54%</code></td>
+<td style="text-align: center;"><strong><code>25.56%</code></strong></td>
+<td style="text-align: center;"><code>3.98%</code></td>
+<td style="text-align: left;">🟢 An toàn</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>3. Tổng Số Lệnh (Trades)</strong></td>
+<td style="text-align: center;"><code>90</code></td>
+<td style="text-align: center;"><strong><code>90</code></strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">Số lượng phân bổ thực tế</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>4. Max Drawdown (₫)</strong></td>
+<td style="text-align: center;"><code>N/A</code></td>
+<td style="text-align: center;"><strong><code>462,000 ₫</code></strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">Sụt giảm vốn lớn nhất từ đỉnh trong 90 ngày</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>5. Vốn Thực Bỏ (Required Cap)</strong></td>
+<td style="text-align: center;"><code>N/A</code></td>
+<td style="text-align: center;"><strong><code>1,150,000 ₫</code></strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">Tiền túi tối thiểu phải nạp để chịu nhiệt drawdown</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>6. Vốn Luân Chuyển (Turnover)</strong></td>
+<td style="text-align: center;"><code>N/A</code></td>
+<td style="text-align: center;"><strong><code>10,350,000 ₫</code></strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">Tổng tiền cược tích lũy quay vòng</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>7. Turnover ROI (%)</strong></td>
+<td style="text-align: center;"><code>N/A</code></td>
+<td style="text-align: center;"><strong><code>-0.68%</code></strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">Tỷ suất sinh lời trên mỗi đồng vốn cược luân chuyển</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>8. Capital ROE (%)</strong></td>
+<td style="text-align: center;"><code>N/A</code></td>
+<td style="text-align: center;"><strong><code>-6.09%</code></strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">Tỷ suất hoàn vốn trên số vốn đệm thực bỏ</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Phát hiện dị thường:</strong> <code>['PnL Thực chiến Sandbox không đạt dương: -70,000 VNĐ']</code></li>
+<li><strong>Hành động đề xuất:</strong> Bị loại: Lỗ vốn thực chiến 90 ngày (-70,000 ₫ &lt;= 0). Overfit Lab, loại bỏ bảo vệ vốn.</li>
+</ul>
+<h3>📍 Candidate: <code>MB_m3_match2_win_113_0341_m3_match2</code></h3>
+<ul>
+<li><strong>Phân hệ / Stream:</strong> <code>m3_match2</code></li>
+<li><strong>Tình trạng Model Weights:</strong> ❌ Không có Weights thực tế (Chỉ có gene JSON)</li>
+<li><strong>Cấu hình Policy Gene:</strong> <code>threshold_pct = 97.0%</code>, <code>p_abs = 0.5795</code></li>
+<li><strong>Phân loại kiểm định:</strong> <strong>🔴 REJECT_PNL</strong></li>
+</ul>
+<h4>Đối Soát 8 Chỉ Số Tài Chính Cốt Lõi (90 Ngày Thực Chiến):</h4>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Chỉ Số Cốt Lõi</th>
+<th style="text-align: center;">Ghi Nhận (Lab Optuna)</th>
+<th style="text-align: center;">Kiểm Định (Sandbox 90d)</th>
+<th style="text-align: center;">Độ Lệch (%)</th>
+<th style="text-align: left;">Nhận Định Viện Kiểm Sát</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>1. Net PnL (₫)</strong></td>
+<td style="text-align: center;"><code>5,076 ₫</code></td>
+<td style="text-align: center;"><strong><code>-150,000 ₫</code></strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">🔴 Lỗ vốn thực chiến</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>2. Tỷ Lệ Thắng (Win Rate)</strong></td>
+<td style="text-align: center;"><code>29.60%</code></td>
+<td style="text-align: center;"><strong><code>24.44%</code></strong></td>
+<td style="text-align: center;"><code>5.16%</code></td>
+<td style="text-align: left;">🟢 An toàn</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>3. Tổng Số Lệnh (Trades)</strong></td>
+<td style="text-align: center;"><code>90</code></td>
+<td style="text-align: center;"><strong><code>90</code></strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">Số lượng phân bổ thực tế</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>4. Max Drawdown (₫)</strong></td>
+<td style="text-align: center;"><code>N/A</code></td>
+<td style="text-align: center;"><strong><code>579,000 ₫</code></strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">Sụt giảm vốn lớn nhất từ đỉnh trong 90 ngày</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>5. Vốn Thực Bỏ (Required Cap)</strong></td>
+<td style="text-align: center;"><code>N/A</code></td>
+<td style="text-align: center;"><strong><code>1,150,000 ₫</code></strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">Tiền túi tối thiểu phải nạp để chịu nhiệt drawdown</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>6. Vốn Luân Chuyển (Turnover)</strong></td>
+<td style="text-align: center;"><code>N/A</code></td>
+<td style="text-align: center;"><strong><code>10,350,000 ₫</code></strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">Tổng tiền cược tích lũy quay vòng</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>7. Turnover ROI (%)</strong></td>
+<td style="text-align: center;"><code>N/A</code></td>
+<td style="text-align: center;"><strong><code>-1.45%</code></strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">Tỷ suất sinh lời trên mỗi đồng vốn cược luân chuyển</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>8. Capital ROE (%)</strong></td>
+<td style="text-align: center;"><code>N/A</code></td>
+<td style="text-align: center;"><strong><code>-13.04%</code></strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">Tỷ suất hoàn vốn trên số vốn đệm thực bỏ</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Phát hiện dị thường:</strong> <code>['PnL Thực chiến Sandbox không đạt dương: -150,000 VNĐ']</code></li>
+<li><strong>Hành động đề xuất:</strong> Bị loại: Lỗ vốn thực chiến 90 ngày (-150,000 ₫ &lt;= 0). Overfit Lab, loại bỏ bảo vệ vốn.</li>
+</ul>
+<h3>📍 Candidate: <code>MB_match2_win_793_114737_match2</code></h3>
+<ul>
+<li><strong>Phân hệ / Stream:</strong> <code>match2</code></li>
+<li><strong>Tình trạng Model Weights:</strong> ❌ Không có Weights thực tế (Chỉ có gene JSON)</li>
+<li><strong>Cấu hình Policy Gene:</strong> <code>threshold_pct = 95.0%</code>, <code>p_abs = 0.5746</code></li>
+<li><strong>Phân loại kiểm định:</strong> <strong>🔴 REJECT_PNL</strong></li>
+</ul>
+<h4>Đối Soát 8 Chỉ Số Tài Chính Cốt Lõi (90 Ngày Thực Chiến):</h4>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Chỉ Số Cốt Lõi</th>
+<th style="text-align: center;">Ghi Nhận (Lab Optuna)</th>
+<th style="text-align: center;">Kiểm Định (Sandbox 90d)</th>
+<th style="text-align: center;">Độ Lệch (%)</th>
+<th style="text-align: left;">Nhận Định Viện Kiểm Sát</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>1. Net PnL (₫)</strong></td>
+<td style="text-align: center;"><code>20,867 ₫</code></td>
+<td style="text-align: center;"><strong><code>-550,000 ₫</code></strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">🔴 Lỗ vốn thực chiến</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>2. Tỷ Lệ Thắng (Win Rate)</strong></td>
+<td style="text-align: center;"><code>28.43%</code></td>
+<td style="text-align: center;"><strong><code>21.11%</code></strong></td>
+<td style="text-align: center;"><code>7.32%</code></td>
+<td style="text-align: left;">🟢 An toàn</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>3. Tổng Số Lệnh (Trades)</strong></td>
+<td style="text-align: center;"><code>90</code></td>
+<td style="text-align: center;"><strong><code>90</code></strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">Số lượng phân bổ thực tế</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>4. Max Drawdown (₫)</strong></td>
+<td style="text-align: center;"><code>N/A</code></td>
+<td style="text-align: center;"><strong><code>594,000 ₫</code></strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">Sụt giảm vốn lớn nhất từ đỉnh trong 90 ngày</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>5. Vốn Thực Bỏ (Required Cap)</strong></td>
+<td style="text-align: center;"><code>N/A</code></td>
+<td style="text-align: center;"><strong><code>1,150,000 ₫</code></strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">Tiền túi tối thiểu phải nạp để chịu nhiệt drawdown</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>6. Vốn Luân Chuyển (Turnover)</strong></td>
+<td style="text-align: center;"><code>N/A</code></td>
+<td style="text-align: center;"><strong><code>10,350,000 ₫</code></strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">Tổng tiền cược tích lũy quay vòng</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>7. Turnover ROI (%)</strong></td>
+<td style="text-align: center;"><code>N/A</code></td>
+<td style="text-align: center;"><strong><code>-5.31%</code></strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">Tỷ suất sinh lời trên mỗi đồng vốn cược luân chuyển</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>8. Capital ROE (%)</strong></td>
+<td style="text-align: center;"><code>N/A</code></td>
+<td style="text-align: center;"><strong><code>-47.83%</code></strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">Tỷ suất hoàn vốn trên số vốn đệm thực bỏ</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Phát hiện dị thường:</strong> <code>['PnL Thực chiến Sandbox không đạt dương: -550,000 VNĐ']</code></li>
+<li><strong>Hành động đề xuất:</strong> Bị loại: Lỗ vốn thực chiến 90 ngày (-550,000 ₫ &lt;= 0). Overfit Lab, loại bỏ bảo vệ vốn.</li>
+</ul>
+<hr />
+<h2>🛠️ 4. BẢN ĐỒ KHẮC PHỤC VÀ HƯỚNG DẪN VẬN HÀNH (SOP &amp; ACTION PLAN)</h2>
+<ol>
+<li><strong>Đối với Candidate duy nhất PASS (<code>MB_m3_match2_win_51_0225_m3_match2</code>):</strong></li>
+<li>Đã thăng hạng thành công vào <code>models_champion/</code> làm Champion chủ lực cho phân hệ M3 Match 2.</li>
+<li><strong>Đối với Candidate Bị Lỗ Thực Chiến (<code>MB_match2_win_793</code> lỗ -550k, <code>MB_m3_match2_win_113</code> lỗ -150k, <code>MB_m2_match2_win_15</code> lỗ -70k):</strong></li>
+<li>Bị loại bỏ vĩnh viễn khỏi danh sách ứng viên, không đưa vào live trading.</li>
+<li><strong>Đối với Candidate Có Lãi Thực Sự Nhưng Thiếu Weights (<code>MB_match2_win_320</code> lãi +810k, <code>MB_m1_match2_win_7</code> lãi +6.04M):</strong></li>
+<li>Giữ trong hàng đợi chờ Retrain trên Cloud GPU Hub để sinh file model weights nhị phân.</li>
+</ol>
+</body>
+</html>

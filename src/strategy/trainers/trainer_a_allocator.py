@@ -72,7 +72,7 @@ class AllocatorTrainer(BaseStreamTrainer):
                 continue
                 
             # Chi nap m1, m2, m3 (khong nap allocator chinh no vao data cua no)
-            if mod not in ["m1", "m2", "m3", "m8"] or st not in ["match2", "top2"]:
+            if mod not in ["m1", "m2", "m3"] or st not in ["match2", "top2"]:
                 continue
             
             # Kiem tra file co du lieu hop le khong (co ton tai audit file)
@@ -477,8 +477,7 @@ class AllocatorTrainer(BaseStreamTrainer):
             rolling_features.extend([
                 f"m1_{st}_streak", f"m1_{st}_win_rate_7d", f"m1_{st}_win_rate_30d", f"m1_{st}_pnl_7d_momentum", f"m1_{st}_drawdown",
                 f"m2_{st}_streak", f"m2_{st}_win_rate_7d", f"m2_{st}_win_rate_30d", f"m2_{st}_pnl_7d_momentum", f"m2_{st}_drawdown",
-                f"m3_{st}_streak", f"m3_{st}_win_rate_7d", f"m3_{st}_win_rate_30d", f"m3_{st}_pnl_7d_momentum", f"m3_{st}_drawdown",
-                f"m8_{st}_streak", f"m8_{st}_win_rate_7d", f"m8_{st}_win_rate_30d", f"m8_{st}_pnl_7d_momentum", f"m8_{st}_drawdown"
+                f"m3_{st}_streak", f"m3_{st}_win_rate_7d", f"m3_{st}_win_rate_30d", f"m3_{st}_pnl_7d_momentum", f"m3_{st}_drawdown"
             ])
         
         available = [f for f in (base_features + rolling_features) if f in df_columns]

@@ -1,6 +1,25 @@
+# === RESOURCE GOVERNOR — PHẢI ĐỨNG TRƯỚC MỌI IMPORT ===
+import os, multiprocessing as _mp
+
+# FIX-1: Thread cap toàn cục cho OMP/MKL/OpenBLAS (H1 fix: dùng tên biến riêng)
+_INFERENCE_MAX_THREADS = int(os.environ.get(
+    "INFERENCE_MAX_THREADS",
+    str(max(1, _mp.cpu_count() // 2))
+))
+os.environ.setdefault("OMP_NUM_THREADS",          str(_INFERENCE_MAX_THREADS))
+os.environ.setdefault("MKL_NUM_THREADS",          str(_INFERENCE_MAX_THREADS))
+os.environ.setdefault("OPENBLAS_NUM_THREADS",     str(_INFERENCE_MAX_THREADS))
+os.environ.setdefault("NUMEXPR_NUM_THREADS",      str(_INFERENCE_MAX_THREADS))
+os.environ.setdefault("VECLIB_MAXIMUM_THREADS",   str(_INFERENCE_MAX_THREADS))
+
+# FIX-4: Biến RIÊNG cho nthread của từng XGBoost Booster khi predict (H1 fix: tách khỏi INFERENCE_MAX_THREADS)
+# Predict không cần nhiều thread như train — 2 là đủ, tránh thread explosion trong vòng lặp model
+_BOOSTER_PREDICT_NTHREAD = int(os.environ.get("INFERENCE_BOOSTER_NTHREAD", "2"))
+os.environ.setdefault("INFERENCE_BOOSTER_NTHREAD", str(_BOOSTER_PREDICT_NTHREAD))
+# === END RESOURCE GOVERNOR ===
+
 import sys
 import io
-import os
 
 # Fix encoding UTF-8 cho Windows (cp1252 không hỗ trợ Emoji) (Fix Unicode for Windows)
 os.environ['PYTHONIOENCODING'] = 'utf-8'
@@ -32,10 +51,47 @@ from src.pipeline.db_persistence import save_all_signals_to_db
 from src.pipeline.notifications import send_formatted_telegram_report
 
 def main(send_telegram: bool = True):
+    # RAM_PREFLIGHT_GUARD (C1 & Council fix: ngưỡng ràng buộc với Peak RAM ước tính theo Phase)
+    import psutil
+    from src.config.inference_config import (
+        EXPECTED_PEAK_RAM_MB,
+        get_expected_peak_ram_mb,
+        get_ram_min_mb,
+        DEFAULT_SPRINT56_PHASE,
+    )
+
+    _current_phase = os.environ.get("SPRINT56_PHASE", DEFAULT_SPRINT56_PHASE)
+    _RAM_MIN_MB = get_ram_min_mb(_current_phase)
+    _peak_ram = get_expected_peak_ram_mb(_current_phase)
+
+    _free_mb = psutil.virtual_memory().available / (1024 * 1024)
+    if _free_mb < _RAM_MIN_MB:
+        _msg = (
+            f"⚠️ [RAM GUARD] Huỷ Inference: RAM khả dụng {_free_mb:.0f}MB < "
+            f"ngưỡng {_RAM_MIN_MB}MB (Phase={_current_phase}, Peak ước tính={_peak_ram}MB).\n"
+            f"Trainer đang chạy? Inference sẽ retry ở scheduling cycle tiếp theo."
+        )
+        print(_msg)
+        try:
+            from src.notifications.telegram_notifier import send_telegram_alert
+            send_telegram_alert(_msg)
+        except Exception:
+            pass
+        return  # Abort ngay, không crash
+
     print("="*60)
     print("🚀 KHỞI ĐỘNG ML INFERENCE RUNNER (UNIFIED ENGINE)")
     print("="*60)
     
+    # PHASE 0: B3 Circuit Breaker Pre-flight Check
+    try:
+        from src.strategy.b3_circuit_breaker import B3_CircuitBreaker
+        b3 = B3_CircuitBreaker()
+        if b3.state.get("status") == "TRIPPED":
+            print("⚠️ [B3 CIRCUIT BREAKER ACTIVE] Cầu dao tổng đang ngắt để bảo vệ an toàn danh mục.")
+    except Exception:
+        pass
+
     # PHASE 1: Load M1+M2 từ ModelRegistry
     loaded_models = load_m1_m2_models()
         
@@ -50,9 +106,6 @@ def main(send_telegram: bool = True):
         
     proba_dict = run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_3d, day_data_numbers_3d)
             
-    # PHASE 4: Đẩy vào Module1Allocator để tính Kelly
-    kelly_allocations, drawdown_warnings = run_kelly_allocation(proba_dict)
-        
     try:
         # PHASE 4.4: B2 Calibrator (Nắn chỉnh xác suất)
         from src.strategy.b2_calibrator import B2_Calibrator
@@ -66,6 +119,9 @@ def main(send_telegram: bool = True):
         import traceback
         print("EXCEPTION IN B2 OR ALLOCATOR:", e)
         traceback.print_exc()
+
+    # PHASE 4: Đẩy vào Module1Allocator để tính Kelly dựa trên xác suất đã hiệu chuẩn B2 & Allocator
+    kelly_allocations, drawdown_warnings = run_kelly_allocation(proba_dict)
 
     
     # PHASE 5: Lưu vào DB (Lưu M1/M2/M3 trước)

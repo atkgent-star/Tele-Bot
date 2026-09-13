@@ -146,3 +146,72 @@ def send_telegram_alert(msg: str):
         traceback.print_exc()
         print(f"❌ Critical Error in send_telegram_alert: {e}")
         return False
+
+
+def send_telegram_document(file_path: str, caption: str = "") -> bool:
+    """
+    Gửi file tài liệu (.md, .html, .json, .csv) trực tiếp vào Telegram qua endpoint sendDocument.
+    Sử dụng cơ chế DoH đa IP bypass và bảo đảm truyền tải toàn vẹn.
+    """
+    if not os.path.exists(file_path):
+        logger.warning(f"File không tồn tại để gửi Telegram: {file_path}")
+        return False
+
+    try:
+        token, chat_id = get_telegram_config()
+        if not token or not chat_id:
+            logger.warning(f"Telegram Config missing. Không thể gửi file: {file_path}")
+            return False
+
+        ips = resolve_telegram_ips()
+        filename = os.path.basename(file_path)
+
+        with open(file_path, "rb") as f:
+            file_bytes = f.read()
+
+        boundary = "----TelegramBoundary" + os.urandom(16).hex()
+        body = []
+        body.append(f'--{boundary}\r\nContent-Disposition: form-data; name="chat_id"\r\n\r\n{chat_id}\r\n'.encode('utf-8'))
+        if caption:
+            body.append(f'--{boundary}\r\nContent-Disposition: form-data; name="caption"\r\n\r\n{caption}\r\n'.encode('utf-8'))
+        
+        content_type = "text/markdown" if file_path.endswith(".md") else ("text/html" if file_path.endswith(".html") else "application/octet-stream")
+        body.append(f'--{boundary}\r\nContent-Disposition: form-data; name="document"; filename="{filename}"\r\nContent-Type: {content_type}\r\n\r\n'.encode('utf-8'))
+        body.append(file_bytes)
+        body.append(f'\r\n--{boundary}--\r\n'.encode('utf-8'))
+
+        data = b"".join(body)
+        headers = {
+            "Content-Type": f"multipart/form-data; boundary={boundary}",
+            "Content-Length": str(len(data)),
+            "Host": "api.telegram.org"
+        }
+
+        ssl_ctx = ssl.create_default_context()
+        ssl_ctx.check_hostname = False
+        ssl_ctx.verify_mode = ssl.CERT_NONE
+
+        global _telegram_real_ip
+        for ip in ips:
+            url = f"https://{ip}/bot{token}/sendDocument"
+            req = urllib.request.Request(url, data=data, headers=headers)
+            try:
+                with urllib.request.urlopen(req, timeout=15, context=ssl_ctx) as response:
+                    result = json.loads(response.read().decode("utf-8"))
+                    if result.get("ok"):
+                        print(f"✅ ĐÃ GỬI THÀNH CÔNG FILE [{filename}] VÀO TELEGRAM qua IP: {ip}")
+                        _telegram_real_ip = ip
+                        return True
+                    else:
+                        print(f"=> LỖI API sendDocument TỪ IP {ip}: {result}")
+            except Exception as e:
+                logger.debug(f"Thử IP {ip} thất bại cho sendDocument: {e}")
+                continue
+
+        print(f"❌ Failed to send Telegram document {filename} to all IPs.")
+        return False
+
+    except Exception as e:
+        logger.error(f"❌ Lỗi khi gửi file vào Telegram: {e}")
+        return False
+

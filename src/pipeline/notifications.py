@@ -116,17 +116,30 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
                 if "numbers" in alloc:
                     m3_nums.extend([str(n) for n in alloc["numbers"]])
                     
-        top_consensus = allocator_nums[0] if allocator_nums else (m1_match2_nums[0] if m1_match2_nums else "N/A")
+        top_consensus = "N/A"
         top_conf = 0.0
         if "a_allocator" in proba_dict and proba_dict["a_allocator"]:
-            top_conf = float(sorted(proba_dict["a_allocator"].items(), key=lambda x: x[1], reverse=True)[0][1] * 100)
-        elif "m1_match2" in proba_dict and proba_dict["m1_match2"]:
-            top_conf = float(sorted(proba_dict["m1_match2"].items(), key=lambda x: x[1], reverse=True)[0][1] * 100)
+            # Đồng bộ chuẩn xác cặp số và xác suất cao nhất của chính nó từ A_Allocator
+            sorted_alloc = sorted(proba_dict["a_allocator"].items(), key=lambda x: x[1], reverse=True)
+            top_consensus = str(sorted_alloc[0][0])
+            top_conf = float(sorted_alloc[0][1] * 100)
+        elif allocator_nums:
+            top_consensus = allocator_nums[0]
+            top_conf = 0.0
+        elif m1_match2_nums:
+            top_consensus = m1_match2_nums[0]
+            if "m1_match2" in proba_dict and proba_dict["m1_match2"]:
+                top_conf = float(proba_dict["m1_match2"].get(top_consensus, max(proba_dict["m1_match2"].values(), default=0.0)) * 100)
+
         INITIAL_BALANCE = 10_000_000
-        kelly_text = "15.0% vốn (Mặc định)"
+        all_match2_pass = (not m1_match2_nums) and (not m2_match2_nums) and (not m3_match2_nums)
+        if all_match2_pass:
+            kelly_text = "0.0% (PASS - Bảo toàn 100% vốn)"
+        else:
+            kelly_text = "15.0% vốn (Mặc định)"
         drawdown_text = "Không xác định"
         
-        if kelly_allocations and isinstance(kelly_allocations, dict):
+        if kelly_allocations and isinstance(kelly_allocations, dict) and not all_match2_pass:
             main_alloc = kelly_allocations.get("match2") or (list(kelly_allocations.values())[0] if kelly_allocations else None)
             if main_alloc is not None:
                 kelly_pct = main_alloc * 100

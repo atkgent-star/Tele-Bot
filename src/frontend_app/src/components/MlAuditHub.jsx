@@ -12,17 +12,19 @@ import {
 const formatVND = (val, showSign = false) => {
   if (val === null || val === undefined || isNaN(val)) return '—';
   let num = Number(val);
-  // Tự động nhận diện nếu dữ liệu ở dạng k VND (< 100,000) thì nhân 1000
-  if (Math.abs(num) > 0 && Math.abs(num) < 100000) {
-    num *= 1000;
-  }
   const prefix = showSign ? (num > 0 ? '+' : (num < 0 ? '-' : '')) : (num < 0 ? '-' : '');
   const abs = Math.abs(num);
+  if (abs >= 100_000_000_000) {
+    return `${prefix}> 100 Tỷ ₫ (Tràn số)`;
+  }
   if (abs >= 1_000_000_000) {
-    return `${prefix}${(abs / 1_000_000_000).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Tỷ ₫`;
+    return `${prefix}${(abs / 1_000_000_000).toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 2 })} Tỷ ₫`;
   }
   if (abs >= 1_000_000) {
-    return `${prefix}${(abs / 1_000_000).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}M ₫`;
+    return `${prefix}${(abs / 1_000_000).toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 2 })}M ₫`;
+  }
+  if (abs >= 1_000) {
+    return `${prefix}${(abs / 1_000).toLocaleString('vi-VN', { minimumFractionDigits: 0, maximumFractionDigits: 1 })}K ₫`;
   }
   return `${prefix}${Math.round(abs).toLocaleString('vi-VN')} ₫`;
 };
@@ -44,7 +46,12 @@ export default function MlAuditHub() {
         getStagingCandidates().catch(() => ({ data: { candidates: [] } }))
       ]);
 
-      if (pipeRes.data) setPipelineData(pipeRes.data);
+      if (pipeRes.data) {
+        setPipelineData(pipeRes.data);
+        if (pipeRes.data.reality_gap_results && pipeRes.data.reality_gap_results.length > 0) {
+          setRealityGapData(prev => prev.length === 0 ? pipeRes.data.reality_gap_results : prev);
+        }
+      }
       if (candRes.data && candRes.data.candidates) setCandidates(candRes.data.candidates);
     } catch (err) {
       console.error("Lỗi nạp dữ liệu MlAuditHub:", err);
@@ -113,11 +120,12 @@ export default function MlAuditHub() {
     try {
       const res = await promoteCandidate(candId);
       if (res.data?.success) {
-        setActionStatus(`🏆 Đã thăng hạng thành công: ${candId} vào models_champion/`);
+        setActionStatus(`🏆 Đã thăng hạng thành công: ${candId} vào models_champion/. Đang rebuild cache holdout_results.json...`);
         // Lập tức loại bỏ khỏi Staging UI
         setCandidates(prev => prev.filter(c => c.candidate_id !== candId));
         setSelectedCandidate(null);
-        setTimeout(() => fetchData(), 1200);
+        fetchData();
+        setTimeout(() => fetchData(), 1500);
       } else {
         setActionStatus('❌ ' + (res.data?.message || 'Lỗi thăng hạng'));
       }
@@ -249,14 +257,14 @@ export default function MlAuditHub() {
         {/* 8-Stage Stepper */}
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
           {[
-            { step: '1', name: 'Train Check', desc: 'Local/Cloud Hub', icon: '⚡', status: recentState.stages?.train || 'done' },
-            { step: '2', name: 'Staging Ingest', desc: 'models_staging/', icon: '📂', status: recentState.stages?.staging_ingestion || 'done' },
-            { step: '3', name: 'Reality Gap', desc: '90d Sandbox', icon: '🧪', status: recentState.stages?.reality_gap_sandbox || 'done' },
-            { step: '4', name: '8-Metric Audit', desc: 'Kiểm toán PnL', icon: '🛡️', status: recentState.stages?.financial_audit || 'done' },
-            { step: '5', name: 'Unified Report', desc: 'Markdown JSON', icon: '📊', status: recentState.stages?.unified_report || 'done' },
-            { step: '6', name: 'Telegram Alert', desc: 'Broadcast', icon: '📢', status: recentState.stages?.telegram_alert || 'done' },
+            { step: '1', name: 'Train Check', desc: 'Local/Cloud Hub', icon: '⚡', status: recentState.stages?.train || 'pending' },
+            { step: '2', name: 'Staging Ingest', desc: 'models_staging/', icon: '📂', status: recentState.stages?.staging_ingestion || 'pending' },
+            { step: '3', name: 'Reality Gap', desc: '90d Sandbox', icon: '🧪', status: recentState.stages?.reality_gap_sandbox || 'pending' },
+            { step: '4', name: '8-Metric Audit', desc: 'Kiểm toán PnL', icon: '🛡️', status: recentState.stages?.financial_audit || 'pending' },
+            { step: '5', name: 'Unified Report', desc: 'Markdown JSON', icon: '📊', status: recentState.stages?.unified_report || 'pending' },
+            { step: '6', name: 'Telegram Alert', desc: 'Broadcast', icon: '📢', status: recentState.stages?.telegram_alert || 'pending' },
             { step: '7', name: 'Promotion Gate', desc: 'Human / Auto', icon: '🏆', status: recentState.stages?.promotion_gate || 'pending' },
-            { step: '8', name: 'Live Inference', desc: 'Regen Signals', icon: '🎯', status: recentState.stages?.live_inference || 'done' },
+            { step: '8', name: 'Live Inference', desc: 'Regen Signals', icon: '🎯', status: recentState.stages?.live_inference || 'pending' },
           ].map((st, i) => {
             const isDone = st.status === 'done';
             const isRun = st.status === 'running';
@@ -355,10 +363,16 @@ export default function MlAuditHub() {
                           </span>
                         </div>
                       </td>
-                      <td className={`py-3 px-3 font-mono font-bold ${isPositive ? 'text-emerald-400' : 'text-red-400'}`}>
+                      <td 
+                        className={`py-3 px-3 font-mono font-bold ${isPositive ? 'text-emerald-400' : 'text-red-400'}`}
+                        title={cand.pnl !== null && cand.pnl !== undefined ? `Lab OOS PnL: ${Number(cand.pnl).toLocaleString('vi-VN')} ₫` : ''}
+                      >
                         {formatVND(cand.pnl, true)}
                       </td>
-                      <td className="py-3 px-3 font-mono font-bold">
+                      <td 
+                        className="py-3 px-3 font-mono font-bold"
+                        title={cand.sandbox_pnl !== null && cand.sandbox_pnl !== undefined ? `Sandbox 90d PnL: ${Number(cand.sandbox_pnl).toLocaleString('vi-VN')} ₫` : ''}
+                      >
                         {cand.sandbox_pnl !== null && cand.sandbox_pnl !== undefined ? (
                           <span className={cand.sandbox_pnl >= 0 ? 'text-emerald-400' : 'text-red-400'}>
                             {formatVND(cand.sandbox_pnl, true)}
@@ -368,14 +382,26 @@ export default function MlAuditHub() {
                         )}
                       </td>
                       <td className="py-3 px-3">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold ${
-                          auditStatus === 'PASS' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' :
-                          auditStatus === 'WARN' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' :
-                          auditStatus === 'FAIL' ? 'bg-red-500/20 text-red-400 border border-red-500/30' :
-                          'bg-gray-800 text-gray-400 border border-gray-700'
-                        }`}>
-                          {auditStatus}
-                        </span>
+                        <div className="flex flex-col gap-1 items-start">
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold ${
+                            auditStatus === 'PASS' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' :
+                            auditStatus === 'WARN' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' :
+                            auditStatus === 'FAIL' ? 'bg-red-500/20 text-red-400 border border-red-500/30' :
+                            'bg-gray-800 text-gray-400 border border-gray-700'
+                          }`}>
+                            {auditStatus}
+                          </span>
+                          {cand.inference_mode === 'SYNTHESIZED_PLACEHOLDER' && (
+                            <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-yellow-500/20 text-yellow-300 border border-yellow-500/40">
+                              ⚠️ Dữ liệu tổng hợp — chưa audit thật
+                            </span>
+                          )}
+                          {cand.has_weights === false && cand.inference_mode !== 'SYNTHESIZED_PLACEHOLDER' && (
+                            <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                              Chưa có weights
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="py-3 px-3 font-mono text-purple-400">
                         {cand.p_abs}
@@ -400,20 +426,40 @@ export default function MlAuditHub() {
                           >
                             <Activity size={12} />
                           </button>
-                          <button
-                            id="btn-promote-candidate"
-                            disabled={!isAuditSafe}
-                            onClick={() => handlePromote(cand.candidate_id)}
-                            title={!isAuditSafe ? "Chưa thể duyệt: Model chưa đạt chuẩn kiểm toán (FAIL/UNCHECKED)" : "Phê duyệt thăng hạng"}
-                            className={`flex items-center gap-1 px-2.5 py-1 rounded border font-semibold text-[11px] transition-all ${
-                              isAuditSafe 
-                                ? 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border-emerald-500/40 cursor-pointer' 
-                                : 'bg-gray-800/40 text-gray-600 border-gray-800 cursor-not-allowed'
-                            }`}
-                          >
-                            <CheckCircle2 size={12} />
-                            Duyệt
-                          </button>
+                          {cand.is_quarantined || cand.staging_status === 'quarantined' ? (
+                            <span 
+                              className="flex items-center gap-1 px-2.5 py-1 bg-red-500/10 text-red-400 rounded border border-red-500/30 text-[11px] font-semibold cursor-default" 
+                              title="Mô hình này đã bị CÁCH LY (QUARANTINED) do không đạt chuẩn kiểm toán an toàn"
+                            >
+                              🛑 Đã Cách Ly
+                            </span>
+                          ) : cand.already_promoted || cand.staging_status === 'promoted' ? (
+                            <span 
+                              className="flex items-center gap-1 px-2.5 py-1 bg-amber-500/10 text-amber-300 rounded border border-amber-500/30 text-[11px] font-semibold cursor-default" 
+                              title="Model này hiện đã là Champion đang hoạt động trong models_champion/"
+                            >
+                              🏆 Đang là Champion
+                            </span>
+                          ) : (
+                            <button
+                              id="btn-promote-candidate"
+                              disabled={!isAuditSafe || cand.has_weights === false || cand.inference_mode === 'SYNTHESIZED_PLACEHOLDER'}
+                              onClick={() => handlePromote(cand.candidate_id)}
+                              title={
+                                cand.inference_mode === 'SYNTHESIZED_PLACEHOLDER'
+                                  ? "Chặn cứng: Dữ liệu tổng hợp — chưa audit thật!"
+                                  : (!isAuditSafe ? "Chưa thể duyệt: Model chưa đạt chuẩn kiểm toán (FAIL/UNCHECKED)" : (!cand.has_weights ? "Chưa có file weights model" : "Phê duyệt thăng hạng"))
+                              }
+                              className={`flex items-center gap-1 px-2.5 py-1 rounded border font-semibold text-[11px] transition-all ${
+                                isAuditSafe && cand.has_weights !== false && cand.inference_mode !== 'SYNTHESIZED_PLACEHOLDER'
+                                  ? 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border-emerald-500/40 cursor-pointer' 
+                                  : 'bg-gray-800/40 text-gray-600 border-gray-800 cursor-not-allowed'
+                              }`}
+                            >
+                              <CheckCircle2 size={12} />
+                              Duyệt
+                            </button>
+                          )}
                           <button
                             onClick={() => handleReject(cand.candidate_id)}
                             className="flex items-center gap-1 px-2.5 py-1 bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded border border-red-500/30 font-semibold text-[11px]"
@@ -517,6 +563,7 @@ export default function MlAuditHub() {
                 <tr className="border-b border-[#2e2e36] text-gray-400 text-[10px] uppercase font-semibold">
                   <th className="py-2.5 px-3">Model</th>
                   <th className="py-2.5 px-3">Trạng Thái</th>
+                  <th className="py-2.5 px-3">Nguồn</th>
                   <th className="py-2.5 px-3">Net PnL</th>
                   <th className="py-2.5 px-3">WinRate</th>
                   <th className="py-2.5 px-3">Max DD (VND)</th>
@@ -536,6 +583,7 @@ export default function MlAuditHub() {
                   const roe = m.roe_pct ?? m.roi_on_required_capital_pct ?? item.roi_on_required_capital_pct;
                   const isFail = item.verdict === 'FAIL' || item.status === 'FAIL';
                   const isWarn = item.verdict === 'WARN' || item.status === 'WARN';
+                  const audit_source = item.audit_source || item.source || (item.reality_gap ? 'Sandbox' : 'WFO');
 
                   return (
                     <tr key={idx} className="hover:bg-[#202028] transition-colors">
@@ -547,6 +595,15 @@ export default function MlAuditHub() {
                           'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
                         }`}>
                           {item.verdict || item.status || 'PASS'}
+                        </span>
+                      </td>
+                      <td className="py-3 px-3">
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold border ${
+                          audit_source.toUpperCase().includes('SANDBOX') ? 'bg-purple-500/20 text-purple-300 border-purple-500/40' :
+                          audit_source.toUpperCase().includes('HOLDOUT') ? 'bg-blue-500/20 text-blue-300 border-blue-500/40' :
+                          'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                        }`}>
+                          {audit_source}
                         </span>
                       </td>
                       <td className={`py-3 px-3 font-mono font-bold ${pnl >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
@@ -644,6 +701,12 @@ export default function MlAuditHub() {
                           else if (gk === 'lr' || gk === 'learning_rate') meaning = "Tốc độ học (Learning Rate)";
                           else if (gk === 'lambda') meaning = "Hệ số phạt L2 Regularization chống nhiễu";
                           else if (gk === 'kelly_fraction') meaning = "Tỷ lệ Allocate Kelly phân bổ vốn (An toàn < 0.15)";
+                          else if (gk === 'base_kelly_fraction') meaning = "Tỷ lệ phân bổ vốn cơ sở Kelly (Base Kelly fraction)";
+                          else if (gk === 'anti_sniper_gate') meaning = "Ngưỡng chốt chặn Anti-Sniper chống Allocate dồn khi bất ổn";
+                          else if (gk === 'divergence_gate') meaning = "Ngưỡng chốt chặn phân kỳ giữa Live vs Backtest";
+                          else if (gk === 'regime_gate') meaning = "Ngưỡng lọc chế độ thị trường (Regime Gate)";
+                          else if (gk === 'synergy_boost_weight') meaning = "Trọng số cộng hưởng đa mô hình (Synergy Boost)";
+                          else if (gk === 'entropy_gate') meaning = "Ngưỡng lọc độ hỗn loạn Entropy";
                           else if (gk === 'dd_penalty_mult') meaning = "Hệ số phạt sụt giảm vốn (Drawdown Penalty)";
                           else if (gk === 'max_l_streak_limit') meaning = "Giới hạn chuỗi thua liên tiếp cho phép";
                           else if (gk === 'threshold_pct') meaning = "Ngưỡng lọc phần trăm xác suất";
@@ -676,8 +739,12 @@ export default function MlAuditHub() {
                   Nhận Định Của Viện Kiểm Sát:
                 </div>
                 <p className="text-gray-400 text-[11px] leading-relaxed">
-                  {selectedCandidate.pnl > 0 
-                    ? `Ứng viên [${selectedCandidate.model_name}] đạt Objective Score dương (${formatVND(selectedCandidate.pnl, true)}) với tham số Kelly an toàn. Khuyên duyệt thăng hạng vào models_champion/.`
+                  {selectedCandidate.is_quarantined || selectedCandidate.staging_status === 'quarantined'
+                    ? `Ứng viên [${selectedCandidate.model_name}] thuộc danh sách CÁCH LY do rủi ro tài chính cao. Khuyên từ chối và đưa vào Nghĩa trang Gene.`
+                    : selectedCandidate.audit_status === 'FAIL'
+                    ? `Ứng viên [${selectedCandidate.model_name}] KHÔNG ĐẠT chuẩn kiểm toán an toàn tài chính (FAIL). Không được phép thăng hạng.`
+                    : (selectedCandidate.sandbox_pnl || selectedCandidate.pnl) > 0 
+                    ? `Ứng viên [${selectedCandidate.model_name}] đạt điểm kiểm toán an toàn với PnL dương. Đủ điều kiện thăng hạng vào models_champion/.`
                     : `Ứng viên [${selectedCandidate.model_name}] có PnL âm hoặc cây quá sâu. Khuyên từ chối và đưa vào Nghĩa trang Gene để tránh làm loãng danh mục.`
                   }
                 </p>
@@ -698,8 +765,32 @@ export default function MlAuditHub() {
                   Từ Chối Vào Nghĩa Trang
                 </button>
                 <button
+                  disabled={
+                    selectedCandidate.audit_status === 'FAIL' ||
+                    selectedCandidate.is_quarantined ||
+                    selectedCandidate.staging_status === 'quarantined' ||
+                    selectedCandidate.has_weights === false ||
+                    selectedCandidate.inference_mode === 'SYNTHESIZED_PLACEHOLDER'
+                  }
                   onClick={() => handlePromote(selectedCandidate.candidate_id)}
-                  className="flex items-center gap-1.5 px-4 py-1.5 bg-gradient-to-r from-emerald-600 to-blue-600 hover:from-emerald-500 hover:to-blue-500 text-white rounded-xl text-xs font-bold transition-all shadow-lg shadow-emerald-500/20"
+                  className={`flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-bold transition-all shadow-lg ${
+                    selectedCandidate.audit_status !== 'FAIL' &&
+                    !selectedCandidate.is_quarantined &&
+                    selectedCandidate.staging_status !== 'quarantined' &&
+                    selectedCandidate.has_weights !== false &&
+                    selectedCandidate.inference_mode !== 'SYNTHESIZED_PLACEHOLDER'
+                      ? 'bg-gradient-to-r from-emerald-600 to-blue-600 hover:from-emerald-500 hover:to-blue-500 text-white shadow-emerald-500/20 cursor-pointer'
+                      : 'bg-gray-800 text-gray-500 border border-gray-700 cursor-not-allowed shadow-none'
+                  }`}
+                  title={
+                    selectedCandidate.is_quarantined || selectedCandidate.staging_status === 'quarantined'
+                      ? 'Mô hình đã bị cách ly, không thể thăng hạng'
+                      : selectedCandidate.audit_status === 'FAIL'
+                      ? 'Kiểm toán FAIL: Không đủ an toàn để thăng hạng'
+                      : !selectedCandidate.has_weights
+                      ? 'Chưa có file weights model'
+                      : 'Phê duyệt thăng hạng'
+                  }
                 >
                   <CheckCircle2 size={14} />
                   Phê Duyệt Thăng Hạng

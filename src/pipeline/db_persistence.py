@@ -2,9 +2,12 @@ import os
 import sys
 import io
 import json
+import logging
 import glob as _glob
 import numpy as np
 from src.data.database import SessionLocal, ModelSignal
+
+logger = logging.getLogger(__name__)
 
 # Windows cp1252 Safe UTF-8 Handling
 os.environ['PYTHONIOENCODING'] = 'utf-8'
@@ -90,7 +93,7 @@ def _get_active_champion_threshold(model_name: str) -> tuple:
             th_data = json.load(f)
         raw_thr_pct = th_data.get("threshold_pct", th_data.get("thr_pct", th_data.get("best_gene", {}).get("thr_pct", 97)))
         from src.strategy.trainers.base_stream_trainer import resolve_effective_thr_pct
-        thr_pct = float(resolve_effective_thr_pct(raw_thr_pct, model_name))
+        thr_pct = int(round(resolve_effective_thr_pct(raw_thr_pct, model_name)))
         raw_p_abs = float(th_data.get("p_abs_oos_p10", th_data.get("p_abs_threshold", th_data.get("p_abs", 0.0))))
         p_abs = raw_p_abs if (0.0 < raw_p_abs <= 1.0) else 0.0
         kelly = float(th_data.get("best_gene", {}).get("kelly_fraction", th_data.get("kelly_fraction", 0.01)))
@@ -102,7 +105,7 @@ def _get_active_champion_threshold(model_name: str) -> tuple:
             p_abs = p_abs_resolved
 
         print(
-            f"  [GENE_THRESHOLD] {model_name}: thr_pct={thr_pct:.1f}% "
+            f"  [GENE_THRESHOLD] {model_name}: thr_pct={thr_pct}% "
             f"| p_abs={p_abs:.4f} | kelly={kelly:.5f} "
             f"| file={os.path.basename(best_file)}"
         )
@@ -145,9 +148,21 @@ def save_all_signals_to_db(proba_dict, m3_allocation, infer_date):
             thr_pct, p_abs_threshold, kelly_frac = _get_active_champion_threshold(model_name)
             
             if not probas:
+                # Đọc p_max thực tế từ cache/today_confidence_status.json nếu có
+                actual_p_max = 0.0
+                try:
+                    status_cache = "cache/today_confidence_status.json"
+                    if os.path.exists(status_cache):
+                        with open(status_cache, "r", encoding="utf-8") as _sf:
+                            s_data = json.load(_sf)
+                            if model_name in s_data:
+                                actual_p_max = float(s_data[model_name].get("p_max", 0.0))
+                except Exception:
+                    pass
+
                 # Trường hợp model bị Confidence Gate chặn (PASS / Đứng ngoài)
                 print(
-                    f"  [🛡️ NO_TRADE][{model_name}] Confidence Gate: 0 số đạt P_abs={p_abs_threshold:.4f}. "
+                    f"  [🛡️ NO_TRADE][{model_name}] Confidence Gate: P_max={actual_p_max:.4f} < P_abs={p_abs_threshold:.4f}. "
                     f"Tuân thủ Kỷ luật Gene -> ĐỨNG NGOÀI (PASS) bảo toàn vốn."
                 )
                 existing = db.query(ModelSignal).filter_by(
@@ -155,7 +170,7 @@ def save_all_signals_to_db(proba_dict, m3_allocation, infer_date):
                 ).first()
                 if existing:
                     existing.predicted_numbers = json.dumps([])
-                    existing.confidence_score = 0.0
+                    existing.confidence_score = actual_p_max
                     existing.status = "NO_TRADE"
                 else:
                     signal = ModelSignal(
@@ -163,7 +178,7 @@ def save_all_signals_to_db(proba_dict, m3_allocation, infer_date):
                         region="MB",
                         model_name=model_name,
                         predicted_numbers=json.dumps([]),
-                        confidence_score=0.0,
+                        confidence_score=actual_p_max,
                         status="NO_TRADE"
                     )
                     db.add(signal)
@@ -299,7 +314,26 @@ def save_all_signals_to_db(proba_dict, m3_allocation, infer_date):
                         )
                         db.add(signal)
                     print(f"  [✅ A_ALLOCATOR 2.0] Đã lưu {len(unique_orders)} lệnh trade từ 6 Targets ({tag_str}).")
-                    continue
+                else:
+                    print(f"  [⚠️ A_ALLOCATOR] Cache invalid/missing → WAITING.")
+                    existing = db.query(ModelSignal).filter_by(
+                        date=infer_date, region="MB", model_name="a_allocator"
+                    ).first()
+                    if not existing:
+                        db.add(ModelSignal(
+                            date=infer_date,
+                            region="MB",
+                            model_name="a_allocator",
+                            predicted_numbers=json.dumps([]),
+                            confidence_score=0.0,
+                            status="WAITING",
+                            tag="[A_ALLOCATOR — Cache Pending]"
+                        ))
+                    elif existing and json.loads(existing.predicted_numbers or "[]") == ["00", "01"]:
+                        existing.status = "WAITING"
+                        existing.predicted_numbers = json.dumps([])
+                        logger.warning(f"[A_ALLOCATOR] Sửa signal SAI (00/01) của {infer_date} → WAITING")
+                continue
 
             existing = db.query(ModelSignal).filter_by(
                 date=infer_date, region="MB", model_name=model_name

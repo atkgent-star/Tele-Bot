@@ -293,6 +293,34 @@ class CombinatorialPortfolioEngine:
 
         expected_roi = (expected_pnl / (total_cost + 1e-8)) * 100.0
 
+        # Lọc bảo vệ dòng vốn: Ưu tiên các số có EV >= 0 (Sprint 53 Capital Defense)
+        positive_orders = [o for o in orders if o["expected_value"] >= 0.0]
+        if positive_orders:
+            orders = positive_orders
+            total_cost = sum(o["cost_vnd"] for o in orders)
+            expected_pnl = sum(o["expected_value"] for o in orders)
+            expected_roi = (expected_pnl / (total_cost + 1e-8)) * 100.0
+        elif tensor is not None:
+            # Nếu toàn bộ Top số đều có EV < 0 (xác suất thấp hơn ngưỡng hòa vốn 28.75%),
+            # Không ép Allocate để tránh cháy túi: Giữ lại tối đa 1 số nếu xác suất tiệm cận hòa vốn (>= 27%),
+            # ngược lại đứng ngoài (NO TRADE) bảo toàn 100% vốn
+            breakeven_p = cost_per_contract / payout_per_contract
+            qualified = [o for o in orders if o["proba"] >= (breakeven_p * 0.95)]
+            if qualified:
+                best_o = dict(qualified[0])
+                best_o["contracts"] = 5
+                best_o["cost_vnd"] = 5 * cost_per_contract
+                best_o["expected_value"] = 5 * best_o["proba"] * payout_per_contract - best_o["cost_vnd"]
+                orders = [best_o]
+                total_cost = best_o["cost_vnd"]
+                expected_pnl = best_o["expected_value"]
+                expected_roi = (expected_pnl / (total_cost + 1e-8)) * 100.0
+            else:
+                orders = []
+                total_cost = 0.0
+                expected_pnl = 0.0
+                expected_roi = 0.0
+
         return TargetAllocationResult(
             target_type=TargetType.MATCH2,
             orders=orders,

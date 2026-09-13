@@ -1,0 +1,99 @@
+{
+  "sprint_id": "sprint56-inference-efficiency-memory-safety-phase2",
+  "generated_at": "2026-09-11T12:12:00+07:00",
+  "plan_source": "docs/stories/sprint56-inference-efficiency-memory-safety-plan.md",
+  "note": "File contract rieng cho Sprint 56 Phase 2 (Polars Streaming Refactor). KHONG ghi de requirement-contract.json (Master contract).",
+  "features": [
+    {
+      "feature_id": "FEAT-S56-P2-001",
+      "name": "RAM Guard Configuration Centralization and Deduplication",
+      "epic": "Sprint56-Phase2-PolarsStreaming",
+      "priority": "P1",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S56-P2-001",
+          "description": "Deduplicate EXPECTED_PEAK_RAM_MB into src/config/inference_config.py with get_expected_peak_ram_mb and get_ram_min_mb",
+          "backend_evidence": { "source_file": "src/config/inference_config.py", "grep_pattern": "EXPECTED_PEAK_RAM_MB" },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-S56-P2-002",
+          "description": "ml_inference_runner.py and autonomous_pipeline.py import RAM guard logic from inference_config",
+          "backend_evidence": { "source_file": "src/scripts/ml_inference_runner.py", "grep_pattern": "inference_config" },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-S56-P2-002",
+      "name": "Polars Lazy Streaming Feature Building",
+      "epic": "Sprint56-Phase2-PolarsStreaming",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S56-P2-003",
+          "description": "build_inference_features uses Polars scan_parquet with streaming collect for fast path 2D and 3D",
+          "backend_evidence": { "source_file": "src/pipeline/feature_building.py", "grep_pattern": "scan_parquet" },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-S56-P2-004",
+          "description": "build_inference_features falls back to Pandas FeatureEngineer on miss/error and validates non-empty result",
+          "backend_evidence": { "source_file": "src/pipeline/feature_building.py", "grep_pattern": "FeatureEngineer" },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-S56-P2-003",
+      "name": "Joblib mmap Mode for Model Bundles",
+      "epic": "Sprint56-Phase2-PolarsStreaming",
+      "priority": "P1",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S56-P2-005",
+          "description": "HierarchicalWrapper.load_bundle accepts mmap_mode with safe fallback",
+          "backend_evidence": { "source_file": "src/strategy/trainers/hierarchical_trainer.py", "grep_pattern": "mmap_mode" },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-S56-P2-006",
+          "description": "load_champion_by_filename passes mmap_mode='r' when loading .pkl bundles",
+          "backend_evidence": { "source_file": "src/pipeline/model_inference.py", "grep_pattern": "mmap_mode='r'" },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-S56-P2-004",
+      "name": "Subagent Concurrency Semaphore",
+      "epic": "Sprint56-Phase2-PolarsStreaming",
+      "priority": "P1",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S56-P2-007",
+          "description": "SubagentContextManager regulates concurrency using SUBAGENT_SEMAPHORE with SUBAGENT_MAX_CONCURRENT",
+          "backend_evidence": { "source_file": "src/pipeline/subagent.py", "grep_pattern": "_SUBAGENT_SEMAPHORE" },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        }
+      ]
+    }
+  ],
+  "qa_status": {
+    "layer1_unit_tests": "PASSED",
+    "layer2_integration": "PASSED",
+    "layer3_regression": "PASSED",
+    "layer4_security": "PASSED",
+    "layer5_taxonomy": "PASSED",
+    "layer6_traceability": "PASSED",
+    "overall": "100% GREEN",
+    "verified_at": "2026-09-11T12:12:00+07:00"
+  }
+}

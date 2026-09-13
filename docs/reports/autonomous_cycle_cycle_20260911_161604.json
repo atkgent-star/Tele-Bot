@@ -1,0 +1,2902 @@
+{
+  "run_id": "cycle_20260911_161604",
+  "mode": "auto",
+  "started_at": "2026-09-11T16:16:04.770701",
+  "stages_completed": [
+    "1_train",
+    "2_staging_ingestion",
+    "3_reality_gap_sandbox",
+    "4_financial_audit",
+    "5_unified_report",
+    "6_telegram_alert",
+    "7_promotion_gate",
+    "8_live_inference"
+  ],
+  "status": "COMPLETED",
+  "details": {
+    "harvested_count": 0,
+    "candidates_found": 49,
+    "sandbox_evaluations": [
+      {
+        "candidate_id": "MB_a_allocator_v2",
+        "model_name": "MB_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "audit_date": "2026-09-11T16:18:52.487647",
+        "evaluated_at": "2026-09-11T16:18:52.487652",
+        "days_evaluated": 90,
+        "stream": "unified_allocator",
+        "region": "MB",
+        "inference_mode": "PORTFOLIO_ALLOCATOR",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "issues": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "max_diff_pct": 100.0,
+        "lab_metrics": {
+          "pnl": 0.0,
+          "pnl_kelly": 0.0,
+          "pnl_flatbet_kvnd": 0.0,
+          "pnl_flatbet_vnd": 0.0,
+          "roi_pct": 0.0,
+          "win_rate": 0.0,
+          "trades": 0,
+          "p_abs": 0.5
+        },
+        "sandbox_simulated": {
+          "pnl": -21330000.0,
+          "pnl_kvnd": -21330.0,
+          "win_rate": 0.0,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 21330000.0,
+          "max_drawdown_kvnd": 21330.0,
+          "required_capital": 25596000.0,
+          "turnover": 21330000.0,
+          "turnover_kvnd": 21330.0,
+          "turnover_roi_pct": -100.0,
+          "capital_roe_pct": -83.33,
+          "inference_mode": "PORTFOLIO_ALLOCATOR",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 0.0,
+          "delta_roi_pct": 100.0,
+          "delta_pnl_pct": 100.0,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": false
+      },
+      {
+        "candidate_id": "MB_a_allocator_v2_win_0_0012_a_allocator_v2",
+        "model_name": "MB_a_allocator_v2_win_0_0012_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "audit_date": "2026-09-11T16:19:37.593920",
+        "evaluated_at": "2026-09-11T16:19:37.593929",
+        "days_evaluated": 90,
+        "stream": "a_allocator_v2",
+        "region": "MB",
+        "inference_mode": "PORTFOLIO_ALLOCATOR",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "issues": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "max_diff_pct": 1995.0,
+        "lab_metrics": {
+          "pnl": 79.0,
+          "pnl_kelly": 79.0,
+          "pnl_flatbet_kvnd": 17055.0,
+          "pnl_flatbet_vnd": 17055000.0,
+          "roi_pct": 1895.0,
+          "win_rate": 28.5,
+          "trades": 90,
+          "p_abs": 0.5
+        },
+        "sandbox_simulated": {
+          "pnl": -21330000.0,
+          "pnl_kvnd": -21330.0,
+          "win_rate": 0.0,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 21330000.0,
+          "max_drawdown_kvnd": 21330.0,
+          "required_capital": 25596000.0,
+          "turnover": 21330000.0,
+          "turnover_kvnd": 21330.0,
+          "turnover_roi_pct": -100.0,
+          "capital_roe_pct": -83.33,
+          "inference_mode": "PORTFOLIO_ALLOCATOR",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 28.5,
+          "delta_roi_pct": 1995.0,
+          "delta_pnl_pct": 1995.0,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": false
+      },
+      {
+        "candidate_id": "MB_a_allocator_v2_win_0_0117_a_allocator_v2",
+        "model_name": "MB_a_allocator_v2_win_0_0117_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "audit_date": "2026-09-11T16:20:33.174145",
+        "evaluated_at": "2026-09-11T16:20:33.174149",
+        "days_evaluated": 90,
+        "stream": "a_allocator_v2",
+        "region": "MB",
+        "inference_mode": "PORTFOLIO_ALLOCATOR",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "issues": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "max_diff_pct": 1995.0,
+        "lab_metrics": {
+          "pnl": 79.0,
+          "pnl_kelly": 79.0,
+          "pnl_flatbet_kvnd": 17055.0,
+          "pnl_flatbet_vnd": 17055000.0,
+          "roi_pct": 1895.0,
+          "win_rate": 28.5,
+          "trades": 90,
+          "p_abs": 0.5
+        },
+        "sandbox_simulated": {
+          "pnl": -21330000.0,
+          "pnl_kvnd": -21330.0,
+          "win_rate": 0.0,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 21330000.0,
+          "max_drawdown_kvnd": 21330.0,
+          "required_capital": 25596000.0,
+          "turnover": 21330000.0,
+          "turnover_kvnd": 21330.0,
+          "turnover_roi_pct": -100.0,
+          "capital_roe_pct": -83.33,
+          "inference_mode": "PORTFOLIO_ALLOCATOR",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 28.5,
+          "delta_roi_pct": 1995.0,
+          "delta_pnl_pct": 1995.0,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": false
+      },
+      {
+        "candidate_id": "MB_a_allocator_v2_win_0_0195_a_allocator_v2",
+        "model_name": "MB_a_allocator_v2_win_0_0195_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "audit_date": "2026-09-11T16:21:40.725031",
+        "evaluated_at": "2026-09-11T16:21:40.725037",
+        "days_evaluated": 90,
+        "stream": "a_allocator_v2",
+        "region": "MB",
+        "inference_mode": "PORTFOLIO_ALLOCATOR",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "issues": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "max_diff_pct": 1995.0,
+        "lab_metrics": {
+          "pnl": 79.0,
+          "pnl_kelly": 79.0,
+          "pnl_flatbet_kvnd": 17055.0,
+          "pnl_flatbet_vnd": 17055000.0,
+          "roi_pct": 1895.0,
+          "win_rate": 28.5,
+          "trades": 90,
+          "p_abs": 0.5
+        },
+        "sandbox_simulated": {
+          "pnl": -21330000.0,
+          "pnl_kvnd": -21330.0,
+          "win_rate": 0.0,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 21330000.0,
+          "max_drawdown_kvnd": 21330.0,
+          "required_capital": 25596000.0,
+          "turnover": 21330000.0,
+          "turnover_kvnd": 21330.0,
+          "turnover_roi_pct": -100.0,
+          "capital_roe_pct": -83.33,
+          "inference_mode": "PORTFOLIO_ALLOCATOR",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 28.5,
+          "delta_roi_pct": 1995.0,
+          "delta_pnl_pct": 1995.0,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": false
+      },
+      {
+        "candidate_id": "MB_a_allocator_v2_win_61_0088_a_allocator_v2",
+        "model_name": "MB_a_allocator_v2_win_61_0088_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "audit_date": "2026-09-11T16:22:51.775036",
+        "evaluated_at": "2026-09-11T16:22:51.775040",
+        "days_evaluated": 90,
+        "stream": "a_allocator_v2",
+        "region": "MB",
+        "inference_mode": "PORTFOLIO_ALLOCATOR",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "issues": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "max_diff_pct": 1995.0,
+        "lab_metrics": {
+          "pnl": 60536.0,
+          "pnl_kelly": 60536.0,
+          "pnl_flatbet_kvnd": 17055.0,
+          "pnl_flatbet_vnd": 17055000.0,
+          "roi_pct": 1895.0,
+          "win_rate": 28.5,
+          "trades": 90,
+          "p_abs": 0.5
+        },
+        "sandbox_simulated": {
+          "pnl": -21330000.0,
+          "pnl_kvnd": -21330.0,
+          "win_rate": 0.0,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 21330000.0,
+          "max_drawdown_kvnd": 21330.0,
+          "required_capital": 25596000.0,
+          "turnover": 21330000.0,
+          "turnover_kvnd": 21330.0,
+          "turnover_roi_pct": -100.0,
+          "capital_roe_pct": -83.33,
+          "inference_mode": "PORTFOLIO_ALLOCATOR",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 28.5,
+          "delta_roi_pct": 1995.0,
+          "delta_pnl_pct": 1995.0,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": false
+      },
+      {
+        "candidate_id": "MB_a_allocator_v2_win_61_0093_a_allocator_v2",
+        "model_name": "MB_a_allocator_v2_win_61_0093_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "audit_date": "2026-09-11T16:24:00.960613",
+        "evaluated_at": "2026-09-11T16:24:00.960617",
+        "days_evaluated": 90,
+        "stream": "a_allocator_v2",
+        "region": "MB",
+        "inference_mode": "PORTFOLIO_ALLOCATOR",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "issues": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "max_diff_pct": 1995.0,
+        "lab_metrics": {
+          "pnl": 60536.0,
+          "pnl_kelly": 60536.0,
+          "pnl_flatbet_kvnd": 17055.0,
+          "pnl_flatbet_vnd": 17055000.0,
+          "roi_pct": 1895.0,
+          "win_rate": 28.5,
+          "trades": 90,
+          "p_abs": 0.5
+        },
+        "sandbox_simulated": {
+          "pnl": -21330000.0,
+          "pnl_kvnd": -21330.0,
+          "win_rate": 0.0,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 21330000.0,
+          "max_drawdown_kvnd": 21330.0,
+          "required_capital": 25596000.0,
+          "turnover": 21330000.0,
+          "turnover_kvnd": 21330.0,
+          "turnover_roi_pct": -100.0,
+          "capital_roe_pct": -83.33,
+          "inference_mode": "PORTFOLIO_ALLOCATOR",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 28.5,
+          "delta_roi_pct": 1995.0,
+          "delta_pnl_pct": 1995.0,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": false
+      },
+      {
+        "candidate_id": "MB_a_allocator_v2_win_61_0094_a_allocator_v2",
+        "model_name": "MB_a_allocator_v2_win_61_0094_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "audit_date": "2026-09-11T16:25:10.787103",
+        "evaluated_at": "2026-09-11T16:25:10.787109",
+        "days_evaluated": 90,
+        "stream": "a_allocator_v2",
+        "region": "MB",
+        "inference_mode": "PORTFOLIO_ALLOCATOR",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "issues": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "max_diff_pct": 1995.0,
+        "lab_metrics": {
+          "pnl": 60541.0,
+          "pnl_kelly": 60541.0,
+          "pnl_flatbet_kvnd": 17055.0,
+          "pnl_flatbet_vnd": 17055000.0,
+          "roi_pct": 1895.0,
+          "win_rate": 28.5,
+          "trades": 90,
+          "p_abs": 0.5
+        },
+        "sandbox_simulated": {
+          "pnl": -21330000.0,
+          "pnl_kvnd": -21330.0,
+          "win_rate": 0.0,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 21330000.0,
+          "max_drawdown_kvnd": 21330.0,
+          "required_capital": 25596000.0,
+          "turnover": 21330000.0,
+          "turnover_kvnd": 21330.0,
+          "turnover_roi_pct": -100.0,
+          "capital_roe_pct": -83.33,
+          "inference_mode": "PORTFOLIO_ALLOCATOR",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 28.5,
+          "delta_roi_pct": 1995.0,
+          "delta_pnl_pct": 1995.0,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": false
+      },
+      {
+        "candidate_id": "MB_a_allocator_v2_win_61_0145_a_allocator_v2",
+        "model_name": "MB_a_allocator_v2_win_61_0145_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "audit_date": "2026-09-11T16:26:14.340662",
+        "evaluated_at": "2026-09-11T16:26:14.340668",
+        "days_evaluated": 90,
+        "stream": "a_allocator_v2",
+        "region": "MB",
+        "inference_mode": "PORTFOLIO_ALLOCATOR",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "issues": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "max_diff_pct": 1995.0,
+        "lab_metrics": {
+          "pnl": 60532.0,
+          "pnl_kelly": 60532.0,
+          "pnl_flatbet_kvnd": 17055.0,
+          "pnl_flatbet_vnd": 17055000.0,
+          "roi_pct": 1895.0,
+          "win_rate": 28.5,
+          "trades": 90,
+          "p_abs": 0.5
+        },
+        "sandbox_simulated": {
+          "pnl": -21330000.0,
+          "pnl_kvnd": -21330.0,
+          "win_rate": 0.0,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 21330000.0,
+          "max_drawdown_kvnd": 21330.0,
+          "required_capital": 25596000.0,
+          "turnover": 21330000.0,
+          "turnover_kvnd": 21330.0,
+          "turnover_roi_pct": -100.0,
+          "capital_roe_pct": -83.33,
+          "inference_mode": "PORTFOLIO_ALLOCATOR",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 28.5,
+          "delta_roi_pct": 1995.0,
+          "delta_pnl_pct": 1995.0,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": false
+      },
+      {
+        "candidate_id": "MB_a_allocator_v2_win_61_0146_a_allocator_v2",
+        "model_name": "MB_a_allocator_v2_win_61_0146_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "audit_date": "2026-09-11T16:27:24.272252",
+        "evaluated_at": "2026-09-11T16:27:24.272256",
+        "days_evaluated": 90,
+        "stream": "a_allocator_v2",
+        "region": "MB",
+        "inference_mode": "PORTFOLIO_ALLOCATOR",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "issues": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "max_diff_pct": 1995.0,
+        "lab_metrics": {
+          "pnl": 60536.0,
+          "pnl_kelly": 60536.0,
+          "pnl_flatbet_kvnd": 17055.0,
+          "pnl_flatbet_vnd": 17055000.0,
+          "roi_pct": 1895.0,
+          "win_rate": 28.5,
+          "trades": 90,
+          "p_abs": 0.5
+        },
+        "sandbox_simulated": {
+          "pnl": -21330000.0,
+          "pnl_kvnd": -21330.0,
+          "win_rate": 0.0,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 21330000.0,
+          "max_drawdown_kvnd": 21330.0,
+          "required_capital": 25596000.0,
+          "turnover": 21330000.0,
+          "turnover_kvnd": 21330.0,
+          "turnover_roi_pct": -100.0,
+          "capital_roe_pct": -83.33,
+          "inference_mode": "PORTFOLIO_ALLOCATOR",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 28.5,
+          "delta_roi_pct": 1995.0,
+          "delta_pnl_pct": 1995.0,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": false
+      },
+      {
+        "candidate_id": "MB_a_allocator_v2_win_61_0160_a_allocator_v2",
+        "model_name": "MB_a_allocator_v2_win_61_0160_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "audit_date": "2026-09-11T16:28:33.961557",
+        "evaluated_at": "2026-09-11T16:28:33.961562",
+        "days_evaluated": 90,
+        "stream": "a_allocator_v2",
+        "region": "MB",
+        "inference_mode": "PORTFOLIO_ALLOCATOR",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "issues": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "max_diff_pct": 1995.0,
+        "lab_metrics": {
+          "pnl": 60542.0,
+          "pnl_kelly": 60542.0,
+          "pnl_flatbet_kvnd": 17055.0,
+          "pnl_flatbet_vnd": 17055000.0,
+          "roi_pct": 1895.0,
+          "win_rate": 28.5,
+          "trades": 90,
+          "p_abs": 0.5
+        },
+        "sandbox_simulated": {
+          "pnl": -21330000.0,
+          "pnl_kvnd": -21330.0,
+          "win_rate": 0.0,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 21330000.0,
+          "max_drawdown_kvnd": 21330.0,
+          "required_capital": 25596000.0,
+          "turnover": 21330000.0,
+          "turnover_kvnd": 21330.0,
+          "turnover_roi_pct": -100.0,
+          "capital_roe_pct": -83.33,
+          "inference_mode": "PORTFOLIO_ALLOCATOR",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 28.5,
+          "delta_roi_pct": 1995.0,
+          "delta_pnl_pct": 1995.0,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": false
+      },
+      {
+        "candidate_id": "MB_a_allocator_v2_win_61_0172_a_allocator_v2",
+        "model_name": "MB_a_allocator_v2_win_61_0172_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "audit_date": "2026-09-11T16:29:42.740893",
+        "evaluated_at": "2026-09-11T16:29:42.740897",
+        "days_evaluated": 90,
+        "stream": "a_allocator_v2",
+        "region": "MB",
+        "inference_mode": "PORTFOLIO_ALLOCATOR",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "issues": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "max_diff_pct": 1995.0,
+        "lab_metrics": {
+          "pnl": 60523.0,
+          "pnl_kelly": 60523.0,
+          "pnl_flatbet_kvnd": 17055.0,
+          "pnl_flatbet_vnd": 17055000.0,
+          "roi_pct": 1895.0,
+          "win_rate": 28.5,
+          "trades": 90,
+          "p_abs": 0.5
+        },
+        "sandbox_simulated": {
+          "pnl": -21330000.0,
+          "pnl_kvnd": -21330.0,
+          "win_rate": 0.0,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 21330000.0,
+          "max_drawdown_kvnd": 21330.0,
+          "required_capital": 25596000.0,
+          "turnover": 21330000.0,
+          "turnover_kvnd": 21330.0,
+          "turnover_roi_pct": -100.0,
+          "capital_roe_pct": -83.33,
+          "inference_mode": "PORTFOLIO_ALLOCATOR",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 28.5,
+          "delta_roi_pct": 1995.0,
+          "delta_pnl_pct": 1995.0,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": false
+      },
+      {
+        "candidate_id": "MB_a_allocator_v2_win_61_0182_a_allocator_v2",
+        "model_name": "MB_a_allocator_v2_win_61_0182_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "audit_date": "2026-09-11T16:30:52.528729",
+        "evaluated_at": "2026-09-11T16:30:52.528733",
+        "days_evaluated": 90,
+        "stream": "a_allocator_v2",
+        "region": "MB",
+        "inference_mode": "PORTFOLIO_ALLOCATOR",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "issues": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "max_diff_pct": 1995.0,
+        "lab_metrics": {
+          "pnl": 60541.0,
+          "pnl_kelly": 60541.0,
+          "pnl_flatbet_kvnd": 17055.0,
+          "pnl_flatbet_vnd": 17055000.0,
+          "roi_pct": 1895.0,
+          "win_rate": 28.5,
+          "trades": 90,
+          "p_abs": 0.5
+        },
+        "sandbox_simulated": {
+          "pnl": -21330000.0,
+          "pnl_kvnd": -21330.0,
+          "win_rate": 0.0,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 21330000.0,
+          "max_drawdown_kvnd": 21330.0,
+          "required_capital": 25596000.0,
+          "turnover": 21330000.0,
+          "turnover_kvnd": 21330.0,
+          "turnover_roi_pct": -100.0,
+          "capital_roe_pct": -83.33,
+          "inference_mode": "PORTFOLIO_ALLOCATOR",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 28.5,
+          "delta_roi_pct": 1995.0,
+          "delta_pnl_pct": 1995.0,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": false
+      },
+      {
+        "candidate_id": "MB_a_allocator_v2_win_61_0188_a_allocator_v2",
+        "model_name": "MB_a_allocator_v2_win_61_0188_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "audit_date": "2026-09-11T16:32:02.506150",
+        "evaluated_at": "2026-09-11T16:32:02.506159",
+        "days_evaluated": 90,
+        "stream": "a_allocator_v2",
+        "region": "MB",
+        "inference_mode": "PORTFOLIO_ALLOCATOR",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "issues": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "max_diff_pct": 1995.0,
+        "lab_metrics": {
+          "pnl": 60512.0,
+          "pnl_kelly": 60512.0,
+          "pnl_flatbet_kvnd": 17055.0,
+          "pnl_flatbet_vnd": 17055000.0,
+          "roi_pct": 1895.0,
+          "win_rate": 28.5,
+          "trades": 90,
+          "p_abs": 0.5
+        },
+        "sandbox_simulated": {
+          "pnl": -21330000.0,
+          "pnl_kvnd": -21330.0,
+          "win_rate": 0.0,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 21330000.0,
+          "max_drawdown_kvnd": 21330.0,
+          "required_capital": 25596000.0,
+          "turnover": 21330000.0,
+          "turnover_kvnd": 21330.0,
+          "turnover_roi_pct": -100.0,
+          "capital_roe_pct": -83.33,
+          "inference_mode": "PORTFOLIO_ALLOCATOR",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 28.5,
+          "delta_roi_pct": 1995.0,
+          "delta_pnl_pct": 1995.0,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": false
+      },
+      {
+        "candidate_id": "MB_a_allocator_v2_win_61_0190_a_allocator_v2",
+        "model_name": "MB_a_allocator_v2_win_61_0190_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "audit_date": "2026-09-11T16:33:13.473034",
+        "evaluated_at": "2026-09-11T16:33:13.473038",
+        "days_evaluated": 90,
+        "stream": "a_allocator_v2",
+        "region": "MB",
+        "inference_mode": "PORTFOLIO_ALLOCATOR",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "issues": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "max_diff_pct": 1995.0,
+        "lab_metrics": {
+          "pnl": 60536.0,
+          "pnl_kelly": 60536.0,
+          "pnl_flatbet_kvnd": 17055.0,
+          "pnl_flatbet_vnd": 17055000.0,
+          "roi_pct": 1895.0,
+          "win_rate": 28.5,
+          "trades": 90,
+          "p_abs": 0.5
+        },
+        "sandbox_simulated": {
+          "pnl": -21330000.0,
+          "pnl_kvnd": -21330.0,
+          "win_rate": 0.0,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 21330000.0,
+          "max_drawdown_kvnd": 21330.0,
+          "required_capital": 25596000.0,
+          "turnover": 21330000.0,
+          "turnover_kvnd": 21330.0,
+          "turnover_roi_pct": -100.0,
+          "capital_roe_pct": -83.33,
+          "inference_mode": "PORTFOLIO_ALLOCATOR",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 28.5,
+          "delta_roi_pct": 1995.0,
+          "delta_pnl_pct": 1995.0,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": false
+      },
+      {
+        "candidate_id": "MB_a_allocator_v2_win_61_0195_a_allocator_v2",
+        "model_name": "MB_a_allocator_v2_win_61_0195_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "audit_date": "2026-09-11T16:34:23.799406",
+        "evaluated_at": "2026-09-11T16:34:23.799416",
+        "days_evaluated": 90,
+        "stream": "a_allocator_v2",
+        "region": "MB",
+        "inference_mode": "PORTFOLIO_ALLOCATOR",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "issues": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "max_diff_pct": 1995.0,
+        "lab_metrics": {
+          "pnl": 60542.0,
+          "pnl_kelly": 60542.0,
+          "pnl_flatbet_kvnd": 17055.0,
+          "pnl_flatbet_vnd": 17055000.0,
+          "roi_pct": 1895.0,
+          "win_rate": 28.5,
+          "trades": 90,
+          "p_abs": 0.5
+        },
+        "sandbox_simulated": {
+          "pnl": -21330000.0,
+          "pnl_kvnd": -21330.0,
+          "win_rate": 0.0,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 21330000.0,
+          "max_drawdown_kvnd": 21330.0,
+          "required_capital": 25596000.0,
+          "turnover": 21330000.0,
+          "turnover_kvnd": 21330.0,
+          "turnover_roi_pct": -100.0,
+          "capital_roe_pct": -83.33,
+          "inference_mode": "PORTFOLIO_ALLOCATOR",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 28.5,
+          "delta_roi_pct": 1995.0,
+          "delta_pnl_pct": 1995.0,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": false
+      },
+      {
+        "candidate_id": "MB_a_allocator_v2_win_61_0198_a_allocator_v2",
+        "model_name": "MB_a_allocator_v2_win_61_0198_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "audit_date": "2026-09-11T16:35:34.793798",
+        "evaluated_at": "2026-09-11T16:35:34.793802",
+        "days_evaluated": 90,
+        "stream": "a_allocator_v2",
+        "region": "MB",
+        "inference_mode": "PORTFOLIO_ALLOCATOR",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "issues": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "max_diff_pct": 1995.0,
+        "lab_metrics": {
+          "pnl": 60542.0,
+          "pnl_kelly": 60542.0,
+          "pnl_flatbet_kvnd": 17055.0,
+          "pnl_flatbet_vnd": 17055000.0,
+          "roi_pct": 1895.0,
+          "win_rate": 28.5,
+          "trades": 90,
+          "p_abs": 0.5
+        },
+        "sandbox_simulated": {
+          "pnl": -21330000.0,
+          "pnl_kvnd": -21330.0,
+          "win_rate": 0.0,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 21330000.0,
+          "max_drawdown_kvnd": 21330.0,
+          "required_capital": 25596000.0,
+          "turnover": 21330000.0,
+          "turnover_kvnd": 21330.0,
+          "turnover_roi_pct": -100.0,
+          "capital_roe_pct": -83.33,
+          "inference_mode": "PORTFOLIO_ALLOCATOR",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 28.5,
+          "delta_roi_pct": 1995.0,
+          "delta_pnl_pct": 1995.0,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": false
+      },
+      {
+        "candidate_id": "MB_a_allocator_v2_win_75_0205_a_allocator_v2",
+        "model_name": "MB_a_allocator_v2_win_75_0205_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "audit_date": "2026-09-11T16:36:47.214868",
+        "evaluated_at": "2026-09-11T16:36:47.214875",
+        "days_evaluated": 90,
+        "stream": "a_allocator_v2",
+        "region": "MB",
+        "inference_mode": "PORTFOLIO_ALLOCATOR",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "issues": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "max_diff_pct": 1995.0,
+        "lab_metrics": {
+          "pnl": 74923.0,
+          "pnl_kelly": 74923.0,
+          "pnl_flatbet_kvnd": 17055.0,
+          "pnl_flatbet_vnd": 17055000.0,
+          "roi_pct": 1895.0,
+          "win_rate": 28.5,
+          "trades": 90,
+          "p_abs": 0.5
+        },
+        "sandbox_simulated": {
+          "pnl": -21330000.0,
+          "pnl_kvnd": -21330.0,
+          "win_rate": 0.0,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 21330000.0,
+          "max_drawdown_kvnd": 21330.0,
+          "required_capital": 25596000.0,
+          "turnover": 21330000.0,
+          "turnover_kvnd": 21330.0,
+          "turnover_roi_pct": -100.0,
+          "capital_roe_pct": -83.33,
+          "inference_mode": "PORTFOLIO_ALLOCATOR",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 28.5,
+          "delta_roi_pct": 1995.0,
+          "delta_pnl_pct": 1995.0,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": false
+      },
+      {
+        "candidate_id": "MB_a_allocator_v2_win_75_0207_a_allocator_v2",
+        "model_name": "MB_a_allocator_v2_win_75_0207_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "audit_date": "2026-09-11T16:37:59.015588",
+        "evaluated_at": "2026-09-11T16:37:59.015599",
+        "days_evaluated": 90,
+        "stream": "a_allocator_v2",
+        "region": "MB",
+        "inference_mode": "PORTFOLIO_ALLOCATOR",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "issues": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "max_diff_pct": 1995.0,
+        "lab_metrics": {
+          "pnl": 74825.0,
+          "pnl_kelly": 74825.0,
+          "pnl_flatbet_kvnd": 17055.0,
+          "pnl_flatbet_vnd": 17055000.0,
+          "roi_pct": 1895.0,
+          "win_rate": 28.5,
+          "trades": 90,
+          "p_abs": 0.5
+        },
+        "sandbox_simulated": {
+          "pnl": -21330000.0,
+          "pnl_kvnd": -21330.0,
+          "win_rate": 0.0,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 21330000.0,
+          "max_drawdown_kvnd": 21330.0,
+          "required_capital": 25596000.0,
+          "turnover": 21330000.0,
+          "turnover_kvnd": 21330.0,
+          "turnover_roi_pct": -100.0,
+          "capital_roe_pct": -83.33,
+          "inference_mode": "PORTFOLIO_ALLOCATOR",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 28.5,
+          "delta_roi_pct": 1995.0,
+          "delta_pnl_pct": 1995.0,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": false
+      },
+      {
+        "candidate_id": "MB_m1_combo2_win_0_0012_m1_combo2",
+        "model_name": "MB_m1_combo2_win_0_0012_m1_combo2",
+        "production_safe": false,
+        "status": "FAIL",
+        "audit_date": "2026-09-11T16:37:59.059746",
+        "evaluated_at": "2026-09-11T16:37:59.059752",
+        "days_evaluated": 90,
+        "stream": "m1_combo2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [
+          "WinRate Drift cao (> 15%): 15.85%",
+          "PnL Divergence quá lớn (> 35%): 156.5% → Không an toàn để promote"
+        ],
+        "issues": [
+          "WinRate Drift cao (> 15%): 15.85%",
+          "PnL Divergence quá lớn (> 35%): 156.5% → Không an toàn để promote"
+        ],
+        "max_diff_pct": 156.5,
+        "lab_metrics": {
+          "pnl": 1197.0,
+          "pnl_kelly": 1197.0,
+          "pnl_flatbet_kvnd": 7132.5,
+          "pnl_flatbet_vnd": 7132500.0,
+          "roi_pct": 158.5,
+          "win_rate": 25.85,
+          "trades": 90,
+          "p_abs": 0.5
+        },
+        "sandbox_simulated": {
+          "pnl": 90000.0,
+          "pnl_kvnd": 90.0,
+          "win_rate": 10.0,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 12000.0,
+          "max_drawdown_kvnd": 12.0,
+          "required_capital": 1000000.0,
+          "turnover": 4500000.0,
+          "turnover_kvnd": 4500.0,
+          "turnover_roi_pct": 2.0,
+          "capital_roe_pct": 9.0,
+          "inference_mode": "TRADE_LOG",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 15.85,
+          "delta_roi_pct": 156.5,
+          "delta_pnl_pct": 156.5,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": false
+      },
+      {
+        "candidate_id": "MB_m1_match2_win_164_0064_m1_match2",
+        "model_name": "MB_m1_match2_win_164_0064_m1_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "audit_date": "2026-09-11T16:37:59.145888",
+        "evaluated_at": "2026-09-11T16:37:59.145893",
+        "days_evaluated": 90,
+        "stream": "m1_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [],
+        "issues": [],
+        "max_diff_pct": 0.82,
+        "lab_metrics": {
+          "pnl": 163541.0,
+          "pnl_kelly": 163541.0,
+          "pnl_flatbet_kvnd": 644.4,
+          "pnl_flatbet_vnd": 644400.0,
+          "roi_pct": 6.23,
+          "win_rate": 30.54,
+          "trades": 90,
+          "p_abs": 0.5746
+        },
+        "sandbox_simulated": {
+          "pnl": 730000.0,
+          "pnl_kvnd": 730.0,
+          "win_rate": 35.56,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 184000.0,
+          "max_drawdown_kvnd": 184.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 7.05,
+          "capital_roe_pct": 63.48,
+          "inference_mode": "TRADE_LOG",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 5.02,
+          "delta_roi_pct": 0.82,
+          "delta_pnl_pct": 0.82,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": true
+      },
+      {
+        "candidate_id": "MB_m1_match2_win_1917_0538_m1_match2",
+        "model_name": "MB_m1_match2_win_1917_0538_m1_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "audit_date": "2026-09-11T16:37:59.252077",
+        "evaluated_at": "2026-09-11T16:37:59.252084",
+        "days_evaluated": 90,
+        "stream": "m1_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [],
+        "issues": [],
+        "max_diff_pct": 4.67,
+        "lab_metrics": {
+          "pnl": 1916513.0,
+          "pnl_kelly": 1916513.0,
+          "pnl_flatbet_kvnd": 813.6,
+          "pnl_flatbet_vnd": 813600.0,
+          "roi_pct": 7.86,
+          "win_rate": 31.01,
+          "trades": 90,
+          "p_abs": 0.5746
+        },
+        "sandbox_simulated": {
+          "pnl": 330000.0,
+          "pnl_kvnd": 330.0,
+          "win_rate": 30.0,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 277000.0,
+          "max_drawdown_kvnd": 277.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 3.19,
+          "capital_roe_pct": 28.7,
+          "inference_mode": "TRADE_LOG",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 1.01,
+          "delta_roi_pct": 4.67,
+          "delta_pnl_pct": 4.67,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": true
+      },
+      {
+        "candidate_id": "MB_m1_match2_win_337_0392_m1_match2",
+        "model_name": "MB_m1_match2_win_337_0392_m1_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "audit_date": "2026-09-11T16:37:59.312781",
+        "evaluated_at": "2026-09-11T16:37:59.312785",
+        "days_evaluated": 90,
+        "stream": "m1_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [],
+        "issues": [],
+        "max_diff_pct": 2.38,
+        "lab_metrics": {
+          "pnl": 336991.0,
+          "pnl_kelly": 336991.0,
+          "pnl_flatbet_kvnd": 324.0,
+          "pnl_flatbet_vnd": 324000.0,
+          "roi_pct": 3.13,
+          "win_rate": 29.65,
+          "trades": 90,
+          "p_abs": 0.5746
+        },
+        "sandbox_simulated": {
+          "pnl": 570000.0,
+          "pnl_kvnd": 570.0,
+          "win_rate": 36.67,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 161000.0,
+          "max_drawdown_kvnd": 161.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 5.51,
+          "capital_roe_pct": 49.57,
+          "inference_mode": "TRADE_LOG",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 7.02,
+          "delta_roi_pct": 2.38,
+          "delta_pnl_pct": 2.38,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": true
+      },
+      {
+        "candidate_id": "MB_m1_match2_win_41_0357_m1_match2",
+        "model_name": "MB_m1_match2_win_41_0357_m1_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "audit_date": "2026-09-11T16:37:59.398316",
+        "evaluated_at": "2026-09-11T16:37:59.398331",
+        "days_evaluated": 90,
+        "stream": "m1_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [],
+        "issues": [],
+        "max_diff_pct": 2.32,
+        "lab_metrics": {
+          "pnl": 40987.0,
+          "pnl_kelly": 40987.0,
+          "pnl_flatbet_kvnd": 90.0,
+          "pnl_flatbet_vnd": 90000.0,
+          "roi_pct": 0.87,
+          "win_rate": 29.0,
+          "trades": 90,
+          "p_abs": 0.5746
+        },
+        "sandbox_simulated": {
+          "pnl": 330000.0,
+          "pnl_kvnd": 330.0,
+          "win_rate": 30.0,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 324000.0,
+          "max_drawdown_kvnd": 324.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 3.19,
+          "capital_roe_pct": 28.7,
+          "inference_mode": "TRADE_LOG",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 1.0,
+          "delta_roi_pct": 2.32,
+          "delta_pnl_pct": 2.32,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": true
+      },
+      {
+        "candidate_id": "MB_m1_match2_win_42_0097_m1_match2",
+        "model_name": "MB_m1_match2_win_42_0097_m1_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "audit_date": "2026-09-11T16:37:59.475396",
+        "evaluated_at": "2026-09-11T16:37:59.475402",
+        "days_evaluated": 90,
+        "stream": "m1_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [],
+        "issues": [],
+        "max_diff_pct": 11.92,
+        "lab_metrics": {
+          "pnl": 42147.0,
+          "pnl_kelly": 42147.0,
+          "pnl_flatbet_kvnd": 216.0,
+          "pnl_flatbet_vnd": 216000.0,
+          "roi_pct": 2.09,
+          "win_rate": 29.35,
+          "trades": 90,
+          "p_abs": 0.5746
+        },
+        "sandbox_simulated": {
+          "pnl": 1450000.0,
+          "pnl_kvnd": 1450.0,
+          "win_rate": 40.0,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 161000.0,
+          "max_drawdown_kvnd": 161.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 14.01,
+          "capital_roe_pct": 126.09,
+          "inference_mode": "TRADE_LOG",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 10.65,
+          "delta_roi_pct": 11.92,
+          "delta_pnl_pct": 11.92,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": true
+      },
+      {
+        "candidate_id": "MB_m1_match2_win_538_0202_m1_match2",
+        "model_name": "MB_m1_match2_win_538_0202_m1_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "audit_date": "2026-09-11T16:37:59.560071",
+        "evaluated_at": "2026-09-11T16:37:59.560076",
+        "days_evaluated": 90,
+        "stream": "m1_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [],
+        "issues": [],
+        "max_diff_pct": 4.09,
+        "lab_metrics": {
+          "pnl": 537656.0,
+          "pnl_kelly": 537656.0,
+          "pnl_flatbet_kvnd": 993.6,
+          "pnl_flatbet_vnd": 993600.0,
+          "roi_pct": 9.6,
+          "win_rate": 31.51,
+          "trades": 90,
+          "p_abs": 0.5746
+        },
+        "sandbox_simulated": {
+          "pnl": 570000.0,
+          "pnl_kvnd": 570.0,
+          "win_rate": 30.0,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 207000.0,
+          "max_drawdown_kvnd": 207.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 5.51,
+          "capital_roe_pct": 49.57,
+          "inference_mode": "TRADE_LOG",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 1.51,
+          "delta_roi_pct": 4.09,
+          "delta_pnl_pct": 4.09,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": true
+      },
+      {
+        "candidate_id": "MB_m1_match2_win_572_0205_m1_match2",
+        "model_name": "MB_m1_match2_win_572_0205_m1_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "audit_date": "2026-09-11T16:37:59.653078",
+        "evaluated_at": "2026-09-11T16:37:59.653083",
+        "days_evaluated": 90,
+        "stream": "m1_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [],
+        "issues": [],
+        "max_diff_pct": 10.16,
+        "lab_metrics": {
+          "pnl": 572059.0,
+          "pnl_kelly": 572059.0,
+          "pnl_flatbet_kvnd": 1062.0,
+          "pnl_flatbet_vnd": 1062000.0,
+          "roi_pct": 10.26,
+          "win_rate": 31.7,
+          "trades": 90,
+          "p_abs": 0.5746
+        },
+        "sandbox_simulated": {
+          "pnl": 10000.0,
+          "pnl_kvnd": 10.0,
+          "win_rate": 25.56,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 451000.0,
+          "max_drawdown_kvnd": 451.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 0.1,
+          "capital_roe_pct": 0.87,
+          "inference_mode": "TRADE_LOG",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 6.14,
+          "delta_roi_pct": 10.16,
+          "delta_pnl_pct": 10.16,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": true
+      },
+      {
+        "candidate_id": "MB_m1_match2_win_588_0196_m1_match2",
+        "model_name": "MB_m1_match2_win_588_0196_m1_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "audit_date": "2026-09-11T16:37:59.724698",
+        "evaluated_at": "2026-09-11T16:37:59.724703",
+        "days_evaluated": 90,
+        "stream": "m1_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [],
+        "issues": [],
+        "max_diff_pct": 4.73,
+        "lab_metrics": {
+          "pnl": 588138.0,
+          "pnl_kelly": 588138.0,
+          "pnl_flatbet_kvnd": -0.0,
+          "pnl_flatbet_vnd": -0.0,
+          "roi_pct": -0.0,
+          "win_rate": 28.75,
+          "trades": 90,
+          "p_abs": 0.5746
+        },
+        "sandbox_simulated": {
+          "pnl": 490000.0,
+          "pnl_kvnd": 490.0,
+          "win_rate": 33.33,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 299000.0,
+          "max_drawdown_kvnd": 299.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 4.73,
+          "capital_roe_pct": 42.61,
+          "inference_mode": "TRADE_LOG",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 4.58,
+          "delta_roi_pct": 4.73,
+          "delta_pnl_pct": 4.73,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": true
+      },
+      {
+        "candidate_id": "MB_m1_match2_win_588_0673_m1_match2",
+        "model_name": "MB_m1_match2_win_588_0673_m1_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "audit_date": "2026-09-11T16:37:59.811404",
+        "evaluated_at": "2026-09-11T16:37:59.811413",
+        "days_evaluated": 90,
+        "stream": "m1_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [],
+        "issues": [],
+        "max_diff_pct": 4.73,
+        "lab_metrics": {
+          "pnl": 588138.0,
+          "pnl_kelly": 588138.0,
+          "pnl_flatbet_kvnd": -0.0,
+          "pnl_flatbet_vnd": -0.0,
+          "roi_pct": -0.0,
+          "win_rate": 28.75,
+          "trades": 90,
+          "p_abs": 0.5746
+        },
+        "sandbox_simulated": {
+          "pnl": 490000.0,
+          "pnl_kvnd": 490.0,
+          "win_rate": 33.33,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 299000.0,
+          "max_drawdown_kvnd": 299.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 4.73,
+          "capital_roe_pct": 42.61,
+          "inference_mode": "TRADE_LOG",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 4.58,
+          "delta_roi_pct": 4.73,
+          "delta_pnl_pct": 4.73,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": true
+      },
+      {
+        "candidate_id": "MB_m1_match2_win_7_0270_m1_match2",
+        "model_name": "MB_m1_match2_win_7_0270_m1_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "audit_date": "2026-09-11T16:38:03.880772",
+        "evaluated_at": "2026-09-11T16:38:03.880776",
+        "days_evaluated": 90,
+        "stream": "m1_match2",
+        "region": "MB",
+        "inference_mode": "REAL_XGBOOST",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [],
+        "issues": [],
+        "max_diff_pct": 11.43,
+        "lab_metrics": {
+          "pnl": 7113.0,
+          "pnl_kelly": 7113.0,
+          "pnl_flatbet_kvnd": 108.0,
+          "pnl_flatbet_vnd": 108000.0,
+          "roi_pct": 1.04,
+          "win_rate": 29.05,
+          "trades": 90,
+          "p_abs": 0.5746
+        },
+        "sandbox_simulated": {
+          "pnl": 7185000.0,
+          "pnl_kvnd": 7185.0,
+          "win_rate": 32.34,
+          "trades": 501,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 6285000.0,
+          "max_drawdown_kvnd": 6285.0,
+          "required_capital": 7542000.0,
+          "turnover": 57615000.0,
+          "turnover_kvnd": 57615.0,
+          "turnover_roi_pct": 12.47,
+          "capital_roe_pct": 95.27,
+          "inference_mode": "REAL_XGBOOST",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 3.29,
+          "delta_roi_pct": 11.43,
+          "delta_pnl_pct": 11.43,
+          "participation_drift_pct": 456.67
+        },
+        "production_ready": true
+      },
+      {
+        "candidate_id": "MB_m1_match2_win_86_0051_m1_match2",
+        "model_name": "MB_m1_match2_win_86_0051_m1_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "audit_date": "2026-09-11T16:38:03.974241",
+        "evaluated_at": "2026-09-11T16:38:03.974247",
+        "days_evaluated": 90,
+        "stream": "m1_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [],
+        "issues": [],
+        "max_diff_pct": 0.15,
+        "lab_metrics": {
+          "pnl": 86214.0,
+          "pnl_kelly": 86214.0,
+          "pnl_flatbet_kvnd": 345.6,
+          "pnl_flatbet_vnd": 345600.0,
+          "roi_pct": 3.34,
+          "win_rate": 29.71,
+          "trades": 90,
+          "p_abs": 0.5746
+        },
+        "sandbox_simulated": {
+          "pnl": 330000.0,
+          "pnl_kvnd": 330.0,
+          "win_rate": 30.0,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 348000.0,
+          "max_drawdown_kvnd": 348.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 3.19,
+          "capital_roe_pct": 28.7,
+          "inference_mode": "TRADE_LOG",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 0.29,
+          "delta_roi_pct": 0.15,
+          "delta_pnl_pct": 0.15,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": true
+      },
+      {
+        "candidate_id": "MB_m2_combo2_win_1410_0318_m2_combo2",
+        "model_name": "MB_m2_combo2_win_1410_0318_m2_combo2",
+        "production_safe": false,
+        "status": "FAIL",
+        "audit_date": "2026-09-11T16:38:04.042792",
+        "evaluated_at": "2026-09-11T16:38:04.042796",
+        "days_evaluated": 90,
+        "stream": "m2_combo2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [
+          "PnL Divergence quá lớn (> 35%): 155.22% → Không an toàn để promote"
+        ],
+        "issues": [
+          "PnL Divergence quá lớn (> 35%): 155.22% → Không an toàn để promote"
+        ],
+        "max_diff_pct": 155.22,
+        "lab_metrics": {
+          "pnl": 3010.0,
+          "pnl_kelly": 3010.0,
+          "pnl_flatbet_kvnd": 7110.0,
+          "pnl_flatbet_vnd": 7110000.0,
+          "roi_pct": 158.0,
+          "win_rate": 25.8,
+          "trades": 90,
+          "p_abs": 0.2
+        },
+        "sandbox_simulated": {
+          "pnl": 125000.0,
+          "pnl_kvnd": 125.0,
+          "win_rate": 11.11,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 30000.0,
+          "max_drawdown_kvnd": 30.0,
+          "required_capital": 1000000.0,
+          "turnover": 4500000.0,
+          "turnover_kvnd": 4500.0,
+          "turnover_roi_pct": 2.78,
+          "capital_roe_pct": 12.5,
+          "inference_mode": "TRADE_LOG",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 14.69,
+          "delta_roi_pct": 155.22,
+          "delta_pnl_pct": 155.22,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": false
+      },
+      {
+        "candidate_id": "MB_m2_match2_win_15_0129_m2_match2",
+        "model_name": "MB_m2_match2_win_15_0129_m2_match2",
+        "production_safe": false,
+        "status": "FAIL",
+        "audit_date": "2026-09-11T16:38:04.098667",
+        "evaluated_at": "2026-09-11T16:38:04.098672",
+        "days_evaluated": 90,
+        "stream": "m2_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [
+          "PnL Thực chiến Sandbox không đạt dương: -70,000 VNĐ"
+        ],
+        "issues": [
+          "PnL Thực chiến Sandbox không đạt dương: -70,000 VNĐ"
+        ],
+        "max_diff_pct": 3.43,
+        "lab_metrics": {
+          "pnl": 3720.0,
+          "pnl_kelly": 3720.0,
+          "pnl_flatbet_kvnd": 284.4,
+          "pnl_flatbet_vnd": 284400.0,
+          "roi_pct": 2.75,
+          "win_rate": 29.54,
+          "trades": 90,
+          "p_abs": 0.5582
+        },
+        "sandbox_simulated": {
+          "pnl": -70000.0,
+          "pnl_kvnd": -70.0,
+          "win_rate": 25.56,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 462000.0,
+          "max_drawdown_kvnd": 462.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": -0.68,
+          "capital_roe_pct": -6.09,
+          "inference_mode": "TRADE_LOG",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 3.98,
+          "delta_roi_pct": 3.43,
+          "delta_pnl_pct": 3.43,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": false
+      },
+      {
+        "candidate_id": "MB_m3_combo2_win_0_0037_m3_combo2",
+        "model_name": "MB_m3_combo2_win_0_0037_m3_combo2",
+        "production_safe": false,
+        "status": "FAIL",
+        "audit_date": "2026-09-11T16:38:04.154817",
+        "evaluated_at": "2026-09-11T16:38:04.154825",
+        "days_evaluated": 90,
+        "stream": "m3_combo2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [
+          "WinRate Drift cao (> 15%): 16.67%",
+          "PnL Divergence quá lớn (> 35%): 143.17% → Không an toàn để promote"
+        ],
+        "issues": [
+          "WinRate Drift cao (> 15%): 16.67%",
+          "PnL Divergence quá lớn (> 35%): 143.17% → Không an toàn để promote"
+        ],
+        "max_diff_pct": 143.17,
+        "lab_metrics": {
+          "pnl": 582.0,
+          "pnl_kelly": 582.0,
+          "pnl_flatbet_kvnd": 6502.5,
+          "pnl_flatbet_vnd": 6502500.0,
+          "roi_pct": 144.5,
+          "win_rate": 24.45,
+          "trades": 90,
+          "p_abs": 0.5
+        },
+        "sandbox_simulated": {
+          "pnl": 60000.0,
+          "pnl_kvnd": 60.0,
+          "win_rate": 7.78,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 9000.0,
+          "max_drawdown_kvnd": 9.0,
+          "required_capital": 1000000.0,
+          "turnover": 4500000.0,
+          "turnover_kvnd": 4500.0,
+          "turnover_roi_pct": 1.33,
+          "capital_roe_pct": 6.0,
+          "inference_mode": "TRADE_LOG",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 16.67,
+          "delta_roi_pct": 143.17,
+          "delta_pnl_pct": 143.17,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": false
+      },
+      {
+        "candidate_id": "MB_m3_match2_win_104_0338_m3_match2",
+        "model_name": "MB_m3_match2_win_104_0338_m3_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "audit_date": "2026-09-11T16:38:04.224637",
+        "evaluated_at": "2026-09-11T16:38:04.224642",
+        "days_evaluated": 90,
+        "stream": "m3_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [],
+        "issues": [],
+        "max_diff_pct": 0.4,
+        "lab_metrics": {
+          "pnl": 103691.0,
+          "pnl_kelly": 103691.0,
+          "pnl_flatbet_kvnd": 291.6,
+          "pnl_flatbet_vnd": 291600.0,
+          "roi_pct": 2.82,
+          "win_rate": 29.56,
+          "trades": 90,
+          "p_abs": 0.5795
+        },
+        "sandbox_simulated": {
+          "pnl": 250000.0,
+          "pnl_kvnd": 250.0,
+          "win_rate": 30.0,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 382000.0,
+          "max_drawdown_kvnd": 382.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 2.42,
+          "capital_roe_pct": 21.74,
+          "inference_mode": "TRADE_LOG",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 0.44,
+          "delta_roi_pct": 0.4,
+          "delta_pnl_pct": 0.4,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": true
+      },
+      {
+        "candidate_id": "MB_m3_match2_win_113_0341_m3_match2",
+        "model_name": "MB_m3_match2_win_113_0341_m3_match2",
+        "production_safe": false,
+        "status": "FAIL",
+        "audit_date": "2026-09-11T16:38:04.277637",
+        "evaluated_at": "2026-09-11T16:38:04.277641",
+        "days_evaluated": 90,
+        "stream": "m3_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [
+          "PnL Thực chiến Sandbox không đạt dương: -150,000 VNĐ"
+        ],
+        "issues": [
+          "PnL Thực chiến Sandbox không đạt dương: -150,000 VNĐ"
+        ],
+        "max_diff_pct": 4.41,
+        "lab_metrics": {
+          "pnl": 5076.0,
+          "pnl_kelly": 5076.0,
+          "pnl_flatbet_kvnd": 306.0,
+          "pnl_flatbet_vnd": 306000.0,
+          "roi_pct": 2.96,
+          "win_rate": 29.6,
+          "trades": 90,
+          "p_abs": 0.5795
+        },
+        "sandbox_simulated": {
+          "pnl": -150000.0,
+          "pnl_kvnd": -150.0,
+          "win_rate": 24.44,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 579000.0,
+          "max_drawdown_kvnd": 579.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": -1.45,
+          "capital_roe_pct": -13.04,
+          "inference_mode": "TRADE_LOG",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 5.16,
+          "delta_roi_pct": 4.41,
+          "delta_pnl_pct": 4.41,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": false
+      },
+      {
+        "candidate_id": "MB_m3_match2_win_207_0421_m3_match2",
+        "model_name": "MB_m3_match2_win_207_0421_m3_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "audit_date": "2026-09-11T16:38:04.364471",
+        "evaluated_at": "2026-09-11T16:38:04.364477",
+        "days_evaluated": 90,
+        "stream": "m3_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [],
+        "issues": [],
+        "max_diff_pct": 6.57,
+        "lab_metrics": {
+          "pnl": 207024.0,
+          "pnl_kelly": 207024.0,
+          "pnl_flatbet_kvnd": 770.4,
+          "pnl_flatbet_vnd": 770400.0,
+          "roi_pct": 7.44,
+          "win_rate": 30.89,
+          "trades": 90,
+          "p_abs": 0.5795
+        },
+        "sandbox_simulated": {
+          "pnl": 90000.0,
+          "pnl_kvnd": 90.0,
+          "win_rate": 27.78,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 462000.0,
+          "max_drawdown_kvnd": 462.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 0.87,
+          "capital_roe_pct": 7.83,
+          "inference_mode": "TRADE_LOG",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 3.11,
+          "delta_roi_pct": 6.57,
+          "delta_pnl_pct": 6.57,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": true
+      },
+      {
+        "candidate_id": "MB_m3_match2_win_208_0399_m3_match2",
+        "model_name": "MB_m3_match2_win_208_0399_m3_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "audit_date": "2026-09-11T16:38:04.457529",
+        "evaluated_at": "2026-09-11T16:38:04.457537",
+        "days_evaluated": 90,
+        "stream": "m3_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [],
+        "issues": [],
+        "max_diff_pct": 3.73,
+        "lab_metrics": {
+          "pnl": 207768.0,
+          "pnl_kelly": 207768.0,
+          "pnl_flatbet_kvnd": 716.4,
+          "pnl_flatbet_vnd": 716400.0,
+          "roi_pct": 6.92,
+          "win_rate": 30.74,
+          "trades": 90,
+          "p_abs": 0.5795
+        },
+        "sandbox_simulated": {
+          "pnl": 330000.0,
+          "pnl_kvnd": 330.0,
+          "win_rate": 28.89,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 324000.0,
+          "max_drawdown_kvnd": 324.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 3.19,
+          "capital_roe_pct": 28.7,
+          "inference_mode": "TRADE_LOG",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 1.85,
+          "delta_roi_pct": 3.73,
+          "delta_pnl_pct": 3.73,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": true
+      },
+      {
+        "candidate_id": "MB_m3_match2_win_215_0120_m3_match2",
+        "model_name": "MB_m3_match2_win_215_0120_m3_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "audit_date": "2026-09-11T16:38:04.544631",
+        "evaluated_at": "2026-09-11T16:38:04.544636",
+        "days_evaluated": 90,
+        "stream": "m3_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [],
+        "issues": [],
+        "max_diff_pct": 6.64,
+        "lab_metrics": {
+          "pnl": 214705.0,
+          "pnl_kelly": 214705.0,
+          "pnl_flatbet_kvnd": 856.8,
+          "pnl_flatbet_vnd": 856800.0,
+          "roi_pct": 8.28,
+          "win_rate": 31.13,
+          "trades": 90,
+          "p_abs": 0.5795
+        },
+        "sandbox_simulated": {
+          "pnl": 170000.0,
+          "pnl_kvnd": 170.0,
+          "win_rate": 28.89,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 439000.0,
+          "max_drawdown_kvnd": 439.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 1.64,
+          "capital_roe_pct": 14.78,
+          "inference_mode": "TRADE_LOG",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 2.24,
+          "delta_roi_pct": 6.64,
+          "delta_pnl_pct": 6.64,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": true
+      },
+      {
+        "candidate_id": "MB_m3_match2_win_220_0273_m3_match2",
+        "model_name": "MB_m3_match2_win_220_0273_m3_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "audit_date": "2026-09-11T16:38:04.653400",
+        "evaluated_at": "2026-09-11T16:38:04.653404",
+        "days_evaluated": 90,
+        "stream": "m3_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [],
+        "issues": [],
+        "max_diff_pct": 2.82,
+        "lab_metrics": {
+          "pnl": 219744.0,
+          "pnl_kelly": 219744.0,
+          "pnl_flatbet_kvnd": 781.2,
+          "pnl_flatbet_vnd": 781200.0,
+          "roi_pct": 7.55,
+          "win_rate": 30.92,
+          "trades": 90,
+          "p_abs": 0.5795
+        },
+        "sandbox_simulated": {
+          "pnl": 490000.0,
+          "pnl_kvnd": 490.0,
+          "win_rate": 34.44,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 209000.0,
+          "max_drawdown_kvnd": 209.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 4.73,
+          "capital_roe_pct": 42.61,
+          "inference_mode": "TRADE_LOG",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 3.52,
+          "delta_roi_pct": 2.82,
+          "delta_pnl_pct": 2.82,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": true
+      },
+      {
+        "candidate_id": "MB_m3_match2_win_264_0283_m3_match2",
+        "model_name": "MB_m3_match2_win_264_0283_m3_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "audit_date": "2026-09-11T16:38:04.757347",
+        "evaluated_at": "2026-09-11T16:38:04.757354",
+        "days_evaluated": 90,
+        "stream": "m3_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [],
+        "issues": [],
+        "max_diff_pct": 1.01,
+        "lab_metrics": {
+          "pnl": 263784.0,
+          "pnl_kelly": 263784.0,
+          "pnl_flatbet_kvnd": 594.0,
+          "pnl_flatbet_vnd": 594000.0,
+          "roi_pct": 5.74,
+          "win_rate": 30.4,
+          "trades": 90,
+          "p_abs": 0.5795
+        },
+        "sandbox_simulated": {
+          "pnl": 490000.0,
+          "pnl_kvnd": 490.0,
+          "win_rate": 30.0,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 230000.0,
+          "max_drawdown_kvnd": 230.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 4.73,
+          "capital_roe_pct": 42.61,
+          "inference_mode": "TRADE_LOG",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 0.4,
+          "delta_roi_pct": 1.01,
+          "delta_pnl_pct": 1.01,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": true
+      },
+      {
+        "candidate_id": "MB_m3_match2_win_300_0344_m3_match2",
+        "model_name": "MB_m3_match2_win_300_0344_m3_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "audit_date": "2026-09-11T16:38:04.829728",
+        "evaluated_at": "2026-09-11T16:38:04.829733",
+        "days_evaluated": 90,
+        "stream": "m3_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [],
+        "issues": [],
+        "max_diff_pct": 4.94,
+        "lab_metrics": {
+          "pnl": 299621.0,
+          "pnl_kelly": 299621.0,
+          "pnl_flatbet_kvnd": 1321.2,
+          "pnl_flatbet_vnd": 1321200.0,
+          "roi_pct": 12.77,
+          "win_rate": 32.42,
+          "trades": 90,
+          "p_abs": 0.5795
+        },
+        "sandbox_simulated": {
+          "pnl": 810000.0,
+          "pnl_kvnd": 810.0,
+          "win_rate": 38.89,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 265000.0,
+          "max_drawdown_kvnd": 265.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 7.83,
+          "capital_roe_pct": 70.43,
+          "inference_mode": "TRADE_LOG",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 6.47,
+          "delta_roi_pct": 4.94,
+          "delta_pnl_pct": 4.94,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": true
+      },
+      {
+        "candidate_id": "MB_m3_match2_win_337_0474_m3_match2",
+        "model_name": "MB_m3_match2_win_337_0474_m3_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "audit_date": "2026-09-11T16:38:04.898127",
+        "evaluated_at": "2026-09-11T16:38:04.898134",
+        "days_evaluated": 90,
+        "stream": "m3_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [],
+        "issues": [],
+        "max_diff_pct": 5.09,
+        "lab_metrics": {
+          "pnl": 336552.0,
+          "pnl_kelly": 336552.0,
+          "pnl_flatbet_kvnd": 1256.4,
+          "pnl_flatbet_vnd": 1256400.0,
+          "roi_pct": 12.14,
+          "win_rate": 32.24,
+          "trades": 90,
+          "p_abs": 0.5795
+        },
+        "sandbox_simulated": {
+          "pnl": 730000.0,
+          "pnl_kvnd": 730.0,
+          "win_rate": 36.67,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 288000.0,
+          "max_drawdown_kvnd": 288.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 7.05,
+          "capital_roe_pct": 63.48,
+          "inference_mode": "TRADE_LOG",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 4.43,
+          "delta_roi_pct": 5.09,
+          "delta_pnl_pct": 5.09,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": true
+      },
+      {
+        "candidate_id": "MB_m3_match2_win_575_0336_m3_match2",
+        "model_name": "MB_m3_match2_win_575_0336_m3_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "audit_date": "2026-09-11T16:38:05.187813",
+        "evaluated_at": "2026-09-11T16:38:05.187819",
+        "days_evaluated": 90,
+        "stream": "m3_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [],
+        "issues": [],
+        "max_diff_pct": 6.17,
+        "lab_metrics": {
+          "pnl": 574744.0,
+          "pnl_kelly": 574744.0,
+          "pnl_flatbet_kvnd": 1288.8,
+          "pnl_flatbet_vnd": 1288800.0,
+          "roi_pct": 12.45,
+          "win_rate": 32.33,
+          "trades": 90,
+          "p_abs": 0.5795
+        },
+        "sandbox_simulated": {
+          "pnl": 650000.0,
+          "pnl_kvnd": 650.0,
+          "win_rate": 33.33,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 315000.0,
+          "max_drawdown_kvnd": 315.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 6.28,
+          "capital_roe_pct": 56.52,
+          "inference_mode": "TRADE_LOG",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 1.0,
+          "delta_roi_pct": 6.17,
+          "delta_pnl_pct": 6.17,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": true
+      },
+      {
+        "candidate_id": "MB_m3_match2_win_619_0290_m3_match2",
+        "model_name": "MB_m3_match2_win_619_0290_m3_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "audit_date": "2026-09-11T16:38:05.261417",
+        "evaluated_at": "2026-09-11T16:38:05.261423",
+        "days_evaluated": 90,
+        "stream": "m3_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [],
+        "issues": [],
+        "max_diff_pct": 0.97,
+        "lab_metrics": {
+          "pnl": 618530.0,
+          "pnl_kelly": 618530.0,
+          "pnl_flatbet_kvnd": 270.0,
+          "pnl_flatbet_vnd": 270000.0,
+          "roi_pct": 2.61,
+          "win_rate": 29.5,
+          "trades": 90,
+          "p_abs": 0.5795
+        },
+        "sandbox_simulated": {
+          "pnl": 170000.0,
+          "pnl_kvnd": 170.0,
+          "win_rate": 27.78,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 358000.0,
+          "max_drawdown_kvnd": 358.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 1.64,
+          "capital_roe_pct": 14.78,
+          "inference_mode": "TRADE_LOG",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 1.72,
+          "delta_roi_pct": 0.97,
+          "delta_pnl_pct": 0.97,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": true
+      },
+      {
+        "candidate_id": "MB_m3_match2_win_855_0439_m3_match2",
+        "model_name": "MB_m3_match2_win_855_0439_m3_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "audit_date": "2026-09-11T16:38:05.335551",
+        "evaluated_at": "2026-09-11T16:38:05.335555",
+        "days_evaluated": 90,
+        "stream": "m3_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [],
+        "issues": [],
+        "max_diff_pct": 13.26,
+        "lab_metrics": {
+          "pnl": 855101.0,
+          "pnl_kelly": 855101.0,
+          "pnl_flatbet_kvnd": 2102.4,
+          "pnl_flatbet_vnd": 2102400.0,
+          "roi_pct": 20.31,
+          "win_rate": 34.59,
+          "trades": 90,
+          "p_abs": 0.5795
+        },
+        "sandbox_simulated": {
+          "pnl": 730000.0,
+          "pnl_kvnd": 730.0,
+          "win_rate": 32.22,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 185000.0,
+          "max_drawdown_kvnd": 185.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 7.05,
+          "capital_roe_pct": 63.48,
+          "inference_mode": "TRADE_LOG",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 2.37,
+          "delta_roi_pct": 13.26,
+          "delta_pnl_pct": 13.26,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": true
+      },
+      {
+        "candidate_id": "MB_m3_match2_win_98_0012_m3_match2",
+        "model_name": "MB_m3_match2_win_98_0012_m3_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "audit_date": "2026-09-11T16:38:05.437037",
+        "evaluated_at": "2026-09-11T16:38:05.437044",
+        "days_evaluated": 90,
+        "stream": "m3_match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [],
+        "issues": [],
+        "max_diff_pct": 0.49,
+        "lab_metrics": {
+          "pnl": 97957.0,
+          "pnl_kelly": 97957.0,
+          "pnl_flatbet_kvnd": 759.6,
+          "pnl_flatbet_vnd": 759600.0,
+          "roi_pct": 7.34,
+          "win_rate": 30.86,
+          "trades": 90,
+          "p_abs": 0.5795
+        },
+        "sandbox_simulated": {
+          "pnl": 810000.0,
+          "pnl_kvnd": 810.0,
+          "win_rate": 37.78,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 335000.0,
+          "max_drawdown_kvnd": 335.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 7.83,
+          "capital_roe_pct": 70.43,
+          "inference_mode": "TRADE_LOG",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 6.92,
+          "delta_roi_pct": 0.49,
+          "delta_pnl_pct": 0.49,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": true
+      },
+      {
+        "candidate_id": "MB_match2_win_320_114786_match2",
+        "model_name": "MB_match2_win_320_114786_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "audit_date": "2026-09-11T16:38:05.555784",
+        "evaluated_at": "2026-09-11T16:38:05.555789",
+        "days_evaluated": 90,
+        "stream": "match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [],
+        "issues": [],
+        "max_diff_pct": 11.8,
+        "lab_metrics": {
+          "pnl": 319823.0,
+          "pnl_kelly": 319823.0,
+          "pnl_flatbet_kvnd": -410.4,
+          "pnl_flatbet_vnd": -410400.0,
+          "roi_pct": -3.97,
+          "win_rate": 27.61,
+          "trades": 90,
+          "p_abs": 0.5746
+        },
+        "sandbox_simulated": {
+          "pnl": 810000.0,
+          "pnl_kvnd": 810.0,
+          "win_rate": 36.67,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 207000.0,
+          "max_drawdown_kvnd": 207.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": 7.83,
+          "capital_roe_pct": 70.43,
+          "inference_mode": "TRADE_LOG",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 9.06,
+          "delta_roi_pct": 11.8,
+          "delta_pnl_pct": 11.8,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": true
+      },
+      {
+        "candidate_id": "MB_match2_win_793_114737_match2",
+        "model_name": "MB_match2_win_793_114737_match2",
+        "production_safe": false,
+        "status": "FAIL",
+        "audit_date": "2026-09-11T16:38:05.630470",
+        "evaluated_at": "2026-09-11T16:38:05.630480",
+        "days_evaluated": 90,
+        "stream": "match2",
+        "region": "MB",
+        "inference_mode": "TRADE_LOG",
+        "simulation_source": "portfolio_simulation_v2",
+        "bug_patterns": [
+          "PnL Thực chiến Sandbox không đạt dương: -550,000 VNĐ"
+        ],
+        "issues": [
+          "PnL Thực chiến Sandbox không đạt dương: -550,000 VNĐ"
+        ],
+        "max_diff_pct": 4.2,
+        "lab_metrics": {
+          "pnl": 20867.0,
+          "pnl_kelly": 20867.0,
+          "pnl_flatbet_kvnd": -115.2,
+          "pnl_flatbet_vnd": -115200.0,
+          "roi_pct": -1.11,
+          "win_rate": 28.43,
+          "trades": 90,
+          "p_abs": 0.5746
+        },
+        "sandbox_simulated": {
+          "pnl": -550000.0,
+          "pnl_kvnd": -550.0,
+          "win_rate": 21.11,
+          "trades": 90,
+          "days_with_action": 90,
+          "max_drawdown_vnd": 594000.0,
+          "max_drawdown_kvnd": 594.0,
+          "required_capital": 1150000.0,
+          "turnover": 10350000.0,
+          "turnover_kvnd": 10350.0,
+          "turnover_roi_pct": -5.31,
+          "capital_roe_pct": -47.83,
+          "inference_mode": "TRADE_LOG",
+          "simulation_source": "portfolio_simulation_v2"
+        },
+        "reality_gap": {
+          "delta_win_rate_pct": 7.32,
+          "delta_roi_pct": 4.2,
+          "delta_pnl_pct": 4.2,
+          "participation_drift_pct": 0.0
+        },
+        "production_ready": false
+      }
+    ],
+    "audit_summaries": [
+      {
+        "candidate": "MB_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "bug_patterns": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_a_allocator_v2_win_0_0012_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "bug_patterns": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_a_allocator_v2_win_0_0117_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "bug_patterns": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_a_allocator_v2_win_0_0195_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "bug_patterns": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_a_allocator_v2_win_61_0088_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "bug_patterns": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_a_allocator_v2_win_61_0093_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "bug_patterns": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_a_allocator_v2_win_61_0094_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "bug_patterns": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_a_allocator_v2_win_61_0145_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "bug_patterns": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_a_allocator_v2_win_61_0146_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "bug_patterns": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_a_allocator_v2_win_61_0160_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "bug_patterns": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_a_allocator_v2_win_61_0172_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "bug_patterns": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_a_allocator_v2_win_61_0182_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "bug_patterns": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_a_allocator_v2_win_61_0188_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "bug_patterns": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_a_allocator_v2_win_61_0190_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "bug_patterns": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_a_allocator_v2_win_61_0195_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "bug_patterns": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_a_allocator_v2_win_61_0198_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "bug_patterns": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_a_allocator_v2_win_75_0205_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "bug_patterns": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_a_allocator_v2_win_75_0207_a_allocator_v2",
+        "production_safe": false,
+        "status": "FAIL",
+        "bug_patterns": [
+          "A_Allocator PnL không đạt dương: -21,330,000 VNĐ"
+        ],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_m1_combo2_win_0_0012_m1_combo2",
+        "production_safe": false,
+        "status": "FAIL",
+        "bug_patterns": [
+          "WinRate Drift cao (> 15%): 15.85%",
+          "PnL Divergence quá lớn (> 35%): 156.5% → Không an toàn để promote"
+        ],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_m1_match2_win_164_0064_m1_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": [],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_m1_match2_win_1917_0538_m1_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": [],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_m1_match2_win_337_0392_m1_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": [],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_m1_match2_win_41_0357_m1_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": [],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_m1_match2_win_42_0097_m1_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": [],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_m1_match2_win_538_0202_m1_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": [],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_m1_match2_win_572_0205_m1_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": [],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_m1_match2_win_588_0196_m1_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": [],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_m1_match2_win_588_0673_m1_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": [],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_m1_match2_win_7_0270_m1_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": [],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_m1_match2_win_86_0051_m1_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": [],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_m2_combo2_win_1410_0318_m2_combo2",
+        "production_safe": false,
+        "status": "FAIL",
+        "bug_patterns": [
+          "PnL Divergence quá lớn (> 35%): 155.22% → Không an toàn để promote"
+        ],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_m2_match2_win_15_0129_m2_match2",
+        "production_safe": false,
+        "status": "FAIL",
+        "bug_patterns": [
+          "PnL Thực chiến Sandbox không đạt dương: -70,000 VNĐ"
+        ],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_m3_combo2_win_0_0037_m3_combo2",
+        "production_safe": false,
+        "status": "FAIL",
+        "bug_patterns": [
+          "WinRate Drift cao (> 15%): 16.67%",
+          "PnL Divergence quá lớn (> 35%): 143.17% → Không an toàn để promote"
+        ],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_m3_match2_win_104_0338_m3_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": [],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_m3_match2_win_113_0341_m3_match2",
+        "production_safe": false,
+        "status": "FAIL",
+        "bug_patterns": [
+          "PnL Thực chiến Sandbox không đạt dương: -150,000 VNĐ"
+        ],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_m3_match2_win_207_0421_m3_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": [],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_m3_match2_win_208_0399_m3_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": [],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_m3_match2_win_215_0120_m3_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": [],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_m3_match2_win_220_0273_m3_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": [],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_m3_match2_win_264_0283_m3_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": [],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_m3_match2_win_300_0344_m3_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": [],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_m3_match2_win_337_0474_m3_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": [],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_m3_match2_win_51_0225_m3_match2",
+        "production_safe": false,
+        "status": "FAIL",
+        "bug_patterns": [
+          "AUDIT_CRASH: could not convert string to float: '戊'"
+        ],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_m3_match2_win_575_0336_m3_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": [],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_m3_match2_win_619_0290_m3_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": [],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_m3_match2_win_855_0439_m3_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": [],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_m3_match2_win_98_0012_m3_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": [],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_match2_win_320_114786_match2",
+        "production_safe": true,
+        "status": "PASS",
+        "bug_patterns": [],
+        "audit_source": "log_fallback"
+      },
+      {
+        "candidate": "MB_match2_win_793_114737_match2",
+        "production_safe": false,
+        "status": "FAIL",
+        "bug_patterns": [
+          "PnL Thực chiến Sandbox không đạt dương: -550,000 VNĐ"
+        ],
+        "audit_source": "log_fallback"
+      }
+    ],
+    "allowlist": [
+      "MB_m1_match2_win_164_0064_m1_match2",
+      "MB_m1_match2_win_1917_0538_m1_match2",
+      "MB_m1_match2_win_337_0392_m1_match2",
+      "MB_m1_match2_win_41_0357_m1_match2",
+      "MB_m1_match2_win_42_0097_m1_match2",
+      "MB_m1_match2_win_538_0202_m1_match2",
+      "MB_m1_match2_win_572_0205_m1_match2",
+      "MB_m1_match2_win_588_0196_m1_match2",
+      "MB_m1_match2_win_588_0673_m1_match2",
+      "MB_m1_match2_win_7_0270_m1_match2",
+      "MB_m1_match2_win_86_0051_m1_match2",
+      "MB_m3_match2_win_104_0338_m3_match2",
+      "MB_m3_match2_win_207_0421_m3_match2",
+      "MB_m3_match2_win_208_0399_m3_match2",
+      "MB_m3_match2_win_215_0120_m3_match2",
+      "MB_m3_match2_win_220_0273_m3_match2",
+      "MB_m3_match2_win_264_0283_m3_match2",
+      "MB_m3_match2_win_300_0344_m3_match2",
+      "MB_m3_match2_win_337_0474_m3_match2",
+      "MB_m3_match2_win_575_0336_m3_match2",
+      "MB_m3_match2_win_619_0290_m3_match2",
+      "MB_m3_match2_win_855_0439_m3_match2",
+      "MB_m3_match2_win_98_0012_m3_match2",
+      "MB_match2_win_320_114786_match2"
+    ],
+    "promotion_status": "AUTO_PROMOTED",
+    "promoted_count": 24,
+    "ghost_blocked": [],
+    "live_inference": "SKIPPED_LOW_RAM_8550MB"
+  },
+  "completed_at": "2026-09-11T17:25:46.233572"
+}

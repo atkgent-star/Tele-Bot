@@ -1,0 +1,330 @@
+{
+  "sprint_id": "sprint-a-allocator-hotfix-v1.1",
+  "generated_at": "2026-09-14T00:35:00+07:00",
+  "plan_source": "docs/stories/sprint-a-allocator-hotfix-plan.md",
+  "features": [
+    {
+      "feature_id": "FEAT-HOTFIX-001",
+      "name": "Numpy JSON Serialization & Alert on Failure (Task 0a)",
+      "epic": "Phase-0-Inference-Hotfix",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-HOTFIX-001",
+          "description": "_NumpyEncoder chuyển đổi an toàn mọi numpy scalar (kể cả np.bool_) và array sang JSON",
+          "backend_evidence": {
+            "source_file": "src/strategy/a_allocator.py",
+            "grep_pattern": "class _NumpyEncoder(json.JSONEncoder):"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-HOTFIX-002",
+          "description": "json.dump dùng cls=_NumpyEncoder và raise exception kèm alert khi thất bại",
+          "backend_evidence": {
+            "source_file": "src/strategy/a_allocator.py",
+            "grep_pattern": "json.dump(export_payload, f, indent=2, ensure_ascii=False, cls=_NumpyEncoder)"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-HOTFIX-002",
+      "name": "DB Persistence Fallthrough Elimination & WAITING Status (Task 0b)",
+      "epic": "Phase-0-Inference-Hotfix",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-HOTFIX-003",
+          "description": "Block a_allocator trong db_persistence luôn kết thúc bằng continue và ghi WAITING khi cache thiếu",
+          "backend_evidence": {
+            "source_file": "src/pipeline/db_persistence.py",
+            "grep_pattern": "status=\"WAITING\""
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-HOTFIX-004",
+          "description": "SQL filter trong signal_replay loại trừ cả NO_TRADE và WAITING khỏi chuỗi PnL kiểm toán",
+          "backend_evidence": {
+            "source_file": "src/mlops/signal_replay.py",
+            "grep_pattern": "AND (s.status IS NULL OR s.status NOT IN ('NO_TRADE', 'WAITING'))"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-HOTFIX-003",
+      "name": "META_MODELS Self-Loop Guard (Task 0c)",
+      "epic": "Phase-0-Inference-Hotfix",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-HOTFIX-005",
+          "description": "META_MODELS module-level constant loại trừ các meta models khỏi proba_dict của allocator",
+          "backend_evidence": {
+            "source_file": "src/pipeline/model_inference.py",
+            "grep_pattern": "META_MODELS = {\"a_allocator\", \"m8_consensus\"}"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-HOTFIX-004",
+      "name": "Leaderboard Allocator Number Formatter (Task 0d)",
+      "epic": "Phase-0-Inference-Hotfix",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-HOTFIX-006",
+          "description": "Endpoint /api/leaderboard kiểm tra is_allocator để không cắt xén chuỗi combo bằng zfill",
+          "backend_evidence": {
+            "source_file": "src/dinhso_engine.py",
+            "grep_pattern": "is_allocator = \"allocator\" in model_name_full.lower()"
+          },
+          "api_evidence": {
+            "endpoint": "GET /api/leaderboard"
+          },
+          "frontend_evidence": {
+            "component": "Leaderboard.jsx",
+            "jsx_pattern": "champ.numbers"
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-HOTFIX-005",
+      "name": "M8 NaN Features Eradication & Pre-train Champion Archival (Task 1a)",
+      "epic": "Phase-1-ML-Training-Fix",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-HOTFIX-007",
+          "description": "get_features trong AllocatorTrainer loại bỏ hoàn toàn các cột m8_* tránh NaN features",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/trainer_a_allocator.py",
+            "grep_pattern": "f\"m3_{st}_pnl_7d_momentum\", f\"m3_{st}_drawdown\""
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-HOTFIX-008",
+          "description": "Thư mục models_champion_archive lưu trữ bản sao an toàn của Champion cũ chống Train-Serve Skew",
+          "backend_evidence": {
+            "source_file": "models_champion_archive",
+            "grep_pattern": ""
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-HOTFIX-006",
+      "name": "Allocator Default Policy Single Source of Truth & Warning Alert (Task 1b)",
+      "epic": "Phase-1-ML-Training-Fix",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-HOTFIX-009",
+          "description": "_DEFAULT_ALLOCATOR_POLICY là hằng số module level và làm nguồn chân lý duy nhất cho giá trị fallback",
+          "backend_evidence": {
+            "source_file": "src/strategy/a_allocator.py",
+            "grep_pattern": "_DEFAULT_ALLOCATOR_POLICY = {"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-HOTFIX-010",
+          "description": "_load_champion_gene ghi warning log từ dict _DEFAULT_ALLOCATOR_POLICY khi gene thiếu hoặc chưa pass gate",
+          "backend_evidence": {
+            "source_file": "src/strategy/a_allocator.py",
+            "grep_pattern": "logger.warning(\n                f\"⚠️ [A_ALLOCATOR] Chưa có Champion Gene ({champ_path}). \""
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-HOTFIX-007",
+      "name": "Allocator Retrain & Two-Tier Soft-Gate Certification (Phase 1.5)",
+      "epic": "Phase-1.5-Retrain-Gene-Verification",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-HOTFIX-011",
+          "description": "models_champion/MB_a_allocator_v2_threshold.json được tạo mới với two_tier_passed == True",
+          "backend_evidence": {
+            "source_file": "models_champion/MB_a_allocator_v2_threshold.json",
+            "grep_pattern": "\"two_tier_passed\": true"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-HOTFIX-012",
+          "description": "A_Allocator khởi tạo nạp thành công Champion Gene thật từ file JSON, không còn dùng fallback mặc định",
+          "backend_evidence": {
+            "source_file": "src/strategy/a_allocator.py",
+            "grep_pattern": "[A_ALLOCATOR] Đã nạp thành công Champion PolicyGene"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-HOTFIX-008",
+      "name": "Fix BUG-3 Capital Scale in report_mlops_v2_top10 (Task 2a)",
+      "epic": "Phase-2-UI-Fix",
+      "priority": "P1",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-HOTFIX-013",
+          "description": "actual_capital_required trong report_mlops_v2_top10 dùng trực tiếp new_max_dd không nhân 1000",
+          "backend_evidence": {
+            "source_file": "src/scripts/report_mlops_v2_top10.py",
+            "grep_pattern": "stats[\"actual_capital_required\"] = new_max_dd"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-HOTFIX-009",
+      "name": "Fix BUG-5 Stale Date in Leaderboard Signal Fetching (Task 2b)",
+      "epic": "Phase-2-UI-Fix",
+      "priority": "P1",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-HOTFIX-014",
+          "description": "Endpoint /api/leaderboard kiểm tra tính tươi mới của ngày tín hiệu so với ngày hôm nay",
+          "backend_evidence": {
+            "source_file": "src/dinhso_engine.py",
+            "grep_pattern": "today_str = datetime.now().strftime(\"%Y-%m-%d\")"
+          },
+          "api_evidence": {
+            "endpoint": "GET /api/leaderboard"
+          },
+          "frontend_evidence": {
+            "component": "Leaderboard.jsx",
+            "jsx_pattern": "today_status"
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-HOTFIX-010",
+      "name": "MlAuditHub Stepper Default, Audit Source & Refresh Toast (Tasks 2c-2e)",
+      "epic": "Phase-2-UI-Fix",
+      "priority": "P1",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-HOTFIX-015",
+          "description": "GAP-6: 8-Stage Stepper fallback trạng thái mặc định sang pending thay vì done",
+          "backend_evidence": {
+            "source_file": "src/frontend_app/src/components/MlAuditHub.jsx",
+            "grep_pattern": "recentState.stages?.train || 'pending'"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": "MlAuditHub.jsx",
+            "jsx_pattern": "recentState.stages?.train || 'pending'"
+          }
+        },
+        {
+          "ac_id": "AC-HOTFIX-016",
+          "description": "GAP-2: Cột audit_source được hiển thị trong bảng kiểm toán với badge WFO/Holdout/Sandbox",
+          "backend_evidence": {
+            "source_file": "src/frontend_app/src/components/MlAuditHub.jsx",
+            "grep_pattern": "audit_source"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": "MlAuditHub.jsx",
+            "jsx_pattern": "audit_source"
+          }
+        },
+        {
+          "ac_id": "AC-HOTFIX-017",
+          "description": "PRO-4: handlePromote kích hoạt toast rebuild cache và làm mới dữ liệu",
+          "backend_evidence": {
+            "source_file": "src/frontend_app/src/components/MlAuditHub.jsx",
+            "grep_pattern": "Đang rebuild cache"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": "MlAuditHub.jsx",
+            "jsx_pattern": "Đang rebuild cache"
+          }
+        }
+      ]
+    }
+  ]
+}

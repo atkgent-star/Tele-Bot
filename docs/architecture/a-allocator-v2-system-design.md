@@ -11,8 +11,8 @@ robots: index, follow
 > **Metadata**:
 > - **Module**: Module A (Stream Allocator & Capital Orchestrator)
 > - **Source Paths**: [`src/strategy/a_allocator.py`](file:///e:/GrowMindset/Dinh%20so/src/strategy/a_allocator.py), [`src/strategy/trainers/trainer_a_allocator.py`](file:///e:/GrowMindset/Dinh%20so/src/strategy/trainers/trainer_a_allocator.py), [`src/strategy/dynamic_leverage_policy.py`](file:///e:/GrowMindset/Dinh%20so/src/strategy/dynamic_leverage_policy.py)
-> - **Phiên Bản**: V2.0 (Real ML & Zero Synthetic Noise)
-> - **Ngày Ban Hành**: 2026-09-04
+> - **Phiên Bản**: V2.13.2 (INF-2 Fixed, M8 NaN Cleaned & Soft-Gate Certified)
+> - **Ngày Ban Hành**: 2026-09-14
 > - **Chuẩn Tuân Thủ**: ABI v2.1+ / Contract `FEAT-A-ALL-ML`
 
 ---
@@ -21,17 +21,18 @@ robots: index, follow
 
 ::: tip 💡 TỔNG QUAN HỆ THỐNG
 A_Allocator V2 đóng vai trò **Bộ Chỉ Huy Tối Cao (Unified Commander)** trong hệ thống Định Số. Nó hợp nhất tín hiệu xác suất từ 6 luồng chuyên biệt (Match2, Top2, Combo2, Combo3, Combo4, BacNho) thành một **Ma Trận Đồng Thuận (Consensus Tensor 100x6)**, tính toán độ hỗn loạn Entropy và độ phân kỳ nội sinh thực tế để điều tiết đòn bẩy thông minh (Dynamic Leverage) và phân bổ vốn theo công thức Kelly đa chiều.
+*(Ghi chú v2.13.2: Đã khắc phục triệt để lỗi INF-2 serialization numpy, loại bỏ cột M8 NaN features, và chứng thực Two-Tier Soft-Gate).*
 :::
 
 | Đặc Tính | Cơ Chế Cũ (V1 Legacy) | Cơ Chế V2 Hiện Tại (Real ML) |
 |:---|:---|:---|
-| **Bộ Tạo Tín Hiệu** | Hàm sóng sin giả lập `np.sin()` + mock proba 0.5 | `_build_real_preds_cache()` tải model Champion thực |
+| **Bộ Tạo Tín Hiệu** | Hàm sóng sin giả lập `np.sin()` + mock proba 0.5 | `run_allocator()` trong `model_inference.py` tải model Champion thực |
 | **Đối Soát Kết Quả** | Nhãn đơn nhị phân hoặc mock pnl 10.0 | Khai thác toàn diện 27 giải (`DailyDraw.all_prizes`) |
 | **Độ Đo Entropy** | Giá trị hằng số cứng $6.10$ | Shannon Entropy thực tế: $H = -\sum p \log_2 p \approx 6.64$ |
 | **Độ Đo Phân Kỳ** | Tham số cứng tĩnh | Phân kỳ nội sinh xuyên luồng (Endogenous Divergence) |
 | **Cấu Hình Policy** | Tham số hardcode trong code | Tiêm động từ `PolicyGene` (Học qua Bayesian WFO) |
 | **Nạp Nguồn Vốn** | Hardcode $100{,}000{,}000$ VNĐ | Đọc động từ `config/bankroll.json` hoặc cache live |
-| **Cơ Chế Sát Hạch** | Ghi đè trực tiếp `models_champion/` | Soft-Gate 2 tầng + Cách ly `staging/gate_fail/` |
+| **Cơ Chế Sát Hạch** | Ghi đè trực tiếp `models_champion/` | Soft-Gate 2 tầng + Xuất `models_champion/MB_a_allocator_v2_threshold.json` |
 
 ---
 
@@ -40,7 +41,7 @@ A_Allocator V2 đóng vai trò **Bộ Chỉ Huy Tối Cao (Unified Commander)** 
 ```mermaid
 flowchart TD
     subgraph L1["Tầng 1: Thu Hoạch Tín Hiệu Thật (Harvester Layer)"]
-        M1[Match2 Champion] --> HARV["_build_real_preds_cache()"]
+        M1[Match2 Champion] --> HARV["run_allocator() trong model_inference.py"]
         M2[Top2 Champion] --> HARV
         M3[Combo2-4 Champions] --> HARV
         DB[(DailyDraw 27 Giải Thực)] --> HARV
@@ -62,16 +63,16 @@ flowchart TD
     subgraph L4["Tầng 4: Sát Hạch & Cách Ly An Toàn (Gate & Governance Layer)"]
         ALLOC --> SIM["simulate_single_day() 27-Prize Payoff"]
         SIM --> GATE["Two-Tier Soft-Gate: Sharpe >= 0.70, MaxDD <= 0.35, DSR >= 0.85"]
-        GATE -->|ĐẠT CHUẨN| PROM["models_champion/a_allocator_champion.json"]
+        GATE -->|ĐẠT CHUẨN| PROM["models_champion/MB_a_allocator_v2_threshold.json"]
         GATE -->|KHÔNG ĐẠT| QUAR["models_champion/staging/gate_fail/"]
     end
 ```
 
 ### Diễn giải luồng dữ liệu (Text Fallback for LLM/Screen Readers)
-1. **Tầng 1 (Harvester)**: Nạp các mô hình Champion hiện hữu của từng stream từ `models_champion/`. Bộ nhớ đệm suy luận thực tế được dựng lên song song với dữ liệu 27 giải thưởng thực tế từ bảng `DailyDraw`.
+1. **Tầng 1 (Harvester)**: Nạp các mô hình Champion hiện hữu của từng stream từ `models_champion/`. Bộ nhớ đệm suy luận thực tế được dựng qua `run_allocator()` song song với dữ liệu 27 giải thưởng thực tế từ bảng `DailyDraw`.
 2. **Tầng 2 (Information Theory)**: Xây dựng tensor đồng thuận kích thước $100 \times 6$. Tính toán Shannon Entropy toán học và độ phân kỳ nội sinh.
 3. **Tầng 3 (Policy Engine)**: Tiêm bộ gen chiến lược `PolicyGene` vào `DynamicLeveragePolicy`. Kết hợp điểm số tổ hợp và kiểm soát tỷ lệ đòn bẩy hiệu dụng (Effective Exposure).
-4. **Tầng 4 (Gate & Governance)**: Chạy mô phỏng PnL thực tế với 27 giải thưởng. Đánh giá Two-Tier Soft-Gate. Nếu đạt chuẩn $\rightarrow$ thăng hạng Champion; nếu trượt $\rightarrow$ cách ly sang `staging/gate_fail/`.
+4. **Tầng 4 (Gate & Governance)**: Chạy mô phỏng PnL thực tế với 27 giải thưởng. Đánh giá Two-Tier Soft-Gate. Nếu đạt chuẩn $\rightarrow$ thăng hạng xuất bản `models_champion/MB_a_allocator_v2_threshold.json`; nếu trượt $\rightarrow$ cách ly sang `staging/gate_fail/`.
 
 ---
 

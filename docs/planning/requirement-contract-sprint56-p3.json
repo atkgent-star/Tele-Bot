@@ -1,0 +1,106 @@
+{
+  "sprint_id": "sprint56-inference-efficiency-memory-safety-phase3",
+  "generated_at": "2026-09-11T13:10:00+07:00",
+  "plan_source": "docs/stories/sprint56-inference-efficiency-memory-safety-plan.md",
+  "note": "File contract rieng cho Sprint 56 Phase 3 (ONNX Quantization & Inference Server). KHONG ghi de requirement-contract.json (Master contract).",
+  "features": [
+    {
+      "feature_id": "FEAT-S56-P3-001",
+      "name": "ONNX Exporter with Calibration Parity Validation",
+      "epic": "Sprint56-Phase3-ONNXInferenceServer",
+      "priority": "P1",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S56-P3-001",
+          "description": "export_champion_to_onnx in src/mlops/onnx_exporter.py validates calibration parity before promotion",
+          "backend_evidence": { "source_file": "src/mlops/onnx_exporter.py", "grep_pattern": "def export_champion_to_onnx" },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-S56-P3-002",
+          "description": "validate_onnx_calibration_parity checks ECE delta <= max_ece_delta (C2 fix)",
+          "backend_evidence": { "source_file": "src/mlops/onnx_exporter.py", "grep_pattern": "def validate_onnx_calibration_parity" },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-S56-P3-003",
+          "description": "Export failure does not raise exception, records state in cache/onnx_export_status.json (M3 fix)",
+          "backend_evidence": { "source_file": "src/mlops/onnx_exporter.py", "grep_pattern": "onnx_export_status.json" },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-S56-P3-002",
+      "name": "InferenceServer with Hot-Reload Endpoint",
+      "epic": "Sprint56-Phase3-ONNXInferenceServer",
+      "priority": "P1",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S56-P3-004",
+          "description": "FastAPI InferenceServer exposes /reload endpoint with asyncio.Lock for atomic warm cache reload (C3 fix)",
+          "backend_evidence": { "source_file": "src/pipeline/inference_server.py", "grep_pattern": "/reload" },
+          "api_evidence": { "endpoint": "POST /reload" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-S56-P3-005",
+          "description": "InferenceServer exposes /health and /infer endpoints",
+          "backend_evidence": { "source_file": "src/pipeline/inference_server.py", "grep_pattern": "/infer" },
+          "api_evidence": { "endpoint": "POST /infer" },
+          "frontend_evidence": { "component": "" }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-S56-P3-003",
+      "name": "Post-Promote Hook Reload Integration",
+      "epic": "Sprint56-Phase3-ONNXInferenceServer",
+      "priority": "P1",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S56-P3-006",
+          "description": "post_promote_hook sends POST /reload to InferenceServer with 5s timeout without blocking promote",
+          "backend_evidence": { "source_file": "src/mlops/post_promote_hook.py", "grep_pattern": "/reload" },
+          "api_evidence": { "endpoint": "POST /reload" },
+          "frontend_evidence": { "component": "" }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-S56-P3-004",
+      "name": "RealityGapEvaluator Model Resolution for Serving Binary",
+      "epic": "Sprint56-Phase3-ONNXInferenceServer",
+      "priority": "P1",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S56-P3-007",
+          "description": "_resolve_model_for_audit checks ONNX export status before resolving audit target (H2 fix)",
+          "backend_evidence": { "source_file": "src/strategy/reality_gap_evaluator.py", "grep_pattern": "def _resolve_model_for_audit" },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-S56-P3-008",
+          "description": "PRODUCTION_ELIGIBLE_MODES includes REAL_XGBOOST_ONNX_INT8",
+          "backend_evidence": { "source_file": "src/strategy/reality_gap_evaluator.py", "grep_pattern": "REAL_XGBOOST_ONNX_INT8" },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        }
+      ]
+    }
+  ],
+  "qa_status": {
+    "layer1_unit_tests": "PASSED",
+    "layer2_integration": "PASSED",
+    "layer3_regression": "PASSED",
+    "layer4_security": "PASSED",
+    "layer5_taxonomy": "PASSED",
+    "layer6_traceability": "PASSED",
+    "overall": "100% GREEN",
+    "verified_at": "2026-09-11T13:10:00+07:00"
+  }
+}

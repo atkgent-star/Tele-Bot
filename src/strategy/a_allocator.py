@@ -27,6 +27,27 @@ logger = logging.getLogger(__name__)
 A_VERSION = "v2.0.0"
 
 
+class _NumpyEncoder(json.JSONEncoder):
+    """JSON encoder an toàn cho mọi numpy scalar và array (bắt cả np.bool_)."""
+    def default(self, obj):
+        if isinstance(obj, np.ndarray):
+            return obj.tolist()
+        if hasattr(obj, "item"):  # np.int64, np.float32, np.bool_, np.complex128...
+            return obj.item()
+        return super().default(obj)
+
+
+# Constants tập trung ở module level — Nguồn chân lý duy nhất (GENE-2 / M2)
+_DEFAULT_ALLOCATOR_POLICY = {
+    "base_kelly_fraction": 0.08,
+    "divergence_gate": 0.35,
+    "regime_gate": 0.40,
+    "anti_sniper_gate": 0.50,
+    "threshold_pct": 77,
+    "synergy_boost_weight": 0.20,
+}
+
+
 class A_Allocator:
     """
     Module A: Autonomous Portfolio Commander (A_Allocator 2.0).
@@ -40,23 +61,32 @@ class A_Allocator:
         Fallback an toàn về cấu hình mặc định nếu chưa có Champion Certified.
         """
         champ_path = "models_champion/MB_a_allocator_v2_threshold.json"
-        if os.path.exists(champ_path):
-            try:
-                with open(champ_path, "r", encoding="utf-8") as jf:
-                    data = json.load(jf)
-                if data.get("two_tier_passed", False):
-                    gene = data.get("best_gene", {})
-                    logger.info(
-                        f"🧬 [A_ALLOCATOR] Đã nạp thành công Champion PolicyGene: "
-                        f"Kelly={gene.get('base_kelly_fraction')}, DivergenceGate={gene.get('divergence_gate')}, "
-                        f"ThresholdPct={gene.get('threshold_pct')}%"
-                    )
-                    return gene
-                else:
-                    logger.info("ℹ️ [A_ALLOCATOR] Champion Gene hiện tại chưa pass Two-Tier Soft-Gate. Sử dụng Policy mặc định.")
-            except Exception as e:
-                logger.warning(f"⚠️ [A_ALLOCATOR] Không thể đọc {champ_path}: {e}")
-        return {}
+        if not os.path.exists(champ_path):
+            logger.warning(
+                f"⚠️ [A_ALLOCATOR] Chưa có Champion Gene ({champ_path}). "
+                f"Đang dùng Policy MẶC ĐỊNH: {_DEFAULT_ALLOCATOR_POLICY}. "
+                "Chạy: python -m src.strategy.trainers.trainer_a_allocator --stream unified_v2"
+            )
+            return {}
+        try:
+            with open(champ_path, "r", encoding="utf-8") as jf:
+                data = json.load(jf)
+            if not data.get("two_tier_passed", False):
+                logger.warning(
+                    f"⚠️ [A_ALLOCATOR] Gene chưa pass Two-Tier Soft-Gate. "
+                    f"Đang dùng Policy MẶC ĐỊNH: {_DEFAULT_ALLOCATOR_POLICY}."
+                )
+                return {}
+            gene = data.get("best_gene", {})
+            logger.info(
+                f"🧬 [A_ALLOCATOR] Đã nạp thành công Champion PolicyGene: "
+                f"Kelly={gene.get('base_kelly_fraction')}, DivergenceGate={gene.get('divergence_gate')}, "
+                f"ThresholdPct={gene.get('threshold_pct')}%"
+            )
+            return gene
+        except Exception as e:
+            logger.warning(f"⚠️ [A_ALLOCATOR] Không thể đọc {champ_path}: {e}")
+            return {}
 
     def __init__(
         self,
@@ -74,12 +104,12 @@ class A_Allocator:
         
         # S53 GAP2 FIX: Nạp PolicyGene động từ Champion
         self.champion_gene = self._load_champion_gene()
-        base_kelly = float(self.champion_gene.get("base_kelly_fraction", 0.08))
-        self._divergence_gate = float(self.champion_gene.get("divergence_gate", 0.35))
-        self._regime_gate = float(self.champion_gene.get("regime_gate", 0.40))
-        self._anti_sniper_gate = float(self.champion_gene.get("anti_sniper_gate", 0.50))
-        self._threshold_pct = int(self.champion_gene.get("threshold_pct", 77))
-        self._synergy_boost_weight = float(self.champion_gene.get("synergy_boost_weight", 0.20))
+        base_kelly = float(self.champion_gene.get("base_kelly_fraction", _DEFAULT_ALLOCATOR_POLICY["base_kelly_fraction"]))
+        self._divergence_gate = float(self.champion_gene.get("divergence_gate", _DEFAULT_ALLOCATOR_POLICY["divergence_gate"]))
+        self._regime_gate = float(self.champion_gene.get("regime_gate", _DEFAULT_ALLOCATOR_POLICY["regime_gate"]))
+        self._anti_sniper_gate = float(self.champion_gene.get("anti_sniper_gate", _DEFAULT_ALLOCATOR_POLICY["anti_sniper_gate"]))
+        self._threshold_pct = int(self.champion_gene.get("threshold_pct", _DEFAULT_ALLOCATOR_POLICY["threshold_pct"]))
+        self._synergy_boost_weight = float(self.champion_gene.get("synergy_boost_weight", _DEFAULT_ALLOCATOR_POLICY["synergy_boost_weight"]))
 
         self.leverage_policy = DynamicLeveragePolicy(
             max_exposure_cap=MAX_EFFECTIVE_EXPOSURE,
@@ -230,14 +260,20 @@ class A_Allocator:
                 }
                 
             with open("cache/a_allocator_latest.json", "w", encoding="utf-8") as f:
-                json.dump(export_payload, f, indent=2, ensure_ascii=False)
+                json.dump(export_payload, f, indent=2, ensure_ascii=False, cls=_NumpyEncoder)
                 
             if date:
                 clean_d = date.replace("-", "")
                 with open(f"cache/a_allocator_{clean_d}.json", "w", encoding="utf-8") as f:
-                    json.dump(export_payload, f, indent=2, ensure_ascii=False)
+                    json.dump(export_payload, f, indent=2, ensure_ascii=False, cls=_NumpyEncoder)
         except Exception as save_err:
-            logger.warning(f"Lỗi lưu cache a_allocator_latest.json: {save_err}")
+            logger.error(f"[A_ALLOCATOR] KHÔNG THỂ ghi cache: {save_err}", exc_info=True)
+            try:
+                from src.notifications.telegram_notifier import send_telegram_alert
+                send_telegram_alert(f"🔴 [A_ALLOCATOR] Cache write FAILED: {save_err} — đang chạy fallback!")
+            except Exception:
+                pass
+            raise
 
         return scaled_portfolio
 
@@ -345,7 +381,7 @@ class A_Allocator:
                     with open(f, "r", encoding="utf-8") as jf:
                         meta = json.load(jf)
                         thr = meta.get("p_abs", meta.get("threshold_pct", meta.get("thr_pct")))
-                        if thr is not None:
+                        if thr is not None and float(thr) > 0.0:
                             return float(thr)
                 except Exception:
                     pass
