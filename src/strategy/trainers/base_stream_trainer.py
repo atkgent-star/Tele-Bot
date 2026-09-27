@@ -86,7 +86,7 @@ class CemeteryAwareSampler(TPESampler):
         "sub":              (0.6, 1.0),
         "col":              (0.6, 1.0),
         "lambda":           (0.5, 5.0),
-        "thr_pct":          (0, 95),
+        "thr_pct":          (0, 99),
         "kelly_fraction":   (0.01, 0.15),
         "max_dd_limit":     (0.25, 0.65),
         "dd_penalty_mult":  (0.1, 1.0),
@@ -1325,7 +1325,34 @@ class BaseStreamTrainer(ABC):
             ) if len(oos_allocated) > 0 else 0,
             "wfo_certified":   True,
             "cpcv_certified":  True,
-            "lineage": {
+        }
+
+        # Bổ sung metrics chuẩn xác cho combo streams (Điểm 1 - MLOps Integrity Fix)
+        if is_cb:
+            daily_alloc = {}
+            for t in oos_allocated:
+                daily_alloc.setdefault(t.get("date"), []).append(t)
+
+            k_legs = 3 if ("combo3" in self.stream_name.lower() or "cb3" in self.stream_name.lower()) else 2
+            tot_pairs_bet = 0
+            tot_pairs_win = 0
+            days_win_count = 0
+            days_bet_count = 0
+            for dt, recs in daily_alloc.items():
+                if len(recs) >= k_legs:
+                    days_bet_count += 1
+                    combs = list(itertools.combinations(recs, k_legs))
+                    tot_pairs_bet += len(combs)
+                    w_combs = sum(1 for c in combs if all(item.get("hit") for item in c))
+                    tot_pairs_win += w_combs
+                    if w_combs > 0:
+                        days_win_count += 1
+
+            meta_dict["combo_pair_win_rate"] = round(tot_pairs_win / max(tot_pairs_bet, 1) * 100, 2)
+            meta_dict["day_hit_rate"] = round(days_win_count / max(days_bet_count, 1) * 100, 2)
+            meta_dict["per_number_win_rate"] = meta_dict["win_rate"]
+
+        meta_dict["lineage"] = {
                 "data_hash":          schema_hash,
                 "n_training_rows":    len(df_full),
                 "train_date_range":   f"{df_full['date'].min()} → {df_full['date'].max()}",
@@ -1335,7 +1362,6 @@ class BaseStreamTrainer(ABC):
                 "trained_at":         str(pd.Timestamp.now()),
                 "champion_path":      champion_path,
             }
-        }
         if gate_metrics:
             meta_dict.update({
                 "cpcv_10y_pnl":                 gate_metrics.get("pnl_10y", oos_pnl),
@@ -1860,7 +1886,7 @@ class BaseStreamTrainer(ABC):
                     thr_space_low = 1
                     thr_space_high = max_combos
                 else:
-                    thr_high = 95
+                    thr_high = 99
                     thr_pct_gene = trial.suggest_int("thr_pct", 0, thr_high)
                     thr_pct_eval = float(thr_pct_gene)
                     thr_space_low = 0
@@ -1990,11 +2016,34 @@ class BaseStreamTrainer(ABC):
                 })
                 
             if not fold_candidates:
-                logger.warning(f"  [Swarm] Fold {fold.fold_id}: Không có gene nào net_pnl > 0. Dùng best_gene làm fallback.")
-                try:
-                    fold_candidates.append({"params": study.best_params, "net_pnl": 0, "fold_id": fold.fold_id})
-                except ValueError:
-                    logger.warning(f"  [Swarm] Fold {fold.fold_id}: Không có trial nào hoàn thành (tất cả bị prune). Bỏ qua fold.")
+                # S44-Relaxation: Lấy top-K completed trials theo fitness làm defensive candidates
+                # thay vì chỉ fallback đơn lẻ 1 trial, bảo đảm tính đa dạng của Swarm
+                completed_trials = [
+                    t for t in study.trials
+                    if t.state.name == "COMPLETE"
+                    and not t.user_attrs.get("is_reference_only", False)
+                ]
+                completed_trials.sort(key=lambda t: t.value if t.value is not None else -999999, reverse=True)
+                
+                if completed_trials:
+                    defensive_count = min(len(completed_trials), SWARM_TOP_K)
+                    logger.warning(
+                        f"  [Swarm] Fold {fold.fold_id}: Không có gene nào net_pnl > 0. "
+                        f"Thu nhận {defensive_count} gene phòng thủ có fitness cao nhất làm defensive candidates."
+                    )
+                    for t in completed_trials[:defensive_count]:
+                        fold_candidates.append({
+                            "params":    t.params,
+                            "net_pnl":   t.user_attrs.get("net_pnl", 0),
+                            "kelly_pnl": t.user_attrs.get("kelly_pnl", t.user_attrs.get("net_pnl", 0)),
+                            "fold_id":   fold.fold_id,
+                            "is_defensive_fallback": True
+                        })
+                else:
+                    try:
+                        fold_candidates.append({"params": study.best_params, "net_pnl": 0, "fold_id": fold.fold_id})
+                    except ValueError:
+                        logger.warning(f"  [Swarm] Fold {fold.fold_id}: Không có trial nào hoàn thành (tất cả bị prune). Bỏ qua fold.")
                 
             del study
             import gc

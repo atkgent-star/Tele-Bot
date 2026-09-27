@@ -20,6 +20,7 @@ os.environ.setdefault("INFERENCE_BOOSTER_NTHREAD", str(_BOOSTER_PREDICT_NTHREAD)
 
 import sys
 import io
+import json
 
 # Fix encoding UTF-8 cho Windows (cp1252 không hỗ trợ Emoji) (Fix Unicode for Windows)
 os.environ['PYTHONIOENCODING'] = 'utf-8'
@@ -48,9 +49,9 @@ from src.pipeline.model_inference import (
 from src.pipeline.feature_building import build_inference_features
 from src.pipeline.allocation import run_kelly_allocation
 from src.pipeline.db_persistence import save_all_signals_to_db
-from src.pipeline.notifications import send_formatted_telegram_report
+from src.pipeline.notifications import send_formatted_telegram_report, send_allocator_telegram_report
 
-def main(send_telegram: bool = True):
+def main(send_telegram: bool = True, force: bool = False):
     # RAM_PREFLIGHT_GUARD (C1 & Council fix: ngưỡng ràng buộc với Peak RAM ước tính theo Phase)
     import psutil
     from src.config.inference_config import (
@@ -78,6 +79,59 @@ def main(send_telegram: bool = True):
         except Exception:
             pass
         return  # Abort ngay, không crash
+
+    # IDEMPOTENCY GUARD — OPTION B (telegram_sent_at-aware)
+    # Phân biệt 3 trạng thái:
+    #   1. Chưa có signal                        → chạy bình thường
+    #   2. Có signal, telegram_sent_at IS NULL   → chưa gửi TG → chạy lại nếu có champion mới (--force)
+    #   3. Có signal, telegram_sent_at IS NOT NULL → LOCK cứng, chỉ --force mới qua được
+    _force_run = force or os.environ.get("INFERENCE_FORCE", "").strip() in ("1", "true", "yes")
+    try:
+        from src.pipeline.feature_building import _resolve_target_date
+        from src.data.database import SessionLocal, ModelSignal
+        _target_date_check = _resolve_target_date()
+        _db_guard = SessionLocal()
+        try:
+            _existing = _db_guard.query(ModelSignal).filter(
+                ModelSignal.date == _target_date_check,
+                ModelSignal.region == "MB",
+                ModelSignal.status.in_(["PENDING", "NO_TRADE"])
+            ).all()
+        finally:
+            _db_guard.close()
+
+        _telegram_locked = bool(_existing) and all(getattr(s, "telegram_sent_at", None) is not None for s in _existing)
+
+        if _existing and _telegram_locked and not _force_run:
+            # Case 3: Đã gửi Telegram → LOCK cứng
+            print("="*60)
+            print(f"🔒 [IDEMPOTENCY GUARD] Signal ngày {_target_date_check} đã gửi Telegram.")
+            print(f"    Bỏ qua để bảo toàn số đã chốt. Dùng --force để ghi đè bắt buộc.")
+            print("="*60)
+            import json as _json
+            for _s in _existing:
+                _nums = _json.loads(_s.predicted_numbers) if _s.predicted_numbers else []
+                _label = "🛡️ NO_TRADE" if _s.status == "NO_TRADE" else "✅ PENDING"
+                print(f"  {_label} | {_s.model_name:<15} conf={_s.confidence_score:.4f} | nums={_nums}")
+            return
+        elif _existing and not _telegram_locked and not _force_run:
+            # Case 2: Có signal nhưng chưa gửi TG → cảnh báo nhưng vẫn block (caller thủ công)
+            print("="*60)
+            print(f"⚠️  [IDEMPOTENCY GUARD] Đã có {len(_existing)} signal cho ngày {_target_date_check} (chưa gửi Telegram).")
+            print(f"    Bỏ qua để tránh xáo trộn. Dùng --force hoặc INFERENCE_FORCE=1 để ghi đè.")
+            print("="*60)
+            import json as _json
+            for _s in _existing:
+                _nums = _json.loads(_s.predicted_numbers) if _s.predicted_numbers else []
+                _label = "🛡️ NO_TRADE" if _s.status == "NO_TRADE" else "⏳ PENDING (chưa gửi TG)"
+                print(f"  {_label} | {_s.model_name:<15} conf={_s.confidence_score:.4f} | nums={_nums}")
+            return
+        elif _existing and _force_run:
+            _lock_info = "ĐÃ gửi TG" if _telegram_locked else "chưa gửi TG"
+            print(f"⚡ [IDEMPOTENCY GUARD] --force: OVERWRITE {len(_existing)} signal ngày {_target_date_check} ({_lock_info}).")
+    except Exception as _ig_err:
+        print(f"⚠️  [IDEMPOTENCY GUARD] Không kiểm tra được DB: {_ig_err} — tiếp tục chạy.")
+
 
     print("="*60)
     print("🚀 KHỞI ĐỘNG ML INFERENCE RUNNER (UNIFIED ENGINE)")
@@ -124,15 +178,18 @@ def main(send_telegram: bool = True):
     kelly_allocations, drawdown_warnings = run_kelly_allocation(proba_dict)
 
     
-    # PHASE 5: Lưu vào DB (Lưu M1/M2/M3 trước)
-    save_all_signals_to_db(proba_dict, m3_allocation, infer_date)
-    
     # PHASE 4.6: Combo Meta-Learner (Layer 2)
+    combo_written = set()
     try:
         combo_results = run_combo_meta_inference(infer_date)
+        if combo_results:
+            combo_written = {"m1_combo2", "m2_combo2", "m3_combo2"}
     except Exception as e:
         print(f"Lỗi Combo Meta Inference: {e}")
         combo_results = []
+
+    # PHASE 5: Lưu vào DB (Lưu M1/M2/M3, skip các combo2 đã được Meta-Learner xử lý)
+    save_all_signals_to_db(proba_dict, m3_allocation, infer_date, skip_models=combo_written)
 
     # PHASE 4.8: M8 Top-K Consensus
     m8_results = run_m8_phase(df_infer, day_data_numbers, infer_date)
@@ -140,6 +197,17 @@ def main(send_telegram: bool = True):
     # PHASE 6: Gửi Telegram (Gửi sau khi đã chạy xong toàn bộ M8/Combo để hiển thị đủ)
     if send_telegram:
         send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_allocations, drawdown_warnings)
+        
+        # Tự động gửi bản tin đa mục tiêu chi tiết A_Allocator 2.0
+        allocator_cache_file = "cache/a_allocator_latest.json"
+        if os.path.exists(allocator_cache_file):
+            try:
+                with open(allocator_cache_file, "r", encoding="utf-8") as af:
+                    alloc_data = json.load(af)
+                if alloc_data and alloc_data.get("success"):
+                    send_allocator_telegram_report(alloc_data, infer_date=infer_date)
+            except Exception as _e:
+                print(f"⚠️ Lỗi gửi bản tin Allocator Telegram: {_e}")
     
     # Auto-trigger grading
     print("\n💯 Đang tự động chấm điểm cho các ngày có kết quả mới...")
@@ -153,4 +221,15 @@ def main(send_telegram: bool = True):
 run_inference = main
 
 if __name__ == "__main__":
-    main()
+    import argparse as _argparse
+    _parser = _argparse.ArgumentParser(description="ML Inference Runner")
+    _parser.add_argument(
+        "--force", action="store_true",
+        help="Bắt buộc chạy lại, ghi đè signal đã tồn tại trong DB cho ngày mục tiêu."
+    )
+    _parser.add_argument(
+        "--no-telegram", action="store_true",
+        help="Không gửi Telegram (chạy thử/debug)."
+    )
+    _args = _parser.parse_args()
+    main(send_telegram=not _args.no_telegram, force=_args.force)

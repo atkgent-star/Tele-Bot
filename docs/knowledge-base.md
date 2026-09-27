@@ -32,6 +32,8 @@ robots: index, follow
 | **Thiết Kế Cơ Sở Dữ Liệu** | Thiết kế bảng SQLite WAL, ma trận Parquet và cơ chế cách ly vùng cấm (The Vault Quarantine). | [`database-design.md`](file:///e:/GrowMindset/Dinh%20so/docs/architecture/database-design.md) |
 | **Bản Đồ Luồng Dữ Liệu** | Luồng dữ liệu chi tiết từ Data Ingestion $\rightarrow$ Feature Engineering $\rightarrow$ WFO $\rightarrow$ Live Inference. | [`data-flow-pipelines.md`](file:///e:/GrowMindset/Dinh%20so/docs/architecture/data-flow-pipelines.md) |
 | **Điều Tra Rò Rỉ Lookahead Bias** | Bóc tách nguyên nhân lệch 97.9% PnL của model 46894495, Lookahead Bias Lag-1, và Target Skew. | [`feature-leakage-and-target-skew-audit.md`](file:///e:/GrowMindset/Dinh%20so/docs/analysis/features/feature-leakage-and-target-skew-audit.md) |
+| **Kiến Trúc Bộ Lọc Tự Tin CIO & Ngưỡng P_abs** | Thiết kế phòng thủ xác suất, quét Percentile hòa vốn OOS Audit, và chuỗi cứu hộ 4 tầng. | [`cio-confidence-gate-architecture.md`](file:///e:/GrowMindset/Dinh%20so/docs/architecture/cio-confidence-gate-architecture.md) |
+| **Kiến Trúc Auto-Heal Engine** | **[MỚI v2.13.4]** State Machine 4 trạng thái (PENDING/INFERENCE_DONE/NO_DRAW_DAY/ABORTED), Smart Incremental Scraper, 4 Scheduled Jobs, ADRs cho thiết kế phiến. | [`auto-heal-engine-architecture.md`](file:///e:/GrowMindset/Dinh%20so/docs/architecture/auto-heal-engine-architecture.md) |
 
 ---
 
@@ -46,6 +48,8 @@ robots: index, follow
 | **Phòng Chống Rò Rỉ & Khớp Nhãn** | `SOP-MLOPS-04` | Nguyên tắc Lag-1 Tuyệt Đối (T-1), chuẩn hóa nhãn cặp Combo 2, Fit-on-Train, Cemetery SOP. | [`sop-zero-data-leakage-and-target-parity.md`](file:///e:/GrowMindset/Dinh%20so/docs/sop/sop-zero-data-leakage-and-target-parity.md) |
 | **Huấn Luyện & Vận Hành A_Allocator V2** | `SOP-QUANT-05` | Huấn luyện `--stream unified_v2`, kiểm định Soft-Gate, quản trị cách ly `staging/gate_fail/` và nạp vốn động. | [`sop-a-allocator-v2-governance.md`](file:///e:/GrowMindset/Dinh%20so/docs/sop/sop-a-allocator-v2-governance.md) |
 | **Huấn Luyện, Di Trú & Vận Hành Combo (CB2/CB3)** | `SOP-QUANT-06` | Quy chuẩn search space [1, 15] vé, di trú Dual-Layer, kiểm toán OOS 738 ngày, Live Sizing. | [`sop-combo-stream-governance.md`](file:///e:/GrowMindset/Dinh%20so/docs/sop/sop-combo-stream-governance.md) |
+| **Tự Động Hóa Thăng Hạng & Nắn Chỉnh P_abs** | `SOP-MLOPS-06` | Chu trình Post-Promote 6 chặng: holdout -> audit -> onnx -> cio_update -> quarantine -> inference. | [`sop-post-promote-cio-update.md`](file:///e:/GrowMindset/Dinh%20so/docs/sop/sop-post-promote-cio-update.md) |
+| **Vận Hành Auto-Heal Engine** | `SOP-OPS-07` | **[MỚI v2.13.4]** Runbook 4 Incident Scenarios, Daily Checklist, cào thủ công, và configuration reference cho State Machine. | [`sop-auto-heal-engine.md`](file:///e:/GrowMindset/Dinh%20so/docs/sop/sop-auto-heal-engine.md) |
 
 ---
 
@@ -68,6 +72,9 @@ robots: index, follow
 | **Báo Cáo QA Pro v4.0 (A_Allocator Hotfix)** | Kiểm định 10 tầng thể chế cho Sprint A_Allocator Hotfix v1.1 đạt 100% Green (17/17 ACs verified). | [`qa-pro-report-20260914-a-allocator-hotfix.md`](file:///e:/GrowMindset/Dinh%20so/docs/qa/qa-pro-report-20260914-a-allocator-hotfix.md) |
 | **Kế Hoạch Sprint A_Allocator Hotfix Plan v1.1** | Kế hoạch toàn diện 4 Phase giải quyết dứt điểm 10 lỗi kỹ thuật của A_Allocator và MLOps Dashboard. | [`sprint-a-allocator-hotfix-plan.md`](file:///e:/GrowMindset/Dinh%20so/docs/stories/sprint-a-allocator-hotfix-plan.md) |
 | **Release Notes v2.12.1** | Điểm nhấn phát hành v2.12.1: Windows CRT Fix, Concurrency Hardening, A_Allocator 2.0 Real ML. | [`RELEASE_NOTES_v2.12.1.md`](file:///e:/GrowMindset/Dinh%20so/docs/releases/RELEASE_NOTES_v2.12.1.md) |
+| **Báo Cáo QA Pro v4.0 (P_abs CIO Fix)** | Kiểm định 10 tầng thể chế cho Hotfix P_abs CIO Update đạt 100% Green (5/5 ACs verified). | [`qa-pro-report-20260916-cio-pabs-fix.md`](file:///e:/GrowMindset/Dinh%20so/docs/qa/qa-pro-report-20260916-cio-pabs-fix.md) |
+| **Release Notes v2.13.4 (Auto-Heal Engine)** | **[MỚI]** Auto-Heal Engine: Smart Incremental Scraper, Startup Recovery Hook & Scheduled Inference State Machine. 10/10 QA layers PASSED, 21 regression tests GREEN. | [`RELEASE_NOTES_v2.13.4.md`](file:///e:/GrowMindset/Dinh%20so/docs/releases/RELEASE_NOTES_v2.13.4.md) |
+| **Báo Cáo QA Pro v4.0 (Auto-Heal Engine)** | **[MỚI v2.13.4]** Kiểm định 10 tầng Institutional Quality Gate cho Auto-Heal Engine. 20/20 ACs verified, 10/10 unit tests, 21/21 regression PASS. | [`qa-pro-report-20260925-auto-heal-scrape-inference.md`](file:///e:/GrowMindset/Dinh%20so/docs/qa/qa-pro-report-20260925-auto-heal-scrape-inference.md) |
 
 ---
 
@@ -81,3 +88,5 @@ robots: index, follow
 * **Shannon Entropy ($H$)**: Thước đo mức độ hỗn loạn của phân phối xác suất 100 số, đạt cực đại $\approx 6.64$ bits khi phân phối đều. Mức entropy thấp báo hiệu sự tập trung thông tin của thị trường.
 * **Endogenous Divergence**: Độ lệch chuẩn mẫu đo lường sự phân kỳ quan điểm xuyên suốt 6 luồng dự báo độc lập, kích hoạt cơ chế giảm đòn bẩy tự động khi thị trường bất đồng.
 * **Staging Gate Fail Quarantine**: Cơ chế cách ly các bộ gen không đạt Two-Tier Soft-Gate vào `models_champion/staging/gate_fail/`, bảo vệ an toàn tuyệt đối cho kho Champion models.
+* **Auto-Heal Engine**: Hệ thống tự phục hồi của Dinh Số đảm bảo luôn có số trade mỗi ngày. Bao gồm Startup Hook (60s), 3 Scheduled Jobs (00:05/23:00/10:00) và Holiday Guard State Machine (PENDING → INFERENCE_DONE / NO_DRAW_DAY). Hard cap 2 attempts/ngày chống retry vô tận.
+* **Smart Incremental Scraper**: Cơ chế cào số thông minh chỉ thêm ngày còn thiếu (pre-fetch DB 1 lần, skip ngày đã có, invalidate cache 1 lần sau batch). Hiệu suất: 4.56ms cho 10 năm dữ liệu, giảm 100% request thừa.

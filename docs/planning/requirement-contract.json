@@ -570,7 +570,7 @@
           "description": "db_persistence tinh max_k linh hoat cho Combo 2/3 toi thieu 4 so",
           "backend_evidence": {
             "source_file": "src/pipeline/db_persistence.py",
-            "grep_pattern": "max_k = 4"
+            "grep_pattern": "_extract_n_combos_target"
           },
           "api_evidence": {
             "endpoint": ""
@@ -699,6 +699,62 @@
           "frontend_evidence": {
             "component": ""
           }
+        },
+        {
+          "ac_id": "AC-AALL-007",
+          "description": "Vectorize CPCV objective via NumPy batch precomputation cache _build_raw_daily_eval_cache and _batch_evaluate_policy_gene",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/trainer_a_allocator.py",
+            "grep_pattern": "def _batch_evaluate_policy_gene"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-AALL-008",
+          "description": "Grading engine separates is_allocator with portfolio-level WIN/LOSE logic based on net_pnl >= 0.0",
+          "backend_evidence": {
+            "source_file": "src/strategy/grading_engine.py",
+            "grep_pattern": "is_allocator"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-AALL-009",
+          "description": "Cap kelly_fraction search space to at most 0.15 in trainer_a_allocator.py",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/trainer_a_allocator.py",
+            "grep_pattern": "trial.suggest_float(\"kelly_fraction\",  0.01, 0.15"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-AALL-010",
+          "description": "Strict Option A domain matching reads real OOS audit JSONLs without empirical fallback",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/trainer_a_allocator.py",
+            "grep_pattern": "_oos_audit.jsonl"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
         }
       ]
     },
@@ -768,7 +824,7 @@
           "description": "phase1 threshold = 14745MB (12GB x 1.23), KHONG phai 4096MB cung",
           "backend_evidence": {
             "source_file": "src/scripts/ml_inference_runner.py",
-            "grep_pattern": "_EXPECTED_PEAK_RAM_MB",
+            "grep_pattern": "EXPECTED_PEAK_RAM_MB",
             "config_key": "env:SPRINT56_PHASE"
           },
           "api_evidence": {
@@ -810,7 +866,7 @@
           "ac_id": "AC-S56-007",
           "description": "INFERENCE_RAM_MIN_MB env override hoat dong dung",
           "backend_evidence": {
-            "source_file": "src/scripts/ml_inference_runner.py",
+            "source_file": "src/config/inference_config.py",
             "grep_pattern": "INFERENCE_RAM_MIN_MB",
             "config_key": "env:INFERENCE_RAM_MIN_MB"
           },
@@ -834,7 +890,7 @@
           "description": "day_data_X.astype(float32) duoc goi 1 lan TRUOC vong lap model",
           "backend_evidence": {
             "source_file": "src/pipeline/model_inference.py",
-            "grep_pattern": "_X_2d_f32 = day_data_X.astype"
+            "grep_pattern": "_X_2d_f32 = _downcast_numeric_to_float32"
           },
           "api_evidence": {
             "endpoint": ""
@@ -1319,6 +1375,84 @@
           "backend_evidence": {
             "source_file": "src/pipeline/model_inference.py",
             "grep_pattern": "REAL_XGBOOST_ONNX_INT8"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-CLOUD-TRAIN-REMEDIATION",
+      "name": "Cloud Train & MLOps 5-Bug Remediation",
+      "epic": "Cloud-Train-Remediation",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-CT-001",
+          "description": "Dynamic Leverage Policy doi log level sang debug de ngan chan flood log",
+          "backend_evidence": {
+            "source_file": "src/strategy/dynamic_leverage_policy.py",
+            "grep_pattern": "logger.debug("
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-CT-002",
+          "description": "Loai bo a_allocator va m8_consensus khoi cloud_train.selected_models",
+          "backend_evidence": {
+            "source_file": "autotrain_config.json",
+            "config_key": "autotrain_config.json#cloud_train.selected_models"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-CT-003",
+          "description": "Ap san an toan min_safe_floor de triet tieu loi p_abs = 0.0",
+          "backend_evidence": {
+            "source_file": "src/strategy/cio_confidence_advisor.py",
+            "grep_pattern": "min_safe_floor"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-CT-004",
+          "description": "Them persistent dispatch date va cloud_train_health_check_job trong dinhso_engine.py",
+          "backend_evidence": {
+            "source_file": "src/dinhso_engine.py",
+            "grep_pattern": "def cloud_train_health_check_job():"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-CT-005",
+          "description": "Thu gian Swarm fold fallback de thu nhap top completed defensive trials",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/base_stream_trainer.py",
+            "grep_pattern": "S44-Relaxation"
           },
           "api_evidence": {
             "endpoint": ""

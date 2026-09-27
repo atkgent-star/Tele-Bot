@@ -1,12 +1,12 @@
 ---
 title: "Báo Cáo Kiểm Toán Chu Trình MLOps — test_cycle_001"
-date: "2026-09-13"
+date: "2026-09-25"
 author: "Hệ Thống Tự Động Hóa MLOps Khép Kín v3.3"
 mode: "REVIEW"
 ---
 
 # 🏛️ BÁO CÁO KIỂM TOÁN CHU TRÌNH MLOPS — `test_cycle_001`
-> **Thời điểm thực thi:** 2026-09-13 21:12 | **Chế độ:** `REVIEW` | **Trạng thái:** `COMPLETED`
+> **Thời điểm thực thi:** 2026-09-25 08:52 | **Chế độ:** `REVIEW` | **Trạng thái:** `COMPLETED`
 
 ## 📊 KPI Tổng Quan
 
@@ -20,8 +20,8 @@ mode: "REVIEW"
 
 ## 📋 2. BẢNG CHI TIẾT ĐỐI SOÁT TÀI CHÍNH TỪNG CANDIDATE
 
-| STT | Candidate | Stream | Weights | Recorded PnL (Lab) | Audited PnL (90d) | WinRate (Lab ➔ Aud) | Max Drawdown (₫) | Phân Loại | Lý Do Quyết Định Chi Tiết & Hướng Xử Lý |
-| :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| STT | Candidate | Stream | Weights | Audit Source | Recorded PnL (Lab) | Audited PnL (90d) | WinRate (Lab ➔ Aud) | Max Drawdown (₫) | Phân Loại | Lý Do Quyết Định Chi Tiết & Hướng Xử Lý |
+| :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
 
 ---
 
@@ -30,4 +30,4 @@ mode: "REVIEW"
 _Không có ứng viên nào đủ điều kiện thăng hạng trong chu trình này._
 
 ---
-*Tự động sinh bởi Closed-Loop MLOps Pipeline Orchestrator v3.3 — 2026-09-13 21:12*
+*Tự động sinh bởi Closed-Loop MLOps Pipeline Orchestrator v3.3 — 2026-09-25 08:52*

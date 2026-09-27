@@ -98,9 +98,19 @@ def main():
     dates_oos = sorted(df_oos['date'].unique())
     print(f"📦 Dữ liệu OOS Holdout: {len(df_oos):,} dòng từ {dates_oos[0]} đến {dates_oos[-1]} ({len(dates_oos)} ngày)")
 
+    import sys
+    filter_pattern = None
+    if len(sys.argv) > 1:
+        if sys.argv[1] == "--filter" and len(sys.argv) > 2:
+            filter_pattern = sys.argv[2]
+        elif not sys.argv[1].startswith("--"):
+            filter_pattern = sys.argv[1]
+
     # Tìm tất cả models trong models_champion
     all_champions = []
     for f in glob.glob("models_champion/*_threshold.json"):
+        if filter_pattern and filter_pattern not in f:
+            continue
         base_name = f.replace("_threshold.json", "")
         # Model path
         m_path = None
@@ -111,7 +121,7 @@ def main():
         if m_path:
             all_champions.append((f, m_path, base_name))
 
-    print(f"🔍 Tìm thấy {len(all_champions)} Champion models cần tính toán lại...")
+    print(f"🔍 Tìm thấy {len(all_champions)} Champion models cần tính toán lại... (filter={filter_pattern})")
 
     for th_file, m_path, base in all_champions:
         champ_name = os.path.basename(base)
@@ -143,11 +153,8 @@ def main():
         raw_thr = gene.get("thr_pct", gene.get("threshold_pct", 93))
         thr_pct = float(resolve_effective_thr_pct(raw_thr, stream))
 
-        # Đảm bảo thr_pct hợp lý nếu bị kẹt 99% (chỉ áp dụng cho non-combo stream)
-        if "combo" not in stream and thr_pct > 98:
-            print(f"  ⚠️ thr_pct={thr_pct}% quá cao, điều chỉnh về ngưỡng an toàn 95% theo Gene ML.")
-            thr_pct = 95.0
-            gene["thr_pct"] = 95.0
+        # B4 FIX: Tôn trọng 100% Gene ML đã tìm được (kể cả thr_pct >= 98%), không tự ý clip về 95%
+        print(f"  🧬 Stream {stream}: Sử dụng Gene ML chính xác thr_pct={thr_pct}%.")
 
         kelly_frac = float(gene.get("kelly_fraction", 0.05))
         if kelly_frac <= 0:
@@ -398,11 +405,14 @@ def main():
         th_data["threshold_pct"] = thr_pct
         th_data["best_gene"] = gene
         if is_combo:
+            from src.mlops.candidate_harvester import CandidateHarvester
             th_data["thr_pct"] = gene.get("thr_pct", thr_pct)
-            th_data["n_combos_target"] = gene.get("thr_pct")
+            th_data["n_combos_target"] = CandidateHarvester._calc_n_combos_from_thr(gene.get("thr_pct", thr_pct), stream)
             th_data["is_combo"] = True
         th_data["oos_pnl"] = int(total_pnl)
         th_data["n_trades"] = total_bets
+        th_data["trades"] = total_bets
+        th_data["oos_trades"] = total_bets
         th_data["win_rate"] = win_rate
         th_data["max_dd"] = round(max_dd_seen, 4)
         th_data["max_win_streak"] = max_win_streak

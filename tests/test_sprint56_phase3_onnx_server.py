@@ -64,8 +64,9 @@ class TestSprint56Phase3ONNXServer(unittest.TestCase):
 
     def test_inference_server_endpoints_and_lock(self):
         """US-10: Verify FastAPI InferenceServer defines /health, /reload, /infer with _CACHE_LOCK (C3 fix)."""
+        import asyncio
         import src.pipeline.inference_server as server_mod
-        from src.pipeline.inference_server import app, _CACHE_LOCK
+        from src.pipeline.inference_server import app, get_cache_lock
 
         # Check endpoints registered on app
         routes = [r.path for r in app.routes]
@@ -73,8 +74,18 @@ class TestSprint56Phase3ONNXServer(unittest.TestCase):
         self.assertIn("/reload", routes)
         self.assertIn("/infer", routes)
 
-        # Check cache lock is asyncio.Lock
-        self.assertEqual(type(_CACHE_LOCK).__name__, "Lock")
+        # BUG-SP56-002 design: _CACHE_LOCK là None ở module-level (lazy-init trong lifespan)
+        # → trước khi lifespan chạy, get_cache_lock() == None
+        self.assertIsNone(get_cache_lock())
+
+        # Sau khi inject vào async context (mô phỏng lifespan), Lock phải là asyncio.Lock
+        async def _verify_lock():
+            server_mod._CACHE_LOCK = asyncio.Lock()
+            lock = get_cache_lock()
+            self.assertEqual(type(lock).__name__, "Lock")
+            server_mod._CACHE_LOCK = None  # restore về None sau test
+
+        asyncio.run(_verify_lock())
 
     def test_post_promote_hook_triggers_reload(self):
         """US-11: Verify post_promote_hook sends /reload to InferenceServer and handles offline server gracefully."""

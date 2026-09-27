@@ -323,7 +323,7 @@ class DynamicLeveragePolicy:
         desired_cost = raw_total_cost * leverage
         if desired_cost > budget_ceiling_vnd:
             scale_factor = budget_ceiling_vnd / (raw_total_cost + 1e-8)
-            logger.info(
+            logger.debug(
                 f"[DYNAMIC LEVERAGE] Vốn mong muốn {desired_cost:,.0f} ₫ > trần {budget_ceiling_vnd:,.0f} ₫. "
                 f"Tự động co dãn theo scale_factor = {scale_factor:.4f}"
             )

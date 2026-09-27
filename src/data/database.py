@@ -120,6 +120,9 @@ class ModelSignal(Base):
     status = Column(String, default="PENDING") # PENDING, WIN, LOSE
     tag = Column(String, default="") # Phục vụ M8 và các luồng mở rộng
     created_at = Column(DateTime, default=datetime.utcnow)
+    # OPTION-B FIX: NULL = chưa gửi Telegram (có thể overwrite bởi champion mới)
+    # NOT NULL = đã gửi Telegram → LOCK cứng, không overwrite
+    telegram_sent_at = Column(DateTime, nullable=True, default=None)
 
 class UserAvatar(Base):
     """Tầng 5: Bảng lưu các Avatar Bát tự người chơi để chạy Backtest Cá nhân hóa"""
@@ -261,8 +264,23 @@ def _set_sqlite_wal_mode(dbapi_conn, connection_record):
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 def init_db():
-    """Tạo bảng nếu chưa tồn tại"""
+    """Tạo bảng nếu chưa tồn tại. Chạy migration an toàn cho column mới."""
     Base.metadata.create_all(bind=engine)
+    # OPTION-B MIGRATION: Thêm telegram_sent_at nếu chưa có (SQLite không auto-migrate)
+    # BUG-1 FIX: Dùng absolute path từ engine.url thay vì relative "dinhso.db"
+    # Đảm bảo migration chạy đúng dù init_db() được gọi từ thư mục bất kỳ
+    try:
+        import sqlite3 as _sqlite3
+        _db_path = str(engine.url).replace("sqlite:///", "")
+        _conn = _sqlite3.connect(_db_path)
+        _cols = [row[1] for row in _conn.execute("PRAGMA table_info(table_model_signals)").fetchall()]
+        if "telegram_sent_at" not in _cols:
+            _conn.execute("ALTER TABLE table_model_signals ADD COLUMN telegram_sent_at TEXT")
+            _conn.commit()
+            logger.info("✅ [Migration] Đã thêm column telegram_sent_at vào table_model_signals.")
+        _conn.close()
+    except Exception as _mig_err:
+        logger.warning(f"⚠️ [Migration] Không thể thêm telegram_sent_at: {_mig_err} — bỏ qua.")
     logger.info("🗄️ Database SQLite (dinhso.db) initialized successfully.")
 
 def write_audit_event(event_type: str, stream: str = None, detail: dict = None):
@@ -291,7 +309,7 @@ def get_db():
     finally:
         db.close()
 
-def save_daily_draw(date_str: str, results: dict, region_code: str = "MB"):
+def save_daily_draw(date_str: str, results: dict, region_code: str = "MB", invalidate_cache: bool = True):
     """
     Lưu kết quả lottery draw của một ngày vào Database (Upsert). Hỗ trợ 3 miền.
     """
@@ -332,12 +350,13 @@ def save_daily_draw(date_str: str, results: dict, region_code: str = "MB"):
 
         # AUTO-INVALIDATE FEATURE CACHE: Xóa cache cũ ngay khi có dữ liệu mới
         # Đảm bảo mọi caller (bulk_scrape, query_draw, scheduler) đều "dắt theo" cache reset
-        try:
-            from src.data.feature_cache import FeatureCacheManager
-            FeatureCacheManager().invalidate_all()
-            logger.info(f"🧹 Feature Cache đã được xóa sau khi cập nhật dữ liệu {region_code} ngày {date_str}.")
-        except Exception as cache_err:
-            logger.warning(f"⚠️ Không thể xóa Feature Cache (sẽ tự làm mới lần train tiếp theo): {cache_err}")
+        if invalidate_cache:
+            try:
+                from src.data.feature_cache import FeatureCacheManager
+                FeatureCacheManager().invalidate_all()
+                logger.info(f"🧹 Feature Cache đã được xóa sau khi cập nhật dữ liệu {region_code} ngày {date_str}.")
+            except Exception as cache_err:
+                logger.warning(f"⚠️ Không thể xóa Feature Cache (sẽ tự làm mới lần train tiếp theo): {cache_err}")
 
     except Exception as e:
         db.rollback()

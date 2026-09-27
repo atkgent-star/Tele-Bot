@@ -19,6 +19,12 @@ logger = logging.getLogger(__name__)
 # Model tiêu thụ output của model khác — loại trừ để tránh self-loop (INF-4 / H3)
 META_MODELS = {"a_allocator", "m8_consensus"}
 
+# Serving modes cho inference (AC-S56-037)
+PRODUCTION_ELIGIBLE_MODES = {
+    "REAL_XGBOOST",            # Default — XGBoost JSON Booster
+    "REAL_XGBOOST_ONNX_INT8",  # Quantized ONNX INT8 serving mode
+}
+
 
 from src.mlops.model_registry import ModelRegistry
 from src.strategy.m8_consensus_engineer import build_consensus_matrix, get_champions
@@ -29,6 +35,7 @@ from src.data.database import SessionLocal, ModelSignal
 def load_champion_by_filename(filename: str):
     """
     Load model XGBoost hoặc HierarchicalWrapper từ tên file đầy đủ trong thư mục models_champion/.
+    Hỗ trợ cả ONNX INT8 khi SERVING_MODE=REAL_XGBOOST_ONNX_INT8 (AC-S56-037).
     """
     path = os.path.join("models_champion", filename)
     if os.path.exists(path):
@@ -38,6 +45,20 @@ def load_champion_by_filename(filename: str):
                 model = HierarchicalWrapper.load_bundle(path, mmap_mode='r')
                 logger.info(f"[LOAD] Champion loaded (PKL bundle with mmap): {filename}")
             else:
+                # Kiểm tra chế độ ONNX INT8 nếu được chỉ định và file .onnx tồn tại (AC-S56-037)
+                onnx_path = os.path.splitext(path)[0] + ".onnx"
+                serving_mode = os.environ.get("SERVING_MODE", "REAL_XGBOOST")
+                if serving_mode == "REAL_XGBOOST_ONNX_INT8" and os.path.exists(onnx_path):
+                    try:
+                        import onnxruntime as ort
+                        opts = ort.SessionOptions()
+                        opts.intra_op_num_threads = int(os.environ.get("INFERENCE_BOOSTER_NTHREAD", "2"))
+                        model = ort.InferenceSession(onnx_path, opts, providers=["CPUExecutionProvider"])
+                        logger.info(f"[LOAD] Champion loaded (ONNX INT8): {onnx_path} (mode=REAL_XGBOOST_ONNX_INT8)")
+                        return model
+                    except Exception as onnx_err:
+                        logger.warning(f"[LOAD] ONNX load failed ({onnx_err}), falling back to XGBoost Booster")
+
                 # H1 fix: đọc INFERENCE_BOOSTER_NTHREAD (biến riêng, không phải INFERENCE_MAX_THREADS)
                 _nthread = int(os.environ.get("INFERENCE_BOOSTER_NTHREAD", "2"))
                 model = xgb.Booster({"nthread": _nthread})
@@ -625,9 +646,25 @@ def run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_
                 }
                 _save_today_gate_status(model_key, gate_status_record)
 
+                is_combo_stream = "combo" in model_key.lower() or "cb" in model_key.lower()
                 if p_abs > 0 and num_above_pabs == 0:
-                    logger.warning(f"[CONFIDENCE-GATE] {model_key}: P_max={max_p:.4f} < P_abs={p_abs:.4f}. Agent PASS (không đủ tự tin, đứng ngoài).")
-                    proba_dict[model_key] = {}
+                    if is_combo_stream and max_p >= (p_abs * 0.85):
+                        # Dung sai 15% cho combo stream (xác suất đôi phân phối hẹp)
+                        combo_tol_pabs = p_abs * 0.85
+                        qualified_preds = {
+                            num: float(p) for num, p in zip(current_numbers, preds) if float(p) >= combo_tol_pabs
+                        }
+                        proba_dict[model_key] = qualified_preds
+                        logger.warning(
+                            f"[COMBO-GATE] {model_key}: P_max={max_p:.4f} nằm trong dung sai 15% của P_abs={p_abs:.4f} "
+                            f"(ngưỡng={combo_tol_pabs:.4f}). Cho phép trade {len(qualified_preds)} số."
+                        )
+                        gate_status_record["status"] = "ACTIVE"
+                        gate_status_record["num_qualified"] = len(qualified_preds)
+                        _save_today_gate_status(model_key, gate_status_record)
+                    else:
+                        logger.warning(f"[CONFIDENCE-GATE] {model_key}: P_max={max_p:.4f} < P_abs={p_abs:.4f}. Agent PASS (không đủ tự tin, đứng ngoài).")
+                        proba_dict[model_key] = {}
                 elif p_abs > 0:
                     proba_dict[model_key] = {
                         num: float(p) for num, p in zip(current_numbers, preds) if float(p) >= p_abs
@@ -653,6 +690,7 @@ def run_allocator(proba_dict, infer_date=None):
     """Chạy suy luận A_Allocator 2.0 (Autonomous Swarm Commander - Sprint 51 & 52)"""
     print("\n🔮 Đang chạy A_Allocator 2.0 Facade Inference...")
     a_proba = None
+    is_no_trade = False
     
     try:
         from src.strategy.a_allocator import A_Allocator
@@ -696,30 +734,55 @@ def run_allocator(proba_dict, infer_date=None):
             bankroll_vnd=effective_bankroll
         )
         
-        # Gom các số Top picks từ danh mục tối ưu 6 targets
-        top_picks = {}
-        targets = alloc_res.get("targets", {})
-        for t_key in ["top2", "match2", "cb2", "top3"]:
-            if t_key in targets:
-                t_alloc = targets[t_key]
-                orders = getattr(t_alloc, "orders", t_alloc.get("orders", []) if isinstance(t_alloc, dict) else [])
-                for o in orders:
-                    sel = o.get("selection", "")
-                    if isinstance(sel, list):
-                        sel = "-".join(sel)
-                    elif not sel:
-                        sel = str(o.get("number", ""))
-                    if sel:
-                        top_picks[str(sel)] = float(o.get("proba", 0.80))
-                        
-        if top_picks:
-            a_proba = top_picks
-            print(f"✅ A_Allocator 2.0 Facade hoàn tất ({len(top_picks)} mục tiêu): Top picks = {list(a_proba.keys())[:5]}")
+        stance = alloc_res.get("stance", {})
+        stance_mode = str(stance.get("mode", "")).upper()
+        leverage_multiplier = float(stance.get("leverage_multiplier", 1.0))
+        budget_ceiling = float(alloc_res.get("budget_ceiling_vnd", 1.0))
+
+        # B2 FIX: Nếu phán quyết là NO_TRADE -> Triệt tiêu 100% tín hiệu, không fallback mua số
+        if stance_mode == "NO_TRADE" or leverage_multiplier == 0.0 or budget_ceiling == 0.0:
+            is_no_trade = True
+            a_proba = {}
+            print(f"🛑 A_Allocator 2.0 Stance: NO_TRADE ({stance.get('reason', 'Đứng ngoài bảo toàn vốn')}) — Triệt tiêu 100% tín hiệu mua.")
+        else:
+            # Gom các số Top picks từ danh mục tối ưu 6 targets
+            top_picks = {}
+            targets = alloc_res.get("targets", {})
+            for t_key in ["top2", "match2", "cb2", "top3"]:
+                if t_key in targets:
+                    t_alloc = targets[t_key]
+                    orders = getattr(t_alloc, "orders", t_alloc.get("orders", []) if isinstance(t_alloc, dict) else [])
+                    for o in orders:
+                        sel = o.get("selection", "")
+                        if isinstance(sel, list):
+                            sel = "-".join(sel)
+                        elif not sel:
+                            sel = str(o.get("number", ""))
+                        if sel:
+                            top_picks[str(sel)] = float(o.get("proba", 0.80))
+                            
+            if top_picks:
+                a_proba = top_picks
+                print(f"✅ A_Allocator 2.0 Facade hoàn tất ({len(top_picks)} mục tiêu): Top picks = {list(a_proba.keys())[:5]}")
     except Exception as e:
         print(f"⚠️ A_Allocator 2.0 Facade lỗi ({e}), fallback sang Legacy...")
 
-    # 2. Fallback sang WFO Champion MultiOutputRegressor / Legacy nếu cần
-    if not a_proba:
+    # B12 FIX: Kiểm tra cache snapshot xem allocator trước đó đã quyết định NO_TRADE chưa
+    if not a_proba and not is_no_trade:
+        latest_cache = "cache/a_allocator_latest.json"
+        if os.path.exists(latest_cache):
+            try:
+                with open(latest_cache, "r", encoding="utf-8") as f:
+                    cache_data = json.load(f)
+                    c_stance = cache_data.get("stance", {})
+                    if str(c_stance.get("mode", "")).upper() == "NO_TRADE" or float(c_stance.get("leverage_multiplier", 1.0)) == 0.0:
+                        is_no_trade = True
+                        print("🛑 Phát hiện trạng thái NO_TRADE từ cache snapshot — chặn fallback Legacy.")
+            except Exception:
+                pass
+
+    # 2. Fallback sang WFO Champion MultiOutputRegressor / Legacy nếu cần (CHỈ chạy khi KHÔNG phải NO_TRADE)
+    if not a_proba and not is_no_trade:
         wfo_joblib = "cache/models/a_allocator_wfo.joblib"
         champ_joblib = "models_champion/MB_allocator_match2_champion.joblib"
         active_joblib = wfo_joblib if os.path.exists(wfo_joblib) else (champ_joblib if os.path.exists(champ_joblib) else None)
@@ -757,11 +820,13 @@ def run_allocator(proba_dict, infer_date=None):
             except Exception as e:
                 print(f"⚠️ WFO Champion Allocator fallback lỗi: {e}")
 
-    if not a_proba:
+    if not a_proba and not is_no_trade:
         print("⚠️ Allocator chưa được train hoặc không có score — fallback m1_match2")
         a_proba = proba_dict.get("m1_match2", {})
 
-    if a_proba:
+    if is_no_trade:
+        proba_dict["a_allocator"] = {}
+    elif a_proba:
         proba_dict["a_allocator"] = a_proba
     return proba_dict
 
@@ -912,7 +977,10 @@ def run_combo_meta_inference(infer_date: str) -> list:
             with open(strategy_file, "r", encoding="utf-8") as f:
                 strategy = json.load(f)
                 
-            top_k = strategy.get("top_k", 2)
+            from src.pipeline.db_persistence import _extract_n_combos_target
+            n_combos_target = _extract_n_combos_target(strategy, f"{module}_combo2") or 1
+            top_k = n_combos_target
+
             # SPRINT 49: Dynamic Multi-Stream Sizing Controller
             try:
                 from src.strategy.dynamic_sizing_controller import DynamicSizingController
@@ -933,10 +1001,11 @@ def run_combo_meta_inference(infer_date: str) -> list:
                     confidence=float(strategy.get("confidence", 0.5)),
                     gene=strategy
                 )
-                if sizing_decision["action"] == "PASS":
-                    top_k = 0
+                if sizing_decision.get("action") == "PASS":
+                    # Kỷ luật Gene Sniper: không cho phép PASS độc đoán khi Gene quy định số combo
+                    top_k = n_combos_target
                 else:
-                    top_k = sizing_decision.get("k_recommended", top_k)
+                    top_k = max(n_combos_target, sizing_decision.get("k_recommended", n_combos_target))
             except Exception as e:
                 logger.warning(f"Dynamic sizing controller fallback for {module}_combo2: {e}")
 
@@ -957,25 +1026,38 @@ def run_combo_meta_inference(infer_date: str) -> list:
                     date=infer_date, region="MB", model_name=model_db_name
                 ).delete()
                 
-                for _, row in top_k_df.iterrows():
-                    str_nums = [f"{int(row['num_a']):02d}", f"{int(row['num_b']):02d}"]
-                    score = float(row["meta_score"])
+                if top_k_df.empty:
+                    # Ghi nhận trạng thái NO_TRADE nếu không có ticket nào
                     signal = ModelSignal(
                         date=infer_date,
                         region="MB",
                         model_name=model_db_name,
-                        predicted_numbers=json.dumps([{"stream": "cb2", "numbers": str_nums}]),
-                        confidence_score=score,
-                        status="PENDING",
-                        tag=f"[META - COMBO 2 - {module.upper()}]"
+                        predicted_numbers=json.dumps([]),
+                        confidence_score=0.0,
+                        status="NO_TRADE",
+                        tag=f"[META - COMBO 2 - {module.upper()} - NO_TRADE]"
                     )
                     db_cb.add(signal)
-                    combo_results.append({
-                        "combo_type": "cb2",
-                        "module": module,
-                        "numbers": [int(row["num_a"]), int(row["num_b"])],
-                        "joint_proba": score
-                    })
+                else:
+                    for _, row in top_k_df.iterrows():
+                        str_nums = [f"{int(row['num_a']):02d}", f"{int(row['num_b']):02d}"]
+                        score = float(row["meta_score"])
+                        signal = ModelSignal(
+                            date=infer_date,
+                            region="MB",
+                            model_name=model_db_name,
+                            predicted_numbers=json.dumps([{"stream": "cb2", "numbers": str_nums}]),
+                            confidence_score=score,
+                            status="PENDING",
+                            tag=f"[META - COMBO 2 - {module.upper()}]"
+                        )
+                        db_cb.add(signal)
+                        combo_results.append({
+                            "combo_type": "cb2",
+                            "module": module,
+                            "numbers": [int(row["num_a"]), int(row["num_b"])],
+                            "joint_proba": score
+                        })
                 db_cb.commit()
                 print(f"[OK] Saved {len(top_k_df)} Combo 2 tickets for {module.upper()}.")
             except Exception as e:

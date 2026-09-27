@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 STATE_DIR = str(ROOT / ".abi_cache" / "tmp" / "pipeline_states")
-STAGES = ["holdout_refresh", "audit", "onnx_export", "quarantine_check", "inference"]
+STAGES = ["holdout_refresh", "audit", "onnx_export", "cio_update", "quarantine_check", "inference"]
 
 
 def _atomic_write(path: str, data: dict):

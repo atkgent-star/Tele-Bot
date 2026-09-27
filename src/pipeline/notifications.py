@@ -2,6 +2,7 @@ import sys
 import io
 import os
 import subprocess
+import logging
 
 os.environ['PYTHONIOENCODING'] = 'utf-8'
 try:
@@ -16,12 +17,14 @@ try:
 except Exception:
     pass
 
+logger = logging.getLogger("Notifications")
+
 def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_allocations=None, drawdown_warnings=None):
     """Gửi Telegram Report"""
-    print("\n[DEBUG] Đang chuẩn bị gửi Telegram Report...")
+    logger.debug("Đang chuẩn bị gửi Telegram Report...")
     try:
         from src.notifications.telegram_notifier import send_telegram_alert
-        print("[DEBUG] Đã import xong send_telegram_alert")
+        logger.debug("Đã import xong send_telegram_alert")
         
         # BUG FIX: Truy vấn trực tiếp từ Database để lấy chính xác mảng số đã được lọc qua `threshold_pct` (thay vì hardcode [:4])
         from src.data.database import SessionLocal, ModelSignal
@@ -46,16 +49,31 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
         import glob as _glob
         import itertools
         swarm_files = _glob.glob(os.path.join("models_champion", "*_threshold.json"))
+        # BUG B10 FIX: Đếm số stream đang active (1 per stream), không tất cả champions
+        ACTIVE_STREAMS = {"m1_match2", "m2_match2", "m3_match2", "m1_combo2", "m2_combo2", "m3_combo2"}
+        swarm_stream_seen = set()
         swarm_active = 0
-        swarm_total = len(swarm_files)
         for sf in swarm_files:
             try:
-                with open(sf, "r", encoding="utf-8") as f:
-                    d = json.load(f)
-                    pnl_val = d.get("pnl") or d.get("oos_pnl") or d.get("audited_pnl") or d.get("sandbox_pnl") or 0
-                    if float(pnl_val) > 0:
-                        swarm_active += 1
+                basename = os.path.basename(sf).lower()
+                for st in ACTIVE_STREAMS:
+                    if st in basename and st not in swarm_stream_seen:
+                        with open(sf, "r", encoding="utf-8") as f:
+                            d = json.load(f)
+                        # NC-2 FIX: Ưu tiên OOS/Audited/Sandbox PnL trước Inner CV PnL (tránh đếm nhầm model overfit)
+                        pnl_val = None
+                        for _k in ("oos_pnl", "sandbox_pnl", "audited_pnl", "holdout_pnl", "pnl"):
+                            if d.get(_k) is not None:
+                                pnl_val = d.get(_k)
+                                break
+                        if pnl_val is None:
+                            pnl_val = 0
+                        if float(pnl_val) > 0:
+                            swarm_stream_seen.add(st)
+                            swarm_active += 1
+                        break
             except: pass
+        swarm_total = len(ACTIVE_STREAMS)
         
         passed_models = []
         try:
@@ -94,13 +112,19 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
                     elif "consensus" in name_clean or "m8" in name_clean: m8_consensus_nums = nums_str
                     elif s.model_name == "m3_combo2" or "m3_combo2" in s.model_name:
                         if len(nums_str) >= 2:
-                            m3_cb2_pairs = [f"[{p[0]}-{p[1]}]" for p in itertools.combinations(nums_str, 2)]
+                            for p in [f"[{pair[0]}-{pair[1]}]" for pair in itertools.combinations(nums_str, 2)]:
+                                if p not in m3_cb2_pairs:
+                                    m3_cb2_pairs.append(p)
                     elif s.model_name == "m2_combo2" or "m2_combo2" in s.model_name:
                         if len(nums_str) >= 2:
-                            m2_cb2_pairs = [f"[{p[0]}-{p[1]}]" for p in itertools.combinations(nums_str, 2)]
+                            for p in [f"[{pair[0]}-{pair[1]}]" for pair in itertools.combinations(nums_str, 2)]:
+                                if p not in m2_cb2_pairs:
+                                    m2_cb2_pairs.append(p)
                     elif s.model_name == "m1_combo2" or "m1_combo2" in s.model_name:
                         if len(nums_str) >= 2:
-                            m1_cb2_pairs = [f"[{p[0]}-{p[1]}]" for p in itertools.combinations(nums_str, 2)]
+                            for p in [f"[{pair[0]}-{pair[1]}]" for pair in itertools.combinations(nums_str, 2)]:
+                                if p not in m1_cb2_pairs:
+                                    m1_cb2_pairs.append(p)
                 except Exception as ex:
                     print(f"Lỗi parse signal {s.model_name}: {ex}")
         finally:
@@ -136,7 +160,7 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
         if all_match2_pass:
             kelly_text = "0.0% (PASS - Bảo toàn 100% vốn)"
         else:
-            kelly_text = "15.0% vốn (Mặc định)"
+            kelly_text = "Theo Gene ML"
         drawdown_text = "Không xác định"
         
         if kelly_allocations and isinstance(kelly_allocations, dict) and not all_match2_pass:
@@ -156,27 +180,17 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
             
         cb2_display = " 🛑 NO TRADE (Đứng ngoài bảo toàn vốn theo Gene)"
         cb2_lines = []
+        def _fmt_cb_line(mod_name: str, pairs: list) -> str:
+            n = len(pairs)
+            label = f"{n} Cặp Sniper" if n == 1 else f"{n} Cặp"
+            return f"• {mod_name} ({label}): {', '.join(pairs)}"
+
         if m3_cb2_pairs:
-            n_m3 = len(m3_cb2_pairs)
-            if n_m3 <= 4:
-                cb2_lines.append(f"• M3 ({n_m3} Cặp Sniper): {', '.join(m3_cb2_pairs)}")
-            else:
-                cb2_lines.append(f"• M3 Top 4 VIP: {', '.join(m3_cb2_pairs[:4])}")
-                cb2_lines.append(f"• M3 Full ({n_m3} Cặp): {', '.join(m3_cb2_pairs)}")
+            cb2_lines.append(_fmt_cb_line("M3", m3_cb2_pairs))
         if m2_cb2_pairs:
-            n_m2 = len(m2_cb2_pairs)
-            if n_m2 <= 4:
-                cb2_lines.append(f"• M2 ({n_m2} Cặp Sniper): {', '.join(m2_cb2_pairs)}")
-            else:
-                cb2_lines.append(f"• M2 Top 4 VIP: {', '.join(m2_cb2_pairs[:4])}")
-                cb2_lines.append(f"• M2 Full ({n_m2} Cặp): {', '.join(m2_cb2_pairs)}")
+            cb2_lines.append(_fmt_cb_line("M2", m2_cb2_pairs))
         if m1_cb2_pairs:
-            n_m1 = len(m1_cb2_pairs)
-            if n_m1 <= 4:
-                cb2_lines.append(f"• M1 ({n_m1} Cặp Sniper): {', '.join(m1_cb2_pairs)}")
-            else:
-                cb2_lines.append(f"• M1 Top 4 VIP: {', '.join(m1_cb2_pairs[:4])}")
-                cb2_lines.append(f"• M1 Full ({n_m1} Cặp): {', '.join(m1_cb2_pairs)}")
+            cb2_lines.append(_fmt_cb_line("M1", m1_cb2_pairs))
         
         if cb2_lines:
             cb2_display = "\n   " + "\n   ".join(cb2_lines)
@@ -222,8 +236,7 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
 
 
         
-        print("[DEBUG] Đã build xong report text. Bắt đầu gọi send_telegram_alert() qua Subprocess...")
-        sys.stdout.flush()
+        logger.debug("Đã build xong report text. Bắt đầu gọi send_telegram_alert() qua Subprocess...")
         
         project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         tmp_dir = os.path.join(project_root, ".abi_cache", "tmp")
@@ -248,37 +261,50 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
                 
                 if result.returncode == 0:
                     success = True
-                    print("✅ Đã gửi Telegram report!")
+                    logger.info("✅ Đã gửi Telegram report!")
+                    # OPTION-B: Đánh dấu telegram_sent_at = NOW() cho toàn bộ signal ngày infer_date
+                    # Đây là LOCK cứng — post_promote_hook sẽ biết "đã chốt" và không gửi lại
+                    try:
+                        from src.data.database import SessionLocal, ModelSignal
+                        from datetime import datetime as _dt_now
+                        _db_mark = SessionLocal()
+                        try:
+                            _now = _dt_now.utcnow()
+                            _updated = _db_mark.query(ModelSignal).filter(
+                                ModelSignal.date == infer_date,
+                                ModelSignal.region == "MB",
+                                ModelSignal.telegram_sent_at == None  # noqa: E711
+                            ).all()
+                            for _sig in _updated:
+                                _sig.telegram_sent_at = _now
+                            _db_mark.commit()
+                            logger.info(f"🔒 [LOCK] Đã đánh dấu telegram_sent_at cho {len(_updated)} signal ngày {infer_date}.")
+                        finally:
+                            _db_mark.close()
+                    except Exception as _lock_err:
+                        logger.warning(f"⚠️ [LOCK] Không thể đánh dấu telegram_sent_at: {_lock_err} — bỏ qua.")
                     break
                 else:
                     last_error_details = f"STDOUT: {result.stdout}\nSTDERR: {result.stderr}"
-                    print(f"⚠️ Gửi Telegram thất bại lần {attempt + 1}/{max_retries}. Chờ 5s thử lại...")
-                    print(f"[SUBPROCESS STDOUT]:\n{result.stdout}")
-                    print(f"[SUBPROCESS STDERR]:\n{result.stderr}")
+                    logger.warning(f"Gửi Telegram thất bại lần {attempt + 1}/{max_retries}. Chờ 5s thử lại... STDOUT: {result.stdout.strip()} | STDERR: {result.stderr.strip()}")
                     time.sleep(5)
             except Exception as ex:
                 last_error_details = str(ex)
-                print(f"⚠️ Lỗi khởi chạy subprocess lần {attempt + 1}: {ex}")
+                logger.warning(f"Lỗi khởi chạy subprocess lần {attempt + 1}: {ex}")
                 time.sleep(5)
                 
         if not success:
             raise RuntimeError(f"Không thể gửi Telegram report sau 3 lần thử (API timeout/blocked)!\nChi tiết:\n{last_error_details}")
     except Exception as e:
-        import traceback
-        import logging
-        logger = logging.getLogger("Notifications")
-        traceback.print_exc()
         err_msg = f"❌ Lỗi gửi Telegram: {e}"
-        print(err_msg)
-        logger.error(err_msg)
-        sys.stdout.flush()
+        logger.error(err_msg, exc_info=True)
         raise e  # KHÔNG NUỐT LỖI NỮA! (Do not swallow exception)
 
 
-def send_allocator_telegram_report(allocator_result: dict) -> bool:
+def send_allocator_telegram_report(allocator_result: dict, infer_date: str = None) -> bool:
     """
     Gửi bản tin chuyên dụng độc lập cho A_Allocator 2.0 (Sprint 51 - Task 51.11).
-    Chuẩn hóa 100% Taxonomy: MB, Match2, Top2, Top3, CB2, CB3, CB4.
+    BUG-4 FIX: Đánh dấu telegram_sent_at cho signal a_allocator sau khi gửi thành công.
     """
     try:
         from src.strategy.a_allocator import A_Allocator
@@ -286,7 +312,30 @@ def send_allocator_telegram_report(allocator_result: dict) -> bool:
         report_text = allocator.format_telegram_report(allocator_result)
         
         from src.notifications.telegram_notifier import send_telegram_alert
-        return send_telegram_alert(report_text)
+        ok = send_telegram_alert(report_text)
+
+        # BUG-4 FIX: Lock telegram_sent_at cho signal a_allocator sau khi gửi OK
+        if ok and infer_date:
+            try:
+                from src.data.database import SessionLocal, ModelSignal
+                from datetime import datetime as _dt_now
+                _db_lock = SessionLocal()
+                try:
+                    _target = _db_lock.query(ModelSignal).filter(
+                        ModelSignal.date == infer_date,
+                        ModelSignal.region == "MB",
+                        ModelSignal.model_name == "a_allocator",
+                        ModelSignal.telegram_sent_at == None  # noqa: E711
+                    ).first()
+                    if _target:
+                        _target.telegram_sent_at = _dt_now.utcnow()
+                        _db_lock.commit()
+                        logger.info(f"🔒 [LOCK] Đã đánh dấu telegram_sent_at cho a_allocator ngày {infer_date}.")
+                finally:
+                    _db_lock.close()
+            except Exception as _lock_err:
+                logger.warning(f"⚠️ [LOCK][a_allocator] Không đánh dấu được: {_lock_err} — bỏ qua.")
+        return ok
     except Exception as e:
         import logging
         logging.getLogger("Notifications").error(f"[A_ALLOCATOR TELEGRAM ERROR] {e}")

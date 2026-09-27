@@ -117,11 +117,21 @@ class CombinatorialPortfolioEngine:
         total_cost = 0.0
         expected_pnl = 0.0
 
-        # Lấy tối đa 3-5 số hàng đầu
-        top_candidates = ranks[:3]
+        # Lấy tối đa 3-5 số hàng đầu (CHỈ lấy số có xác suất thực tế > 0)
+        valid_ranks = [int(n) for n in ranks if tensor is not None and tensor[n, 0] > 0]
+        if not valid_ranks:
+            return TargetAllocationResult(
+                target_type=TargetType.TOP2,
+                orders=[],
+                total_cost=0.0,
+                expected_pnl=0.0,
+                expected_roi=0.0,
+                metadata={"selection_count": 0, "payout_ratio": f"1:{int(self.top2_payout / self.top2_cost)}"}
+            )
+        top_candidates = valid_ranks[:3]
         for sn in super_snipers:
-            if sn not in top_candidates and len(top_candidates) < 5:
-                top_candidates.append(sn)
+            if sn not in top_candidates and len(top_candidates) < 5 and tensor[sn, 0] > 0:
+                top_candidates.append(int(sn))
 
         for idx, num in enumerate(top_candidates):
             p = float(tensor[num, 0]) if tensor is not None else 0.02
@@ -182,7 +192,17 @@ class CombinatorialPortfolioEngine:
         synergy = tensor_result.get("synergy_signals", {})
         predicted_centers = synergy.get("top_center_digits", {})
         
-        selected_tails = ranks[:top_tail_count]
+        valid_ranks = [int(n) for n in ranks if tensor is not None and tensor[n, 0] > 0]
+        selected_tails = valid_ranks[:top_tail_count]
+        if not selected_tails:
+            return TargetAllocationResult(
+                target_type=TargetType.TOP3,
+                orders=[],
+                total_cost=0.0,
+                expected_pnl=0.0,
+                expected_roi=0.0,
+                metadata={"tail_count": 0, "tickets_count": 0, "strategy": "selective_centers"}
+            )
         orders = []
         total_cost = 0.0
         expected_pnl = 0.0
@@ -249,11 +269,22 @@ class CombinatorialPortfolioEngine:
         synergy = tensor_result.get("synergy_signals", {})
         alpha_kings = synergy.get("alpha_king_match2", [])
 
+        valid_ranks = [int(n) for n in ranks if tensor is not None and tensor[n, 0] > 0]
+        if not valid_ranks:
+            return TargetAllocationResult(
+                target_type=TargetType.MATCH2,
+                orders=[],
+                total_cost=0.0,
+                expected_pnl=0.0,
+                expected_roi=0.0,
+                metadata={"total_contracts": 0}
+            )
+
         # Lấy Top 5-7 số
-        top_numbers = ranks[:7]
+        top_numbers = valid_ranks[:7]
         for ak in alpha_kings:
-            if ak not in top_numbers:
-                top_numbers.append(ak)
+            if ak not in top_numbers and tensor[ak, 0] > 0:
+                top_numbers.append(int(ak))
 
         orders = []
         total_cost = 0.0
@@ -362,7 +393,18 @@ class CombinatorialPortfolioEngine:
 
         ranks = tensor_result.get("number_ranks", list(range(100)))
         tensor = tensor_result.get("tensor_matrix")
-        candidates = ranks[:max_candidates]
+        valid_candidates = [int(n) for n in ranks if tensor is not None and tensor[n, 0] > 0]
+        candidates = valid_candidates[:max_candidates]
+
+        if len(candidates) < combo_size:
+            return TargetAllocationResult(
+                target_type=target_type,
+                orders=[],
+                total_cost=0.0,
+                expected_pnl=0.0,
+                expected_roi=0.0,
+                metadata={"combos_evaluated": 0, "combos_selected": 0}
+            )
 
         orders = []
         total_cost = 0.0

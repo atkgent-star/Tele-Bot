@@ -49,7 +49,7 @@ export default function MlAuditHub() {
       if (pipeRes.data) {
         setPipelineData(pipeRes.data);
         if (pipeRes.data.reality_gap_results && pipeRes.data.reality_gap_results.length > 0) {
-          setRealityGapData(prev => prev.length === 0 ? pipeRes.data.reality_gap_results : prev);
+          setRealityGapData(pipeRes.data.reality_gap_results);
         }
       }
       if (candRes.data && candRes.data.candidates) setCandidates(candRes.data.candidates);
@@ -132,8 +132,8 @@ export default function MlAuditHub() {
     } catch (err) {
       const msg = err.response?.data?.message || err.message;
       setActionStatus('❌ ' + msg);
-      if (err.response?.status === 409) {
-        alert(`⚠️ CHẶN TRÙNG LẶP GENE:\n\n${msg}`);
+      if (err.response?.status === 409 || err.response?.data?.error === "DUPLICATE_GENE") {
+        alert(`⚠️ CHẶN TRÙNG LẶP GENE (DUPLICATE_GENE):\n\n${msg}`);
       }
     }
   };
@@ -560,60 +560,106 @@ export default function MlAuditHub() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="border-b border-[#2e2e36] text-gray-400 text-[10px] uppercase font-semibold">
-                  <th className="py-2.5 px-3">Model</th>
-                  <th className="py-2.5 px-3">Trạng Thái</th>
-                  <th className="py-2.5 px-3">Nguồn</th>
-                  <th className="py-2.5 px-3">Net PnL</th>
+                <tr className="border-b border-[#2e2e36] text-gray-400 text-[11px] uppercase font-semibold">
+                  <th className="py-2.5 px-3">Champion / Model Name</th>
+                  <th className="py-2.5 px-3">OOS PnL (Lab)</th>
+                  <th className="py-2.5 px-3">Sandbox 90d PnL</th>
+                  <th className="py-2.5 px-3">Audit Status</th>
+                  <th className="py-2.5 px-3">P_abs</th>
                   <th className="py-2.5 px-3">WinRate</th>
-                  <th className="py-2.5 px-3">Max DD (VND)</th>
+                  <th className="py-2.5 px-3">Max DD</th>
                   <th className="py-2.5 px-3">Vốn Thực Bỏ</th>
                   <th className="py-2.5 px-3">ROI</th>
                   <th className="py-2.5 px-3">ROE</th>
+                  <th className="py-2.5 px-3">Kiểm Toán Lúc</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#25252e]">
                 {auditReports.map((item, idx) => {
                   const m = item.financial_metrics || item.audited || {};
-                  const pnl = m.net_pnl_vnd ?? m.pnl ?? item.pnl ?? 0;
-                  const wr = m.win_rate ?? item.win_rate;
-                  const maxdd = m.max_dd_vnd ?? m.max_drawdown_vnd ?? item.max_drawdown_vnd;
-                  const capital = m.actual_capital_vnd ?? m.actual_invested_capital ?? item.actual_invested_capital;
-                  const roi = m.roi_pct ?? m.roi_on_invested_pct ?? item.roi_on_invested_pct;
-                  const roe = m.roe_pct ?? m.roi_on_required_capital_pct ?? item.roi_on_required_capital_pct;
+                  // OOS PnL từ lab_metrics (tương tự cand.pnl trong Staging)
+                  const labPnl = item.lab_metrics?.pnl_flatbet_vnd ?? item.lab_metrics?.pnl ?? item.recorded?.pnl ?? null;
+                  // Sandbox 90d PnL (tương tự cand.sandbox_pnl)
+                  const sandboxPnl = m.net_pnl_vnd ?? item.sandbox_simulated?.pnl ?? item.sandbox_pnl ?? null;
+                  const wr = m.win_rate ?? item.sandbox_simulated?.win_rate ?? item.win_rate;
+                  const maxdd = m.max_dd_vnd ?? item.sandbox_simulated?.max_drawdown_vnd ?? item.max_drawdown_vnd;
+                  const pAbs = item.threshold_meta?.p_abs ?? item.p_abs ?? null;
+                  // ROI/ROE/Capital → tooltip
+                  const roi = m.roi_pct ?? item.sandbox_simulated?.turnover_roi_pct;
+                  const roe = m.roe_pct ?? item.sandbox_simulated?.capital_roe_pct;
+                  const capital = m.actual_capital_vnd ?? item.sandbox_simulated?.required_capital;
                   const isFail = item.verdict === 'FAIL' || item.status === 'FAIL';
                   const isWarn = item.verdict === 'WARN' || item.status === 'WARN';
-                  const audit_source = item.audit_source || item.source || (item.reality_gap ? 'Sandbox' : 'WFO');
+                  const auditDate = item.audit_date ? new Date(item.audit_date).toLocaleString('vi-VN') : '—';
+                  const tooltipPnl = [
+                    capital != null ? `Vốn thực bỏ: ${formatVND(capital)}` : null,
+                    roi != null ? `ROI (Turnover): ${roi}%` : null,
+                    roe != null ? `ROE (Capital): ${roe}%` : null,
+                  ].filter(Boolean).join('\n');
 
                   return (
-                    <tr key={idx} className="hover:bg-[#202028] transition-colors">
-                      <td className="py-3 px-3 font-semibold text-gray-200 font-mono text-xs">{item.model_name}</td>
+                    <tr key={idx} className="hover:bg-[#22222c] transition-colors group">
+                      {/* Model Name — giống Staging */}
+                      <td className="py-3 px-3 font-semibold text-gray-200">
+                        <div className="flex items-center gap-2">
+                          <span className={`w-2 h-2 rounded-full flex-shrink-0 ${isFail ? 'bg-red-400' : isWarn ? 'bg-amber-400' : 'bg-emerald-400'}`} />
+                          <span className="group-hover:text-blue-300 transition-colors font-mono text-[11px]">{item.model_name}</span>
+                        </div>
+                      </td>
+                      {/* OOS PnL Lab — giống cột đầu tiên Staging */}
+                      <td
+                        className={`py-3 px-3 font-mono font-bold ${labPnl == null ? 'text-gray-500' : labPnl >= 0 ? 'text-emerald-400' : 'text-red-400'}`}
+                        title={labPnl != null ? `Lab OOS PnL: ${Number(labPnl).toLocaleString('vi-VN')} ₫` : ''}
+                      >
+                        {labPnl != null ? formatVND(labPnl, true) : '—'}
+                      </td>
+                      {/* Sandbox 90d PnL — giống cột thứ 2 Staging */}
+                      <td
+                        className="py-3 px-3 font-mono font-bold"
+                        title={[`Sandbox 90d PnL`, tooltipPnl].filter(Boolean).join('\n')}
+                      >
+                        {sandboxPnl != null ? (
+                          <span className={sandboxPnl >= 0 ? 'text-emerald-400' : 'text-red-400'}>
+                            {formatVND(sandboxPnl, true)}
+                          </span>
+                        ) : <span className="text-gray-500">—</span>}
+                      </td>
+                      {/* Audit Status — giống Staging */}
                       <td className="py-3 px-3">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
-                          isFail ? 'bg-red-500/10 text-red-400 border-red-500/30' :
-                          isWarn ? 'bg-amber-500/10 text-amber-400 border-amber-500/30' :
-                          'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold border ${
+                          isFail ? 'bg-red-500/20 text-red-400 border-red-500/30' :
+                          isWarn ? 'bg-amber-500/20 text-amber-300 border-amber-500/30' :
+                          'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
                         }`}>
                           {item.verdict || item.status || 'PASS'}
                         </span>
                       </td>
-                      <td className="py-3 px-3">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold border ${
-                          audit_source.toUpperCase().includes('SANDBOX') ? 'bg-purple-500/20 text-purple-300 border-purple-500/40' :
-                          audit_source.toUpperCase().includes('HOLDOUT') ? 'bg-blue-500/20 text-blue-300 border-blue-500/40' :
-                          'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-                        }`}>
-                          {audit_source}
-                        </span>
+                      {/* P_abs — giống Staging */}
+                      <td className="py-3 px-3 font-mono text-purple-400">
+                        {pAbs != null ? pAbs : '—'}
                       </td>
-                      <td className={`py-3 px-3 font-mono font-bold ${pnl >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
-                        {pnl !== undefined && pnl !== null ? formatVND(pnl, true) : 'N/A'}
+                      {/* WinRate */}
+                      <td className="py-3 px-3 font-mono text-gray-300">
+                        {wr != null ? `${Number(wr).toFixed(1)}%` : 'N/A'}
                       </td>
-                      <td className="py-3 px-3 font-mono text-gray-300">{wr !== undefined && wr !== null ? `${wr}%` : 'N/A'}</td>
-                      <td className="py-3 px-3 font-mono text-red-400">{maxdd !== undefined && maxdd !== null ? formatVND(maxdd) : 'N/A'}</td>
-                      <td className="py-3 px-3 font-mono text-gray-300">{capital !== undefined && capital !== null ? formatVND(capital) : 'N/A'}</td>
-                      <td className={`py-3 px-3 font-mono ${roi >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>{roi !== undefined && roi !== null ? `${roi}%` : 'N/A'}</td>
-                      <td className={`py-3 px-3 font-mono ${roe >= 0 ? 'text-blue-400' : 'text-red-400'}`}>{roe !== undefined && roe !== null ? `${roe}%` : 'N/A'}</td>
+                      {/* Max DD */}
+                      <td className="py-3 px-3 font-mono text-red-400">
+                        {maxdd != null ? formatVND(maxdd) : 'N/A'}
+                      </td>
+                      {/* Vốn Thực Bỏ */}
+                      <td className="py-3 px-3 font-mono text-gray-300">
+                        {capital != null ? formatVND(capital) : 'N/A'}
+                      </td>
+                      {/* ROI */}
+                      <td className={`py-3 px-3 font-mono ${roi != null && roi >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+                        {roi != null ? `${Number(roi).toFixed(2)}%` : 'N/A'}
+                      </td>
+                      {/* ROE */}
+                      <td className={`py-3 px-3 font-mono ${roe != null && roe >= 0 ? 'text-blue-400' : 'text-red-400'}`}>
+                        {roe != null ? `${Number(roe).toFixed(2)}%` : 'N/A'}
+                      </td>
+                      {/* Audit Date — giống cột "Tải về lúc" Staging */}
+                      <td className="py-3 px-3 text-gray-400 text-[11px]">{auditDate}</td>
                     </tr>
                   );
                 })}

@@ -34,8 +34,9 @@ export default function StreamManager() {
   const [streams, setStreams] = useState(initialStreams);
 
   // Task states
-  const [scrapeDays, setScrapeDays] = useState(3650);
+  const [scrapeDays, setScrapeDays] = useState(90);
   const [scrapeRegion, setScrapeRegion] = useState('ALL');
+  const [smartMode, setSmartMode] = useState(true);
   
 
   const [mlTrials] = useState(300);
@@ -86,7 +87,7 @@ export default function StreamManager() {
   const handleTriggerScraping = async (e) => {
     e.preventDefault();
     try {
-      const res = await triggerScrape({ days: scrapeDays, region: scrapeRegion });
+      const res = await triggerScrape({ days: scrapeDays, region: scrapeRegion, smart_mode: smartMode });
       alert(res.data.message || `Đã kích hoạt cào số (Scraper) cho miền [${scrapeRegion}]`);
     } catch (err) {
       alert("Lỗi khi cào số: " + (err.response?.data?.message || err.message));
@@ -187,6 +188,18 @@ export default function StreamManager() {
                   <option value="MT">Miền Trung (MT)</option>
                   <option value="MN">Miền Nam (MN)</option>
                 </select>
+              </div>
+              <div className="flex items-center gap-2 mt-3 pt-2 border-t border-[#2e2e36]/60">
+                <input 
+                  type="checkbox" 
+                  id="smart-mode-toggle" 
+                  checked={smartMode}
+                  onChange={(e) => setSmartMode(e.target.checked)}
+                  className="rounded text-green-500 w-3.5 h-3.5 bg-[#121214] border-[#2e2e36] focus:ring-0 cursor-pointer" 
+                />
+                <label htmlFor="smart-mode-toggle" className="text-xs text-gray-300 cursor-pointer select-none">
+                  Incremental Mode <span className="text-green-400 font-medium">(chỉ cào ngày thiếu)</span>
+                </label>
               </div>
             </div>
           </div>

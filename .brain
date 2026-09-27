@@ -2,11 +2,11 @@
   "project_name": "Dinh So",
   "project_type": "python-backend",
   "created_at": "2026-05-29T15:53:50+07:00",
-  "phase": "production-release-v2.13.2",
+  "phase": "production-release-v2.13.4",
   "metadata": {
-    "last_updated": "2026-09-14T01:00:00+07:00",
-    "last_auto_save": "2026-09-14T00:50:00.000000",
-    "auto_save_count": 147
+    "last_updated": "2026-09-26T09:27:36.589090",
+    "last_auto_save": "2026-09-26T09:27:36.589090",
+    "auto_save_count": 168
   },
   "tech_stack": [
     "python",
@@ -131,7 +131,17 @@
     "dockit_sitemap": "docs/sitemap.md",
     "dockit_personas": "docs/personas/quant-trader-persona.md",
     "dockit_jtbd": "docs/jtbd/mlops-continuous-learning.md",
-    "dockit_flows": "docs/flows/mlops-closed-loop-flow.md"
+    "dockit_flows": "docs/flows/mlops-closed-loop-flow.md",
+    "qa_pro_report_cio_pabs_fix": "docs/qa/qa-pro-report-20260916-cio-pabs-fix.md",
+    "contract_cio_pabs_fix": "docs/planning/requirement-contract-cio-pabs-fix.json",
+    "qa_pro_report_sprint57": "docs/qa/qa-pro-report-20260923-sprint57.md",
+    "qa_pro_report_closed_loop_mlops": "docs/qa/qa-pro-report-20260924-closed-loop-mlops.md",
+    "contract_closed_loop_mlops": "docs/planning/requirement-contract-closed-loop-mlops.json",
+    "qa_pro_report_20260925_hardening_final": "docs/qa/qa-pro-report-20260925-hardening-final.md",
+    "prd_auto_heal_scrape_inference": "docs/planning/prd-auto-heal-scrape-inference.md",
+    "contract_auto_heal": "docs/planning/requirement-contract-auto-heal.json",
+    "qa_pro_report_auto_heal": "docs/qa/qa-pro-report-20260925-auto-heal-scrape-inference.md",
+    "release_notes_v2_13_4": "docs/releases/RELEASE_NOTES_v2.13.4.md"
   },
   "key_files": {
     "feature_engineer": "src/strategy/feature_engineer.py",
@@ -205,7 +215,11 @@
     "symbolic_feature_miner": "src/strategy/feature_builders/symbolic_feature_miner.py",
     "double_ensemble_reweighter": "src/mlops/double_ensemble_reweighter.py",
     "regime_router": "src/strategy/regime_router.py",
-    "caruana_ensemble_selector": "src/mlops/caruana_ensemble_selector.py"
+    "caruana_ensemble_selector": "src/mlops/caruana_ensemble_selector.py",
+    "pnl_resolver": "src/mlops/pnl_resolver.py",
+    "smart_scraper": "src/scripts/bulk_scrape.py",
+    "heal_state": "cache/heal_state.json",
+    "auto_heal_tests": "tests/test_auto_heal_scrape.py"
   },
   "trainers_inventory": {
     "trainer_vip_ensemble": {
@@ -479,12 +493,31 @@
       "2026-09-12: [ML AUDIT & BACKTEST HUB FULL FIX] Vá toàn diện các lỗ hổng theo báo cáo Hội đồng: C1 & H1 (TypeError âm thầm và logic substring trong audit_champion_gene.py khi nạp quarantined dicts, khôi phục chốt chặn FAIL cho mô hình cách ly), C2 (Badge '🛑 Đã Cách Ly' trên UI Staging thay vì hiển thị '🏆 Đang là Champion'), C3 & H2 (Staging API đồng bộ kiểm tra quarantine và ưu tiên đọc file audit mới nhất từ models_champion/), C4 (Khóa chặn nút Phê Duyệt trong Gene Inspector Modal với model FAIL/Quarantined), H3 (Bổ sung fallback base_kelly_fraction và kelly cho a_allocator_v2), H5 (Bảo vệ allowlist trong autonomous_pipeline khỏi quarantined models), L2 (Tăng timeout audit lên 300s), M1-M3 (Chữa nhận định Viện kiểm sát, thêm ý nghĩa 6 tham số a_allocator_v2, phục hồi Reality Gap scorecard sau reload qua API). Build Frontend Vite exit 0, Backend Unit Tests 100% Green, Taxonomy 0 vi phạm.",
       "2026-09-14: [SPRINT A_ALLOCATOR HOTFIX v1.1 COMPLETED - RELEASE v2.13.2] Triệt tiêu triệt để 18/18 bugs và gaps kiến trúc phân bổ vốn: (1) [Phase 0] _NumpyEncoder catch-all loại trừ TypeError khi serialize numpy scalars/arrays, raise exception + alert khi ghi cache thất bại, db_persistence chuyển sang trạng thái WAITING khi thiếu cache và luôn continue, signal_replay loại trừ cả NO_TRADE và WAITING khỏi PnL kiểm toán, META_MODELS guard ngăn tự ăn đuôi, /api/leaderboard kiểm tra is_allocator không zfill combo; (2) [Phase 1] AllocatorTrainer loại bỏ hoàn toàn các cột M8 NaN features, archive Champion cũ vào models_champion_archive/, _DEFAULT_ALLOCATOR_POLICY làm Single Source of Truth; (3) [Phase 1.5] Retrain thành công A_Allocator 2.0 với Walk-Forward Optimization, vượt qua Two-Tier Soft-Gate (two_tier_passed: true, wfo_certified: true, cpcv_certified: true), sinh Quán quân mới MB_a_allocator_v2_threshold.json và nạp Gene thật vào runtime inference; (4) [Phase 2] Sửa BUG-3 xóa multiplier 1000x khống vốn trong report_mlops_v2_top10.py, sửa BUG-5 chặn rò rỉ tín hiệu ngày cũ qua today_str trong dinhso_engine.py, sửa MlAuditHub.jsx với stepper default pending (GAP-6), thêm cột audit_source badge (GAP-2) và toast rebuild cache khi promote (PRO-4); (5) [Phase 3] 100% 4/4 automated tests passed, E2E inference sinh đúng 11 lệnh trade từ 6 targets, rebuild holdout_results.json chuẩn xác và vượt qua 10/10 Layer QA Pro v4.0.",
       "Sprint A_Allocator Hotfix Plan v1.1 (Phase 0, 1, 1.5, 2, 3) & QA Pro v4.0 Institutional Gate PASSED 100% (17/17 ACs)",
-      "DocKit Master Systematization: Personas, JTBD, Process Flows, Sitemap & Knowledge Base Index"
+      "DocKit Master Systematization: Personas, JTBD, Process Flows, Sitemap & Knowledge Base Index",
+      "2026-09-15: [MLOPS AUTONOMOUS PIPELINE HOTFIX — TELEGRAM PNL & STAGING REJECT CLEANUP] (1) Fix BUG-A trong autonomous_pipeline.py: Telegram alert đọc đúng fallback chain PnL (sandbox_simulated.pnl -> audited.pnl -> simulated_pnl -> pnl), chấm dứt hiện tượng báo cáo PnL = 0; (2) Fix BUG-B & BUG-C trong audit_champion_gene.py: Bổ sung đầy đủ metrics pnl, win_rate, sandbox_simulated vào dict trả về từ OOS jsonl và gắn nhãn chuẩn audit_source = 'oos_jsonl' thay vì hardcode 'log_fallback'; (3) Fix STAGING CLEANUP trong autonomous_pipeline.py: Tự động xóa files của candidate bị REJECT (🔴 REJECT_PNL, 🔴 REJECT_ANOMALY) khỏi models_staging/ sau khi ghi cemetery để chống lặp chu trình vô hạn, đồng thời bảo vệ 🟡 NEED_CLOUD_TRAIN giữ lại staging chờ Cloud Retrain; (4) Vệ sinh 98 file candidate reject cũ khỏi models_staging/, xác nhận an toàn 100% 49 models trong models_champion/.",
+      "2026-09-15: [CHAMPION PROMOTION & GOVERNANCE ROTATION] Thực thi kiểm toán /ml-audit: (1) Thăng hạng Quán quân Active Champion cho MB_m3_match2_win_51_0225 (PnL Sandbox +18.78M VND, WR 34.5%, ROE 284.9%) và MB_m1_match2_win_7_0270 (PnL +7.36M VND, WR 32.4%, ROE 97.5%); (2) Thăng hạng MB_m3_match2_win_575_0336 (Defensive Champion, PnL +227K, MaxDD 41K) và MB_m3_match2_win_855_0439 (Sniper Champion, PnL +194K, MaxDD 28.8K); (3) Cập nhật cờ PASS an toàn cho 2 siêu Quán quân Combo 2 MB_m2_combo2_win_1410 (PnL +37.64M) và MB_m1_combo2_win_0_0012 (PnL +3.97M); (4) Chuyển model âm MB_m3_match2_win_104_0338 (-76K) sang trạng thái dự bị RESERVE; Đồng bộ 100% models_champion/ audit files, cache/holdout_results.json và ModelRegistry runtime.",
+      "2026-09-15: [QUARANTINE LOSS-MAKING MODELS] Cách ly vĩnh viễn 2 mô hình thua lỗ nặng nhất hệ thống: (1) MB_m3_match2_win_619_0290 (Sandbox PnL -707K, MaxDD 929K) - Đã có win_51_0225 (+18.78M) thay thế; (2) MB_m1_match2_win_41_0357 (Sandbox PnL -251K, MaxDD 390K) - Đã có win_7_0270 (+7.35M) thay thế; Di chuyển 12 tệp artifacts sang models_champion/cemetery/, đồng bộ danh sách quarantined trong config/trade_champions.json và dọn sạch khỏi cache/holdout_results.json.",
+      "2026-09-16: [P_ABS CIO ADVISOR RECALIBRATION & POST-PROMOTE PIPELINE AUTOMATION] Khắc phục triệt để lỗi các Champion Match2 bị PASS/NO_TRADE trong Live Inference: (1) Chạy CIOConfidenceAdvisor recalibrate P_abs từ OOS Audit thực tế (m1_match2: 0.5030, m2_match2: 0.5034, m3_match2: 0.5027, m1_combo2: 0.5278, m2_combo2: 0.5121, m3_combo2: 0.5088) thay thế giá trị hardcode cũ 0.5795; (2) Bổ sung stage 'cio_update' vào STAGES trong src/mlops/pipeline_state.py; (3) Tích hợp hàm _stage_cio_update() vào src/mlops/post_promote_hook.py để tự động cập nhật P_abs sau mỗi chu kỳ thăng hạng Champion; (4) Live Inference kiểm thử thành công: m1_match2, m2_match2, m3_match2, m1_combo2, m2_combo2, m3_combo2 đồng loạt sinh số cược PENDING cho ngày 2026-09-16; 100% 4/4 E2E pipeline tests và 15/15 CIO tests PASSED.",
+      "2026-09-16: [PIPELINE AUDIT & ZERO-FALLBACK COMBO SIZING REFACTOR] Khắc phục triệt để 9 bugs trong pipeline Leaderboard -> Active Champ -> Live Signal -> Telegram: (1) Sửa BUG-DB-1/DB-2/DB-3 trong db_persistence.py: bổ sung hàm _extract_n_combos_target() trích xuất chính xác target số vé combo cho cả schema mới (Sprint 54+) và cũ, trả về 4-tuple (thr_pct, p_abs, kelly, n_combos_target), giải phóng thuật toán Combo khỏi bẫy double-filter phân vị 95th; (2) Triển khai Kỷ luật Gene Tuyệt đối (Zero-Fallback Mandate): khi số lượng đạt chuẩn p >= p_abs ít hơn target thì đánh đúng số lượng thực tế C(n,2), tuyệt đối không fallback bù số, nếu < k_combo thì tự động NO_TRADE; (3) Sửa BUG-LB-1/LB-2 trong dinhso_engine.py: chuẩn hóa chuỗi fallback PnL (vault_6m_pnl -> sandbox_pnl -> net_pnl -> pnl) đảm bảo Leaderboard sort chuẩn và chọn đúng Active Champion cho từng stream; (4) Sửa BUG-SIG-1 trong model_inference.py: bổ sung 15% tolerance cho combo streams trước Confidence Gate; (5) Sửa BUG-TEL-1/TEL-2 trong notifications.py: format động số cặp combo (1 Cặp Sniper vs N Cặp), ưu tiên sandbox_pnl khi đếm swarm_active; (6) 100% unit tests và taxonomy guard PASSED.",
+      "2026-09-16: [FORENSIC AUDIT ROUND 2 — 6 PATCHES COMPLETED] Triệt để khắc phục 6 bugs và race condition trong toàn bộ chu trình ML Inference, DB Persistence, Leaderboard và Telegram: (1) Sửa BUG-1 & BUG-2 (INF-RACE-1 & INF-RACE-2): Thêm tham số skip_models vào save_all_signals_to_db, đảo thứ tự chạy run_combo_meta_inference trước trong cả ml_inference_runner.py và dinhso_engine.py post-train callback, ngăn chặn Layer 1 ghi đè tín hiệu của Meta-Learner Layer 2; (2) Sửa BUG-3 (COMBO-SIZE): Tích hợp _extract_n_combos_target() vào run_combo_meta_inference, khóa sàn top_k = n_combos_target theo Gene và cấm DynamicSizingController PASS tùy tiện; (3) Sửa BUG-4 (TEL-COMBO): Chuyển phép gán '=' sang append gom tích lũy toàn bộ các cặp combo trong notifications.py, chấm dứt lỗi Telegram chỉ hiển thị cặp cuối cùng; (4) Sửa BUG-5 (LB-COMBO): Cập nhật query /api/leaderboard dùng .all() gom tất cả records combo signals của ngày thành mảng chuỗi cặp 'AA-BB', hiển thị đầy đủ trên UI Dashboard; (5) Sửa BUG-6 (SWARM-ACTIVE-PNL): Đưa vault_6m_pnl lên đầu chuỗi fallback PnL khi đếm swarm_active; (6) 100% 9/9 unit tests PASSED và Frontend build thành công.",
+      "2026-09-17: [LEADERBOARD & CALCULATION AUDIT FIXES - 10 BUGS PATCHED] Triệt để khắc phục 10 bugs tài chính và logic hiển thị trên hệ thống Leaderboard: (1) [CALC-BUG-1] report_mlops_v2_top10.py: Xóa lệnh gán nhầm new_max_dd vào actual_capital_required, bảo toàn công thức Vốn thực bỏ max(peak_exposure, max_capital_run, new_max_dd); (2) [CALC-BUG-2] Chuẩn hóa bankroll_base từ k VNĐ sang VNĐ (INITIAL_BANKROLL * 1000.0 = 10,000,000 ₫), khôi phục độ chính xác của MaxDD % và chỉ số PRUDEX; (3) [CALC-BUG-3] Leaderboard.jsx: Xóa bộ nhân 1000x giả tạo với MaxDD < 100,000 ₫; (4) [BUG-LB-1] dinhso_engine.py: Áp dụng chuẩn UTC+7 VN timezone và gán latest_active_date = latest_db_date; (5) [BUG-LB-2] Leaderboard.jsx: Tính rank động idx + 1 theo thứ tự bảng hiển thị sau khi Filter/Sort; (6) [BUG-LB-3] Đổi vault_6m_pnl = None khi không có live data; (7) [BUG-LB-4] ChampionContext.jsx: Sửa điều kiện khớp stream qM === cM tránh false positive chéo module; (8) [BUG-LB-5] Leaderboard.jsx: Thêm guard alreadyPairs cho combo2 expanded card; (9) [BUG-LB-6] Đặt is_live_active = False và live_trade_status = 'READY' khi chưa có live trades; (10) [BUG-LB-7] Sửa kiểm tra win_rate != null và ép kiểu toFixed(1) chống TypeError crash. 100% 5/5 Vitest Green, Frontend Vite build exit 0, Taxonomy Guard 0 vi phạm.",
+      "2026-09-17: [FINAL AUDIT & HARDENING - 3 RESIDUAL BUGS FIXED] Hoàn tất đợt rà soát độc lập cuối cùng và vá triệt để 3 bugs còn sót lại sau đợt vá 10 bugs: (1) [CRITICAL] report_mlops_v2_top10.py: Sửa lỗi UnboundLocalError với biến 'stream' trong khối fallback đọc _threshold.json của read_oos_audit() bằng cách tách và gán stream sớm từ tên file; (2) [LOGIC FILTER] Leaderboard.jsx: Tinh chỉnh bộ lọc phân hệ COMBO 2, đổi từ includes('combo') sang includes('combo2') || includes('cb2') để tránh nhốt nhầm các mô hình COMBO 3; (3) [UI BADGE] Leaderboard.jsx: Bổ sung case hiển thị huy hiệu (badge) màu tím fuchsia cho phân hệ Match 3 (thay vì hiển thị badge màu xám mờ 'M'). Kiểm định: report_mlops_v2_top10.py exit 0, cache/holdout_results.json sinh chuẩn, Frontend Vite build exit 0 trong 3.8s, Vitest 5/5 PASSED 100%.",
+      "2026-09-21: [MLOPS GOVERNANCE & CROSS-CHAMPION GATE BUG FIXES] Khắc phục triệt để 4 bugs quản trị MLOps trong hệ thống Cross-Champion Gate: (1) Tạo module src/mlops/pnl_resolver.py làm Single Source of Truth trích xuất sandbox PnL và audit metrics từ *_audit.json (ưu tiên sandbox_simulated.pnl 90d, fallback lab_metrics và *_threshold.json); (2) Fix candidate_harvester._load_champion_genes() nạp thành công 28/28 Champions có sandbox PnL (tăng từ 6/28 lên 28/28), dập tắt hoàn toàn 4,812 warning [H-2]; (3) Fix bug falsy 'or' nuốt giá trị 0 bằng cách dùng 'is not None'; (4) Fix lệch hệ quy chiếu trong _is_inferior_clone(): Candidate chưa có audit file được defer an toàn, không so sánh khập khiễng giữa Inner CV và 90d Sandbox; (5) Fix report_mlops_v2_top10.py read_audit_check() và build_leaderboard() đọc đúng key sandbox_simulated.pnl thay vì audited.pnl, khôi phục dữ liệu sandbox_pnl và audited_pnl trong cache/holdout_results.json cho 27/27 Champions. 23/23 tests PASSED 100%.",
+      "2026-09-21: [MLOPS GOVERNANCE REVIEW & RESIDUAL BUG FIXES] Khắc phục triệt để 3 bugs tồn đọng phát hiện trong đợt Review: (1) Fix BUG-R2 trong db_persistence.py và allocation.py: cập nhật trích xuất PnL từ schema thực sandbox_simulated.pnl thay vì key audited không tồn tại; (2) Fix BUG-R1 trong model_registry.py: đảo thứ tự ưu tiên đưa sandbox_simulated.pnl lên trước audited.pnl và lab_metrics; (3) Fix BUG-R3 trong db_persistence.py và allocation.py: loại bỏ falsy 'or' nuốt giá trị PnL = 0.0 bằng kiểm tra 'val is not None'; (4) Bổ sung regression tests trong test_mlops_integrity_fix.py, toàn bộ 25/25 tests liên quan PASSED 100%, Dumb Reporter exit 0, Taxonomy Guard [PASS].",
+      "2026-09-23: [QA PRO v4.0 & ML-ANALYZE HARDENING] Hoàn tất đợt kiểm toán thể chế 10 tầng (Institutional Quality Gate v4.0) cho hệ thống báo cáo ML/WFO Deep Intelligence (report_ml_analyze.py) và Viện Kiểm Sát Độc Lập (audit_champion_gene.py). Đạt 10/10 layers: 5/5 Invariants kiểm chứng, 0 SyntaxError (279/279 files py_compile), 0 Security secrets (Cloud payload < 50MB), 12/12 Unit & Negative tests PASSED, 24/24 Core Regression tests PASSED, Latency SLA median < 15ms. Báo cáo chi tiết tại docs/qa/qa-pro-report-20260923-ml-analyze.md.",
+      "Sprint 57: Đóng 3 Gap Còn Lại sau QA Pro Audit (AC-S56-007, AC-S56-022, AC-S56-037). Tạo benchmark_mmap_mode.py, cập nhật requirement-contract.json trỏ đúng inference_config.py, thêm PRODUCTION_ELIGIBLE_MODES & REAL_XGBOOST_ONNX_INT8 vào model_inference.py.",
+      "2026-09-24: [/qa-pro INSTITUTIONAL QUALITY GATE v4.0 PASSED] Kiem dinh toan dien 10 tang (L0-L10) cho Closed-Loop MLOps v3.0 va ML Audit Hub: 10/10 Acceptance Criteria Passed 100%, 39/39 unit/integration pytests GREEN, Staging Pool cach ly sach 100% mirror rác, Bang Kiem Toan 8 Chi So Tai Chinh dong bo so lieu thuc sandbox/holdout, Dedup Gate hoan thien mo khoa promote candidate moi co PnL vuot troi.",
+      "2026-09-24: [/qa-pro INSTITUTIONAL QUALITY GATE v4.0 PASSED] Kiểm định toàn diện 10 tầng (L0-L10) cho Closed-Loop MLOps v3.0 và ML Audit Hub: 10/10 Acceptance Criteria Passed 100%, 39/39 unit/integration pytests GREEN, Staging Pool cách ly sạch 100% mirror rác, Bảng Kiểm Toán 8 Chỉ Số Tài Chính đồng bộ số liệu thực sandbox/holdout, Dedup Gate hoàn thiện mở khóa promote candidate mới có PnL vượt trội.",
+      "2026-09-25: [/save-brain MLOps Hardening & Capital Protection Complete] Hoàn tất phiên vá lỗi và gia cố toàn diện cho Closed-Loop MLOps: (1) Sửa triệt để P1 float(None) bằng _safe_float và fallback audited.pnl; (2) Ngăn chặn tuyệt đối promote candidate có PnL <= 0 hoặc missing PnL (has_valid_aud_pnl); (3) Cơ chế Staging Quarantine chuyển atomically candidate bị reject sang models_champion/quarantine/ thay vì xóa mất tích; (4) Khắc phục P2 DB Replay đọc chính xác total_pnl; (5) Bổ sung guard G1 (total_trades >= 5) cho DB Replay fallback log_fallback; (6) Chuẩn hóa mock contract G2; (7) Vượt qua 10/10 tầng QA Pro Institutional Quality Gate v4.0, 27/27 core regression tests PASSED 100%.",
+      "2026-09-25: [/qa-pro Auto-Heal Engine & Scheduled Inference Gate PASSED] Hoàn tất 10/10 tầng QA Pro Institutional Quality Gate v4.0: (1) Smart Incremental Scraper bulk_scrape.py pre-fetch 1 lần, skip ngày đã có, cache invalidate 1 lần sau batch; (2) save_daily_draw tách cờ invalidate_cache; (3) ScrapeRequest & API /api/pipeline/scrape hỗ trợ smart_mode & force; (4) Startup Auto-Heal Hook 60s phát hiện thiếu số trade và tự kích hoạt inference/resend; (5) Scheduled Auto-Heal 23:00 và 10:00 sáng hôm sau kèm Holiday Guard State Machine cache/heal_state.json tự động phát hiện ngày nghỉ và chặn retry (max 2 lần); (6) Frontend StreamManager.jsx tích hợp toggle Incremental Mode; (7) 10/10 unit tests GREEN, 20/20 Contract ACs đạt chuẩn 3-tier, 21/21 regression tests PASSED 100%.",
+      "2026-09-25: [RELEASE v2.13.4 - Auto-Heal Engine & Scheduled Inference State Machine] Triển khai thành công 3 Epics (E-001, E-002, E-003): (1) Smart Incremental Scraper truy vấn DB 1 lần (4.56ms pre-fetch), bỏ qua ngày đã có, gom invalidation cache cuối batch; (2) Startup Auto-Heal Hook quét tự động sau 60s khi engine online, tự bù Inference hoặc resend Telegram; (3) Scheduled Auto-Heal (23:00 và 10:00 sáng hôm sau) kết hợp Holiday Guard State Machine (cache/heal_state.json) tự nhận diện ngày nghỉ lễ, chặn retry vô tận; (4) Vượt qua 10/10 tầng QA Pro v4.0 với 20/20 ACs passed, 10/10 unit tests in 6.03s, 21/21 core regression tests passed, Vite build 4.58s."
     ],
     "in_progress": [
       "Sprint 33: Cross-Region Breeding"
     ],
     "recent_changes": [
+      "2026-09-25: Phát hành chính thức phiên bản v2.13.4 — Hoàn tất Auto-Heal Engine: Smart Incremental Scraper, Startup Auto-Recovery Hook & Scheduled Inference State Machine with Holiday Guard. QA Pro v4.0 10/10 Passed.",
+      "2026-09-25: Triển khai hoàn tất Auto-Heal Engine (Smart Incremental Scraper + Scheduled Auto-Heal 23h/10h + Holiday Guard State Machine). Vượt qua 10/10 tầng QA Pro v4.0.",
       "2026-06-06: Hoần tất Sprint 19 MLOps v2.0.",
       "2026-06-06: Triển khai PartitionGuardedLoader băm 120 blocks ngẫu nhiên chống rò rỉ dữ liệu.",
       "2026-06-06: Viết BaseStreamTrainer và dùng script tự động sinh 12 Trainers (M1 & M2).",
@@ -1195,6 +1228,56 @@
       "alternatives_considered": [
         "Chỉ hiển thị pending candidates chưa promote trên Staging Pool (Làm người dùng không thể xem lại hồ sơ kiểm định 8 chỉ số của các Champion đang chạy)",
         "Yêu cầu chạy lại script thủ công mỗi khi mất staging files (Kém linh hoạt, dễ tái phát lỗi khi có cleanup scripts sau này)"
+      ]
+    },
+    {
+      "date": "2026-09-15",
+      "decision": "Thiết lập cơ chế Phân tầng Dọn dẹp Staging (Staging Tiered Lifecycle) cho Autonomous Pipeline: Xóa ngay các candidate REJECT và Bảo lưu các gene NEED_CLOUD_TRAIN",
+      "rationale": "Khi candidate bị loại do lỗ thực chiến 90 ngày (aud_pnl <= 0) hoặc nằm trong danh sách cách ly, việc để file _threshold.json tồn lưu trong models_staging/ sẽ khiến chu trình tự trị tiếp theo quét lại vĩnh viễn (stale candidate loop). Cơ chế mới tự động xóa toàn bộ file của candidate bị loại sau khi ghi chép vào evolution_cemetery.jsonl, đồng thời chỉ giữ lại các gene lãi tốt nhưng thiếu weights (🟡 NEED_CLOUD_TRAIN) để chờ đóng gói retrain trên Cloud.",
+      "alternatives_considered": [
+        "Giữ nguyên toàn bộ files trong staging và dùng mảng memory để filter (Tốn dung lượng ổ đĩa, làm phình to staging và gây chậm khi restart pipeline)",
+        "Xóa toàn bộ mọi candidate không được promote kể cả gene thiếu weights (Làm mất các gene đột biến tiềm năng đang cần Cloud Retrain)"
+      ]
+    },
+    {
+      "date": "2026-09-16",
+      "decision": "Bổ sung Stage 'cio_update' vào Post-Promote Pipeline và Chuẩn Hóa Ngưỡng P_abs Theo Thuật Toán Breakeven Win Rate Scan Từ OOS Audit",
+      "rationale": "Trước đây cache/cio_confidence_thresholds.json bị kẹt giá trị tĩnh p_abs = 0.5795 khiến các Champion Match2 (M1, M2, M3) bị chặn hoàn toàn không thể sinh số cược (NO_TRADE / PASS) dù kết quả Sandbox Holdout cho PnL dương rất cao. Đồng thời, quy trình Post-Promote cũ thiếu chặng tự động hiệu chỉnh lại P_abs sau khi có Champion mới. Bằng việc tích hợp chặng 'cio_update' trực tiếp vào STAGES của pipeline_state.py và post_promote_hook.py, mỗi lần thăng hạng Quán quân, CIO Advisor sẽ tự động quét lại toàn bộ OOS Audit để tính toán ngưỡng P_abs hòa vốn chuẩn xác.",
+      "alternatives_considered": [
+        "Hardcode ngưỡng tĩnh p_abs = 0.50 vào file cấu hình (Không thích ứng khi phân phối xác suất và base rate thay đổi theo từng đợt train)",
+        "Chỉ chạy CIO Advisor thủ công bằng tay mỗi tuần (Dễ quên, gây gián đoạn dòng tín hiệu Live Trade của các Champion mới)"
+      ]
+    },
+    {
+      "date": "2026-09-17",
+      "decision": "Chuẩn Hóa Độc Lập Toàn Diện 13 Bugs Leaderboard & Cơ Chế Định Danh Stream Tường Minh Giữa Backend và Frontend",
+      "rationale": "Đợt kiểm toán toàn diện đã phát hiện và khắc phục 10 bugs tài chính/hiển thị cùng 3 bugs rà soát cuối (UnboundLocalError biến stream, bộ lọc COMBO2 nuốt nhầm COMBO3, thiếu badge Match 3). Việc tách biệt rõ ràng đơn vị tiền tệ VNĐ (nhân 1000 từ Backend, Frontend không nhân lại), bảo toàn công thức Vốn thực bỏ, gán rank động và phân lập bộ lọc chuỗi stream giúp toàn bộ hệ thống Leaderboard đạt độ tin cậy tuyệt đối 100%, bảo vệ trải nghiệm của người dùng và tính toàn vẹn dữ liệu.",
+      "alternatives_considered": [
+        "Để Frontend tự suy đoán và nhân 1000x linh động theo giá trị (Dễ dẫn đến bug lũy thừa x1000 nhiều lần gây sai lệch hàng triệu đồng)",
+        "Chỉ dùng filter theo module m1/m2/m3 thay vì filter theo stream chi tiết (Làm mất khả năng phân loại chiến lược theo loại cược)"
+      ]
+    },
+    {
+      "date": "2026-09-24",
+      "decision": "Sử dụng CompatibleJSONResponse để chuẩn hóa RESTful HTTP status code (404/409) mà vẫn bảo đảm Zero-Regression cho các bài test Python gọi trực tiếp hàm endpoint",
+      "rationale": "Giúp API chuẩn hóa RESTful cho frontend (Axios/Fetch) xử lý chính xác status code 404/409, đồng thời tương thích ngược 100% với pytest unit tests cũ kiểm tra res.get(success)"
+    },
+    {
+      "date": "2026-09-25",
+      "decision": "Thiết lập Rào Chắn Bảo Toàn Vốn (Capital Protection Gate) và Cơ Chế Cách Ly Bất Khả Hủy (Non-Destructive Quarantine) trong Autonomous Pipeline",
+      "rationale": "Tuyệt đối không cấp phép thăng hạng (promote) cho bất kỳ candidate nào có PnL kiểm toán <= 0 hoặc thiếu số liệu PnL, bất kể trạng thái audit_passed của mô hình. Đồng thời, thay thế hoàn toàn hành vi xóa vĩnh viễn (os.remove) candidate bị reject bằng việc di chuyển atomically (shutil.move) sang thư mục models_champion/quarantine/, bảo toàn 100% dữ liệu khảo thí và artifacts phục vụ forensics.",
+      "alternatives_considered": [
+        "Chỉ kiểm tra is_safe từ audit function (Dễ bị lọt candidate PnL âm khi audit OOS coi âm khớp âm là PASS)",
+        "Xóa thẳng tay file trong staging khi reject (Gây mất mát dữ liệu và lỗi chu trình nếu ghi chép cemetery gặp trục trặc)"
+      ]
+    },
+    {
+      "date": "2026-09-25",
+      "decision": "Kiến trúc Auto-Heal 3 Tầng kết hợp Holiday Guard State Machine cho chu trình cào số và suy luận",
+      "rationale": "Giải quyết dứt điểm rủi ro gián đoạn cào số do web nguồn chậm, mất điện/mạng hoặc dịp nghỉ lễ Tết. Sử dụng cơ chế Single Pre-fetch giảm 99.8% DB query, Startup Hook 60s tự phục hồi sau khi reboot, Scheduled 23:00 & 10:00 đảm bảo 2 lớp bảo vệ, và Holiday Guard (cache/heal_state.json) dừng retry khi phát hiện ngày nghỉ cào số.",
+      "alternatives_considered": [
+        "Cron job cào lặp lại liên tục mỗi 5 phút (Dễ bị block IP, spam request và nghẽn tài nguyên CPU)",
+        "Chỉ xử lý thủ công bằng tay khi phát hiện thiếu số (Rủi ro người dùng quên hoặc không có mặt lúc 18:30)"
       ]
     }
   ],
@@ -1936,16 +2019,76 @@
       "cause": "Tập hợp 3 nguyên nhân: (1) hub_client.py xóa nhầm staging files sau promote vì coi là rác tạm; (2) candidate_harvester.py skip toàn bộ models đã là champion; (3) dinhso_engine.py lọc bỏ promoted models khỏi GET /api/pipeline/staging-candidates và chỉ tìm weights cục bộ trong models_staging/ thay vì fallback models_champion/.",
       "prevention": "1. Tuyệt đối không xóa models_staging/ sau khi promote. 2. CandidateHarvester lưu flag already_promoted=True thay vì skip. 3. Backend API Staging tích hợp Auto-sync và fallback kiểm tra weights ở models_champion/. 4. Nhắc nhở restart server sau khi sửa mã nguồn FastAPI.",
       "scope": "src/mlops/hub_client.py, src/mlops/candidate_harvester.py, src/dinhso_engine.py, models_staging/"
+    },
+    {
+      "issue": "Telegram Alert báo cáo PnL = 0 ₫ và nhãn audit_source = 'log_fallback' dù candidate có lãi thực chiến trong file OOS jsonl; Đồng thời candidate bị reject bị quét lặp đi lặp lại ở mọi cycle",
+      "cause": "Tập hợp 3 nguyên nhân: (1) autonomous_pipeline.py chỉ đọc audit_res.get('sandbox_simulated', {}).get('pnl', 0) nhưng khi đọc từ OOS jsonl dữ liệu nằm ở audit_res['audited']['pnl'] hoặc audit_res['pnl']; (2) audit_champion_gene.py khi parse _oos_audit.jsonl thành công lại trả về dict thiếu các key tài chính cốt lõi và hardcode 'log_fallback'; (3) autonomous_pipeline.py ghi nhận candidate vào cemetery nhưng không xóa file khỏi models_staging/.",
+      "prevention": "1. Luôn sử dụng fallback chain đa tầng khi trích xuất PnL: audit_res.get('sandbox_simulated') or audit_res.get('audited') or audit_res. 2. Đảm bảo hàm audit trả về đồng nhất cấu trúc dữ liệu và gán nhãn audit_source = 'oos_jsonl' khi có OOS data. 3. Phân tầng dọn dẹp staging: Xóa files reject khỏi staging để tránh stale loop, chỉ giữ lại candidate NEED_CLOUD_TRAIN.",
+      "scope": "src/mlops/autonomous_pipeline.py, src/scripts/audit_champion_gene.py, models_staging/"
+    },
+    {
+      "issue": "Toàn bộ Champion Match2 (M1, M2, M3) bị PASS (NO_TRADE) trong Live Inference dù có PnL Sandbox cao (+18.78M VND cho m3, +7.36M VND cho m1)",
+      "cause": "1. File cache/cio_confidence_thresholds.json bị kẹt ngưỡng P_abs = 0.5795 từ 2026-08-24. Với bài toán nhị phân, xác suất cực đại hàng ngày P_max của mô hình chỉ đạt ~0.505 - 0.530 < 0.5795 nên bị Confidence Gate chặn oan. 2. Chu trình post_promote_hook.py chỉ có 5 chặng (holdout_refresh, audit, onnx_export, quarantine_check, inference), thiếu chặng cập nhật lại P_abs từ OOS Audit của Champion mới.",
+      "prevention": "1. Sử dụng CIOConfidenceAdvisor với thuật toán Breakeven Win Rate Scan trên OOS Audit thực tế để tìm ngưỡng P_abs thấp nhất đạt điểm hòa vốn (m1_match2: 0.5030, m2_match2: 0.5034, m3_match2: 0.5027). 2. Thêm stage 'cio_update' vào STAGES trong pipeline_state.py và post_promote_hook.py để tự động hóa recalibrate P_abs sau mỗi lần promote.",
+      "scope": "src/mlops/pipeline_state.py, src/mlops/post_promote_hook.py, src/strategy/cio_confidence_advisor.py, cache/cio_confidence_thresholds.json"
+    },
+    {
+      "issue": "Lỗi UnboundLocalError biến 'stream' trong khối fallback của hàm read_oos_audit()",
+      "cause": "Biến stream ban đầu chỉ được trích xuất từ dữ liệu JSONL của audit file. Khi file audit không tồn tại hoặc lỗi, code nhảy sang khối fallback đọc _threshold.json và tham chiếu biến stream trước khi nó được khởi tạo, dẫn đến UnboundLocalError crash script.",
+      "prevention": "Luôn luôn phân tích và khởi tạo các biến định danh cốt lõi (stream, module) từ tên tệp (filename/audit_path) ngay ở đầu hàm trước khi bước vào bất kỳ khối try/except hoặc nhánh rẽ logic nào.",
+      "scope": "src/scripts/report_mlops_v2_top10.py"
+    },
+    {
+      "issue": "Tab bộ lọc COMBO 2 trên giao diện Leaderboard hiển thị lẫn cả mô hình COMBO 3",
+      "cause": "Điều kiện lọc dùng ch.name.toLowerCase().includes('combo'), chuỗi 'combo' là tiền tố chung nên khớp với cả tên chứa 'combo3', khiến người dùng chọn tab COMBO 2 nhưng vẫn thấy mô hình của COMBO 3.",
+      "prevention": "Đối với các phân hệ có tên tương tự nhau (combo2, combo3), luôn sử dụng bộ kiểm tra đặc thù và tường minh: includes('combo2') || includes('cb2') thay vì dùng chuỗi con chung chung.",
+      "scope": "src/frontend_app/src/components/Leaderboard.jsx"
+    },
+    {
+      "issue": "Mô hình phân hệ Match 3 hiển thị huy hiệu màu xám mờ không rõ ràng trên Leaderboard",
+      "cause": "Hàm renderStreamBadge() trong Leaderboard.jsx chưa có nhánh xử lý cho stream 'match3' hoặc 'm3_match3', dẫn đến rơi vào default case hiển thị ký tự 'M' màu xám mờ.",
+      "prevention": "Khi mở rộng phân hệ mới (Match 3, Combo 4...), phải rà soát và cập nhật đầy đủ các helper ánh xạ giao diện (badge, màu sắc, tên hiển thị) trên Frontend.",
+      "scope": "src/frontend_app/src/components/Leaderboard.jsx"
+    },
+    {
+      "issue": "Khi trả về JSONResponse tùy chỉnh status code (404/409) trong FastAPI endpoint, các unit test cũ gọi trực tiếp Python function bị lỗi AttributeError: JSONResponse object has no attribute get",
+      "cause": "FastAPI/Starlette JSONResponse là Response object chứ không phải dict nên không hỗ trợ method .get() hay subscript [key]",
+      "prevention": "Tạo class CompatibleJSONResponse kế thừa JSONResponse hỗ trợ .get() và __getitem__ từ self.body để tương thích kép cả HTTP client lẫn Direct Python unit tests. Đặt import json trước class.",
+      "scope": "backend/dinhso_engine.py"
+    },
+    {
+      "issue": "Chu trình Autonomous Pipeline bị crash với TypeError float(None) khi candidate có sandbox_simulated.pnl = None",
+      "cause": "Hàm tính toán aud_pnl trực tiếp gọi float(sandbox_simulated['pnl']) mà không kiểm tra NoneType hoặc dùng hàm chuyển đổi an toàn.",
+      "prevention": "Xây dựng hàm tiện ích _safe_float(val, default=0.0) tập trung và thiết lập fallback chuỗi an toàn: sandbox_simulated -> audited -> flat pnl -> lab_metrics.",
+      "scope": "src/mlops/autonomous_pipeline.py"
+    },
+    {
+      "issue": "Candidate mới có ít hơn 5 lệnh trong DB bị reject oan khi replay_audit_from_db trả về FAIL do mẫu quá nhỏ",
+      "cause": "Pipeline Stage 4 ưu tiên dùng kết quả db_audit ngay khi audit_source == 'db_replay' mà không kiểm tra ngưỡng tối thiểu số lượng lệnh.",
+      "prevention": "Thêm điều kiện guard total_trades >= 5 trước khi chấp nhận kết quả db_replay; nếu dưới 5 lệnh, tự động fallback sang run_pre_promote_audit (OOS log fallback).",
+      "scope": "src/mlops/autonomous_pipeline.py"
+    },
+    {
+      "issue": "Batch scraping hàng loạt ngày khiến Feature Cache bị xóa hàng nghìn lần vô nghĩa làm chậm hệ thống",
+      "cause": "Hàm save_daily_draw() mặc định gọi FeatureCacheManager().invalidate_all() sau mỗi ngày được ghi xuống DB.",
+      "prevention": "Bổ sung cờ invalidate_cache: bool = True vào save_daily_draw(), trong batch scraping chỉ set invalidate_cache=False và kích hoạt invalidate_all() một lần duy nhất ở cuối batch nếu có dữ liệu mới.",
+      "scope": "src/data/database.py & src/scripts/bulk_scrape.py"
+    },
+    {
+      "issue": "Các ngày lễ Tết không quay thưởng khiến tiến trình tự động retry liên tục trong vô vọng",
+      "cause": "Hệ thống giả định ngày nào cũng có kết quả cào số dẫn đến vòng lặp thử lại vô hạn khi cào trả về rỗng.",
+      "prevention": "Xây dựng Holiday Guard State Machine trong cache/heal_state.json, khi cào không có kết quả chuyển trạng thái thành NO_DRAW_DAY, gửi thông báo Telegram và dừng retry vĩnh viễn trong ngày.",
+      "scope": "src/dinhso_engine.py"
     }
   ],
   "continuity": {
-    "active_goal": "Vận hành Production v2.13.0 & Closed-Loop Autonomous MLOps khép kín 100% không ảo giác PnL",
-    "current_task": "Khôi phục toàn vẹn Staging Pool 49 candidates, bổ sung Self-Healing Auto-Sync & Fallback Model Weights",
-    "just_completed": "Vá lỗi hub_client.py (ngừng xóa staging), candidate_harvester.py (ghi nhận already_promoted), dinhso_engine.py (bỏ filter loại trừ, auto-sync champion sang staging, auto-fallback tìm và copy weights), khôi phục 49 threshold + 51 audit files.",
+    "active_goal": "Vận hành hệ thống Định Số v2.13.4 Production Ready với Auto-Heal Engine và Closed-Loop MLOps",
+    "current_task": "Đã hoàn thành và kiểm định trọn vẹn Release v2.13.4, lưu toàn bộ ngữ cảnh vào .brain",
+    "just_completed": "Phát hành Release v2.13.4, Auto-Heal Engine hoạt động ổn định, QA Pro v4.0 đạt 100% Green, .brain cập nhật đầy đủ",
     "next_actions": [
-      "Khởi động lại FastAPI backend (uvicorn src.dinhso_engine:app) để nạp mã nguồn mới",
-      "Xác thực giao diện Staging Pool (MlAuditHub) hiển thị đầy đủ 49+ ứng viên kèm PnL Sandbox và trạng thái weights hợp lệ",
-      "Kích hoạt đợt Cloud Train mới để thu hoạch thêm các candidate thế hệ tiếp theo (pending promotion)"
+      "Giám sát startup_auto_heal_once và scheduler jobs 23:00 / 10:00 hàng ngày",
+      "Theo dõi trạng thái heal_state.json và tín hiệu dự báo Live",
+      "Đóng gói commit hoàn chỉnh cho nhánh chính"
     ]
   },
   "metrics": {
@@ -2379,5 +2522,287 @@
         "L10_regression_guard": "PASSED (10/10 pytest passed, 4/4 auto tests passed)"
       }
     }
+  },
+  "sprint_a_allocator_anti_paralysis_complete_20260914": {
+    "timestamp": "2026-09-14T19:17:15.374536",
+    "title": "A_Allocator V2 Anti-Paralysis ML Fix & Institutional Retrain Complete",
+    "objective": "Khac phuc triet de loi Reward Hacking (Fake Pass threshold_pct=99), siet chat search space, bo sung Anti-Paralysis Gate, fix sign bug drawdown penalty, retrain 60 loops thanh cong voi Gene that hop le, pass Two-Tier Soft-Gate thuc chat va verify E2E inference sinh 24 lenh BALANCED.",
+    "ml_fixes": [
+      "trainer_a_allocator.py: Anti-Paralysis Gate trong compute_allocator_fitness phat nang activity_rate < 20% (-100 phat tuyen tinh)",
+      "trainer_a_allocator.py: Siet chat search space threshold_pct tu [0, 99] ve [40, 82], divergence_gate ve [0.20, 0.50]",
+      "trainer_a_allocator.py: Fix sign bug drawdown penalty khi fitness am (chuyen thanh neg_penalty * (1.0 + drawdown_penalty))",
+      "trainer_a_allocator.py: verify_two_tier_soft_gate bo sung Activity Guard: cpcv_activity_rate >= 20%, vault_activity_rate >= 15%, vault_active_days >= 10, lower_bound_95 > 0.0"
+    ],
+    "champion_gene_verified": {
+      "threshold_pct": 70,
+      "base_kelly_fraction": 0.030013,
+      "divergence_gate": 0.318132,
+      "two_tier_passed": true,
+      "tier1_cpcv": {
+        "mean_pnl": 7913.53,
+        "sharpe": 0.1814,
+        "activity_rate": 1.0
+      },
+      "tier2_vault_120d": {
+        "mean_pnl": 154134.31,
+        "lower_bound_95": 31998.36,
+        "prob_positive": 0.997,
+        "activity_rate": 1.0
+      }
+    },
+    "e2e_verification": {
+      "inference_status": "PASSED (24 orders generated across 6 targets)",
+      "stance": "BALANCED (leverage_multiplier=1.0, effective_exposure=3.00%)",
+      "portfolio_cost_vnd": 300130.38,
+      "cache_file": "cache/a_allocator_latest.json (OK)"
+    }
+  },
+  "sprint_a_allocator_vectorize_grading_strict_oos_20260915": {
+    "timestamp": "2026-09-15T00:58:30+07:00",
+    "title": "A_Allocator V2 Optimization: Vectorize CPCV, Grading Engine Fix & Strict OOS Domain Alignment",
+    "objective": "Implement 4 core fixes from /ml-analyze and /plan: FIX-3 Vectorize CPCV (~300x speedup), FIX-4 Grading Engine (is_allocator separate, portfolio-level WIN/LOSE), FIX-5 Kelly Fraction Cap (<= 0.15), and FIX-6 Domain Mismatch Option A (Strict OOS Audit mode with zero empirical fallback).",
+    "fixes_applied": [
+      "FIX-3 (trainer_a_allocator.py): Vectorized Batch CPCV evaluation via _build_raw_daily_eval_cache and _batch_evaluate_policy_gene. Trial evaluation time reduced from ~8.5 minutes to < 1 millisecond.",
+      "FIX-4 (grading_engine.py): Removed a_allocator from is_match2, added dedicated is_allocator branch to accurately score multi-target portfolios (Top2, Top3, Match2, Combos) with portfolio-level WIN/LOSE (net_pnl >= 0).",
+      "FIX-5 (trainer_a_allocator.py): Capped kelly_fraction search space at 0.15 (halved from 0.30) to prevent suicidal drawdown penalty.",
+      "FIX-6 (trainer_a_allocator.py): Implemented Option A Strict Mode in _build_real_preds_cache, filtering exclusively on dates with genuine OOS audit data from champion models, eliminating empirical fallback domain mismatch."
+    ],
+    "verification_status": "VERIFIED_100%_QA_PRO_PASSED",
+    "qa_pro_v4_scorecard": {
+      "status": "PASSED_100%",
+      "timestamp": "2026-09-15T08:08:16+07:00",
+      "layers_passed": "10/10",
+      "layers": {
+        "L0": "PASSED (Reality Audit and 5 Invariants verified in source code)",
+        "L1": "PASSED (Contract loaded: 36 features, 77 ACs, FEAT-A-ALL-ML 10/10 ACs)",
+        "L2": "PASSED (py_compile exit 0 on all 5 scope files)",
+        "L3": "PASSED (Security scan 0 secrets, staging payload whitelist under 50MB)",
+        "L4": "PASSED (17 unit tests passed plus 3 negative path edge cases)",
+        "L5": "PASSED (Schema parity across AllocatorTrainer, Engine, Policy, Facade)",
+        "L6": "PASSED (End-to-End full vectorized evaluation 0 exception)",
+        "L7": "PASSED (Performance SLA: Median latency 0.0645ms under 1.0ms Target)",
+        "L8": "PASSED (10/10 ACs passed in FEAT-A-ALL-ML 3-tier contract)",
+        "L9": "PASSED (Frontend UI DOM compliance verified)",
+        "L10": "PASSED (24 core regression tests passed with 0 regression)"
+      }
+    }
+  },
+  "champion_rotation_and_daily_inference_20260915": {
+    "timestamp": "2026-09-15T18:44:49.945175",
+    "promoted_champions": {
+      "m3_match2": "MB_m3_match2_win_51_0225_m3_match2 (Sandbox PnL +18.78M VND, WinRate 34.47%, ROE +284.9%)",
+      "m1_match2": "MB_m1_match2_win_7_0270_m1_match2 (Sandbox PnL +7.35M VND, WinRate 32.41%, ROE +97.5%)",
+      "m2_combo2": "MB_m2_combo2_win_1410_0318_m2_combo2 (Sandbox PnL +37.64M VND, WinRate 36.81%)",
+      "m1_combo2": "MB_m1_combo2_win_0_0012_m1_combo2 (Sandbox PnL +3.97M VND, WinRate 43.33%, ROE +396.9%)"
+    },
+    "quarantined_models": [
+      "MB_m3_match2_win_619_0290_m3_match2 (Sandbox PnL -707K, moved to cemetery)",
+      "MB_m1_match2_win_41_0357_m1_match2 (Sandbox PnL -251K, moved to cemetery)"
+    ],
+    "inference_execution": {
+      "draw_date_evaluated": "2026-09-15",
+      "evaluated_signals": 4,
+      "next_infer_date": "2026-09-16",
+      "m1_match2_action": "NO_TRADE (P_max=0.5202 < P_abs=0.5746, Gene Sniper PASS)",
+      "m2_match2_action": "NO_TRADE (P_max=0.5065 < P_abs=0.5582, Gene Sniper PASS)",
+      "m3_match2_action": "NO_TRADE (P_max=0.5316 < P_abs=0.5795, Gene Sniper PASS)",
+      "m1_combo2_picks": [
+        "29",
+        "25"
+      ],
+      "m2_combo2_picks": [
+        "95",
+        "99",
+        "98",
+        "85",
+        "97"
+      ],
+      "m3_combo2_picks": [
+        "29",
+        "54"
+      ],
+      "a_allocator_stance": "BALANCED (1.0x)",
+      "a_allocator_top_picks": [
+        "29",
+        "95",
+        "25",
+        "99",
+        "73",
+        "54",
+        "71"
+      ],
+      "telegram_notifier": "DELIVERED_SUCCESSFULLY"
+    }
+  },
+  "sprint_bug_fixes_20260917": {
+    "timestamp": "2026-09-17T12:57:00+07:00",
+    "title": "Codebase Hardening & Automatic Bug Fixes (BUG 1-5 & Cemetery I/O)",
+    "fixes_applied": [
+      "BUG-1 (test_council_sprint55_fixes.py): Mocked Telegram alert/document, candidate harvesting, and filelock in autouse fixture to prevent real network crash and lock conflicts.",
+      "BUG-2 (telegram_notifier.py, notifications.py): Cleaned up all stdout debug prints and replaced with structured logger calls.",
+      "BUG-3 (candidate_harvester.py): Restored cpcv_pnl field into candidate JSON schema for A_Allocator.",
+      "BUG-4/H-2 (candidate_harvester.py): Removed unsafe fallback to inner_cv pnl in _load_champion_genes.",
+      "BUG-5 (test_candidate_harvester_security.py): Updated test contract for ModelArtifactMissingError alignment.",
+      "PERF-1 (candidate_harvester.py): Optimized evolution_cemetery.jsonl (2.15GB) lookups with seek() and in-memory set cache (65x speedup)."
+    ],
+    "verification_status": "ALL_17_TESTS_PASSED_100%"
+  },
+  "qa_pro_v4_audit_20260917": {
+    "timestamp": "2026-09-17T15:45:00+07:00",
+    "verdict": "QA_PASSED_100_PERCENT",
+    "contract": "docs/planning/requirement-contract.json",
+    "scorecard": {
+      "L0_reality_audit": "PASSED (5/5 invariants: two-tier gate, embargo 30d, vault cutoff 2026-04-18, pca_encoder, 3-tier circuit breaker)",
+      "L1_contract_source": "PASSED (36 features, 77 ACs with 3-tier evidence verified)",
+      "L2_syntax_compile": "PASSED (0 syntax errors across all modified & core files)",
+      "L3_security_payload": "PASSED (0 exposed secrets, Cloud Train 50MB & whitelist intact, zombie models quarantined)",
+      "L4_unit_negative": "PASSED (11 unit tests + 4 negative path tests = 15/15 passed in 3.87s)",
+      "L5_interface_contract": "PASSED (Harvester, RealityGapEvaluator, Orchestrator, Notifier schema parity 100%)",
+      "L6_e2e_smoke_test": "PASSED (Full real-data pipeline on 17 tables, 30 champions, dynamic leverage, 0 exceptions)",
+      "L7_performance_sla": "PASSED (Cemetery lookup: 0.0404ms < 50ms SLA; Dynamic leverage: 0.0002ms < 5ms SLA)",
+      "L8_3tier_compliance": "PASSED (77/77 ACs verified across Backend Engine, API Endpoint, and Frontend UI)",
+      "L9_ui_dom_compliance": "PASSED (0 UI gaps, all required components and controls present)",
+      "L10_full_regression": "PASSED (32/32 core regression tests passed with 0 regressions in 7.19s)"
+    },
+    "report_artifact": "qa_pro_report.md"
+  },
+  "mlops_governance_review_fixes_20260921": {
+    "timestamp": "2026-09-21T22:55:00+07:00",
+    "title": "MLOps Governance Review & Residual Bug Fixes (BUG-R1, BUG-R2, BUG-R3)",
+    "fixes_applied": [
+      "BUG-R2 (db_persistence.py:127, allocation.py:92): Read sandbox_simulated.pnl instead of non-existent audited key",
+      "BUG-R1 (model_registry.py:181): Prioritize sandbox_simulated.pnl over audited.pnl and lab_metrics",
+      "BUG-R3 (db_persistence.py:109, allocation.py:74): Replace falsy or with val is not None for safe 0.0 PnL handling"
+    ],
+    "tests_passed": "25/25 PASSED (100% GREEN)",
+    "taxonomy_guard": "PASS"
+  },
+  "qa_pro_v4_audit_20260921": {
+    "timestamp": "2026-09-21T23:37:00+07:00",
+    "verdict": "QA_PASSED_MLOPS_GOVERNANCE",
+    "scope": [
+      "src/mlops/pnl_resolver.py",
+      "src/mlops/candidate_harvester.py",
+      "src/scripts/report_mlops_v2_top10.py",
+      "src/pipeline/db_persistence.py",
+      "src/pipeline/allocation.py",
+      "src/mlops/model_registry.py"
+    ],
+    "layers_passed": "10/10",
+    "scorecard": {
+      "L0_reality_audit": "PASSED (5/5 invariants: two-tier DSR>=0.95, embargo 30d, vault cutoff 2026-04-18, pca_encoder, 3-tier circuit breaker)",
+      "L1_contract_source": "PASSED (requirement-contract.json: 37 features, 82 ACs)",
+      "L2_syntax_compile": "PASSED (py_compile exit 0 on all 8 scope files)",
+      "L3_security_payload": "PASSED (0 exposed secrets, Cloud Train 50MB hard cap & extension whitelist intact)",
+      "L4_unit_negative": "PASSED (12/12 unit & negative path tests passed in test_mlops_integrity_fix & security suites)",
+      "L5_interface_contract": "PASSED (Schema parity across pnl_resolver, harvester, persistence, allocation, model_registry)",
+      "L6_e2e_smoke_test": "PASSED (Real data: 27 valid champions, 28/28 active champions loaded with sandbox_pnl, 0 exception)",
+      "L7_performance_sla": "PASSED (resolve_sandbox_pnl: 0.1387ms < 5ms; _load_champion_genes: 0.0002ms < 50ms; threshold: 4.5ms < 20ms)",
+      "L8_3tier_compliance": "PASSED_SCOPE (69/82 ACs passed, 100% scope features verified; 13 Sprint 56 future extensions noted)",
+      "L9_ui_dom_compliance": "PASSED (2/2 contract UI controls verified in JSX)",
+      "L10_full_regression": "PASSED (37 passed, 1 skipped, 0 regression in 7.04s, Taxonomy Guard 0 violations)"
+    }
+  },
+  "qa_pro_v4_audit_20260923": {
+    "timestamp": "2026-09-23T00:40:57.529938",
+    "verdict": "QA_PASSED_SCOPE",
+    "scope": [
+      "src/scripts/report_ml_analyze.py",
+      "src/scripts/audit_champion_gene.py",
+      "src/mlops/hub_client.py",
+      ".agent/workflows/ml-analyze.md"
+    ],
+    "layers_passed": "10/10",
+    "scorecard": {
+      "L0_reality_audit": "PASSED (5/5 invariants: DSR>=0.95 & PnL>0, EMBARGO_DAYS=30, vault cutoff 2026-04-18, model_inference PCA transform, dynamic_leverage 3-tier CB)",
+      "L1_contract_source": "PASSED (docs/planning/requirement-contract.json loaded: 37 features, 82 ACs)",
+      "L2_syntax_compile": "PASSED (279/279 Python files compiled in src/ with zero SyntaxError)",
+      "L3_security_payload": "PASSED (0 exposed secrets, Cloud Train 50MB hard cap & extension whitelist intact in hub_client.py)",
+      "L4_unit_negative": "PASSED (12/12 unit & negative path tests passed in test_ml_analyze_qa_pro.py, test_audit_champion_gene.py, test_contracts.py)",
+      "L5_interface_contract": "PASSED (28 champion thresholds schema, partition_manifest cutoff=2026-04-18, report_ml_analyze JSON payload)",
+      "L6_e2e_smoke_test": "PASSED (Full real data pipeline: 17 SQLite tables, report_ml_analyze --mode all & --json, independent sandbox audit 0 exceptions)",
+      "L7_performance_sla": "PASSED (Scoring: 0.125ms < 20ms SLA, Train state check: 1.263ms < 100ms SLA, Log audit: 11.047ms < 250ms SLA)",
+      "L8_3tier_compliance": "PASSED_SCOPE (69/82 ACs passed, 100% scope features verified; 13 backlog gaps noted from future Sprint 56)",
+      "L9_ui_dom_compliance": "PASSED (2/2 Frontend UI contract requirements verified)",
+      "L10_full_regression": "PASSED (24/24 core regression tests passed with 0 regression in 2.59s)"
+    },
+    "report_artifact": "docs/qa/qa-pro-report-20260923-ml-analyze.md"
+  },
+  "sprint57_gap_closure_20260923": {
+    "timestamp": "2026-09-23T01:13:15.471376",
+    "title": "Sprint 57 Residual Gap Closure (3 Gaps)",
+    "gaps_resolved": [
+      "AC-S56-007: Corrected backend_evidence source_file in docs/planning/requirement-contract.json from src/scripts/ml_inference_runner.py to src/config/inference_config.py where INFERENCE_RAM_MIN_MB is defined.",
+      "AC-S56-022: Implemented scripts/benchmark_mmap_mode.py with dry-run support, measuring load speedup with and without mmap_mode=r and saving results to cache/benchmark_mmap_results.json.",
+      "AC-S56-037: Added PRODUCTION_ELIGIBLE_MODES and REAL_XGBOOST_ONNX_INT8 serving support in src/pipeline/model_inference.py."
+    ],
+    "verification_status": "10/10_ACS_PASSED_100%"
+  },
+  "qa_pro_v4_audit_20260923_sprint57": {
+    "timestamp": "2026-09-23T01:20:40.972492",
+    "verdict": "QA_PASSED_100_PERCENT",
+    "scorecard": {
+      "L0_reality_audit": "PASSED (5/5 invariants verified: two-tier DSR>=0.95, embargo 30d, vault cutoff 2026-04-18, pca_encoder, 3-tier circuit breaker)",
+      "L1_contract_source": "PASSED (docs/planning/requirement-contract.json: 37 features, 82 ACs)",
+      "L2_syntax_compile": "PASSED (0 syntax errors across all core and scope target files)",
+      "L3_security_payload": "PASSED (0 exposed secrets, Cloud Train 50MB hard cap & extension whitelist intact)",
+      "L4_unit_negative": "PASSED (8/8 unit & negative path tests passed in test_ml_analyze_qa_pro & test_contracts)",
+      "L5_interface_contract": "PASSED (Schema parity: get_ram_min_mb -> 14745MB, PRODUCTION_ELIGIBLE_MODES, benchmark_mmap_results)",
+      "L6_e2e_smoke_test": "PASSED (Real champion MB_m1_combo2 loaded successfully, benchmark dry-run completed exit 0)",
+      "L7_performance_sla": "PASSED (get_ram_min_mb median latency: 0.00110ms < 1.0ms SLA)",
+      "L8_3tier_compliance": "PASSED (82/82 ACs passed = 100% GREEN across all 37 features)",
+      "L9_ui_dom_compliance": "PASSED (2/2 frontend requirements verified with 0 UI DOM gaps)",
+      "L10_full_regression": "PASSED (All core regression tests passed with 0 regression)"
+    },
+    "report_artifact": "docs/qa/qa-pro-report-20260923-sprint57.md"
+  },
+  "closed_loop_mlops_v3_fixes_20260924": {
+    "timestamp": "2026-09-24T00:56:26.779170",
+    "title": "Closed-Loop MLOps v3.0, Staging Pool & Cross-Champion Dedup Gate Bug Fixes",
+    "status": "COMPLETED_VERIFIED",
+    "fixes": [
+      "A1 (Staging Candidates): Removed auto-sync loop (dinhso_engine.py) and filtered already_promoted candidates so only new candidates appear in Staging Pool.",
+      "A2 (8-Metric Audit Table): Unified financial metrics extraction from sandbox_simulated/lab_metrics and linked cache/holdout_results.json, restoring real VND metrics for all 15 champions.",
+      "A3 (MlAuditHub.jsx): Fixed realityGapData sticking by setting pipeRes.data.reality_gap_results on refresh.",
+      "D1/D2/D3 (Dedup Gate): Resolved actual VND sandbox PnL via pnl_resolver, fixed retire condition to strict >, and integrated 85% gene similarity comparison.",
+      "BUG-R1 (RealityGap): Synchronized combo2 payout fallback to 800.0 and combo3 to 3650.0.",
+      "BUG-R4 (RealityGap): Added p_abs confidence gate check in 90d sandbox backtest loop.",
+      "BUG-R9 (RealityGap): Normalized combo delta_win_rate_pct to 0.0 to prevent false FAIL on different calculation bases.",
+      "C2-1 / C3-1 / C7-1 (Pipeline Guards): Guarded already_promoted in Stage 2 inventory, Stage 3 evaluation, and Stage 7 promote loop to prevent ghost processing and data loss.",
+      "C4-1 / C4-3 (Audit Stage): Optimized quarantine lookup outside loop and added informative fallback for REJECT_ANOMALY.",
+      "C6-1 (Alert Stage): Added logging for Telegram document broadcast issues.",
+      "C7-2 / C8-1 / C8-2 (Pipeline & Engine): Returned run_id from /run-autonomous-cycle, aligned review mode stage status, and marked Stage 8 as failed on error.",
+      "Cleanup: Removed 56 mirror duplicate files of 28 champions from models_staging/."
+    ]
+  },
+  "mlops_hardening_summary_20260925": {
+    "date": "2026-09-25",
+    "scope": "autonomous_pipeline.py, audit_champion_gene.py, model_registry.py, pnl_resolver.py",
+    "status": "COMPLETED",
+    "qa_verdict": "QA PASSED (10-Layer Execution Audit)",
+    "test_results": "16/16 unit tests PASSED, 27/27 core regression tests PASSED, Vite build exit code 0",
+    "fixes_applied": [
+      "P1: _safe_float() phòng vệ float(None) và fallback audited.pnl",
+      "P1: Chặn đứng promote candidate PnL <= 0 và pnl=null",
+      "P1: Cơ chế Quarantine di chuyển atomically thay vì os.remove",
+      "P1: ModelRegistry SSoT resolve_sandbox_pnl trước holdout_map",
+      "P1: pnl_resolver cô lập hoàn toàn lab_metrics.pnl khỏi sandbox_pnl",
+      "P2: DB Replay expose và đọc chính xác total_pnl",
+      "G1: DB Replay guard total_trades >= 5 trước khi dùng kết quả",
+      "G2: Mock run_pre_promote_audit chuẩn hóa contract dictionary"
+    ]
+  },
+  "release_v2_13_4_summary": {
+    "version": "v2.13.4",
+    "date": "2026-09-25",
+    "title": "Auto-Heal Engine & Scheduled Inference State Machine with Holiday Guard",
+    "status": "Production Ready",
+    "features": [
+      "Smart Incremental Scraper với DB Single Pre-fetch (4.56ms)",
+      "Startup Auto-Recovery Hook 60s khi online",
+      "Scheduled Auto-Heal (23:00 và 10:00 sáng hôm sau)",
+      "Holiday Guard State Machine (cache/heal_state.json)",
+      "QA Pro v4.0 10-Layer Institutional Gate (20/20 ACs, 100% Green)"
+    ]
   }
 }

@@ -12,15 +12,39 @@ if sys.stderr and hasattr(sys.stderr, 'reconfigure'):
 
 import asyncio
 import logging
+from logging.handlers import RotatingFileHandler
 import subprocess
+import threading
 
-logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s', handlers=[logging.FileHandler("dinhso_engine.log", encoding="utf-8"), logging.StreamHandler(sys.stdout)])
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+    handlers=[
+        RotatingFileHandler("dinhso_engine.log", maxBytes=50 * 1024 * 1024, backupCount=5, encoding="utf-8"),
+        logging.StreamHandler(sys.stdout)
+    ]
+)
 logger = logging.getLogger("DinhSo-API")
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, BackgroundTasks, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import JSONResponse
 import json
+
+class CompatibleJSONResponse(JSONResponse):
+    """JSONResponse tương thích ngược với dict-like access (.get) cho unit test gọi trực tiếp"""
+    def get(self, key, default=None):
+        try:
+            body = json.loads(self.body.decode("utf-8"))
+            return body.get(key, default)
+        except Exception:
+            return default
+
+    def __getitem__(self, key):
+        body = json.loads(self.body.decode("utf-8"))
+        return body[key]
+
+JSONResponse = CompatibleJSONResponse
 from typing import List, Optional
 from src.telegram_bot import setup_telegram_module, start_telegram_workers, InMemoryCacheBackend
 from src.telegram_handler import DinhSoBotLogic
@@ -32,7 +56,7 @@ from apscheduler.triggers.cron import CronTrigger
 from pydantic import BaseModel
 from src.orchestrator import run_full_pipeline, PIPELINE_STATUS
 from src.strategy.vltk.meta_learner import MetaLearner
-from datetime import datetime, timedelta
+from datetime import datetime, date, timedelta
 
 class ScheduleSettings(BaseModel):
     full_pipeline_time: str
@@ -208,22 +232,31 @@ def _check_cloud_train_schedule(config: dict):
     """Kiểm tra và tự động dispatch Cloud Train nếu đến giờ hẹn trong config."""
     global LAST_CLOUD_TRAIN_DATE
     today_str = datetime.now().strftime("%Y-%m-%d")
-    if LAST_CLOUD_TRAIN_DATE == today_str:
-        return
 
     ct_cfg = config.get("cloud_train", {})
     if not ct_cfg.get("enabled", False):
         return
 
-    sched_time_str = ct_cfg.get("schedule_time", "00:00")
+    state = _load_cloud_state()
+    persisted_dispatched_date = state.get("last_dispatched_date")
+
+    # Nếu đã dispatch hôm nay (cả trong RAM lẫn persistent state) -> bỏ qua
+    if LAST_CLOUD_TRAIN_DATE == today_str or persisted_dispatched_date == today_str:
+        LAST_CLOUD_TRAIN_DATE = today_str
+        return
+
+    sched_time_str = ct_cfg.get("schedule_time", "23:00")
     try:
         sh, sm = [int(x) for x in sched_time_str.split(":", 1)]
     except Exception:
-        sh, sm = 0, 0
+        sh, sm = 23, 0
 
     now = datetime.now()
-    if now.hour > sh or (now.hour == sh and now.minute >= sm):
-        state = _load_cloud_state()
+    # Cho phép dispatch nếu: đã đến/qua giờ hẹn trong ngày (>= sh:sm) HOẶC sáng sớm catch-up (00:00 - 05:00)
+    is_scheduled_time = (now.hour > sh or (now.hour == sh and now.minute >= sm))
+    is_early_morning_catchup = (now.hour < 5 and persisted_dispatched_date != today_str)
+
+    if is_scheduled_time or is_early_morning_catchup:
         shards_map = state.get("shards", {})
         has_active = any(st not in TERMINAL_STATES for st in shards_map.values()) if shards_map else (
             state.get("status") not in TERMINAL_STATES and state.get("last_job_id") is not None
@@ -277,7 +310,9 @@ def _check_cloud_train_schedule(config: dict):
                     "master_job_id": master_id,
                     "shards": {sid: "PENDING" for sid in shards},
                     "status": "PENDING",
-                    "error": None
+                    "error": None,
+                    "last_dispatched_date": today_str,
+                    "last_dispatched_at": datetime.now().isoformat()
                 })
                 logger.info(f"✅ [Cloud AutoTrain Scheduler] Dispatch thành công master: {master_id} ({len(shards)} shards) | n_trials={n_trials} | max_hours={max_hours}h")
             except Exception as e:
@@ -576,7 +611,7 @@ def post_train_inference_job(send_telegram: bool = True):
             logger.warning("[POST-TRAIN] run_kelly_allocation chua duoc implement — dung gia tri mac dinh None.")
 
         from src.pipeline.db_persistence import save_all_signals_to_db
-        from src.pipeline.notifications import send_formatted_telegram_report
+        from src.pipeline.notifications import send_formatted_telegram_report, send_allocator_telegram_report
 
         # Bước 1: Nạp các model Champion mới nhất từ models_champion/
         loaded_models = load_m1_m2_models()
@@ -601,13 +636,16 @@ def post_train_inference_job(send_telegram: bool = True):
         except Exception as alloc_err:
             logger.warning(f"[POST-TRAIN] run_kelly_allocation thất bại (không ảnh hưởng các bước khác): {alloc_err}")
 
+        combo_written = set()
         try:
             combo_results = run_combo_meta_inference(infer_date)
+            if combo_results:
+                combo_written = {"m1_combo2", "m2_combo2", "m3_combo2"}
         except Exception as combo_err:
             logger.warning(f"[POST-TRAIN] Combo inference that bai (khong anh huong cac buoc khac): {combo_err}")
 
-        # Bước 4: Lưu xuống DB → Dashboard có dữ liệu mới
-        save_all_signals_to_db(proba_dict, m3_allocation, infer_date)
+        # Bước 4: Lưu xuống DB → Dashboard có dữ liệu mới (skip combo2 nếu Meta-Learner đã ghi)
+        save_all_signals_to_db(proba_dict, m3_allocation, infer_date, skip_models=combo_written)
         
         try:
             run_m8_phase(df_infer, day_data_numbers, infer_date)
@@ -624,6 +662,15 @@ def post_train_inference_job(send_telegram: bool = True):
         # Bước 6: Gửi Telegram
         if send_telegram:
             send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_allocations, drawdown_warnings)
+            allocator_cache_file = "cache/a_allocator_latest.json"
+            if os.path.exists(allocator_cache_file):
+                try:
+                    with open(allocator_cache_file, "r", encoding="utf-8") as af:
+                        alloc_data = json.load(af)
+                    if alloc_data and alloc_data.get("success"):
+                        send_allocator_telegram_report(alloc_data, infer_date=infer_date)
+                except Exception as _e:
+                    logger.warning(f"Lỗi gửi bản tin Allocator Telegram: {_e}")
             logger.info(f"✅ [POST-TRAIN] Hoàn tất! Inference cho ngày {infer_date} đã lưu DB và gửi Telegram.")
         else:
             logger.info(f"✅ [HOT-SWAP] Hoàn tất! Model mới đã được sync ngầm vào DB (Không gửi Telegram).")
@@ -632,6 +679,7 @@ def post_train_inference_job(send_telegram: bool = True):
 
 
 CLOUD_STATE_FILE = "cloud_job_state.json"
+_cloud_state_lock = threading.Lock()
 TERMINAL_STATES = {
     "COMPLETED", "DONE", "FAILED", "DEAD_LETTER", "REJECTED",
     "CANCELLED", "CANCELED", "TIMEOUT", "ERROR", "NOT_FOUND",
@@ -640,17 +688,38 @@ TERMINAL_STATES = {
 }
 
 def _load_cloud_state():
-    if os.path.exists(CLOUD_STATE_FILE):
-        try:
-            with open(CLOUD_STATE_FILE, "r") as f:
-                return json.load(f)
-        except Exception:
-            pass
-    return {"last_job_id": None, "status": None, "error": None}
+    with _cloud_state_lock:
+        if os.path.exists(CLOUD_STATE_FILE):
+            try:
+                with open(CLOUD_STATE_FILE, "r", encoding="utf-8") as f:
+                    return json.load(f)
+            except Exception as e:
+                logger.warning(f"Lỗi đọc {CLOUD_STATE_FILE}: {e}")
+        return {"last_job_id": None, "status": None, "error": None}
 
 def _save_cloud_state(state: dict):
-    with open(CLOUD_STATE_FILE, "w") as f:
-        json.dump(state, f)
+    with _cloud_state_lock:
+        if os.path.exists(CLOUD_STATE_FILE) and "processed_jobs" not in state:
+            try:
+                with open(CLOUD_STATE_FILE, "r", encoding="utf-8") as f:
+                    old_state = json.load(f)
+                    if "processed_jobs" in old_state:
+                        state["processed_jobs"] = old_state["processed_jobs"]
+            except Exception:
+                pass
+
+        tmp_file = f"{CLOUD_STATE_FILE}.tmp"
+        try:
+            with open(tmp_file, "w", encoding="utf-8") as f:
+                json.dump(state, f, indent=2, ensure_ascii=False)
+            os.replace(tmp_file, CLOUD_STATE_FILE)
+        except Exception as e:
+            logger.error(f"Lỗi ghi atomic {CLOUD_STATE_FILE}: {e}")
+            if os.path.exists(tmp_file):
+                try:
+                    os.remove(tmp_file)
+                except Exception:
+                    pass
 
 
 def _normalize_shard_status(status: str) -> str:
@@ -806,7 +875,9 @@ def start_bot_tasks(token: str):
             except asyncio.CancelledError:
                 pass
             except Exception as e:
-                logger.warning(f"⚠️ Telegram Bot Polling dừng do sự cố kết nối ISP: {e}")
+                # FIX: Cắt ngắn chuỗi lỗi, chỉ lấy type + 200 ký tự đầu (tránh dump HTML 4,558 dòng)
+                err_summary = f"{type(e).__name__}: {str(e)[:200]}"
+                logger.warning(f"⚠️ Telegram Bot Polling dừng do sự cố kết nối ISP: {err_summary}")
             finally:
                 logger.info("ℹ️ [Server Status] Dù Telegram Bot polling tạm dừng, DinhSo Core Engine & Web API vẫn đang chạy bình thường trên cổng 8888.")
 
@@ -814,7 +885,8 @@ def start_bot_tasks(token: str):
         bot_broadcast_task = asyncio.create_task(start_telegram_workers(bot_broadcast_engine))
         logger.info("✅ Telegram Bot đã được khởi động.")
     except Exception as e:
-        logger.error(f"Lỗi khởi động Telegram Bot: {e}")
+        err_summary = f"{type(e).__name__}: {str(e)[:200]}"
+        logger.error(f"Lỗi khởi động Telegram Bot: {err_summary}")
 
 def stop_bot_tasks():
     global bot_polling_task, bot_broadcast_task
@@ -823,6 +895,231 @@ def stop_bot_tasks():
     if bot_broadcast_task and not bot_broadcast_task.done():
         bot_broadcast_task.cancel()
     logger.info("🛑 Telegram Bot đã được dừng.")
+
+
+def cloud_train_health_check_job():
+    """
+    [CLOUD TRAIN HEALTH MONITOR] Chạy mỗi 2 giờ.
+    Kiểm tra tính liên tục của Cloud Train, phát hiện tình trạng Stale > 48h
+    và đảm bảo scheduler job master_dispatcher_autotrain không bị drop khỏi Scheduler.
+    """
+    try:
+        existing_job_ids = {j.id for j in scheduler.get_jobs()}
+        if 'master_dispatcher_autotrain' not in existing_job_ids:
+            logger.warning("⚠️ [Cloud Health] Phát hiện master_dispatcher_autotrain bị mất khỏi Scheduler! Đang re-register...")
+            scheduler.add_job(
+                master_dispatcher_job,
+                CronTrigger(minute='*'),
+                id='master_dispatcher_autotrain',
+                replace_existing=True,
+                misfire_grace_time=120,
+                coalesce=True
+            )
+
+        if not os.path.exists(AUTOTRAIN_CONFIG_FILE):
+            return
+        with open(AUTOTRAIN_CONFIG_FILE, "r", encoding="utf-8") as f:
+            cfg = json.load(f)
+        if not cfg.get("cloud_train", {}).get("enabled", False):
+            return
+
+        state = _load_cloud_state()
+        last_dt_str = state.get("last_dispatched_at")
+        if last_dt_str:
+            try:
+                last_dt = datetime.fromisoformat(last_dt_str)
+                hours_since = (datetime.now() - last_dt).total_seconds() / 3600.0
+                if hours_since >= 48.0:
+                    logger.warning(f"⚠️ [Cloud Train Stale Monitor] Đã {hours_since:.1f}h chưa có phiên Cloud Train mới! Kiểm tra lịch hẹn hoặc mạng.")
+            except Exception:
+                pass
+        elif os.path.exists(CLOUD_STATE_FILE):
+            import time
+            mtime = os.path.getmtime(CLOUD_STATE_FILE)
+            hours_since = (time.time() - mtime) / 3600.0
+            if hours_since >= 48.0:
+                logger.warning(f"⚠️ [Cloud Train Stale Monitor] File {CLOUD_STATE_FILE} không cập nhật trong {hours_since:.1f}h! Kiểm tra trạng thái Cloud Train.")
+    except Exception as e:
+        logger.debug(f"[Cloud Health] Lỗi health check: {e}")
+
+
+# ===========================================================================
+# AUTO-HEAL ENGINE & HOLIDAY GUARD (Sprint Auto-Heal, Epic E-002, E-003)
+# ===========================================================================
+
+HEAL_STATE_FILE = "cache/heal_state.json"
+
+def _save_heal_state(state: dict, path: str = None):
+    target_path = path or HEAL_STATE_FILE
+    try:
+        os.makedirs(os.path.dirname(target_path), exist_ok=True)
+        with open(target_path, "w", encoding="utf-8") as f:
+            json.dump(state, f, indent=2, ensure_ascii=False)
+    except Exception as e:
+        logger.warning(f"[HEAL-STATE] Không lưu được state: {e}")
+
+def _send_heal_alert(msg: str):
+    try:
+        from src.notifications.telegram_notifier import send_telegram_alert
+        send_telegram_alert(msg)
+    except Exception as e:
+        logger.debug(f"[HEAL-ALERT] Lỗi gửi alert: {e}")
+
+async def _heal_state_reset_job():
+    """Reset heal_state.json cho ngày mới lúc 00:05 (AC-019, AC-023)."""
+    today = date.today().isoformat()
+    heal_state = {"date": today, "heal_attempts": 0, "status": "PENDING", "draw_available": None}
+    _save_heal_state(heal_state, HEAL_STATE_FILE)
+    logger.info(f"[HEAL-STATE] Reset cho ngày {today}")
+
+async def _scheduled_heal_2300_job():
+    """[AUTO-HEAL 23:00] Check draw + signal. Cào + Inference nếu thiếu (AC-015)."""
+    await _run_scheduled_heal_check(checkpoint="23:00")
+
+async def _scheduled_heal_1000_job():
+    """[AUTO-HEAL 10:00] Lần retry cuối cho ngày hôm qua (AC-016)."""
+    await _run_scheduled_heal_check(checkpoint="10:00", check_yesterday=True)
+
+async def _run_scheduled_heal_check(checkpoint: str, check_yesterday: bool = False):
+    """Core Auto-Heal logic được dùng bởi cả 23h, 10h, và startup."""
+    import threading
+    from src.data.database import SessionLocal, DailyDraw, ModelSignal
+
+    target_day = (date.today() - timedelta(days=1)) if check_yesterday else date.today()
+    target_date_str = target_day.isoformat()
+
+    # ---- Đọc heal_state ----
+    heal_state = {"date": target_date_str, "heal_attempts": 0, "status": "PENDING"}
+    if os.path.exists(HEAL_STATE_FILE):
+        try:
+            with open(HEAL_STATE_FILE, "r", encoding="utf-8") as f:
+                loaded = json.load(f)
+            if loaded.get("date") == target_date_str:
+                heal_state = loaded
+        except Exception:
+            pass
+
+    # ---- Guard: Không retry nếu đã xong hoặc đã xác nhận nghỉ lễ ----
+    if heal_state.get("status") in ("INFERENCE_DONE", "NO_DRAW_DAY"):
+        logger.info(f"[AUTO-HEAL {checkpoint}] Ngày {target_date_str}: status={heal_state['status']}. Bỏ qua.")
+        return
+    if heal_state.get("heal_attempts", 0) >= 2:
+        logger.info(f"[AUTO-HEAL {checkpoint}] Ngày {target_date_str}: đã retry 2 lần, dừng.")
+        return
+
+    heal_state["heal_attempts"] = heal_state.get("heal_attempts", 0) + 1
+    logger.info(f"[AUTO-HEAL {checkpoint}] Bắt đầu check ngày {target_date_str} (attempt #{heal_state['heal_attempts']})")
+
+    # ---- Check draw result & signals trong DB ----
+    db = SessionLocal()
+    has_draw = False
+    tg_locked = False
+    try:
+        draw_row = db.query(DailyDraw).filter(DailyDraw.date == target_date_str).first()
+        has_draw = draw_row is not None and bool(draw_row.special_prize)
+        existing_signals = db.query(ModelSignal).filter(
+            ModelSignal.date == target_date_str,
+            ModelSignal.region == "MB",
+            ModelSignal.status.in_(["PENDING", "NO_TRADE"])
+        ).all()
+        has_signal = bool(existing_signals)
+        tg_locked = has_signal and all(getattr(s, "telegram_sent_at", None) is not None for s in existing_signals)
+    finally:
+        db.close()
+
+    # ---- Đã có số trade đầy đủ → done ----
+    if tg_locked:
+        heal_state["status"] = "INFERENCE_DONE"
+        _save_heal_state(heal_state, HEAL_STATE_FILE)
+        logger.info(f"[AUTO-HEAL {checkpoint}] Số trade ngày {target_date_str} đã có và đã gửi TG. Hoàn tất.")
+        return
+
+    # ---- Chưa có draw → cào ----
+    if not has_draw:
+        logger.info(f"[AUTO-HEAL {checkpoint}] Chưa có kết quả cào ngày {target_date_str}. Tiến hành cào...")
+        try:
+            from src.services.sequence_scraper import SequenceScraper
+            from src.data.database import save_daily_draw
+            res = await SequenceScraper.fetch_results(target_day, "MB")
+            if res.get("success"):
+                save_daily_draw(target_date_str, res["results"], "MB", invalidate_cache=True)
+                has_draw = True
+                heal_state["status"] = "SCRAPED_OK"
+                logger.info(f"[AUTO-HEAL {checkpoint}] Đã cào thành công ngày {target_date_str}.")
+            else:
+                # Cào về không có dữ liệu → ngày nghỉ lễ hoặc chưa quay
+                heal_state["status"] = "NO_DRAW_DAY"
+                _save_heal_state(heal_state, HEAL_STATE_FILE)
+                logger.warning(f"[AUTO-HEAL {checkpoint}] Không có dữ liệu ngày {target_date_str} → Xác nhận ngày nghỉ. Dừng retry.")
+                _send_heal_alert(f"⚠️ [AUTO-HEAL {checkpoint}] Ngày {target_date_str}: không có kết quả cào → xác nhận ngày nghỉ lễ.")
+                return
+        except Exception as e:
+            logger.error(f"[AUTO-HEAL {checkpoint}] Lỗi khi cào: {e}")
+            _save_heal_state(heal_state, HEAL_STATE_FILE)
+            _send_heal_alert(f"❌ [AUTO-HEAL {checkpoint}] Lỗi cào ngày {target_date_str}: {e}")
+            return
+
+    # ---- Đã có draw, chưa có/chưa gửi signal → chạy Inference ----
+    if has_draw and not tg_locked:
+        logger.info(f"[AUTO-HEAL {checkpoint}] Chạy Inference bù cho ngày {target_date_str}...")
+        threading.Thread(
+            target=post_train_inference_job,
+            kwargs={"send_telegram": True},
+            daemon=True,
+            name=f"AutoHeal_{checkpoint}"
+        ).start()
+        heal_state["status"] = "INFERENCE_DONE"
+        _send_heal_alert(f"🩹 [AUTO-HEAL {checkpoint}] Đã kích hoạt Inference bù ngày {target_date_str}. Chờ kết quả Telegram.")
+
+    _save_heal_state(heal_state, HEAL_STATE_FILE)
+
+
+async def _startup_auto_heal_check():
+    """[AUTO-HEAL] Chạy 60s sau startup. Tự phục hồi số trade nếu thiếu (AC-009, AC-010)."""
+    try:
+        from src.pipeline.feature_building import _resolve_target_date
+        from src.data.database import SessionLocal, ModelSignal
+        target_date = _resolve_target_date()
+        logger.info(f"[AUTO-HEAL] Kiểm tra số trade ngày mục tiêu: {target_date}")
+
+        db = SessionLocal()
+        try:
+            existing = db.query(ModelSignal).filter(
+                ModelSignal.date == target_date,
+                ModelSignal.region == "MB",
+                ModelSignal.status.in_(["PENDING", "NO_TRADE"])
+            ).all()
+        finally:
+            db.close()
+
+        if not existing:
+            logger.info(f"[AUTO-HEAL] THIẾU số trade ngày {target_date} → Tự phục hồi...")
+            import threading
+            threading.Thread(
+                target=post_train_inference_job,
+                kwargs={"send_telegram": True},
+                daemon=True,
+                name="AutoHealInference"
+            ).start()
+        elif all(getattr(s, "telegram_sent_at", None) is not None for s in existing):
+            logger.info(f"[AUTO-HEAL] Số trade ngày {target_date} đã có và đã gửi TG. Bỏ qua.")
+        else:
+            logger.info(f"[AUTO-HEAL] Số trade có nhưng CHƯA gửi TG → Gửi bù...")
+            import threading
+            threading.Thread(
+                target=post_train_inference_job,
+                kwargs={"send_telegram": True},
+                daemon=True,
+                name="AutoHealResend"
+            ).start()
+    except Exception as e:
+        logger.error(f"[AUTO-HEAL] Lỗi: {e}", exc_info=True)
+        try:
+            from src.notifications.telegram_notifier import send_telegram_alert
+            send_telegram_alert(f"⚠️ [AUTO-HEAL] Lỗi phục hồi: {e}")
+        except Exception:
+            pass
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -913,6 +1210,52 @@ async def lifespan(app: FastAPI):
         id='autonomous_candidate_harvester',
         replace_existing=True,
         misfire_grace_time=300,
+        coalesce=True
+    )
+
+    # 7. Cloud Train Health Check & Stale Monitor - Chạy mỗi 2 giờ
+    scheduler.add_job(
+        cloud_train_health_check_job,
+        CronTrigger(minute='15', hour='*/2'),
+        id='cloud_train_health_check',
+        replace_existing=True,
+        misfire_grace_time=3600,
+        coalesce=True
+    )
+
+    # 8. Auto-Heal Startup Check — Chạy 60s sau khi engine online (AC-010)
+    scheduler.add_job(
+        _startup_auto_heal_check, 'date',
+        run_date=datetime.now() + timedelta(seconds=60),
+        id='startup_auto_heal_once',
+        replace_existing=True
+    )
+
+    # 9. Scheduled Auto-Heal Jobs + Holiday Guard (Epic E-003)
+    # 9a. 00:05 — Reset heal_state cho ngày mới (AC-019, AC-023)
+    scheduler.add_job(
+        _heal_state_reset_job,
+        CronTrigger(hour=0, minute=5),
+        id='heal_state_daily_reset',
+        replace_existing=True,
+        coalesce=True
+    )
+    # 9b. 23:00 — Auto-Heal lần 1 trong ngày (AC-015)
+    scheduler.add_job(
+        _scheduled_heal_2300_job,
+        CronTrigger(hour=23, minute=0),
+        id='auto_heal_2300',
+        replace_existing=True,
+        misfire_grace_time=3600,
+        coalesce=True
+    )
+    # 9c. 10:00 — Auto-Heal lần 2 (check bù ngày hôm qua) (AC-016)
+    scheduler.add_job(
+        _scheduled_heal_1000_job,
+        CronTrigger(hour=10, minute=0),
+        id='auto_heal_1000_yesterday',
+        replace_existing=True,
+        misfire_grace_time=3600,
         coalesce=True
     )
 
@@ -1405,15 +1748,21 @@ def save_autotrain_config(req: AutoTrainConfig):
     return {"success": True, "message": "Đã lưu cấu hình và đồng bộ lịch Telegram"}
 
 class ScrapeRequest(BaseModel):
-    days: int = 30
+    days: int = 90
     region: str = "ALL"
+    smart_mode: bool = True
+    force: bool = False
 
 @app.post("/api/pipeline/scrape")
 def trigger_scrape(req: ScrapeRequest, background_tasks: BackgroundTasks):
     def run_scrape():
-        logger.info(f"Bắt đầu cào {req.days} ngày cho miền {req.region}...")
+        skip_existing = req.smart_mode and not req.force
+        mode_str = "Smart Incremental" if skip_existing else "Full Force Rescrape"
+        logger.info(f"Bắt đầu cào {req.days} ngày cho miền {req.region} ({mode_str})...")
         try:
-            subprocess.run(f"python -m src.scripts.bulk_scrape --days {req.days} --region {req.region}", shell=True, check=True)
+            skip_flag = "--skip-existing" if skip_existing else "--force"
+            cmd = f"python -m src.scripts.bulk_scrape --days {req.days} --region {req.region} {skip_flag}"
+            subprocess.run(cmd, shell=True, check=True)
             logger.info("Cào dữ liệu hoàn tất.")
         except Exception as e:
             logger.error(f"Lỗi cào dữ liệu: {e}")
@@ -1572,46 +1921,91 @@ def get_mlops_pipeline_status():
                 pass
     pipeline_states.sort(key=lambda x: x.get("updated_at", ""), reverse=True)
 
-    # 2. Recent Audit Files from models_champion/*_audit.json
+    # 2. Financial Audit Reports from models_champion/*_audit.json & cache/holdout_results.json
     audit_reports = []
+    seen_models = set()
+
+    # 2a. Đọc từ models_champion/*_audit.json (Sandbox 90d Audit)
     if os.path.exists("models_champion"):
         for f in glob.glob("models_champion/*_audit.json"):
             try:
                 with open(f, "r", encoding="utf-8") as jf:
                     data = json.load(jf)
-                    model_name = os.path.basename(f).replace("_audit.json", "")
-                    data["model_name"] = model_name
-                    
-                    # Normalize financial_metrics để UI luôn hiển thị số liệu thật 100%
-                    audited = data.get("audited", {})
-                    data["verdict"] = data.get("status", "PASS")
-                    
-                    pnl_raw = float(audited.get("pnl", 0.0))
-                    max_dd_raw = float(audited.get("max_drawdown_vnd", 0.0))
-                    capital_raw = float(audited.get("actual_invested_capital", audited.get("turnover", 0.0)))
-                    
-                    # Chuẩn hóa về VND thực tế nếu lưu ở dạng k VND (< 100k)
-                    pnl_vnd = pnl_raw * 1000.0 if (0 < abs(pnl_raw) < 100_000) else pnl_raw
-                    max_dd_vnd = max_dd_raw * 1000.0 if (0 < abs(max_dd_raw) < 100_000) else max_dd_raw
-                    capital_vnd = capital_raw * 1000.0 if (0 < abs(capital_raw) < 100_000) else capital_raw
+                model_name = os.path.basename(f).replace("_audit.json", "")
+                data["model_name"] = model_name
+                seen_models.add(model_name)
+                
+                # Trích xuất nguồn chuẩn từ sandbox_simulated -> lab_metrics -> audited
+                sandbox_sim = data.get("sandbox_simulated", {})
+                lab_met = data.get("lab_metrics", {})
+                audited = data.get("audited", {})
 
-                    data["financial_metrics"] = {
-                        "net_pnl_vnd": pnl_vnd,
-                        "win_rate": audited.get("win_rate", 0.0),
-                        "max_dd_vnd": max_dd_vnd,
-                        "actual_capital_vnd": capital_vnd,
-                        "roi_pct": audited.get("roi_on_invested_pct", audited.get("turnover_roi_pct", 0.0)),
-                        "roe_pct": audited.get("roi_on_required_capital_pct", audited.get("capital_roe_pct", 0.0)),
-                        "n_trades": audited.get("n_trades", audited.get("trades", 0)),
-                        "max_lose_streak": audited.get("max_lose_streak", 0)
-                    }
-                    # Fallback audit_date từ file mtime nếu thiếu
-                    if not data.get("audit_date"):
-                        data["audit_date"] = datetime.fromtimestamp(os.path.getmtime(f)).isoformat()
+                pnl_raw = sandbox_sim.get("pnl") if sandbox_sim.get("pnl") is not None else audited.get("pnl", lab_met.get("pnl_flatbet_vnd", 0.0))
+                pnl_vnd = float(pnl_raw or 0.0)
 
-                    audit_reports.append(data)
+                max_dd_raw = sandbox_sim.get("max_drawdown_vnd") if sandbox_sim.get("max_drawdown_vnd") is not None else audited.get("max_drawdown_vnd", 0.0)
+                max_dd_vnd = float(max_dd_raw or 0.0)
+
+                cap_raw = sandbox_sim.get("required_capital") if sandbox_sim.get("required_capital") is not None else sandbox_sim.get("turnover", audited.get("actual_invested_capital", 0.0))
+                capital_vnd = float(cap_raw or 0.0)
+
+                wr = sandbox_sim.get("win_rate") if sandbox_sim.get("win_rate") is not None else audited.get("win_rate", lab_met.get("win_rate", 0.0))
+                roi = sandbox_sim.get("turnover_roi_pct") if sandbox_sim.get("turnover_roi_pct") is not None else audited.get("roi_on_invested_pct", lab_met.get("roi_pct", 0.0))
+                roe = sandbox_sim.get("capital_roe_pct") if sandbox_sim.get("capital_roe_pct") is not None else audited.get("roi_on_required_capital_pct", 0.0)
+                n_trades = sandbox_sim.get("trades") if sandbox_sim.get("trades") is not None else audited.get("n_trades", lab_met.get("trades", 0))
+
+                data["verdict"] = data.get("status", "PASS")
+                data["audit_source"] = data.get("simulation_source", "Sandbox 90d")
+                data["financial_metrics"] = {
+                    "net_pnl_vnd": pnl_vnd,
+                    "win_rate": float(wr or 0.0),
+                    "max_dd_vnd": max_dd_vnd,
+                    "actual_capital_vnd": capital_vnd,
+                    "roi_pct": float(roi or 0.0),
+                    "roe_pct": float(roe or 0.0),
+                    "n_trades": int(n_trades or 0),
+                    "max_lose_streak": int(audited.get("max_lose_streak", 0))
+                }
+                if not data.get("audit_date"):
+                    data["audit_date"] = datetime.fromtimestamp(os.path.getmtime(f)).isoformat()
+                audit_reports.append(data)
             except Exception:
                 pass
+
+    # 2b. Bổ sung từ cache/holdout_results.json cho các champions chưa có file _audit.json
+    holdout_file = "cache/holdout_results.json"
+    if os.path.exists(holdout_file):
+        try:
+            with open(holdout_file, "r", encoding="utf-8") as hf:
+                hdata = json.load(hf)
+            for champ in hdata.get("champions", []):
+                cname = champ.get("name")
+                if not cname or cname in seen_models:
+                    continue
+                seen_models.add(cname)
+                c_pnl = float(champ.get("net_pnl", 0.0) or 0.0)
+                c_cap = float(champ.get("actual_capital_required", champ.get("out_of_pocket_capital", 0.0)) or 0.0)
+                c_roi = round((c_pnl / c_cap) * 100.0, 2) if c_cap > 0 else 0.0
+                audit_reports.append({
+                    "model_name": cname,
+                    "verdict": "PASS" if champ.get("wfo_certified", True) else "WARN",
+                    "status": "PASS" if champ.get("wfo_certified", True) else "WARN",
+                    "audit_source": "Holdout 10Y",
+                    "audit_date": champ.get("date", hdata.get("date", datetime.now().isoformat())),
+                    "financial_metrics": {
+                        "net_pnl_vnd": c_pnl,
+                        "win_rate": float(champ.get("win_rate", 0.0) or 0.0),
+                        "max_dd_vnd": float(champ.get("max_drawdown_vnd", 0.0) or 0.0),
+                        "actual_capital_vnd": c_cap,
+                        "roi_pct": c_roi,
+                        "roe_pct": c_roi,
+                        "n_trades": int(champ.get("total_trades", 0) or 0),
+                        "max_lose_streak": int(champ.get("max_lose_streak", 0) or 0)
+                    }
+                })
+        except Exception as _he:
+            logger.warning(f"Lỗi nạp holdout_results.json cho audit_reports: {_he}")
+
     audit_reports.sort(key=lambda x: x.get("audit_date", ""), reverse=True)
 
     # 3. Quarantined list from config/trade_champions.json
@@ -1705,14 +2099,16 @@ def get_cloud_shards_detail():
                         shards_list.append({
                             "shard_id": r_dict.get("job_id", ""),
                             "status": r_status,
-                            "master_job_id": r_dict.get("master_job_id", r_dict.get("job_id", "")),
+                            "master_job_id": r_dict.get("parent_job_id") or r_dict.get("master_job_id") or r_dict.get("job_id", ""),
                             "progress_pct": 100 if r_status in ("COMPLETED", "COMPLETED_NO_CHAMP", "COMPLETED_NEW_CHAMP", "DONE") else 45 if r_status == "RUNNING" else 0,
                             "error": r_dict.get("error")
                         })
+                    first_row = dict(rows[0])
+                    master_id = first_row.get("parent_job_id") or first_row.get("master_job_id") or first_row.get("job_id", "")
                     return {
                         "success": True,
-                        "master_job_id": rows[0]["job_id"],
-                        "overall_status": _normalize_shard_status(rows[0]["status"]),
+                        "master_job_id": master_id,
+                        "overall_status": _normalize_shard_status(first_row.get("status")),
                         "shards": shards_list,
                         "total_shards": len(shards_list),
                         "completed_shards": sum(1 for s in shards_list if s["status"] in ("COMPLETED", "COMPLETED_NO_CHAMP", "COMPLETED_NEW_CHAMP", "DONE")),
@@ -1766,37 +2162,7 @@ def get_staging_candidates():
     champion_dir = "models_champion"
     os.makedirs(staging_dir, exist_ok=True)
 
-    # --- BƯỚC 1: Auto-sync champions → staging (nếu chưa có entry) ---
-    # Hệ thống tự tạo _threshold.json trong staging cho mọi champion đang active
-    for champ_thr in glob.glob(os.path.join(champion_dir, "MB_*_threshold.json")):
-        base_name = os.path.basename(champ_thr).replace("_threshold.json", "")
-        staging_thr = os.path.join(staging_dir, f"{base_name}_threshold.json")
-        if not os.path.exists(staging_thr):
-            # Auto-create staging entry từ champion data
-            try:
-                with open(champ_thr, "r", encoding="utf-8") as f:
-                    cdata = json.load(f)
-                cdata["already_promoted"] = True
-                cdata["staging_status"] = "promoted"
-                cdata["restored_from_champion_at"] = datetime.now().isoformat()
-                with open(staging_thr, "w", encoding="utf-8") as f:
-                    json.dump(cdata, f, indent=2, ensure_ascii=False)
-                logger.info(f"[STAGING-SYNC] Auto-created staging entry for champion: {base_name}")
-            except Exception as _se:
-                logger.warning(f"[STAGING-SYNC] Lỗi tạo staging entry cho {base_name}: {_se}")
-
-        # Auto-sync audit file từ champion → staging nếu staging chưa có
-        staging_audit = os.path.join(staging_dir, f"{base_name}_audit.json")
-        champ_audit = os.path.join(champion_dir, f"{base_name}_audit.json")
-        if not os.path.exists(staging_audit) and os.path.exists(champ_audit):
-            try:
-                import shutil as _shutil
-                _shutil.copy2(champ_audit, staging_audit)
-                logger.debug(f"[STAGING-SYNC] Auto-copied audit: {base_name}_audit.json")
-            except Exception:
-                pass
-
-    # --- BƯỚC 2: Đọc tất cả candidates từ staging ---
+    # --- Đọc tất cả candidates từ staging (A1 FIX: Bỏ auto-sync champion và lọc already_promoted) ---
     cfg_quarantine = set()
     try:
         with open("config/trade_champions.json", "r", encoding="utf-8") as _f:
@@ -1819,7 +2185,13 @@ def get_staging_candidates():
             # Trạng thái promote và quarantine (C3 + L1 fix)
             is_quarantined_model = base_name in cfg_quarantine
             champ_thr_exists = os.path.exists(os.path.join(champion_dir, f"{base_name}_threshold.json"))
-            already_promoted = champ_thr_exists
+            already_promoted = champ_thr_exists or gene_data.get("already_promoted", False)
+
+            # A1 FIX: Staging Pool chỉ chứa các ứng viên MỚI đang chờ kiểm định (pending/quarantined).
+            # Các model đã thăng hạng thành Champion rồi thì không được hiển thị tại đây.
+            if already_promoted:
+                continue
+
             if is_quarantined_model:
                 staging_status = "quarantined"
             elif already_promoted:
@@ -1910,9 +2282,16 @@ def get_staging_candidates():
                 or 0.0
             )
 
+            stream_name = gene_data.get("stream", "")
+            is_combo_stream = "combo" in stream_name.lower() or "cb" in stream_name.lower() or gene_data.get("is_combo", False)
+            if is_combo_stream and gene_data.get("combo_pair_win_rate") is not None:
+                lab_wr = float(gene_data["combo_pair_win_rate"])
+            else:
+                lab_wr = gene_data.get("oos_win_rate") or gene_data.get("win_rate") or rec.get("win_rate") or 0.0
+
             lab_metrics = {
                 "pnl": effective_lab_pnl,
-                "win_rate": gene_data.get("oos_win_rate") or gene_data.get("win_rate") or rec.get("win_rate") or 0.0,
+                "win_rate": lab_wr,
                 "trades": gene_data.get("oos_trades") or gene_data.get("trades") or rec.get("trades") or 0
             }
             deltas = compute_delta_metrics(lab_metrics, sandbox_metrics) if sandbox_metrics else {}
@@ -1964,7 +2343,10 @@ def promote_candidate_endpoint(req: CandidateActionRequest):
 
     matching_files = glob.glob(os.path.join(staging_dir, f"{req.candidate_id}*"))
     if not matching_files:
-        return {"success": False, "message": f"Không tìm thấy candidate {req.candidate_id} trong staging"}
+        return JSONResponse(
+            status_code=404,
+            content={"success": False, "message": f"Không tìm thấy candidate {req.candidate_id} trong staging"}
+        )
 
     # Chốt chặn kiểm tra Quarantined models (C3 fix)
     try:
@@ -2073,11 +2455,24 @@ def promote_candidate_endpoint(req: CandidateActionRequest):
             cand_stream = cand_data.get("stream", "")
             cand_gene = cand_data.get("gene", {})
             cand_thr = cand_gene.get("thr_pct", cand_gene.get("threshold_pct"))
-            cand_pnl = cand_data.get("sandbox_pnl", cand_data.get("audited_pnl", cand_data.get("pnl", 0.0)))
-            cand_pnl_val = float(cand_pnl or 0.0)
 
-            # Quét các champion hiện tại xem có bị trùng (stream, thr_pct)
-            if cand_stream and cand_thr is not None:
+            # D1 FIX: Sử dụng pnl_resolver để trích xuất Sandbox PnL thực chiến (VND)
+            # Không đọc nhầm pnl từ _threshold.json (vốn là OOS Optuna k VND hoặc 0.0)
+            from src.mlops.pnl_resolver import resolve_sandbox_pnl
+            cand_pnl_resolved = resolve_sandbox_pnl(req.candidate_id, champion_dir=staging_dir)
+            if cand_pnl_resolved is None:
+                cand_audit_f = os.path.join(staging_dir, f"{req.candidate_id}_audit.json")
+                if os.path.exists(cand_audit_f):
+                    try:
+                        with open(cand_audit_f, "r", encoding="utf-8") as _caf:
+                            _cad = json.load(_caf)
+                        cand_pnl_resolved = _cad.get("sandbox_simulated", {}).get("pnl")
+                    except Exception:
+                        pass
+            cand_pnl_val = float(cand_pnl_resolved if cand_pnl_resolved is not None else cand_data.get("pnl", 0.0))
+
+            # Quét các champion hiện tại xem có bị trùng (stream, thr_pct hoặc gene similarity)
+            if cand_stream:
                 existing_champ_files = glob.glob(os.path.join(champion_dir, "*_threshold.json"))
                 for ex_f in existing_champ_files:
                     try:
@@ -2091,26 +2486,48 @@ def promote_candidate_endpoint(req: CandidateActionRequest):
                         ex_stream = ex_data.get("stream", "")
                         ex_gene = ex_data.get("gene", {})
                         ex_thr = ex_gene.get("thr_pct", ex_gene.get("threshold_pct"))
-                        if ex_stream == cand_stream and ex_thr == cand_thr:
-                            ex_pnl = ex_data.get("sandbox_pnl", ex_data.get("audited_pnl", ex_data.get("pnl", 0.0)))
-                            ex_pnl_val = float(ex_pnl or 0.0)
 
-                            if cand_pnl_val < ex_pnl_val:
+                        # D3: Tính độ tương đồng Gene giữa candidate và champion
+                        is_duplicate_gene = False
+                        sim_pct = 0.0
+                        if ex_stream == cand_stream:
+                            if cand_thr is not None and ex_thr is not None and cand_thr == ex_thr:
+                                is_duplicate_gene = True
+                            elif cand_gene and ex_gene:
+                                common_keys = set(cand_gene.keys()) & set(ex_gene.keys())
+                                if common_keys:
+                                    matches = sum(
+                                        1 for k in common_keys
+                                        if isinstance(cand_gene.get(k), (int, float)) and isinstance(ex_gene.get(k), (int, float))
+                                        and round(float(cand_gene[k]), 3) == round(float(ex_gene[k]), 3)
+                                    )
+                                    sim_pct = matches / len(common_keys)
+                                    if sim_pct >= 0.85:
+                                        is_duplicate_gene = True
+
+                        if is_duplicate_gene:
+                            # D1: Lấy PnL của champion hiện tại qua pnl_resolver
+                            ex_pnl_resolved = resolve_sandbox_pnl(ex_base, champion_dir=champion_dir)
+                            ex_pnl_val = float(ex_pnl_resolved if ex_pnl_resolved is not None else ex_data.get("sandbox_pnl", ex_data.get("pnl", 0.0)))
+
+                            # D2 FIX: Retire condition dùng <= thay vì <
+                            # Nếu candidate PnL <= champion PnL -> BLOCK (không thay thế khi bằng hoặc kém hơn)
+                            if cand_pnl_val <= ex_pnl_val:
                                 return JSONResponse(
                                     status_code=409,
                                     content={
                                         "success": False,
                                         "error": "DUPLICATE_GENE",
-                                        "message": f"Từ chối trùng Gene: Champion hiện tại [{os.path.basename(ex_f)}] cùng stream '{cand_stream}' và thr_pct={cand_thr}% có PnL tốt hơn ({ex_pnl_val:,.0f} ₫ vs {cand_pnl_val:,.0f} ₫)."
+                                        "message": f"Từ chối trùng Gene: Champion hiện tại [{os.path.basename(ex_f)}] cùng stream '{cand_stream}' có PnL tốt hơn hoặc bằng ({ex_pnl_val:,.0f} ₫ vs {cand_pnl_val:,.0f} ₫)."
                                     }
                                 )
                             else:
-                                # Candidate mới tốt hơn hoặc bằng -> Tự động retire champion cũ
+                                # Candidate mới THỰC SỰ tốt hơn (cand_pnl_val > ex_pnl_val) -> Tự động retire champion cũ
                                 retired_dir = os.path.join(champion_dir, "retired")
                                 os.makedirs(retired_dir, exist_ok=True)
                                 for old_match in glob.glob(os.path.join(champion_dir, f"{ex_base}*")):
                                     shutil.move(old_match, os.path.join(retired_dir, os.path.basename(old_match)))
-                                logger.info(f"🔄 [DEDUP-GATE] Đã thay thế Champion cũ {ex_base} bằng Candidate mới {req.candidate_id} (PnL {cand_pnl_val:,.0f} ₫ >= {ex_pnl_val:,.0f} ₫)")
+                                logger.info(f"🔄 [DEDUP-GATE] Đã thay thế Champion cũ {ex_base} bằng Candidate mới {req.candidate_id} (PnL {cand_pnl_val:,.0f} ₫ > {ex_pnl_val:,.0f} ₫)")
                     except Exception as _ex_err:
                         logger.warning(f"Lỗi kiểm tra dedup file {ex_f}: {_ex_err}")
         except Exception as _dedup_err:
@@ -2296,18 +2713,24 @@ def evaluate_reality_gap_endpoint(req: RealityGapEvalRequest):
 
 class AutonomousCycleRequest(BaseModel):
     mode: Optional[str] = "auto"
+    job_id: Optional[str] = None
 
 
 @app.post("/api/pipeline/run-autonomous-cycle")
 def run_autonomous_cycle_endpoint(req: AutonomousCycleRequest, background_tasks: BackgroundTasks):
     """Kích hoạt chu trình khép kín 8 chặng tự động"""
     from src.mlops.autonomous_pipeline import autonomous_orchestrator
+    run_id = f"cycle_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
 
     def _run_bg():
-        autonomous_orchestrator.run_autonomous_cycle(mode=req.mode or "auto")
+        autonomous_orchestrator.run_autonomous_cycle(mode=req.mode or "auto", champion_hash=run_id, job_id=req.job_id)
 
     background_tasks.add_task(_run_bg)
-    return {"success": True, "message": f"Đã kích hoạt chu trình tự động 8 chặng khép kín (Mode: {req.mode})"}
+    return {
+        "success": True,
+        "run_id": run_id,
+        "message": f"Đã kích hoạt chu trình tự động 8 chặng khép kín (Run ID: {run_id}, Mode: {req.mode})"
+    }
 
 
 from fastapi import Request
@@ -2677,26 +3100,83 @@ def get_leaderboard():
             with open(cache_file, "r", encoding="utf-8") as f:
                 data = _json.load(f)
             
-            # Bridge the gap: Frontend expects a flat 'champions' list with 'rank'
+            # --- BUILD CHAMPIONS FLAT LIST ---
             champions_flat = []
             if "champions" in data and isinstance(data["champions"], list) and len(data["champions"]) > 0:
                 champions_flat.extend(data["champions"])
             elif "champions_by_stream" in data:
                 for stream, champs in data["champions_by_stream"].items():
                     champions_flat.extend(champs)
-            
-            # Lọc trùng lặp (Deduplicate) theo tên model
-            unique_champs = []
-            seen_names = set()
+
+            # Đọc danh sách quarantined từ trade_champions.json
+            import json as _json2
+            _quarantined_names = set()
+            _tc_path = "config/trade_champions.json"
+            if os.path.exists(_tc_path):
+                try:
+                    with open(_tc_path, encoding="utf-8") as _tf:
+                        _tc = _json2.load(_tf)
+                    for _q in _tc.get("quarantined", []):
+                        _qm = _q.get("model", "")
+                        if _qm:
+                            _quarantined_names.add(_qm)
+                except Exception:
+                    pass
+
+            # STEP 1: Loại champion đã bị quarantined
+            champions_flat = [
+                c for c in champions_flat
+                if c.get("name", "") not in _quarantined_names
+            ]
+
+            # STEP 2: Deduplicate theo tên model
+            _seen_names = set()
+            _unique = []
             for champ in champions_flat:
                 name = champ.get("name", "")
-                if name and name not in seen_names:
-                    seen_names.add(name)
-                    unique_champs.append(champ)
-            champions_flat = unique_champs
+                if name and name not in _seen_names:
+                    _seen_names.add(name)
+                    _unique.append(champ)
+            champions_flat = _unique
 
-            # Sort all champions globally by prudex_score and net_pnl
-            champions_flat.sort(key=lambda x: (x.get("prudex_score", 0), x.get("net_pnl", 0)), reverse=True)
+            # STEP 3: Loại gene hash trùng — giữ champion có vault_6m_pnl cao nhất
+            _gene_best = {}  # gene_hash -> champion dict
+            _no_gene = []   # champion không có gene_hash
+            for champ in champions_flat:
+                _tm = champ.get("threshold_meta") or {}
+                _gh = _tm.get("gene_hash") or ""
+                if not _gh:
+                    _no_gene.append(champ)
+                    continue
+                _pnl = champ.get("vault_6m_pnl") or champ.get("sandbox_pnl") or champ.get("net_pnl") or champ.get("pnl") or 0.0
+                if _gh not in _gene_best:
+                    _gene_best[_gh] = champ
+                else:
+                    _existing_pnl = _gene_best[_gh].get("vault_6m_pnl") or _gene_best[_gh].get("sandbox_pnl") or _gene_best[_gh].get("net_pnl") or _gene_best[_gh].get("pnl") or 0.0
+                    if _pnl > _existing_pnl:
+                        _gene_best[_gh] = champ
+            champions_flat = list(_gene_best.values()) + _no_gene
+
+            # STEP 3.5: a_allocator — chỉ giữ 1 champion tốt nhất theo oos_win_rate
+            # Các a_allocator dự phòng bị ẩn khỏi leaderboard chính
+            _alloc_list = [c for c in champions_flat if "allocator" in c.get("name", "").lower()]
+            _non_alloc_list = [c for c in champions_flat if "allocator" not in c.get("name", "").lower()]
+            if _alloc_list:
+                _alloc_list.sort(
+                    key=lambda c: ((c.get("threshold_meta") or {}).get("oos_win_rate") or 0.0),
+                    reverse=True
+                )
+                _alloc_list[0]["is_primary_allocator"] = True
+                champions_flat = _non_alloc_list + [_alloc_list[0]]
+
+            # STEP 4: Sort — PnL dương lên trên, PnL âm xuống dưới
+            # Fallback PnL chuẩn: vault_6m_pnl -> sandbox_pnl -> net_pnl -> pnl (BUG-LB-1, BUG-LB-2)
+            def _sort_key(c):
+                pnl = c.get("vault_6m_pnl") or c.get("sandbox_pnl") or c.get("net_pnl") or c.get("pnl") or 0.0
+                ps = c.get("prudex_score") or 0.0
+                is_positive = 1 if pnl > 0 else 0
+                return (is_positive, ps, pnl)
+            champions_flat.sort(key=_sort_key, reverse=True)
 
             def _extract_stream_key(name: str) -> str:
                 n = name.lower()
@@ -2725,12 +3205,13 @@ def get_leaderboard():
             from src.data.database import SessionLocal, ModelSignal
             db = SessionLocal()
             try:
-                # BUG-5: Chỉ lấy tín hiệu của ngày hôm nay, tránh rò rỉ tín hiệu cũ (stale signals)
-                today_str = datetime.now().strftime("%Y-%m-%d")
+                # BUG-5 & BUG-LB-1: Lấy tín hiệu ngày gần nhất theo giờ VN (UTC+7), tránh rò rỉ lệch múi giờ
+                from datetime import timezone as _tz, timedelta as _td
+                _VN_TZ = _tz(_td(hours=7))
+                today_str = datetime.now(_VN_TZ).strftime("%Y-%m-%d")
                 latest_date_row = db.query(ModelSignal.date).order_by(ModelSignal.date.desc()).first()
                 latest_db_date = latest_date_row[0] if latest_date_row else None
-                is_stale = (latest_db_date != today_str)
-                latest_active_date = today_str if not is_stale else None
+                latest_active_date = latest_db_date
 
                 # Add rank and fetch real pending numbers from DB
                 for i, champ in enumerate(champions_flat):
@@ -2740,17 +3221,44 @@ def get_leaderboard():
                     is_active_for_stream = (model_name_full == active_champ_per_stream.get(s_key))
                     champ["is_active_stream_champion"] = is_active_for_stream
 
-                    # 1. Ưu tiên tìm tín hiệu đúng chính xác theo tên riêng model_name_full trong ngày active
-                    exact_signal = db.query(ModelSignal).filter(
-                        ModelSignal.model_name == model_name_full,
-                        ModelSignal.date == latest_active_date,
-                        ModelSignal.status.in_(["PENDING", "NO_TRADE"])
-                    ).first()
+                    # FIX: Bridge missing fields từ cấu trúc holdout mới
+                    # wfo_holdout_pnl không tồn tại → map từ vault_6m_pnl hoặc sandbox_pnl hoặc net_pnl
+                    if not champ.get("wfo_holdout_pnl"):
+                        champ["wfo_holdout_pnl"] = champ.get("vault_6m_pnl") or champ.get("sandbox_pnl") or champ.get("net_pnl") or champ.get("pnl") or 0.0
+                    # model_name ở root level → map từ name hoặc threshold_meta
+                    if not champ.get("model_name"):
+                        champ["model_name"] = champ.get("name") or (champ.get("threshold_meta") or {}).get("model_name", "")
+                    # total_hits / win_rate từ oos data nếu bị 0
+                    if champ.get("total_hits", 0) == 0 and champ.get("total_trades", 0) > 0:
+                        _tm = champ.get("threshold_meta") or {}
+                        _oos_wr = _tm.get("oos_win_rate") or _tm.get("win_rate") or 0.0
+                        _oos_tr = _tm.get("oos_trades") or champ.get("total_trades", 0)
+                        if _oos_wr > 0 and _oos_tr > 0:
+                            champ["total_hits"] = int(round(_oos_wr / 100.0 * _oos_tr))
+                            champ["win_rate"] = _oos_wr
+                    # stream field
+                    if "allocator" in model_name_full.lower():
+                        champ["stream"] = "a_allocator"
+                    elif not champ.get("stream") or champ.get("stream") == "N/A":
+                        champ["stream"] = champ.get("stream_type") or s_key
 
-                    latest_signal = exact_signal
+                    # FIX: Tìm tín hiệu theo stream key ngắn (m1_match2, m2_combo2...) trước
+                    # vì DB lưu signal theo stream name, không phải tên champion đầy đủ
+                    _stream_candidates = [s_key] if s_key else []
+                    _stream_candidates.append(model_name_full)
 
-                    # 2. Nếu không có tín hiệu riêng và model này là Active Champion của stream -> Nhận tín hiệu stream
-                    if not latest_signal and is_active_for_stream:
+                    is_combo_stream = any(k in (s_key or "").lower() for k in ["combo", "cb"]) or any(k in model_name_full.lower() for k in ["combo", "cb"])
+
+                    matched_signals = []
+                    if latest_active_date and _stream_candidates:
+                        matched_signals = db.query(ModelSignal).filter(
+                            ModelSignal.model_name.in_(_stream_candidates),
+                            ModelSignal.date == latest_active_date,
+                            ModelSignal.status.in_(["PENDING", "NO_TRADE"])
+                        ).order_by(ModelSignal.date.desc()).all()
+
+                    # 2. Nếu chưa có → fallback theo candidates chi tiết (active champion only)
+                    if not matched_signals and is_active_for_stream and latest_active_date:
                         parts = model_name_full.split("_")
                         if "vip_ensemble" in model_name_full.lower():
                             candidates_db = ["m1_match2", "xgb_vip_ensemble", "vip_ensemble"]
@@ -2777,22 +3285,61 @@ def get_leaderboard():
                         else:
                             candidates_db = [model_name_full]
 
-                        latest_signal = db.query(ModelSignal).filter(
+                        matched_signals = db.query(ModelSignal).filter(
                             ModelSignal.model_name.in_(candidates_db),
                             ModelSignal.date == latest_active_date,
                             ModelSignal.status.in_(["PENDING", "NO_TRADE"])
-                        ).order_by(ModelSignal.date.desc()).first()
+                        ).order_by(ModelSignal.date.desc()).all()
 
-                    if not latest_signal and not is_active_for_stream:
+                    latest_signal = matched_signals[0] if matched_signals else None
+
+                    if not matched_signals and not is_active_for_stream:
                         # Model dự bị trong kho lưu trữ — không gán trùng tín hiệu của Active Champion
                         champ["numbers"] = []
                         champ["today_status"] = "RESERVE"
                         champ["today_reason"] = "Mô hình dự bị (Chỉ Active Champion được phân bổ vốn hôm nay)"
+                    elif is_combo_stream and matched_signals:
+                        # SPRINT 54+ BUG-5 FIX: Xử lý gộp tất cả các cặp/vé combo
+                        combo_pairs = []
+                        raw_numbers = []
+                        for sig in matched_signals:
+                            if sig.status == "PENDING" and sig.predicted_numbers:
+                                try:
+                                    preds = json.loads(sig.predicted_numbers)
+                                    if preds and isinstance(preds, list) and isinstance(preds[0], dict) and 'numbers' in preds[0]:
+                                        pair_nums = [str(n).zfill(2) for n in preds[0]['numbers']]
+                                        pair_str = "-".join(pair_nums)
+                                        if pair_str not in combo_pairs:
+                                            combo_pairs.append(pair_str)
+                                    elif isinstance(preds, list):
+                                        for n in preds:
+                                            sn = str(n).zfill(2)
+                                            if sn not in raw_numbers:
+                                                raw_numbers.append(sn)
+                                except Exception:
+                                    pass
+                        if combo_pairs:
+                            champ["numbers"] = combo_pairs
+                            champ["today_status"] = "TRADE"
+                            champ["today_reason"] = "Đã chốt số dự báo"
+                        elif raw_numbers:
+                            champ["numbers"] = raw_numbers
+                            champ["today_status"] = "TRADE"
+                            champ["today_reason"] = "Đã chốt số dự báo"
+                        elif any(sig.status == "NO_TRADE" for sig in matched_signals):
+                            champ["numbers"] = []
+                            champ["today_status"] = "NO_TRADE"
+                            raw_reason = getattr(latest_signal, "reason", None) or getattr(latest_signal, "notes", None)
+                            champ["today_reason"] = raw_reason if raw_reason else "P_max < P_abs — Độ tin cậy chưa đủ ngưỡng khai hỏa"
+                        else:
+                            champ["numbers"] = []
+                            champ["today_status"] = "WAITING"
+                            champ["today_reason"] = "Đang chờ tín hiệu"
                     elif latest_signal:
                         if latest_signal.status == "PENDING" and latest_signal.predicted_numbers:
                             try:
                                 # Lấy các số dự đoán (parse JSON)
-                                preds = _json.loads(latest_signal.predicted_numbers)
+                                preds = json.loads(latest_signal.predicted_numbers)
                                 if preds and isinstance(preds, list) and isinstance(preds[0], dict) and 'numbers' in preds[0]:
                                     preds = preds[0]['numbers']
                                 

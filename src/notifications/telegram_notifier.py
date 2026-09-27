@@ -90,7 +90,7 @@ def resolve_telegram_ips():
     return ips
 
 def send_telegram_alert(msg: str):
-    print("[NOTIFIER DEBUG] Bắt đầu gọi send_telegram_alert bằng chuẩn urllib đa IP")
+    logger.debug("Bắt đầu gọi send_telegram_alert bằng chuẩn urllib đa IP")
     try:
         token, chat_id = get_telegram_config()
         if not token or not chat_id:
@@ -123,28 +123,26 @@ def send_telegram_alert(msg: str):
                 with urllib.request.urlopen(req, timeout=5, context=ssl_ctx) as response:
                     result = json.loads(response.read().decode("utf-8"))
                     if result.get("ok"):
-                        print(f"✅ ĐÃ GỬI THÀNH CÔNG VÀO TELEGRAM qua IP: {ip}")
+                        logger.info(f"✅ Đã gửi thành công alert vào Telegram qua IP: {ip}")
                         _telegram_real_ip = ip
                         return True
                     else:
-                        print(f"=> LỖI API TỪ IP {ip}: {result}")
+                        logger.warning(f"=> Lỗi API Telegram từ IP {ip}: {result}")
             except urllib.error.HTTPError as e:
                 resp_body = e.read().decode('utf-8') if e.fp else str(e)
                 last_error = f"HTTP {e.code}: {e.reason} - {resp_body}"
-                print(f"⚠️ Lỗi kết nối tới IP {ip}: {last_error}")
+                logger.warning(f"Lỗi kết nối tới IP {ip}: {last_error}")
             except Exception as e:
                 last_error = str(e)
-                print(f"⚠️ Lỗi kết nối tới IP {ip}: {e}")
+                logger.warning(f"Lỗi kết nối tới IP {ip}: {e}")
                 continue
                 
-        print(f"❌ Failed to send Telegram alert to all IPs. Last error: {last_error}")
+        logger.error(f"Failed to send Telegram alert to all IPs. Last error: {last_error}")
         _telegram_real_ip = None
         return False
                 
     except Exception as e:
-        import traceback
-        traceback.print_exc()
-        print(f"❌ Critical Error in send_telegram_alert: {e}")
+        logger.error(f"Critical Error in send_telegram_alert: {e}", exc_info=True)
         return False
 
 
@@ -199,16 +197,16 @@ def send_telegram_document(file_path: str, caption: str = "") -> bool:
                 with urllib.request.urlopen(req, timeout=15, context=ssl_ctx) as response:
                     result = json.loads(response.read().decode("utf-8"))
                     if result.get("ok"):
-                        print(f"✅ ĐÃ GỬI THÀNH CÔNG FILE [{filename}] VÀO TELEGRAM qua IP: {ip}")
+                        logger.info(f"✅ Đã gửi thành công file [{filename}] vào Telegram qua IP: {ip}")
                         _telegram_real_ip = ip
                         return True
                     else:
-                        print(f"=> LỖI API sendDocument TỪ IP {ip}: {result}")
+                        logger.warning(f"=> Lỗi API sendDocument từ IP {ip}: {result}")
             except Exception as e:
                 logger.debug(f"Thử IP {ip} thất bại cho sendDocument: {e}")
                 continue
 
-        print(f"❌ Failed to send Telegram document {filename} to all IPs.")
+        logger.error(f"Failed to send Telegram document {filename} to all IPs.")
         return False
 
     except Exception as e:

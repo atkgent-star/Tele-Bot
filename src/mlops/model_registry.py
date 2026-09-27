@@ -4,7 +4,10 @@ import shutil
 import logging
 from datetime import datetime
 from pathlib import Path
+from typing import Optional, Dict, Any
 import joblib
+
+from src.mlops.pnl_resolver import resolve_sandbox_pnl
 
 logger = logging.getLogger(__name__)
 
@@ -156,46 +159,13 @@ class ModelRegistry:
             
         if champion_files:
             # ---------------------------------------------------------------
-            # SANDBOX-FIRST SCORING (Fix Bug: Lab score != Sandbox PnL)
-            # Ưu tiên 1: Sandbox PnL thực chiến 90 ngày (từ holdout_results.json)
-            # Ưu tiên 2: Sandbox PnL từ file _audit.json
+            # SANDBOX-FIRST SCORING (Audit-First Resolution over holdout_map)
+            # Ưu tiên 1: SSoT resolve_sandbox_pnl (90d Sandbox XGBoost thực tế từ _audit.json/_threshold.json)
+            # Ưu tiên 2: holdout_results.json (10Y Holdout)
             # Fallback: Lab score cắt từ tên file (giữ lại để không crash)
             # ---------------------------------------------------------------
             holdout_map = self._load_holdout_pnl_map()
-
-            def _sandbox_pnl_score(f: str) -> float:
-                """Trả về Sandbox PnL thực chiến để xếp hạng Champion.
-                Tìm từ 3 nguồn theo thứ tự ưu tiên: holdout_results > audit.json > filename parse.
-                """
-                basename = os.path.splitext(os.path.basename(f))[0]
-                # Ưu tiên 1: holdout_results.json (Sandbox PnL 10Y kiểm định chuẩn nhất)
-                if basename in holdout_map:
-                    return float(holdout_map[basename])
-                # Ưu tiên 2: file _audit.json (Sandbox 90 ngày XGBoost thực)
-                audit_file = f.replace(".json", "_audit.json").replace(".pkl", "_audit.json")
-                if os.path.exists(audit_file):
-                    try:
-                        with open(audit_file, "r", encoding="utf-8") as af:
-                            audit_data = json.load(af)
-                        # Ưu tiên audited.pnl hoặc sandbox_simulated.pnl (Sandbox thực) hơn recorded.pnl (Lab)
-                        sandbox_pnl = audit_data.get("audited", {}).get("pnl", None)
-                        if sandbox_pnl is None:
-                            sandbox_pnl = audit_data.get("sandbox_simulated", {}).get("pnl", None)
-                        if sandbox_pnl is not None:
-                            return float(sandbox_pnl)
-                    except Exception:
-                        pass
-                # Fallback: parse Lab score từ tên file (giữ lại để không crash hoàn toàn)
-                try:
-                    lab_score = int(f.split("_win_")[-1].split(".")[0].split("_")[0])
-                    logger.warning(
-                        f"[ModelRegistry] FALLBACK to Lab score for {basename}: "
-                        f"khong tim thay Sandbox PnL trong holdout/audit. "
-                        f"Lab score={lab_score} (co the KHONG phan anh hieu suat thuc)."
-                    )
-                    return float(lab_score)
-                except Exception:
-                    return -999999.0
+            score_func = lambda f: self._sandbox_pnl_score(f, holdout_map=holdout_map)
 
             def _is_audit_safe(f: str) -> bool:
                 """Kiểm tra model có đạt tiêu chuẩn an toàn thực chiến từ Viện Kiểm Sát Audit không."""
@@ -216,9 +186,9 @@ class ModelRegistry:
                 logger.warning(f"[ModelRegistry-GOVERNANCE] CẢNH BÁO: Tất cả candidate của {module}_{stream} đều tạch Audit! Dùng tạm candidate tốt nhất trong số đó.")
                 safe_files = champion_files
 
-            sorted_files = sorted(safe_files, key=_sandbox_pnl_score, reverse=True)
+            sorted_files = sorted(safe_files, key=score_func, reverse=True)
             top3_info = ", ".join(
-                f"{os.path.basename(f)}={_sandbox_pnl_score(f):,.0f}"
+                f"{os.path.basename(f)}={score_func(f):,.0f}"
                 for f in sorted_files[:3]
             )
             logger.info(f"[ModelRegistry] Xep hang Sandbox PnL cho {module}_{stream}: {top3_info}")
@@ -294,6 +264,39 @@ class ModelRegistry:
         except Exception as e:
             logger.warning(f"[ModelRegistry] Khong doc duoc holdout_results.json: {e}")
         return result
+
+    def _sandbox_pnl_score(self, f: str, holdout_map: Optional[dict] = None) -> float:
+        """Trả về Sandbox PnL thực chiến để xếp hạng Champion.
+        Ưu tiên 1: Delegate về SSoT pnl_resolver (Sandbox 90 ngày / OOS thực tế từ _audit.json hoặc _threshold.json).
+        Ưu tiên 2: holdout_map từ cache/holdout_results.json (10Y Holdout).
+        Fallback: parse Lab score từ tên file (để không crash).
+        """
+        if holdout_map is None:
+            holdout_map = self._load_holdout_pnl_map()
+        basename = os.path.splitext(os.path.basename(f))[0]
+        champ_dir = os.path.dirname(f) or "models_champion"
+
+        # Ưu tiên 1: Delegate về SSoT pnl_resolver (Audit-first)
+        pnl = resolve_sandbox_pnl(basename, champion_dir=champ_dir)
+        if pnl is not None:
+            return float(pnl)
+
+        # Ưu tiên 2: holdout_results.json (10Y Holdout)
+        if basename in holdout_map:
+            return float(holdout_map[basename])
+
+        # Fallback: parse Lab score từ tên file (giữ lại để không crash hoàn toàn)
+        try:
+            lab_score = int(f.split("_win_")[-1].split(".")[0].split("_")[0])
+            logger.warning(
+                f"[ModelRegistry] FALLBACK to Lab score for {basename}: "
+                f"khong tim thay Sandbox PnL trong holdout/audit. "
+                f"Lab score={lab_score} (co the KHONG phan anh hieu suat thuc)."
+            )
+            return float(lab_score)
+        except Exception:
+            return -999999.0
+
 
 if __name__ == "__main__":
     # Test khởi tạo

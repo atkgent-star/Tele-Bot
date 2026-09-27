@@ -7,15 +7,56 @@ from src.strategy.feature_engineer import FeatureEngineer
 
 logger = logging.getLogger(__name__)
 
+
+def _resolve_target_date(target_date_str: str = None) -> str:
+    """
+    BUG FIX DRIFT-2026-09-24: Xác định ngày Match mục tiêu theo DATA, không theo đồng hồ.
+
+    Nguyên tắc: target_date = max(draw_result_date in DB) + 1 ngày
+    - Bất biến dù gọi lúc 18:49 ngày 23/9 hay 8:00 sáng 24/9
+    - Chỉ thay đổi khi DB đã có kết quả của ngày mới (cập nhật draw)
+    - Nếu target_date_str được truyền tường minh → ưu tiên tuyệt đối (caller override)
+    """
+    if target_date_str:
+        return target_date_str
+
+    try:
+        from src.data.database import SessionLocal, DailyDraw
+        db = SessionLocal()
+        try:
+            # Lấy ngày Match cuối cùng có kết quả thực trong DB
+            last_draw = db.query(DailyDraw).order_by(DailyDraw.date.desc()).first()
+            if last_draw and last_draw.date:
+                last_draw_dt = dt.datetime.strptime(str(last_draw.date), '%Y-%m-%d')
+                target_dt = last_draw_dt + dt.timedelta(days=1)
+                target_date = target_dt.strftime('%Y-%m-%d')
+                logger.info(
+                    f"[DRIFT-FIX] target_date anchored to DB: last_draw={last_draw.date} "
+                    f"→ target={target_date} (deterministic, không phụ thuộc đồng hồ)"
+                )
+                return target_date
+        finally:
+            db.close()
+    except Exception as e:
+        logger.warning(f"[DRIFT-FIX] Không thể query DB để lấy last_draw_date: {e} — fallback datetime.now()")
+
+    # Fallback an toàn nếu DB lỗi
+    return datetime.now().strftime('%Y-%m-%d')
+
+
 def build_inference_features(target_date_str: str = None):
     """
     Trích xuất Feature Matrix cho suy luận.
     Sprint 56 Phase 2: Polars Lazy Streaming Fast Path + Pandas Fallback + Empty Guard.
+    BUG FIX DRIFT-2026-09-24: start_date_infer được tính từ target_date (anchor DB),
+    không từ datetime.now() để đảm bảo tính bất biến của Feature Matrix.
     """
     print("\n⏳ Đang trích xuất Feature Matrix...")
-    target_date = target_date_str or datetime.now().strftime('%Y-%m-%d')
-    start_date_infer = (dt.datetime.now() - dt.timedelta(days=30)).strftime('%Y-%m-%d')
-    start_date_infer_3d = (dt.datetime.now() - dt.timedelta(days=7)).strftime('%Y-%m-%d')
+    # BUG FIX DRIFT-2026-09-24: Anchor target_date vào DB thay vì đồng hồ hệ thống
+    target_date = _resolve_target_date(target_date_str)
+    _target_dt = dt.datetime.strptime(target_date, '%Y-%m-%d')
+    start_date_infer    = (_target_dt - dt.timedelta(days=30)).strftime('%Y-%m-%d')
+    start_date_infer_3d = (_target_dt - dt.timedelta(days=7)).strftime('%Y-%m-%d')
 
     df_infer = None
     df_infer_3d = None
@@ -68,13 +109,19 @@ def build_inference_features(target_date_str: str = None):
     except Exception as polars_err:
         logger.info(f"⚠️ [Polars Fast Path] Fallback sang Pandas FeatureEngineer: {polars_err}")
         fe = FeatureEngineer()
-        df_infer = fe.build_dataset(start_date=start_date_infer, region_code="MB", mode="inference")
+        df_infer = fe.build_dataset(
+            start_date=start_date_infer, region_code="MB", mode="inference",
+            forced_inference_date=target_date  # BUG FIX DRIFT-2026-09-24
+        )
 
     # Fallback cho 3D nếu chưa có từ Polars
     if df_infer_3d is None:
         try:
             fe = FeatureEngineer()
-            df_infer_3d = fe.build_3digit_dataset(start_date=start_date_infer_3d, region_code="MB", mode="inference")
+            df_infer_3d = fe.build_3digit_dataset(
+                start_date=start_date_infer_3d, region_code="MB", mode="inference",
+                forced_inference_date=target_date  # BUG FIX DRIFT-2026-09-24
+            )
         except Exception:
             df_infer_3d = pd.DataFrame()
 

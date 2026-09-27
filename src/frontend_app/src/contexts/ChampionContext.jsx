@@ -26,8 +26,14 @@ export function isStreamMatch(queryName, champName) {
   ];
 
   for (const st of STANDARD_STREAMS) {
-    const qMatches = q === st || q.includes(st) || (st === 'm3_combo2' && q.includes('m3') && q.includes('combo2')) || (st === 'cb2_meta' && (q.includes('cb2') || q.includes('combo2')));
-    const cMatches = c === st || c.includes(st) || (st === 'm3_combo2' && c.includes('m3') && c.includes('combo2')) || (st === 'cb2_meta' && (c.includes('cb2') || c.includes('combo2')));
+    const qMatches = q === st || q.includes(st) || 
+      (st === 'm3_combo2' && q.includes('m3') && q.includes('combo2')) || 
+      (st === 'cb2_meta' && (q.includes('cb2') || q.includes('combo2'))) ||
+      (st === 'cb3_meta' && (q.includes('cb3') || q.includes('combo3')));
+    const cMatches = c === st || c.includes(st) || 
+      (st === 'm3_combo2' && c.includes('m3') && c.includes('combo2')) || 
+      (st === 'cb2_meta' && (c.includes('cb2') || c.includes('combo2'))) ||
+      (st === 'cb3_meta' && (c.includes('cb3') || c.includes('combo3')));
     if (qMatches && cMatches) {
       return true;
     }
@@ -37,13 +43,22 @@ export function isStreamMatch(queryName, champName) {
   if ((q.includes('combo2') || q.includes('cb2')) && (c.includes('combo2') || c.includes('cb2'))) {
     const qM = q.includes('m1') ? 'm1' : q.includes('m2') ? 'm2' : q.includes('m3') ? 'm3' : null;
     const cM = c.includes('m1') ? 'm1' : c.includes('m2') ? 'm2' : c.includes('m3') ? 'm3' : null;
-    if (!qM || !cM || qM === cM) return true;
+    if (!qM || !cM) return (q === c || c.includes(q) || q.includes(c));
+    return qM === cM;
   }
 
   if (q.includes('match2') && c.includes('match2')) {
     const qM = q.includes('m1') ? 'm1' : q.includes('m2') ? 'm2' : q.includes('m3') ? 'm3' : null;
     const cM = c.includes('m1') ? 'm1' : c.includes('m2') ? 'm2' : c.includes('m3') ? 'm3' : null;
-    if (!qM || !cM || qM === cM) return true;
+    if (!qM || !cM) return (q === c || c.includes(q) || q.includes(c));
+    return qM === cM;
+  }
+
+  // Ánh xạ tên viết tắt thuật toán (xgboost -> xgb, lightgbm -> lgb, catboost -> cat)
+  const normQ = q.replace(/xgboost/g, 'xgb').replace(/lightgbm/g, 'lgb').replace(/catboost/g, 'cat');
+  const normC = c.replace(/xgboost/g, 'xgb').replace(/lightgbm/g, 'lgb').replace(/catboost/g, 'cat');
+  if (normC.includes(normQ) || normQ.includes(normC)) {
+    return true;
   }
 
   return false;

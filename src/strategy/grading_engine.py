@@ -135,9 +135,11 @@ def evaluate_daily_predictions(target_date: Optional[str] = None):
                 region = signal.region or "MB"
                 model_name = signal.model_name.lower()
                 
-                # ── Phân loại stream theo 4 flag độc lập ──────────────────────────
+                # ── Phân loại stream theo 5 flag độc lập ──────────────────────────
+                # is_allocator: A_Allocator Portfolio Commander (Đa tài sản)
+                is_allocator = any(k in model_name for k in ["a_allocator", "allocator"])
                 # is_match2 : Match2 (2 chữ số cuối, tính số nháy)
-                is_match2  = any(k in model_name for k in ["match_2", "match2", "ensemble", "lo2", "khung3", "intraday", "m4_meta", "a_allocator"])
+                is_match2  = (not is_allocator) and any(k in model_name for k in ["match_2", "match2", "ensemble", "lo2", "khung3", "intraday", "m4_meta"])
                 # is_match3 : Match3 (3 chữ số cuối, tính số nháy)
                 is_match3  = any(k in model_name for k in ["match_3", "match3"])
                 # is_top2   : Top2 (2 chữ số cuối giải ĐB)
@@ -150,7 +152,12 @@ def evaluate_daily_predictions(target_date: Optional[str] = None):
                 # ─────────────────────────────────────────────────────────────────
 
                 # Lấy kết quả thực tế với đúng số chữ số
-                if is_match3:
+                if is_allocator:
+                    actuals = get_actual_lo_results(db, date_str, region, digits=2)
+                    actual_lo = actuals
+                    actual_top2 = get_actual_results(db, date_str, region, digits=2)
+                    actual_top3 = get_actual_results(db, date_str, region, digits=3)
+                elif is_match3:
                     actuals = get_actual_lo_results(db, date_str, region, digits=3)
                 elif is_match2:
                     actuals = get_actual_lo_results(db, date_str, region, digits=2)
@@ -201,7 +208,101 @@ def evaluate_daily_predictions(target_date: Optional[str] = None):
                     reward_per_num = float(payouts.get("top2_payout", 700.0))
 
                 # Tính kết quả PnL theo loại stream
-                if is_xien:
+                if is_allocator:
+                    # A_Allocator: Portfolio Đa Luồng (Top2, Top3, Match2, Combo2/3/4)
+                    alloc_cache_paths = [
+                        f"cache/a_allocator_{date_str.replace('-', '')}.json",
+                        "cache/a_allocator_latest.json"
+                    ]
+                    alloc_data = None
+                    for acp in alloc_cache_paths:
+                        if os.path.exists(acp):
+                            try:
+                                with open(acp, "r", encoding="utf-8") as acf:
+                                    candidate = json.load(acf)
+                                    if candidate.get("date") == date_str or "latest" in acp:
+                                        alloc_data = candidate
+                                        break
+                            except Exception:
+                                pass
+
+                    total_cost = 0.0
+                    total_reward = 0.0
+
+                    if alloc_data and "targets" in alloc_data:
+                        targets = alloc_data.get("targets", {})
+                        # Top2
+                        t2_orders = targets.get("top2", {}).get("orders", [])
+                        for o in t2_orders:
+                            c = float(o.get("cost_vnd", 0.0))
+                            total_cost += c
+                            sel = str(o.get("number") if o.get("number") is not None else o.get("selection", "")).zfill(2)
+                            if actual_top2 and sel in actual_top2:
+                                total_reward += (c / float(payouts.get("top2_cost", 10.0))) * float(payouts.get("top2_payout", 700.0))
+                        # Top3
+                        t3_orders = targets.get("top3", {}).get("orders", [])
+                        for o in t3_orders:
+                            c = float(o.get("cost_vnd", 0.0))
+                            total_cost += c
+                            sel = str(o.get("selection", "")).zfill(3)
+                            if actual_top3 and sel in actual_top3:
+                                total_reward += (c / float(payouts.get("top3_cost", 10.0))) * float(payouts.get("top3_payout", 4000.0))
+                        # Match2
+                        m2_orders = targets.get("match2", {}).get("orders", [])
+                        for o in m2_orders:
+                            c = float(o.get("cost_vnd", 0.0))
+                            total_cost += c
+                            sel = str(o.get("number") if o.get("number") is not None else o.get("selection", "")).zfill(2)
+                            times = actual_lo.count(sel) if actual_lo else 0
+                            if times > 0:
+                                cost_hd = (float(payouts.get("match2_cost", 115.0)) / 5.0) * 1000.0
+                                payout_hd = (float(payouts.get("match2_payout", 400.0)) / 5.0) * 1000.0
+                                contracts = int(c / cost_hd) if cost_hd > 0 else 0
+                                total_reward += contracts * times * payout_hd
+                        # Combos (cb2, cb3, cb4)
+                        for cb_k, def_cost, def_payout in [
+                            ("cb2", payouts.get("combo2_cost", 50.0), payouts.get("combo2_payout", 500.0)),
+                            ("cb3", payouts.get("combo3_cost", 50.0), payouts.get("combo3_payout", 2000.0)),
+                            ("cb4", payouts.get("combo4_cost", 50.0), payouts.get("combo4_payout", 8000.0))
+                        ]:
+                            cb_orders = targets.get(cb_k, {}).get("orders", [])
+                            for o in cb_orders:
+                                c = float(o.get("cost_vnd", 0.0))
+                                total_cost += c
+                                combo_nums = [str(x).zfill(2) for x in (o.get("combo") or [])]
+                                if combo_nums and actual_lo and all(cn in actual_lo for cn in combo_nums):
+                                    total_reward += (c / float(def_cost)) * float(def_payout)
+                    else:
+                        # Fallback parsing từ danh sách preds nếu không có cache
+                        for p in preds:
+                            p_str = str(p).strip()
+                            if "-" in p_str:  # Combo
+                                parts = [x.strip().zfill(2) for x in p_str.split("-") if x.strip()]
+                                c_k = len(parts)
+                                c_cost = float(payouts.get(f"combo{c_k}_cost", 50.0))
+                                c_payout = float(payouts.get(f"combo{c_k}_payout", 500.0 if c_k == 2 else 2000.0))
+                                total_cost += c_cost
+                                if actual_lo and all(cn in actual_lo for cn in parts):
+                                    total_reward += c_payout
+                            elif len(p_str) == 3:  # Top3
+                                t3_cost = float(payouts.get("top3_cost", 10.0))
+                                t3_payout = float(payouts.get("top3_payout", 4000.0))
+                                total_cost += t3_cost
+                                if actual_top3 and p_str in actual_top3:
+                                    total_reward += t3_payout
+                            else:  # Match2 mặc định
+                                m2_cost = float(payouts.get("match2_cost", 115.0))
+                                m2_payout = float(payouts.get("match2_payout", 400.0))
+                                total_cost += m2_cost
+                                p2 = p_str.zfill(2)
+                                times = actual_lo.count(p2) if actual_lo else 0
+                                if times > 0:
+                                    total_reward += times * m2_payout
+
+                    net_pnl = total_reward - total_cost
+                    # Option B: Portfolio-level WIN/LOSE
+                    is_win = (net_pnl >= 0.0)
+                elif is_xien:
                     # Combo / Combo: Duyệt tổ hợp C(n, k), thắng khi toàn bộ số trong cặp/bộ đều nổ trong 27 giải
                     import itertools
                     k_combo = 3 if ("combo3" in model_name or "combo_3" in model_name or "cb3" in model_name) else 2
@@ -233,7 +334,7 @@ def evaluate_daily_predictions(target_date: Optional[str] = None):
                     total_reward = total_hits * reward_per_num
                     net_pnl = total_reward - total_cost
                     # Lệnh được tính là WIN nếu PnL dương (hoặc ít nhất hòa vốn với 1 số đơn lẻ)
-                    is_win  = (net_pnl > 0) if ("allocator" in model_name or len(preds) > 3) else (total_hits > 0)
+                    is_win  = (net_pnl > 0) if len(preds) > 3 else (total_hits > 0)
                 elif is_m8_combo:
                     # Combo: tất cả số trong combo phải về mới thắng
                     hits   = [p for p in preds if p in actuals]

@@ -7,7 +7,7 @@ description: ML/WFO Deep Analyze — Champion, Gene, Optuna Intelligence Report 
 ## Mục Đích
 Workflow chuyên biệt để **đọc não** toàn diện hệ thống Machine Learning & Optimization sau mỗi đợt huấn luyện:
 - 💻 **Local + Cloud Train Check**: Kiểm tra song song tiến trình Local Scheduler (`autotrain_config.json`, Optuna DBs mtime) và 5 Shards Cloud GPU Hub (`cloud_job_state.json`).
-- 📜 **Log Intelligence Engine**: Đọc và bóc tách `logs/trainer_error.log` để tìm nguyên nhân thất bại (Outer Gate Rejection, Time Budget Timeout 480s, Swarm Fallback).
+- 📜 **Log Intelligence Engine**: Đọc và bóc tách log lỗi (Local hoặc Cloud GPU Hub) để tìm nguyên nhân thất bại (Outer Gate Rejection, Time Budget Timeout, Swarm Fallback).
 - 🛡️ **Production Safety Audit**: Kiểm tra trạng thái `_audit.json` độc lập để phát hiện ngay các Champion có PnL ảo (chênh lệch > 10% hoặc FAIL).
 - 📊 **OOS Trade History & Regime Decay**: Đọc mẫu 90 ngày gần nhất từ `_oos_audit.jsonl` để nhận diện sớm suy thoái phân phối (Regime Decay).
 - 📈 **Trade Quality Metrics**: Đánh giá Sharpe Ratio (Annualized), Calmar Ratio, Profit Factor, DSR và chuỗi thua tối đa.
@@ -40,21 +40,27 @@ Workflow chuyên biệt để **đọc não** toàn diện hệ thống Machine 
 ### BƯỚC 0: Nạp Context
 ```bash
 # Đọc .brain -> nắm version, sprint hiện tại, key documents
-# Đọc cloud_job_state.json -> kiểm tra trạng thái 5 Shards Cloud
+# Đọc cloud_job_state.json và đối soát hub_state.db (Cloud GPU Hub) -> kiểm tra trạng thái 5 Shards Cloud
 # Đọc autotrain_config.json -> kiểm tra cấu hình lịch train Local
 ```
 
 ### BƯỚC 1: Kiểm Tra Trạng Thái Huấn Luyện (Local + Cloud)
 - **Cloud Train State**: Kiểm tra trạng thái 5 Shards Kaggle (`RUNNING`, `COMPLETED`, `REJECTED`, `FAILED`).
+  - Đọc `cloud_job_state.json` và đối soát với SQLite `../Cloud GPU Hub/hub_state.db` (table `hub_jobs` theo `parent_job_id`).
   - Tất cả Shards `COMPLETED` nhưng trạng thái `RUNNING` $\to$ Webhook chưa về, chạy `download_and_promote()`.
   - Có Shard `REJECTED` / `HTTP 408` $\to$ Cảnh báo vi phạm kích thước Payload (> 500MB).
   - Có Shard `RUNNING` quá 12h $\to$ Kaggle đã ngắt, cần dọn dẹp state.
 - **Local Train State**: Kiểm tra cấu hình `full_train`, `background_train`, `cpu_limit_pct` và `mtime` file Optuna SQLite DB gần nhất.
   - Optuna DB có `mtime < 15 phút` $\to$ Local Train đang hoạt động tích cực.
 
-### BƯỚC 2: Log Intelligence Engine (`trainer_error.log`)
-Quét 500 dòng log cuối cùng trong `logs/trainer_error.log`:
-- **Time Budget Timeout**: Các vòng huấn luyện bị ngắt sớm do giới hạn thời gian (ví dụ: `480s / stream`).
+### BƯỚC 2: Log Intelligence Engine (Local `trainer_error.log` hoặc Cloud Logs)
+Quét 500 dòng log cuối cùng:
+- **Nguồn Log**:
+  - **Local Train**: Đọc từ `logs/trainer_error.log`.
+  - **Cloud Train**: Đọc từ `../Cloud GPU Hub/registry/temp/job_*/dinh-so-xgboost-optuna-wfo-v1.log` (script `report_ml_analyze.py` tự động nhận diện và ưu tiên nguồn log mới nhất).
+- **Time Budget Timeout**: Các vòng huấn luyện bị ngắt sớm do chạm trần thời gian cấp phép (`budget_per_model`):
+  - **Cloud Train**: Được tính động từ job parameters: `budget_per_model = (TIMEOUT_SECONDS - 900s) × task_ratio` (với `TIMEOUT_SECONDS` là thời lượng cấu hình khi submit job, ví dụ 8h, 9h, 10h, 11h...). Shard gánh nhiều model thì mỗi model nhận ít thời gian hơn.
+  - **Local Train**: Do tham số `--budget`, CPU Governor hoặc cấu hình `autotrain_config.json` chi phối.
 - **Outer Gate Rejection**: Tất cả ứng viên bị loại vì không vượt qua kiểm định rủi ro (PnL âm, Max Drawdown hoặc Lose Streak vượt ngưỡng).
 - **Swarm Fallback**: Không có Gene nào có `net_pnl > 0`, buộc phải fallback về `best_gene`.
 
@@ -87,7 +93,7 @@ So sánh phân phối siêu tham số giữa các phân hệ của cùng 1 Strea
 | **Aggressive** | `kelly_fraction > 0.15` | Đặt cược lớn, lãi/lỗ biến động mạnh |
 | **Cautious** | `max_dd_limit < 0.30` | Sợ sụt giảm vốn, có thể bỏ lỡ nhiều cơ hội tốt |
 | **Penalty Sensitive** | `daily_penalty > 500` | Sợ chuỗi ngày thua, dễ bỏ cuộc sớm |
-| **Timeout Victim** | `thr_pct = 97` & `kelly < 0.002` | Hậu quả của Time Budget 480s quá ngắn |
+| **Timeout Victim** | `thr_pct = 97` & `kelly < 0.002` | Hậu quả khi Stream bị ngắt sớm do hết Time Budget (chưa kịp tìm kiếm không gian siêu tham số tối ưu, buộc phải co cụm vào vùng an toàn cực đoan) |
 
 ### BƯỚC 6: XAI Feature Importance & Drift Detection
 Đọc `_xai_importance.json` trích xuất Top 2 features có trọng số lớn nhất. So sánh giữa các thế hệ Champion để phát hiện sự dịch chuyển trọng tâm đặc trưng (Feature Drift).

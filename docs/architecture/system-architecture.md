@@ -127,3 +127,26 @@ graph TD
 * **Quyết định**: Chuẩn hóa quy trình 10 tầng bắt buộc kiểm chứng bằng thực thi lệnh thật (Execution Evidence). Tại Layer 8 & 9, mọi assertion đọc trực tiếp từ [`docs/planning/requirement-contract.json`](file:///e:/GrowMindset/Dinh%20so/docs/planning/requirement-contract.json) và bắt buộc xác minh đủ 3 tầng: Backend Engine + API Endpoint + Frontend UI Control.
 * **Hệ quả**: Triệt tiêu hiện tượng ảo giác chất lượng, đảm bảo mọi cam kết tính năng đều được kết nối từ thuật toán đến giao diện người dùng.
 
+### [ADR-007] Quy Ước Đơn Vị Tiền Tệ Một Chiều Backend→Frontend (Leaderboard Unit Convention)
+* **Bối cảnh**: Trong phiên QA-Pro 2026-09-17, phát hiện 13 lỗi tài chính trên Leaderboard. Nghiêm trọng nhất là lỗi `CALC-BUG-2` và `CALC-BUG-3`: Backend `read_oos_audit()` đã nhân `× 1000` để quy đổi từ k VNĐ → VNĐ nguyên trước khi đẩy ra JSON, nhưng Frontend `Leaderboard.jsx` tiếp tục nhân thêm `× 1000` lần nữa dẫn đến giá trị MaxDD sai lệch **1.000.000×** (1 triệu lần).
+* **Quyết định**: Thiết lập quy ước **một chiều bất biến**:
+  1. **Backend luôn trả ra giá trị nguyên VNĐ** — `read_oos_audit()` trong [`src/scripts/report_mlops_v2_top10.py`](file:///e:/GrowMindset/Dinh%20so/src/scripts/report_mlops_v2_top10.py) nhân `× 1000.0` khi đọc audit file (`net_pnl_vnd = entry["net_pnl"] * 1000.0`). `INITIAL_BANKROLL` cũng nhân `× 1000.0` → `bankroll_base = 10,000,000 VNĐ`.
+  2. **Frontend tuyệt đối không nhân thêm** — [`src/frontend_app/src/components/Leaderboard.jsx`](file:///e:/GrowMindset/Dinh%20so/src/frontend_app/src/components/Leaderboard.jsx) nhận giá trị đã là VNĐ nguyên, trực tiếp chia `/ 1_000_000` để hiển thị đơn vị triệu đồng cho người dùng.
+  3. **MaxDD lưu trữ**: `dinhso_engine.py` lưu `new_max_dd` là VNĐ nguyên (không phải phần trăm), tính từ `_wfo_daily_pnl` đã ở VNĐ.
+* **Hệ quả**: Mọi giá trị tài chính hiển thị trên Leaderboard (PnL, MaxDD, Vốn thực bỏ, Vốn luân chuyển, PRUDEX) đều chính xác 100%. Bất kỳ engineer nào khi cần chỉnh Frontend phải đọc ADR này trước.
+
+### [ADR-008] Quy Tắc Bộ Lọc Stream Tường Minh Trên Frontend (Leaderboard Stream Filter Rules)
+* **Bối cảnh**: Trong phiên QA-Pro 2026-09-17, phát hiện tab bộ lọc **COMBO 2** trên Leaderboard hiển thị lẫn cả mô hình COMBO 3 do điều kiện lọc dùng chuỗi tiền tố chung `includes('combo')`.
+* **Quyết định**: Bắt buộc sử dụng bộ lọc chuỗi đặc thù và tường minh cho từng phân hệ:
+
+  | Phân Hệ | Điều Kiện Lọc Đúng | Điều Kiện Cấm Dùng |
+  |---|---|---|
+  | Match 2 | `includes('match2')` | `includes('match')` |
+  | Match 3 | `includes('match3')` | `includes('match')` |
+  | Combo 2 | `includes('combo2') \|\| includes('cb2')` | `includes('combo')` |
+  | Combo 3 | `includes('combo3') \|\| includes('cb3')` | `includes('combo')` |
+  | Top 2 | `includes('top2')` | — |
+
+  Đồng thời, mỗi phân hệ phải có **badge hiển thị riêng biệt** trong hàm `renderStreamBadge()`. Phân hệ Match 3 → badge màu tím fuchsia (`#c026d3`), không được rơi vào default case.
+* **Hệ quả**: UI phân loại chính xác 100% theo phân hệ, không có hiện tượng cross-contamination khi mở rộng thêm phân hệ mới (Combo 4, Match 4...) trong tương lai.
+

@@ -6,6 +6,8 @@ import requests
 import logging
 import time
 import json
+import threading
+import stat
 from datetime import datetime
 
 from dotenv import load_dotenv
@@ -43,6 +45,37 @@ FORBIDDEN_EXTENSIONS = {".jsonl", ".db", ".sqlite", ".log", ".txt", ".zip"}
 
 
 # ============================================================
+# UTILS: Xóa thư mục an toàn trên Windows
+# ============================================================
+def _safe_rmtree(path: str):
+    """
+    Xóa thư mục đệ quy an toàn trên Windows (Xử lý file read-only & file locks từ sync engine/antivirus).
+    """
+    if not os.path.exists(path):
+        return
+
+    def _remove_readonly(func, p, _):
+        try:
+            os.chmod(p, stat.S_IWRITE)
+            func(p)
+        except Exception:
+            pass
+
+    for attempt in range(3):
+        try:
+            try:
+                shutil.rmtree(path, onerror=_remove_readonly)
+            except TypeError:
+                shutil.rmtree(path, onexc=_remove_readonly)
+            if not os.path.exists(path):
+                break
+        except Exception as e:
+            if attempt == 2:
+                logger.warning(f"⚠️ [SAFE_RMTREE] Không thể xóa sạch hoàn toàn {path}: {e}")
+            time.sleep(0.3)
+
+
+# ============================================================
 # BƯỚC 1: Đóng gói dữ liệu thành ZIP (Trách nhiệm duy nhất của DS)
 # ============================================================
 def _package_dataset() -> str:
@@ -52,6 +85,7 @@ def _package_dataset() -> str:
     CGH sẽ đọc ZIP này từ local_dataset_path rồi TỰ sync lên Kaggle.
     """
     os.makedirs(EXPORT_DIR, exist_ok=True)
+    _safe_rmtree(STAGING_DIR)
     os.makedirs(STAGING_DIR, exist_ok=True)
     logger.info("📦 Đang đóng gói dữ liệu OFFLINE ra staging...")
 
@@ -85,43 +119,38 @@ def _package_dataset() -> str:
 
     # --- Copy config/ (evolution_engine.yaml & trade_champions.json cho Cloud Train) ---
     config_dest = os.path.join(STAGING_DIR, "config")
-    if os.path.exists(config_dest):
-        shutil.rmtree(config_dest, ignore_errors=True)
+    _safe_rmtree(config_dest)
     if os.path.exists("config"):
-        shutil.copytree("config", config_dest, ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
+        shutil.copytree("config", config_dest, dirs_exist_ok=True, ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
         logger.info("✅ [CONFIG GUARD] Đã copy config/ (evolution_engine.yaml) vào staging.")
 
     # --- Copy src/ (bỏ qua node_modules, frontend, __pycache__) ---
     src_dest = os.path.join(STAGING_DIR, "src")
-    if os.path.exists(src_dest):
-        shutil.rmtree(src_dest, ignore_errors=True)
+    _safe_rmtree(src_dest)
     if os.path.exists("src"):
-        shutil.copytree("src", src_dest, ignore=shutil.ignore_patterns(
+        shutil.copytree("src", src_dest, dirs_exist_ok=True, ignore=shutil.ignore_patterns(
             'node_modules', 'frontend_app', '__pycache__', '__tests__', '__*__', '*.pyc'
         ))
 
     # --- Copy cache/ (SPRINT-50 FIX: Include regime_stats_*.parquet, ignore heavy features/ caches and huge cemetery logs) ---
     cache_dest = os.path.join(STAGING_DIR, "cache")
-    if os.path.exists(cache_dest):
-        shutil.rmtree(cache_dest, ignore_errors=True)
+    _safe_rmtree(cache_dest)
     if os.path.exists("cache"):
-        shutil.copytree("cache", cache_dest, ignore=shutil.ignore_patterns(
+        shutil.copytree("cache", cache_dest, dirs_exist_ok=True, ignore=shutil.ignore_patterns(
             '*.pkl', '*.jsonl', '*.db', '*.sqlite', 'evolution_cemetery*', 'features', 'feature_matrix*', 'swarm_predictions*', 'swarm_subchampions*'
         ))
 
     # --- Copy docs/data/ (REQUIRED for Parquet files) ---
     docs_data_dest = os.path.join(STAGING_DIR, "docs", "data")
-    if os.path.exists(docs_data_dest):
-        shutil.rmtree(docs_data_dest, ignore_errors=True)
+    _safe_rmtree(docs_data_dest)
     if os.path.exists(os.path.join("docs", "data")):
-        shutil.copytree(os.path.join("docs", "data"), docs_data_dest)
+        shutil.copytree(os.path.join("docs", "data"), docs_data_dest, dirs_exist_ok=True)
 
     # --- Copy models/ (GAP-9 FIX: Bỏ .jsonl, .db Optuna và folder con lớn để tránh upload gigabyte data) ---
     models_dest = os.path.join(STAGING_DIR, "models")
-    if os.path.exists(models_dest):
-        shutil.rmtree(models_dest, ignore_errors=True)
+    _safe_rmtree(models_dest)
     if os.path.exists("models"):
-        shutil.copytree("models", models_dest, ignore=shutil.ignore_patterns('*.db', '*.sqlite', '*.jsonl', 'cloud_artifacts', 'Model_bk', 'nhatot_9h'))
+        shutil.copytree("models", models_dest, dirs_exist_ok=True, ignore=shutil.ignore_patterns('*.db', '*.sqlite', '*.jsonl', 'cloud_artifacts', 'Model_bk', 'nhatot_9h'))
 
     # ============================================================
     # CLOUD TRAIN PAYLOAD GUARDRAIL — ĐỌC TRƯỚC KHI SỬA CODE NÀY
@@ -140,8 +169,7 @@ def _package_dataset() -> str:
     # ============================================================
 
     models_champion_dest = os.path.join(STAGING_DIR, "models_champion")
-    if os.path.exists(models_champion_dest):
-        shutil.rmtree(models_champion_dest, ignore_errors=True)
+    _safe_rmtree(models_champion_dest)
     os.makedirs(models_champion_dest, exist_ok=True)
 
     if os.path.exists("models_champion"):
@@ -208,9 +236,16 @@ def _package_dataset() -> str:
     for item in os.listdir(EXPORT_DIR):
         if item not in ["dataset-metadata.json", "dinhso_core.zip"]:
             p = os.path.join(EXPORT_DIR, item)
-            shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
+            if os.path.isdir(p):
+                _safe_rmtree(p)
+            else:
+                try:
+                    os.chmod(p, stat.S_IWRITE)
+                    os.remove(p)
+                except Exception:
+                    pass
 
-    shutil.rmtree(STAGING_DIR, ignore_errors=True)
+    _safe_rmtree(STAGING_DIR)
     logger.info(f"✅ Đóng gói xong: {EXPORT_DIR}/dinhso_core.zip")
     return EXPORT_DIR
 
@@ -364,55 +399,64 @@ def submit_ml_job(notebook_path: str = None, n_trials: int = 500, project_name: 
 # ============================================================
 CLOUD_STATE_FILE = "cloud_job_state.json"
 _PROCESSED_JOBS = set()  # Fix G30: Idempotency in-memory
+_state_file_lock = threading.Lock()
+
+def _atomic_write_cloud_state(filepath: str, data: dict):
+    """Ghi atomic file json thông qua temporary file và os.replace để chống corrupt dữ liệu."""
+    tmp_path = f"{filepath}.tmp"
+    with open(tmp_path, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2, ensure_ascii=False)
+    os.replace(tmp_path, filepath)
 
 def _is_job_already_processed(job_id: str) -> bool:
     """Kiểm tra job đã được xử lý chưa từ RAM hoặc cloud_job_state.json"""
     if job_id in _PROCESSED_JOBS:
         return True
-    if os.path.exists(CLOUD_STATE_FILE):
-        try:
-            with open(CLOUD_STATE_FILE, "r", encoding="utf-8") as f:
-                data = json.load(f)
-                return job_id in set(data.get("processed_jobs", []))
-        except Exception:
-            pass
+    with _state_file_lock:
+        if os.path.exists(CLOUD_STATE_FILE):
+            try:
+                with open(CLOUD_STATE_FILE, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                    return job_id in set(data.get("processed_jobs", []))
+            except Exception:
+                pass
     return False
 
 def _record_processed_job(job_id: str):
-    """Ghi nhận job đã xử lý vào RAM và persist sang cloud_job_state.json"""
+    """Ghi nhận job đã xử lý vào RAM và persist an toàn sang cloud_job_state.json"""
     _PROCESSED_JOBS.add(job_id)
-    if os.path.exists(CLOUD_STATE_FILE):
-        try:
-            with open(CLOUD_STATE_FILE, "r", encoding="utf-8") as f:
-                data = json.load(f)
-        except Exception:
+    with _state_file_lock:
+        if os.path.exists(CLOUD_STATE_FILE):
+            try:
+                with open(CLOUD_STATE_FILE, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+            except Exception:
+                data = {}
+        else:
             data = {}
-    else:
-        data = {}
-    pj = set(data.get("processed_jobs", []))
-    pj.add(job_id)
-    data["processed_jobs"] = sorted(list(pj))
-    try:
-        with open(CLOUD_STATE_FILE, "w", encoding="utf-8") as f:
-            json.dump(data, f, indent=2)
-    except Exception as e:
-        logger.warning(f"Không thể ghi processed_jobs vào {CLOUD_STATE_FILE}: {e}")
+        pj = set(data.get("processed_jobs", []))
+        pj.add(job_id)
+        data["processed_jobs"] = sorted(list(pj))
+        try:
+            _atomic_write_cloud_state(CLOUD_STATE_FILE, data)
+        except Exception as e:
+            logger.warning(f"Không thể ghi atomic processed_jobs vào {CLOUD_STATE_FILE}: {e}")
 
 def _unrecord_processed_job(job_id: str):
     """Xóa job khỏi danh sách processed khi download thất bại để cho phép thử lại"""
     _PROCESSED_JOBS.discard(job_id)
-    if os.path.exists(CLOUD_STATE_FILE):
-        try:
-            with open(CLOUD_STATE_FILE, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            pj = set(data.get("processed_jobs", []))
-            if job_id in pj:
-                pj.discard(job_id)
-                data["processed_jobs"] = sorted(list(pj))
-                with open(CLOUD_STATE_FILE, "w", encoding="utf-8") as f:
-                    json.dump(data, f, indent=2)
-        except Exception:
-            pass
+    with _state_file_lock:
+        if os.path.exists(CLOUD_STATE_FILE):
+            try:
+                with open(CLOUD_STATE_FILE, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                pj = set(data.get("processed_jobs", []))
+                if job_id in pj:
+                    pj.discard(job_id)
+                    data["processed_jobs"] = sorted(list(pj))
+                    _atomic_write_cloud_state(CLOUD_STATE_FILE, data)
+            except Exception:
+                pass
 
 def download_and_promote(job_id: str) -> str:
     """

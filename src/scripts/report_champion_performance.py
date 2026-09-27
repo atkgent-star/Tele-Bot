@@ -140,10 +140,19 @@ def evaluate_champion_performance(model_path: str, draw_map: Dict[str, Dict[str,
 
     # Đọc siêu tham số Gene & Giải mã thr_pct
     from src.strategy.trainers.base_stream_trainer import resolve_effective_thr_pct
+    from src.pipeline.model_inference import resolve_p_abs
     gene = thr_data.get("best_gene", {})
     raw_thr = gene.get("thr_pct", thr_data.get("threshold_pct", 95))
     thr_pct = float(resolve_effective_thr_pct(raw_thr, stream))
-    p_abs_min = float(thr_data.get("p_abs_oos_p10", thr_data.get("p_abs_min", 0.0)))
+
+    # Xác định module_stream đầy đủ (m1_match2, m2_match2, m3_match2...)
+    full_stream = stream
+    for mod_prefix in ["m1_", "m2_", "m3_"]:
+        if mod_prefix in model_name.lower():
+            full_stream = f"{mod_prefix}{stream}"
+            break
+    resolved_p_abs, _ = resolve_p_abs(full_stream, best_champion_file=model_name)
+    p_abs_min = float(resolved_p_abs) if resolved_p_abs > 0 else float(thr_data.get("p_abs_oos_p10", thr_data.get("p_abs_min", 0.0)))
 
     # Lấy bảng tham số Payout Offline
     payout_cfg = get_payout_config(region, bookmaker)

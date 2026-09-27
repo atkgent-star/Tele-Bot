@@ -54,6 +54,7 @@ const getStreamBadge = (name) => {
   if (lower.includes('match2')) return { label: 'Match 2', color: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' };
   if (lower.includes('top2')) return { label: 'Top 2', color: 'bg-amber-500/20 text-amber-300 border-amber-500/40' };
   if (lower.includes('top3')) return { label: 'Top 3', color: 'bg-rose-500/20 text-rose-300 border-rose-500/40' };
+  if (lower.includes('match3')) return { label: 'Match 3', color: 'bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-500/40' };
   return null;
 };
 
@@ -130,9 +131,6 @@ export const formatPnLDisplay = (val, showSign = true) => {
 const getDrawdownRiskInfo = (champ) => {
   const rawDd = champ.threshold_meta?.max_dd ?? champ.max_dd;
   let maxDdVal = Number(champ.max_drawdown_vnd || champ.max_drawdown || 0);
-  if (maxDdVal > 0 && maxDdVal < 100000) {
-    maxDdVal *= 1000;
-  }
   
   const baseCapital = 20000000;
   let ddPct = 0;
@@ -182,7 +180,7 @@ const getDrawdownRiskInfo = (champ) => {
 
 // --- Sub-Components ---
 function ChampionRow({ champ, idx, isExpanded, onToggleExpand }) {
-  const rank = champ.rank || (idx + 1);
+  const rank = idx + 1;
   const pnlPositive = (champ.net_pnl || 0) >= 0;
   const isLive = Boolean(champ.is_live_active || (champ.live_trade_15d && (champ.live_trade_15d.n_bets > 0 || champ.live_trade_15d.n_days > 0)));
   const liveDisplayDays = champ.live_trade_15d?.n_days > 0 ? champ.live_trade_15d.n_days : 30;
@@ -307,7 +305,7 @@ function ChampionRow({ champ, idx, isExpanded, onToggleExpand }) {
               {formatPnLDisplay(champ.wfo_holdout_pnl ?? champ.net_pnl)}
             </span>
             <span className="text-[11px] text-gray-500 font-mono">
-              Win {champ.win_rate !== undefined ? `${champ.win_rate.toFixed(1)}%` : '—'}
+              Win {champ.win_rate != null ? `${Number(champ.win_rate).toFixed(1)}%` : '—'}
             </span>
           </div>
         </td>
@@ -570,12 +568,19 @@ function ChampionRow({ champ, idx, isExpanded, onToggleExpand }) {
                       const nums = champ.numbers;
                       const isCb2 = (champ.name || '').toLowerCase().includes('combo2') || (champ.stream_type || '').toLowerCase().includes('combo2');
                       if (isCb2) {
-                        const pairs = [];
-                        for (let i = 0; i < nums.length; i++) {
-                          for (let j = i + 1; j < nums.length; j++) {
-                            pairs.push(`${String(nums[i]).padStart(2, '0')}-${String(nums[j]).padStart(2, '0')}`);
-                          }
-                        }
+                        // Nếu nums đã là mảng các cặp (ví dụ ["04-34", "34-64"]), không tổ hợp C(n,2) nữa
+                        const alreadyPairs = nums.some(n => String(n).includes('-'));
+                        const pairs = alreadyPairs 
+                          ? nums.map(n => String(n))
+                          : (() => {
+                              const p = [];
+                              for (let i = 0; i < nums.length; i++) {
+                                for (let j = i + 1; j < nums.length; j++) {
+                                  p.push(`${String(nums[i]).padStart(2, '0')}-${String(nums[j]).padStart(2, '0')}`);
+                                }
+                              }
+                              return p;
+                            })();
                         return pairs.map((pair, idx) => (
                           <span key={idx} className="px-2 py-1 bg-[#121217] border border-amber-500/40 text-amber-300 text-xs font-bold font-mono rounded-lg shadow-sm">
                             #{idx + 1}: [{pair}]
@@ -868,7 +873,7 @@ export default function Leaderboard() {
         const stream = (c.stream_type || '').toLowerCase();
         if (selectedStream === 'MATCH2') return name.includes('match2');
         if (selectedStream === 'TOP2') return name.includes('top2');
-        if (selectedStream === 'COMBO2') return name.includes('combo2') || name.includes('combo');
+        if (selectedStream === 'COMBO2') return name.includes('combo2') || name.includes('cb2');
         if (selectedStream === 'TOP3_MATCH3') return name.includes('top3') || name.includes('match3');
         if (selectedStream === 'ALLOCATOR') return name.includes('allocator') || stream.includes('allocator');
         return true;

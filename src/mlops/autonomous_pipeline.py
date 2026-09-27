@@ -13,6 +13,7 @@ Master Autonomous Closed-Loop MLOps Pipeline Orchestrator v3.0
 """
 
 import os
+import sys
 import glob
 import json
 import shutil
@@ -28,6 +29,16 @@ from src.mlops.candidate_harvester import CandidateHarvester
 logger = logging.getLogger("AutonomousPipeline")
 
 
+def _safe_float(val: Any, default: float = 0.0) -> float:
+    """Chuyển đổi an toàn sang float, xử lý triệt để NoneType và giá trị không hợp lệ."""
+    if val is None:
+        return default
+    try:
+        return float(val)
+    except (ValueError, TypeError):
+        return default
+
+
 class AutonomousPipelineOrchestrator:
     """
     Master Controller điều phối chu trình 8 chặng khép kín.
@@ -41,13 +52,14 @@ class AutonomousPipelineOrchestrator:
         self.evaluator = RealityGapEvaluator(staging_dir=self.staging_dir)
         self.harvester = CandidateHarvester(staging_dir=self.staging_dir)
 
-    def run_autonomous_cycle(self, mode: str = "auto", champion_hash: Optional[str] = None) -> Dict[str, Any]:
+    def run_autonomous_cycle(self, mode: str = "auto", champion_hash: Optional[str] = None, job_id: Optional[str] = None) -> Dict[str, Any]:
         """
         Kích hoạt chạy trọn gói 8 chặng chu trình khép kín.
         mode: 'auto' (tự động thăng hạng candidate đã PASS) hoặc 'review' (dừng lại ở staging chờ duyệt)
+        job_id: tùy chọn ID job huấn luyện để scope cơ sở dữ liệu SQLite trong Stage 1
         """
         run_id = champion_hash or datetime.now().strftime("cycle_%Y%m%d_%H%M%S")
-        logger.info(f"🚀 [AUTONOMOUS PIPELINE] Bắt đầu chu trình khép kín: {run_id} (Mode: {mode})")
+        logger.info(f"🚀 [AUTONOMOUS PIPELINE] Bắt đầu chu trình khép kín: {run_id} (Mode: {mode}, Job: {job_id})")
 
         report = {
             "run_id": run_id,
@@ -72,12 +84,27 @@ class AutonomousPipelineOrchestrator:
             }
 
         try:
+            # Khởi tạo các biến sentinel trước khi chạy các chặng (B-UNBOUND & B-SCOPE-MISS FIX)
+            report_path = f"docs/reports/autonomous_cycle_{run_id}.json"
+            report_md_path = f"docs/reports/autonomous_cycle_{run_id}.md"
+            audit_summaries = []
+            allowlist = []
+            promoted_count = 0
+            ghost_blocked = []
+
             # ──────────────────────────────────────────────────────────────────
             # CHẶNG 1: THU HOẠCH ỨNG VIÊN TỪ HUẤN LUYỆN (Harvest & Ingestion)
             # ──────────────────────────────────────────────────────────────────
             set_stage_status(run_id, "train", "running")
-            # GAP 2 FIX: Không xóa sạch staging (clean_first=False) để bảo vệ candidates từ Cloud job hoặc manual review
-            new_harvested = self.harvester.harvest_from_all_dbs(clean_first=False)
+            # C1-1 / C1-2: Nếu có job_id cụ thể, chỉ quét các DB thuộc về job đó
+            allowed_dbs = None
+            if job_id:
+                matching_dbs = glob.glob(f"models/*{job_id}*.db")
+                if matching_dbs:
+                    allowed_dbs = matching_dbs
+                    logger.info(f"🎯 [STAGE 1/8] Harvest giới hạn theo job_id '{job_id}': {allowed_dbs}")
+
+            new_harvested = self.harvester.harvest_from_all_dbs(clean_first=False, allowed_dbs=allowed_dbs)
             report["details"]["harvested_count"] = len(new_harvested)
             report["stages_completed"].append("1_train")
             set_stage_status(run_id, "train", "done")
@@ -87,8 +114,19 @@ class AutonomousPipelineOrchestrator:
             # ──────────────────────────────────────────────────────────────────
             set_stage_status(run_id, "staging_ingestion", "running")
             os.makedirs(self.staging_dir, exist_ok=True)
-            candidates = [f for f in os.listdir(self.staging_dir) if f.endswith("_threshold.json")]
-            logger.info(f"📂 [STAGE 2/8] Staging Inventory: Tìm thấy {len(candidates)} candidates")
+            all_raw_candidates = [f for f in os.listdir(self.staging_dir) if f.endswith("_threshold.json")]
+            # C2-1 FIX: Lọc bỏ mirror champions (already_promoted) khỏi danh sách xử lý để tránh ghost processing
+            candidates = []
+            for f in all_raw_candidates:
+                try:
+                    with open(os.path.join(self.staging_dir, f), "r", encoding="utf-8") as _tf:
+                        _td = json.load(_tf)
+                    if _td.get("already_promoted"):
+                        continue
+                except Exception:
+                    pass
+                candidates.append(f)
+            logger.info(f"📂 [STAGE 2/8] Staging Inventory: Tìm thấy {len(candidates)} candidates hợp lệ (bỏ qua {len(all_raw_candidates) - len(candidates)} mirror champions)")
             report["details"]["candidates_found"] = len(candidates)
             report["stages_completed"].append("2_staging_ingestion")
             set_stage_status(run_id, "staging_ingestion", "done")
@@ -111,6 +149,19 @@ class AutonomousPipelineOrchestrator:
             allowlist = []
             audit_summaries = []
 
+            # C4-1 FIX: Đọc config quarantine 1 lần trước vòng lặp candidates thay vì đọc lại N lần
+            cfg_quarantine = set()
+            try:
+                with open("config/trade_champions.json", "r", encoding="utf-8") as _f:
+                    _tc = json.load(_f)
+                    cfg_quarantine = {
+                        q["model"] if isinstance(q, dict) and "model" in q else q
+                        for q in _tc.get("quarantined", [])
+                        if isinstance(q, (dict, str))
+                    }
+            except Exception:
+                pass
+
             for cand in candidates:
                 cand_path = os.path.join(self.staging_dir, cand)
                 cand_base = cand.replace("_threshold.json", "")
@@ -119,7 +170,7 @@ class AutonomousPipelineOrchestrator:
                 audit_res = None
                 try:
                     db_audit = replay_audit_from_db(cand_base, days=90)
-                    if db_audit.get("audit_source") == "db_replay":
+                    if db_audit.get("audit_source") == "db_replay" and db_audit.get("total_trades", 0) >= 5:
                         audit_res = db_audit
                 except Exception as _e:
                     logger.debug(f"[Stage 4] replay_audit_from_db fallback: {_e}")
@@ -149,27 +200,14 @@ class AutonomousPipelineOrchestrator:
                 except Exception as _we:
                     logger.warning(f"Không thể ghi audit report: {_we}")
 
-                # Chặn kiểm tra quarantine và trạng thái an toàn
-                cfg_quarantine = set()
-                try:
-                    with open("config/trade_champions.json", "r", encoding="utf-8") as _f:
-                        _tc = json.load(_f)
-                        cfg_quarantine = {
-                            q["model"] if isinstance(q, dict) and "model" in q else q
-                            for q in _tc.get("quarantined", [])
-                            if isinstance(q, (dict, str))
-                        }
-                except Exception:
-                    pass
-
                 if cand_base in cfg_quarantine:
                     audit_res["status"] = "FAIL"
                     audit_res["production_safe"] = False
                     audit_res.setdefault("bug_patterns", []).append("QUARANTINED_MODEL")
 
-                is_safe = (
+                audit_passed = (
                     bool(audit_res.get("production_safe", False))
-                    and audit_res.get("status") == "PASS"
+                    and audit_res.get("status", audit_res.get("overall_status")) == "PASS"
                     and (cand_base not in cfg_quarantine)
                 )
 
@@ -186,35 +224,105 @@ class AutonomousPipelineOrchestrator:
                     champ_weights += glob.glob(os.path.join(self.champion_dir, f"{cand_base}*.joblib"))
                     has_weights = bool([w for w in champ_weights if "_threshold" not in w and "_audit" not in w and "_encode" not in w])
 
-                lab_pnl = float(audit_res.get("lab_metrics", {}).get("pnl", audit_res.get("pnl", 0.0)))
-                aud_pnl = float(audit_res.get("sandbox_simulated", {}).get("pnl", audit_res.get("simulated_pnl", 0.0)))
-                lab_wr = float(audit_res.get("lab_metrics", {}).get("win_rate", audit_res.get("win_rate", 0.0)))
-                aud_wr = float(audit_res.get("sandbox_simulated", {}).get("win_rate", audit_res.get("simulated_win_rate", 0.0)))
-                max_dd = float(audit_res.get("sandbox_simulated", {}).get("max_drawdown_vnd", audit_res.get("max_drawdown_vnd", 0.0)))
-                req_cap = float(audit_res.get("sandbox_simulated", {}).get("required_capital", 0.0))
-                turnover = float(audit_res.get("sandbox_simulated", {}).get("turnover", 0.0))
+                # P1/P2 FIX: Trích xuất nguồn sandbox metric chuẩn xác, hỗ trợ cả db_replay
+                _s_sim = audit_res.get("sandbox_simulated")
+                _s_aud = audit_res.get("audited")
+                if isinstance(_s_sim, dict) and _s_sim.get("pnl") is not None:
+                    _sb = _s_sim
+                elif isinstance(_s_aud, dict) and _s_aud.get("pnl") is not None:
+                    _sb = _s_aud
+                elif isinstance(_s_sim, dict) and any(v is not None for v in _s_sim.values()):
+                    _sb = _s_sim
+                elif isinstance(_s_aud, dict) and any(v is not None for v in _s_aud.values()):
+                    _sb = _s_aud
+                else:
+                    _sb = audit_res if isinstance(audit_res, dict) else {}
+
+                # Trích xuất aud_pnl với fallback an toàn từng cấp độ, hỗ trợ đầy đủ các nguồn audit:
+                # 1. sandbox_simulated.pnl (RealityGapEvaluator)
+                # 2. audited.pnl (OOS JSONL audit)
+                # 3. simulated_pnl (Legacy fallback)
+                # 4. total_pnl (P2 FIX: DB Replay audit)
+                # 5. pnl (Flat key fallback)
+                aud_pnl_raw = None
+                if isinstance(_s_sim, dict) and _s_sim.get("pnl") is not None:
+                    aud_pnl_raw = _s_sim.get("pnl")
+                elif isinstance(_s_aud, dict) and _s_aud.get("pnl") is not None:
+                    aud_pnl_raw = _s_aud.get("pnl")
+                elif audit_res.get("simulated_pnl") is not None:
+                    aud_pnl_raw = audit_res.get("simulated_pnl")
+                elif audit_res.get("total_pnl") is not None:
+                    aud_pnl_raw = audit_res.get("total_pnl")
+                elif audit_res.get("pnl") is not None:
+                    aud_pnl_raw = audit_res.get("pnl")
+
+                has_valid_aud_pnl = (aud_pnl_raw is not None)
+                aud_pnl = _safe_float(aud_pnl_raw, 0.0)
+
+                # P1 HARDENING: Một ứng viên CHỈ được coi là an toàn (is_safe) khi:
+                # 1. Vượt qua audit kỹ thuật (audit_passed)
+                # 2. Có dữ liệu PnL kiểm toán hợp lệ (has_valid_aud_pnl)
+                # 3. PnL kiểm toán THỰC SỰ DƯƠNG (aud_pnl > 0), cấm promote candidate hòa/lỗ hoặc null
+                is_safe = audit_passed and has_valid_aud_pnl and (aud_pnl > 0)
+
+                # Lab PnL an toàn
+                lab_dict = audit_res.get("lab_metrics")
+                lab_pnl_raw = lab_dict.get("pnl") if isinstance(lab_dict, dict) else None
+                if lab_pnl_raw is None:
+                    lab_pnl_raw = audit_res.get("pnl")
+                lab_pnl = _safe_float(lab_pnl_raw, 0.0)
+
+                # Win rates & risk metrics an toàn
+                lab_wr_raw = lab_dict.get("win_rate") if isinstance(lab_dict, dict) else None
+                if lab_wr_raw is None:
+                    lab_wr_raw = audit_res.get("win_rate")
+                lab_wr = _safe_float(lab_wr_raw, 0.0)
+
+                aud_wr_raw = _sb.get("win_rate") if isinstance(_sb, dict) else None
+                if aud_wr_raw is None:
+                    aud_wr_raw = audit_res.get("simulated_win_rate", audit_res.get("win_rate"))
+                aud_wr = _safe_float(aud_wr_raw, 0.0)
+
+                max_dd_raw = _sb.get("max_drawdown_vnd") if isinstance(_sb, dict) else None
+                if max_dd_raw is None:
+                    max_dd_raw = audit_res.get("max_drawdown_vnd")
+                max_dd = _safe_float(max_dd_raw, 0.0)
+
+                req_cap = _safe_float(_sb.get("required_capital") if isinstance(_sb, dict) else None, 0.0)
+                turnover = _safe_float(_sb.get("turnover") if isinstance(_sb, dict) else None, 0.0)
                 stream_name = audit_res.get("stream", "unknown")
 
-                # Phân loại và lý do chuẩn xác
+                # Phân loại và lý do chuẩn xác (Xét Quarantine và PnL trước Promotion)
                 if cand_base in cfg_quarantine:
                     classification = "🔴 QUARANTINED"
                     decision = "Bị loại: Thuộc danh sách cách ly (Quarantined) trong config/trade_champions.json."
                     sort_order = 4
-                elif is_safe and has_weights:
-                    classification = "🟢 PROMOTE"
-                    decision = f"Đạt chuẩn 100%: Có Model Weights thực, PnL Sandbox 90d (+{aud_pnl:,.0f} ₫), WinRate thực tế {aud_wr:.1f}% > Lab ({lab_wr:.1f}%)."
-                    sort_order = 1
+                elif not has_valid_aud_pnl:
+                    classification = "🔴 REJECT_PNL"
+                    decision = "Bị loại: Thiếu dữ liệu PnL kiểm toán (pnl=null/không xác định), không đủ điều kiện an toàn để đánh giá."
+                    sort_order = 3
                 elif aud_pnl <= 0:
                     classification = "🔴 REJECT_PNL"
                     decision = f"Bị loại: Lỗ vốn thực chiến 90 ngày ({aud_pnl:,.0f} ₫ <= 0). Overfit Lab, loại bỏ bảo vệ vốn."
                     sort_order = 3
+                elif not audit_passed:
+                    classification = "🔴 REJECT_ANOMALY"
+                    # C4-3 FIX: Thông báo lỗi rõ ràng có fallback khi bug_patterns rỗng
+                    patterns = audit_res.get('bug_patterns') or audit_res.get('issues') or [f"status={audit_res.get('status', 'FAIL')}, safe={audit_res.get('production_safe', False)}"]
+                    decision = f"Bị loại do rào cản kiểm định: {', '.join(patterns)}"
+                    sort_order = 5
                 elif not has_weights:
                     classification = "🟡 NEED_CLOUD_TRAIN"
                     decision = f"Chờ Cloud Train: Lãi Sandbox tốt (+{aud_pnl:,.0f} ₫) nhưng THIẾU FILE WEIGHTS. Cần retrain trên Cloud."
                     sort_order = 2
+                elif is_safe and has_weights:
+                    classification = "🟢 PROMOTE"
+                    decision = f"Đạt chuẩn 100%: Có Model Weights thực, PnL Sandbox 90d (+{aud_pnl:,.0f} ₫), WinRate thực tế {aud_wr:.1f}% > Lab ({lab_wr:.1f}%)."
+                    sort_order = 1
                 else:
                     classification = "🔴 REJECT_ANOMALY"
-                    decision = f"Bị loại do rào cản kiểm định: {', '.join(audit_res.get('bug_patterns', []))}"
+                    patterns = audit_res.get('bug_patterns') or audit_res.get('issues') or [f"status={audit_res.get('status', 'FAIL')}, safe={audit_res.get('production_safe', False)}"]
+                    decision = f"Bị loại do rào cản kiểm định: {', '.join(patterns)}"
                     sort_order = 5
 
                 audit_summaries.append({
@@ -234,24 +342,58 @@ class AutonomousPipelineOrchestrator:
                     "decision": decision,
                     "sort_order": sort_order,
                     "bug_patterns": audit_res.get("bug_patterns", []),
-                    "audit_source": audit_res.get("audit_source", "log_fallback")
+                    "audit_source": audit_res.get("audit_source", "no_audit")
                 })
 
-                if is_safe:
+                # CHỈ đưa vào allowlist khi phân loại chuẩn xác là 🟢 PROMOTE
+                if classification == "🟢 PROMOTE":
                     allowlist.append(cand_base)
                 else:
                     # Ghi nhận vào nghĩa trang
                     os.makedirs("cache", exist_ok=True)
+                    if hasattr(self, "cemetery_file") and self.cemetery_file:
+                        _cem_dir = os.path.dirname(self.cemetery_file)
+                        if _cem_dir:
+                            os.makedirs(_cem_dir, exist_ok=True)
                     entry = {
                         "candidate_id": cand_base,
                         "rejected_at": datetime.now().isoformat(),
-                        "reason": audit_res.get("bug_patterns", ["Audit FAIL"])
+                        "reason": audit_res.get("bug_patterns", [decision]),
+                        "classification": classification,
                     }
+                    cemetery_saved = False
                     try:
                         with open(self.cemetery_file, "a", encoding="utf-8") as cf:
                             cf.write(json.dumps(entry, ensure_ascii=False) + "\n")
-                    except Exception:
-                        pass
+                        cemetery_saved = True
+                    except Exception as _ce:
+                        logger.error(f"[CEMETERY] Không thể ghi cemetery cho {cand_base}: {_ce}")
+
+                    # STAGING CLEANUP & QUARANTINE (P1 FIX):
+                    # Thay vì xóa vĩnh viễn (os.remove) làm mất artifact khi audit/cemetery lỗi,
+                    # di chuyển atomically sang models_champion/quarantine/.
+                    # Chỉ dọn khỏi staging sau khi đã chuyển an toàn, bảo vệ candidate nếu cần forensic sau này.
+                    if classification not in ("🟡 NEED_CLOUD_TRAIN",):
+                        reject_files = glob.glob(os.path.join(self.staging_dir, f"{cand_base}*"))
+                        quarantine_dir = os.path.join(self.champion_dir, "quarantine")
+                        os.makedirs(quarantine_dir, exist_ok=True)
+                        _moved = 0
+                        for rf_path in reject_files:
+                            try:
+                                dest_path = os.path.join(quarantine_dir, os.path.basename(rf_path))
+                                shutil.move(rf_path, dest_path)
+                                _moved += 1
+                            except Exception as _me:
+                                logger.warning(f"[QUARANTINE] Không thể di chuyển {rf_path} sang {quarantine_dir}: {_me}")
+                        logger.info(
+                            f"🛡️ [STAGING QUARANTINE] {cand_base} → {classification} "
+                            f"— Đã di chuyển {_moved} file(s) sang {quarantine_dir} an toàn (Cemetery saved: {cemetery_saved})."
+                        )
+                    else:
+                        logger.info(
+                            f"📦 [STAGING HOLD] {cand_base} → {classification} "
+                            f"— Giữ lại staging, chờ Cloud Retrain."
+                        )
 
             report["details"]["audit_summaries"] = audit_summaries
             report["details"]["allowlist"] = allowlist
@@ -294,10 +436,12 @@ class AutonomousPipelineOrchestrator:
 
                 # Gửi đính kèm file báo cáo Markdown chi tiết vào Telegram
                 if os.path.exists(report_md_path):
-                    send_telegram_document(
+                    doc_res = send_telegram_document(
                         report_md_path,
                         caption=f"📄 Báo Cáo Kiểm Toán Toàn Diện MLOps — {run_id}"
                     )
+                    if not doc_res:
+                        logger.warning(f"⚠️ [STAGE 6/8] Không thể gửi document Telegram (bot thiếu quyền hoặc lỗi API)")
             except Exception as _tg_err:
                 logger.warning(f"Không thể gửi Telegram: {_tg_err}")
             report["stages_completed"].append("6_telegram_alert")
@@ -312,6 +456,18 @@ class AutonomousPipelineOrchestrator:
             if mode == "auto" and allowlist:
                 logger.info(f"🏆 [STAGE 7/8] Chế độ AUTO: Thăng hạng {len(allowlist)} candidates an toàn vào models_champion/...")
                 for cand_base in allowlist:
+                    # C7-1 GUARD: Kiểm tra nếu đã được promoted rồi thì bỏ qua, tuyệt đối không copy đè champion đang active
+                    cand_thr_path = os.path.join(self.staging_dir, f"{cand_base}_threshold.json")
+                    if os.path.exists(cand_thr_path):
+                        try:
+                            with open(cand_thr_path, "r", encoding="utf-8") as _ctf:
+                                _ct_data = json.load(_ctf)
+                            if _ct_data.get("already_promoted"):
+                                logger.info(f"⏭️ [STAGE 7/8] Bỏ qua {cand_base} vì đã được promote trước đó (already_promoted=True)")
+                                continue
+                        except Exception:
+                            pass
+
                     matching_files = glob.glob(os.path.join(self.staging_dir, f"{cand_base}*"))
 
                     # GHOST CHAMPION AUTO-HEAL: Kiểm tra file model weights hoặc tự động tổng hợp
@@ -386,7 +542,9 @@ class AutonomousPipelineOrchestrator:
                             f"🏆 *[TÂN QUÁN QUÂN ĐƯỢC THĂNG HẠNG]*\n"
                             f"Hệ thống đã thăng hạng thành công {promoted_count} Quán Quân mới vào `models_champion/`:\n"
                         )
-                        for cb in allowlist[:promoted_count]:
+                        # Liệt kê đúng danh sách đã được promote thực sự (loại trừ ghost_blocked)
+                        actually_promoted = [c for c in allowlist if c not in ghost_blocked]
+                        for cb in actually_promoted:
                             promo_msg += f"  ✨ `{cb}`\n"
                         send_telegram_alert(promo_msg)
                     except Exception:
@@ -407,16 +565,17 @@ class AutonomousPipelineOrchestrator:
                         pass
                 set_stage_status(run_id, "promotion_gate", "done")
             else:
-                logger.info("⏸️ [STAGE 7/8] Giữ các candidates tại Staging chờ kỹ sư phê duyệt.")
+                logger.info("⏸️ [STAGE 7/8] Giữ các candidates tại Staging chờ kỹ sư phê duyệt (REVIEW MODE).")
                 report["details"]["promotion_status"] = "AWAITING_HUMAN_APPROVAL" if not allowlist else "REVIEW_MODE"
                 report["details"]["promoted_count"] = 0
-                set_stage_status(run_id, "promotion_gate", "pending")
+                set_stage_status(run_id, "promotion_gate", "done")
             report["stages_completed"].append("7_promotion_gate")
 
             # ──────────────────────────────────────────────────────────────────
             # CHẶNG 8: TỰ ĐỘNG SINH TÍN HIỆU LIVE TRADING (Inference)
             # ──────────────────────────────────────────────────────────────────
             set_stage_status(run_id, "live_inference", "running")
+            inference_success = True
             # BUG-08 / H-3: Chỉ kích hoạt Live Inference khi thực sự có Quán Quân mới được thăng hạng
             if promoted_count > 0:
                 logger.info(f"⚡ [STAGE 8/8] Phát hiện {promoted_count} tân Quán Quân, chuẩn bị Live Inference...")
@@ -444,16 +603,20 @@ class AutonomousPipelineOrchestrator:
                             _lf.write(f"\n{'='*50}\nPOST-PROMOTE INFERENCE @ {datetime.now()}\n{'='*50}\n")
                             _lf.flush()
                             RAM_GUARD_TIMEOUT = 600  # 10 phút hard timeout
+                            _ap_root = str(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
                             subprocess.run(
                                 [sys.executable, "-m", "src.scripts.ml_inference_runner"],
                                 timeout=RAM_GUARD_TIMEOUT,
                                 stdout=_lf,
                                 stderr=subprocess.STDOUT,
                                 check=True,
+                                cwd=_ap_root,  # BUG-8 FIX: đảm bảo chạy từ project root
+                                env={**os.environ, "PYTHONPATH": _ap_root},  # BUG-8 FIX: đảm bảo import path đúng
                             )
                         report["details"]["live_inference"] = "EXECUTED"
                         logger.info("✅ [STAGE 8/8] Inference subprocess hoàn tất thành công.")
                     except subprocess.TimeoutExpired:
+                        inference_success = False
                         _msg = f"[STAGE 8/8] Inference subprocess timeout sau 600s (Phase={_phase}, RAM lúc bắt đầu: {_free_mb:.0f}MB)"
                         logger.error(_msg)
                         report["details"]["live_inference"] = "TIMEOUT"
@@ -463,6 +626,7 @@ class AutonomousPipelineOrchestrator:
                         except Exception:
                             pass
                     except subprocess.CalledProcessError as e:
+                        inference_success = False
                         logger.warning(f"[STAGE 8/8] Inference subprocess non-zero exit: {e.returncode}")
                         report["details"]["live_inference"] = f"ERROR_EXIT_{e.returncode}"
                         try:
@@ -471,6 +635,7 @@ class AutonomousPipelineOrchestrator:
                         except Exception:
                             pass
                     except Exception as inf_err:
+                        inference_success = False
                         logger.warning(f"[STAGE 8/8] Lỗi bất ngờ khi gọi subprocess Inference: {inf_err}")
                         report["details"]["live_inference"] = f"ERROR: {inf_err}"
             else:
@@ -478,7 +643,8 @@ class AutonomousPipelineOrchestrator:
                 report["details"]["live_inference"] = "SKIPPED_NO_PROMOTION"
 
             report["stages_completed"].append("8_live_inference")
-            set_stage_status(run_id, "live_inference", "done")
+            # C8-1 FIX: Đánh dấu stage failed nếu subprocess inference gặp lỗi
+            set_stage_status(run_id, "live_inference", "done" if inference_success else "failed")
 
             report["status"] = "COMPLETED"
             report["completed_at"] = datetime.now().isoformat()
@@ -500,14 +666,17 @@ class AutonomousPipelineOrchestrator:
             report["status"] = "FAILED"
             report["error"] = str(e)
             report["failed_at"] = datetime.now().isoformat()
-            # M-3 / C-3: Ghi nhận trạng thái FAILED ra file JSON
+            # M-3 / C-3 / B-UNBOUND FIX: Ghi nhận trạng thái FAILED ra file JSON an toàn
             try:
-                with open(report_path, "w", encoding="utf-8") as rf:
-                    json.dump(report, rf, indent=2, ensure_ascii=False)
+                if 'report_path' in locals() and report_path:
+                    os.makedirs(os.path.dirname(report_path) or ".", exist_ok=True)
+                    with open(report_path, "w", encoding="utf-8") as rf:
+                        json.dump(report, rf, indent=2, ensure_ascii=False)
             except Exception:
                 pass
         finally:
-            if 'cycle_lock' in locals() and cycle_lock.is_locked:
+            # B-LOCK-API FIX: release lock an toàn không phụ thuộc is_locked deprecated
+            if 'cycle_lock' in locals() and cycle_lock is not None:
                 try:
                     cycle_lock.release()
                 except Exception:
@@ -660,5 +829,23 @@ class AutonomousPipelineOrchestrator:
         return "\n".join(lines)
 
 
-# Global Singleton
-autonomous_orchestrator = AutonomousPipelineOrchestrator()
+def get_orchestrator() -> AutonomousPipelineOrchestrator:
+    """Factory function trả về instance AutonomousPipelineOrchestrator."""
+    return AutonomousPipelineOrchestrator()
+
+
+class _LazyOrchestratorProxy:
+    """Proxy lazy khởi tạo orchestrator nhằm tránh overhead khi import (B-SINGLETON FIX)."""
+    _instance: Optional[AutonomousPipelineOrchestrator] = None
+
+    def _get_inst(self) -> AutonomousPipelineOrchestrator:
+        if self._instance is None:
+            self._instance = AutonomousPipelineOrchestrator()
+        return self._instance
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._get_inst(), name)
+
+
+# Global Singleton (Lazy Proxy tương thích ngược)
+autonomous_orchestrator = _LazyOrchestratorProxy()

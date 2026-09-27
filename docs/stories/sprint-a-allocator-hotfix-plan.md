@@ -437,10 +437,10 @@ python src/scripts/report_mlops_v2_top10.py --rebuild
 ```
 
 #### Task 3d — Cập nhật tài liệu + Version Bump
-- [ ] `a-allocator-v2-system-design.md`: Sửa diagram Tầng 1 (`_build_real_preds_cache` → `run_allocator()`), note "Đã fix INF-2 trong v2.13.2"
-- [ ] `sop-a-allocator-v2-governance.md`: Sửa tên file gene (`a_allocator_champion.json` → `MB_a_allocator_v2_threshold.json`), thêm bước enforce pre-check
-- [ ] Bump version → `v2.13.2`
-- [ ] `/save-brain` — cập nhật phase và ghi nhận sprint hoàn thành
+- [x] `a-allocator-v2-system-design.md`: Sửa diagram Tầng 1 (`_build_real_preds_cache` → `run_allocator()`), note "Đã fix INF-2 trong v2.13.2"
+- [x] `sop-a-allocator-v2-governance.md`: Sửa tên file gene (`a_allocator_champion.json` → `MB_a_allocator_v2_threshold.json`), thêm bước enforce pre-check
+- [x] Bump version → `v2.13.2`
+- [x] `/save-brain` — cập nhật phase và ghi nhận sprint hoàn thành
 
 ---
 

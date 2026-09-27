@@ -23,6 +23,11 @@ def get_model_cache():
     return _MODEL_CACHE
 
 
+def get_cache_lock():
+    """Trả về asyncio.Lock sau khi lifespan đã khởi tạo, hoặc None nếu server chưa sẵn sàng."""
+    return _CACHE_LOCK
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global _CACHE_LOCK, _MODEL_CACHE

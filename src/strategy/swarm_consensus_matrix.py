@@ -297,22 +297,47 @@ class SwarmConsensusMatrix:
                 "synergy_signals": {}
             }
 
-        n_models = len(model_predictions)
+        # Lọc các models có tín hiệu thực tế (tổng xác suất > 0 và có ít nhất 1 phần tử > 0)
+        # Tránh việc model PASS / NO_TRADE (toàn 0) gây sai lệch xếp hạng do index tie-breaking
+        valid_predictions = {}
+        for k, v in model_predictions.items():
+            arr = np.asarray(v, dtype=np.float32)
+            if len(arr) != 100:
+                arr = np.resize(arr, 100)
+            if float(np.sum(arr)) > 0 and np.any(arr > 0):
+                valid_predictions[k] = arr
+
+        if not valid_predictions:
+            logger.warning("[SWARM MATRIX] Toàn bộ models đều không có dự báo (> 0), trả về ma trận zeros.")
+            tensor = np.zeros((100, len(self.feature_names)), dtype=np.float32)
+            return {
+                "tensor_matrix": tensor,
+                "feature_names": self.feature_names,
+                "number_ranks": [],
+                "synergy_signals": {
+                    "alpha_king_match2": [],
+                    "super_sniper_top2": [],
+                    "t3_combo_synergy": [],
+                    "top_consensus_numbers": []
+                }
+            }
+
+        n_models = len(valid_predictions)
         proba_matrix = np.zeros((n_models, 100), dtype=np.float32)
-        model_names = list(model_predictions.keys())
+        model_names = list(valid_predictions.keys())
 
         # Nạp ma trận dự đoán và tính rank per model
-        rank_matrix = np.zeros((n_models, 100), dtype=np.int32)
+        # CHỈ rank cho các số có xác suất dương (p > 0). Số có p <= 0 gán rank = 999
+        rank_matrix = np.full((n_models, 100), 999, dtype=np.int32)
         for m_idx, name in enumerate(model_names):
-            p = np.asarray(model_predictions[name], dtype=np.float32)
-            if len(p) != 100:
-                p = np.resize(p, 100)
+            p = valid_predictions[name]
             proba_matrix[m_idx, :] = p
-            # Rank giảm dần: vị trí 1 là xác suất cao nhất
-            order = np.argsort(-p)
-            ranks = np.empty_like(order)
-            ranks[order] = np.arange(1, 101)
-            rank_matrix[m_idx, :] = ranks
+            pos_mask = p > 0
+            if np.any(pos_mask):
+                pos_indices = np.where(pos_mask)[0]
+                sorted_pos = pos_indices[np.argsort(-p[pos_mask])]
+                for r_idx, num in enumerate(sorted_pos, start=1):
+                    rank_matrix[m_idx, num] = r_idx
 
         # Khởi tạo ma trận kết quả 100 con số
         n_features = len(self.feature_names)
@@ -323,7 +348,12 @@ class SwarmConsensusMatrix:
         tensor[:, 1] = np.max(proba_matrix, axis=0)        # max_proba
         tensor[:, 2] = np.min(proba_matrix, axis=0)        # min_proba
         tensor[:, 3] = np.std(proba_matrix, axis=0)        # std_proba
-        tensor[:, 4] = np.sum(1.0 / rank_matrix, axis=0)  # reciprocal_rank_sum
+
+        # Reciprocal rank sum: Chỉ tính cho các số có rank hợp lệ (< 999)
+        reciprocal_ranks = np.zeros((n_models, 100), dtype=np.float32)
+        valid_rank_mask = rank_matrix < 999
+        reciprocal_ranks[valid_rank_mask] = 1.0 / rank_matrix[valid_rank_mask]
+        tensor[:, 4] = np.sum(reciprocal_ranks, axis=0)    # reciprocal_rank_sum
 
         # 2. Weighted consensus vote
         # Trích xuất trọng số W cho từng model nếu có từ harvester
@@ -337,7 +367,7 @@ class SwarmConsensusMatrix:
         norm_weights = weights / (np.sum(weights) + 1e-8)
         tensor[:, 5] = np.sum(proba_matrix * norm_weights[:, None], axis=0)  # weighted_consensus_vote
 
-        # 3. Vote Counts
+        # 3. Vote Counts (chỉ tính cho số có rank < 999, loại trừ p <= 0)
         tensor[:, 6] = np.sum(rank_matrix == 1, axis=0)   # top1_vote_count
         tensor[:, 7] = np.sum(rank_matrix <= 3, axis=0)   # top3_vote_count
         tensor[:, 8] = np.sum(rank_matrix <= 5, axis=0)   # top5_vote_count
@@ -395,7 +425,14 @@ class SwarmConsensusMatrix:
             tensor[:, 17:33] = r_vec[None, :]
 
         # 7. Xếp hạng 100 con số từ cao xuống thấp
-        number_ranks = list(np.argsort(-tensor[:, 16]))
+        # Ưu tiên các số có điểm đồng thuận > 0 hoặc xác suất > 0
+        scored_indices = np.where((tensor[:, 16] > 0) | (tensor[:, 0] > 0))[0]
+        if len(scored_indices) > 0:
+            sorted_scored = scored_indices[np.argsort(-tensor[scored_indices, 16])]
+            rem = [int(i) for i in range(100) if i not in set(sorted_scored)]
+            number_ranks = list(sorted_scored) + rem
+        else:
+            number_ranks = list(range(100))
 
         # 8. Trích xuất danh sách tín hiệu Synergy đặc biệt
         alpha_king_m2 = [int(i) for i in np.where(tensor[:, 10] > 0.5)[0]]
@@ -406,13 +443,13 @@ class SwarmConsensusMatrix:
             "alpha_king_match2": alpha_king_m2,
             "super_sniper_top2": super_sniper,
             "t3_combo_synergy": t3_combo_synergy,
-            "top_consensus_numbers": number_ranks[:10]
+            "top_consensus_numbers": [int(x) for x in number_ranks[:10]]
         }
 
         return {
             "tensor_matrix": tensor,
             "feature_names": self.feature_names,
-            "number_ranks": number_ranks,
+            "number_ranks": [int(x) for x in number_ranks],
             "synergy_signals": synergy_signals
         }
 

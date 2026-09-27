@@ -34,6 +34,7 @@ robots: index, follow
 * **Mô Tả**: Lấy bảng xếp hạng các mô hình vô địch (Champions Leaderboard), bao gồm số liệu Holdout 10 năm, Out-of-Sample Vault, Sharpe Ratio, Deflated Sharpe Ratio (DSR), Max Drawdown và phán quyết giao dịch hôm nay (`today_status`).
 * **Query Parameters**:
   - `include_reserve` (bool, optional, default: `false`): Bao gồm các mô hình dự bị (Reserve Models).
+* **Chú Ý Đơn Vị (Unit Convention — ADR-007)**: Toàn bộ giá trị tài chính trong response đều là **VNĐ nguyên (integer)**. Frontend chia `/ 1_000_000` để hiển thị đơn vị triệu đồng.
 * **Response `200 OK`**:
 ```json
 {
@@ -41,14 +42,25 @@ robots: index, follow
     {
       "name": "MB_m1_match2_win_114786",
       "stream": "m1_match2",
-      "pnl_vnd": 247000,
+      "rank": 1,
+      "pnl_vnd": 247000000,
+      "vault_6m_pnl": 53000000,
       "win_rate": 0.425,
       "sharpe": 1.84,
       "dsr": 0.965,
+      "max_dd_vnd": 14200000,
       "max_dd_pct": 14.2,
+      "actual_capital_required": 5000000,
+      "capital_turnover": 85000000,
+      "prudex": 2.94,
       "today_status": "TRADE",
       "today_reason": "Confidence P >= P_abs",
-      "is_active": true
+      "is_active": true,
+      "is_live_active": true,
+      "live_trade_status": "ACTIVE",
+      "latest_active_date": "2026-09-17",
+      "live_trade_days": 28,
+      "live_trade_count": 109
     }
   ],
   "summary": {
@@ -57,6 +69,21 @@ robots: index, follow
   }
 }
 ```
+
+**Mô Tả Các Fields Quan Trọng**:
+| Field | Kiểu | Đơn Vị | Mô Tả |
+|---|---|---|---|
+| `pnl_vnd` | int | VNĐ | PnL OOS Holdout 10 năm |
+| `vault_6m_pnl` | int / null | VNĐ | PnL 6 tháng Vault gần nhất. `null` nếu chưa có live data |
+| `max_dd_vnd` | int | VNĐ | Max Drawdown tuyệt đối |
+| `max_dd_pct` | float | % | Max Drawdown tính theo % bankroll |
+| `actual_capital_required` | int | VNĐ | Vốn thực bỏ tối đa 1 phiên |
+| `capital_turnover` | int | VNĐ | Tổng vốn luân chuyển |
+| `prudex` | float | — | PnL / Vốn thực bỏ |
+| `is_live_active` | bool | — | `True` nếu đã có live trade thực sự |
+| `live_trade_status` | string | — | `ACTIVE` / `READY` / `NO_DATA` |
+| `latest_active_date` | string / null | ISO date (UTC+7) | Ngày tín hiệu gần nhất trong DB |
+
 
 ### `GET /api/predictions/latest`
 * **Mô Tả**: Trích xuất toàn bộ bộ số dự báo mới nhất cho ngày giao dịch hiện tại từ các chuyên gia AI.

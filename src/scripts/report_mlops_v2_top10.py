@@ -59,6 +59,11 @@ def read_audit_check(champion_json_path: str) -> dict:
         # Thử tìm các file audit dạng khác
         base_no_ext = champion_json_path.replace("_threshold.json", "").replace(".json", "")
         audit_path = f"{base_no_ext}_audit.json"
+    if not os.path.exists(audit_path):
+        base_fname = os.path.basename(champion_json_path).replace("_threshold.json", "").replace(".json", "")
+        alt_path = os.path.join("models_champion", f"{base_fname}_audit.json")
+        if os.path.exists(alt_path):
+            audit_path = alt_path
 
     if not os.path.exists(audit_path):
         return {
@@ -79,7 +84,13 @@ def read_audit_check(champion_json_path: str) -> dict:
         status = data.get("status", data.get("verdict", "UNKNOWN"))
         prod_safe = data.get("production_safe", status == "PASS")
         diff_pct = data.get("max_diff_pct", data.get("diff_pct", {}).get("pnl", 0.0))
-        audited = data.get("audited", {})
+        
+        # Sửa Bug 2: Đọc sandbox_simulated (nguồn chân lý 90d) thay vì audited
+        sandbox_sim = data.get("sandbox_simulated", {})
+        lab = data.get("lab_metrics", {})
+        s_pnl = sandbox_sim.get("pnl") if isinstance(sandbox_sim, dict) else None
+        if s_pnl is None and isinstance(lab, dict):
+            s_pnl = lab.get("pnl")
         recorded = data.get("recorded", {})
 
         return {
@@ -88,8 +99,11 @@ def read_audit_check(champion_json_path: str) -> dict:
             "production_safe": prod_safe,
             "pnl_diff_pct": round(float(diff_pct), 1) if diff_pct is not None else None,
             "recorded_pnl": recorded.get("pnl"),
-            "audited_pnl": audited.get("pnl"),
-            "audited_metrics": audited,
+            "audited_pnl": float(s_pnl) if s_pnl is not None else None,
+            "sandbox_simulated_pnl": float(sandbox_sim.get("pnl")) if isinstance(sandbox_sim, dict) and sandbox_sim.get("pnl") is not None else None,
+            "sandbox_win_rate": float(sandbox_sim.get("win_rate")) if isinstance(sandbox_sim, dict) and sandbox_sim.get("win_rate") is not None else None,
+            "sandbox_max_dd": float(sandbox_sim.get("max_drawdown_vnd")) if isinstance(sandbox_sim, dict) and sandbox_sim.get("max_drawdown_vnd") is not None else None,
+            "audited_metrics": sandbox_sim if sandbox_sim else lab,
             "bug_patterns": data.get("bug_patterns", []),
             "audit_date": data.get("audit_date")
         }
@@ -252,6 +266,16 @@ def read_oos_audit(champion_json_path: str) -> dict:
     """
     audit_path = champion_json_path.replace(".json", "_oos_audit.jsonl")
 
+    # BUG-FIX: Định nghĩa stream sớm từ filename để tránh NameError trong nhánh fallback threshold.json
+    bname_early = os.path.basename(champion_json_path).lower()
+    stream = "match2"
+    if "match2" in bname_early: stream = "match2"
+    elif "top2" in bname_early: stream = "top2"
+    elif "top3" in bname_early: stream = "top3"
+    elif "combo2" in bname_early: stream = "combo2"
+    elif "combo3" in bname_early: stream = "combo3"
+    elif "match3" in bname_early: stream = "match3"
+
     if not os.path.exists(audit_path):
         # Fallback đọc từ _audit.json và _threshold.json cho các Champion mới thăng hạng
         base_no_ext = champion_json_path.replace(".json", "").replace("_threshold", "")
@@ -262,10 +286,15 @@ def read_oos_audit(champion_json_path: str) -> dict:
             try:
                 with open(audit_json_path, "r", encoding="utf-8") as af:
                     a_data = json.load(af)
-                s_sim = a_data.get("audited", {})
+                # Sửa Bug: Đọc sandbox_simulated thay vì audited
+                s_sim = a_data.get("sandbox_simulated")
+                if not s_sim or not isinstance(s_sim, dict):
+                    s_sim = a_data.get("lab_metrics", {})
+                if not s_sim or not isinstance(s_sim, dict):
+                    s_sim = a_data.get("audited", {})
                 pnl_val = float(s_sim.get("pnl", 0.0))
                 pnl_vnd = pnl_val * 1000.0 if (0 < abs(pnl_val) < 100_000) else pnl_val
-                cap_val = float(s_sim.get("actual_invested_capital", s_sim.get("turnover", 0.0)))
+                cap_val = float(s_sim.get("required_capital", s_sim.get("actual_invested_capital", s_sim.get("turnover", 0.0))))
                 cap_vnd = cap_val * 1000.0 if (0 < abs(cap_val) < 100_000) else cap_val
                 max_dd_val = float(s_sim.get("max_drawdown_vnd", 0.0))
                 max_dd_vnd = max_dd_val * 1000.0 if (0 < abs(max_dd_val) < 100_000) else max_dd_val
@@ -296,7 +325,11 @@ def read_oos_audit(champion_json_path: str) -> dict:
                     t_data = json.load(tf)
                 pnl_val = float(t_data.get("pnl", t_data.get("oos_pnl", 0.0)))
                 pnl_vnd = pnl_val * 1000.0 if (0 < abs(pnl_val) < 100_000) else pnl_val
-                wr_val = float(t_data.get("win_rate", t_data.get("oos_win_rate", 0.0)))
+                is_combo_stream = "combo" in stream.lower() or "cb" in stream.lower() or t_data.get("is_combo", False)
+                if is_combo_stream and t_data.get("combo_pair_win_rate") is not None:
+                    wr_val = float(t_data["combo_pair_win_rate"])
+                else:
+                    wr_val = float(t_data.get("win_rate", t_data.get("oos_win_rate", 0.0)))
                 trades_val = int(t_data.get("trades", t_data.get("oos_trades", 90)))
                 return {
                     "wfo_certified": True,
@@ -793,7 +826,16 @@ def build_leaderboard() -> list:
                     stats["audit_status"] = audit_data.get("status", "UNCHECKED")
                     stats["production_safe"] = audit_data.get("production_safe", True)
                     stats["audit_diff_pct"] = audit_data.get("max_diff_pct", 0.0)
-                    stats["audited_pnl"] = audit_data.get("audited", {}).get("pnl")
+                    
+                    # Sửa Bug 2: Đọc sandbox_simulated (nguồn chân lý 90d) thay vì audited
+                    s_sim = audit_data.get("sandbox_simulated", {})
+                    s_pnl = s_sim.get("pnl") if isinstance(s_sim, dict) else None
+                    if s_pnl is None:
+                        s_pnl = audit_data.get("lab_metrics", {}).get("pnl")
+                    stats["sandbox_pnl"] = float(s_pnl) if s_pnl is not None else None
+                    stats["audited_pnl"] = stats["sandbox_pnl"]
+                    stats["sandbox_win_rate"] = float(s_sim.get("win_rate")) if isinstance(s_sim, dict) and s_sim.get("win_rate") is not None else None
+                    stats["sandbox_max_dd"] = float(s_sim.get("max_drawdown_vnd")) if isinstance(s_sim, dict) and s_sim.get("max_drawdown_vnd") is not None else None
                     stats["audit_bugs"] = audit_data.get("bug_patterns", [])
             except Exception:
                 pass
@@ -821,8 +863,8 @@ def build_leaderboard() -> list:
             # net_pnl đã được tính ở đơn vị VNĐ trong read_oos_audit()
             pnl_vnd = float(stats.get("net_pnl", 0))
             max_dd_val = float(stats.get("max_drawdown_vnd", 0))
-            # Calculate actual max drawdown percentage against initial bankroll (10M VND)
-            bankroll_base = float(INITIAL_BANKROLL) if float(INITIAL_BANKROLL) > 0 else 10000.0
+            # Calculate actual max drawdown percentage against initial bankroll (10M VND = 10000k * 1000)
+            bankroll_base = (float(INITIAL_BANKROLL) * 1000.0) if float(INITIAL_BANKROLL) > 0 else 10000000.0
             max_dd_pct = min(100.0, (max_dd_val / bankroll_base) * 100.0)
             
             agent = AgentProfile(
@@ -917,7 +959,6 @@ def build_leaderboard() -> list:
                 new_max_dd = int((np.maximum.accumulate(cum_with_zero) - cum_with_zero).max())
                 stats["max_drawdown_vnd"] = new_max_dd
                 stats["max_drawdown"] = new_max_dd
-                stats["actual_capital_required"] = new_max_dd
 
             # --- Update date_range để hiển thị đến ngày live ---
             dr_str = stats.get("date_range", "")
@@ -964,8 +1005,8 @@ def build_leaderboard() -> list:
                 stats["vault_6m_pnl"] = round(live_total_pnl, 0)
         else:
             # Model Champion WFO đã được phong cấp và sẵn sàng Live hôm nay
-            stats["is_live_active"] = True
-            stats["live_trade_status"] = "ACTIVE"
+            stats["is_live_active"] = False
+            stats["live_trade_status"] = "READY"
             stats["live_trade_pnl"] = 0
             empty_live = {
                 "pnl": 0,
@@ -979,7 +1020,7 @@ def build_leaderboard() -> list:
             }
             stats["live_trade_30d"] = empty_live
             stats["live_trade_15d"] = empty_live
-            stats["vault_6m_pnl"] = 0
+            stats["vault_6m_pnl"] = None
 
         # --- TÍCH HỢP TOÀN DIỆN TỪ /ml-audit & /ml-analyze ---
         # 1. Audit Check từ _audit.json (Kiểm toán độc lập)

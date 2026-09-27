@@ -23,7 +23,7 @@ robots: index, follow
 - **Loại Bỏ Fallthrough & Ghi Nhận Trạng Thái `WAITING`**: Khối xử lý `a_allocator` trong [`db_persistence.py`](file:///e:/GrowMindset/Dinh%20so/src/pipeline/db_persistence.py) luôn kết thúc an toàn bằng lệnh `continue`, tự động ghi nhận trạng thái `WAITING` khi cache chưa kịp nạp thay vì rơi vào logic mặc định của mô hình đơn vị.
 - **Bộ Lọc Truy Vấn Chuẩn Mực Trong `signal_replay.py`**: Loại trừ cả `NO_TRADE` và `WAITING` ra khỏi chuỗi tính toán PnL, trả lại tính chuẩn xác cho công tác kiểm toán tài chính.
 - **Chốt Chặn Chống Vòng Lặp Tự Tham Chiếu (`META_MODELS`)**: Hằng số cấp module `META_MODELS = {"a_allocator", "m8_consensus"}` loại trừ dứt điểm các meta-model khỏi đầu vào `proba_dict` của Allocator.
-- **Định Dạng Hiển Thị Chuỗi Combo Trên Leaderboard**: Bổ sung cờ `is_allocator` trong [`dinhso_engine.py`](file:///e:/GrowMindset/Dinh%20so/src/dinhso_engine.py) để bảo toàn nguyên vẹn các chuỗi cược tổ hợp (ví dụ: `12-34`, `05-18-99`) thay vì áp dụng `zfill(2)` làm méo mó hiển thị.
+- **Định Dạng Hiển Thị Chuỗi Combo Trên Leaderboard**: Bổ sung cờ `is_allocator` trong [`dinhso_engine.py`](file:///e:/GrowMindset/Dinh%20so/src/dinhso_engine.py) để bảo toàn nguyên vẹn các chuỗi Allocate tổ hợp (ví dụ: `12-34`, `05-18-99`) thay vì áp dụng `zfill(2)` làm méo mó hiển thị.
 
 ### 2. 🧠 Thanh Lọc Huấn Luyện & Tái Đào Tạo Quán Quân A_Allocator Đạt Chuẩn Two-Tier Soft-Gate
 - **Triệt Tiêu Đặc Trưng `m8_*` Gây NaN**: Xóa bỏ hoàn toàn 4 cột rò rỉ rỗng (`m8_match2_streak`, `m8_top2_streak`...) khỏi hàm `get_features()` trong [`trainer_a_allocator.py`](file:///e:/GrowMindset/Dinh%20so/src/strategy/trainers/trainer_a_allocator.py).

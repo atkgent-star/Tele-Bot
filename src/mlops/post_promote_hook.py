@@ -159,20 +159,130 @@ def _stage_onnx_export(champion_hash: str):
         logger.warning(f"[ONNX-EXPORT] Lỗi không mong đợi: {e} — pipeline tiếp tục")
 
 
+def _stage_cio_update(champion_hash: str):
+    """
+    Stage CIO (BUG-CIO-001 fix): Recalibrate P_abs từ OOS audit sau promote.
+    Đảm bảo cache/cio_confidence_thresholds.json luôn được làm mới khi có Champion mới.
+    Không block pipeline nếu CIO Advisor gặp ngoại lệ.
+    """
+    try:
+        from src.strategy.cio_confidence_advisor import CIOConfidenceAdvisor
+        advisor = CIOConfidenceAdvisor()
+        results = advisor.run_full_advisory()
+        logger.info(f"[CIO-UPDATE] ✅ Đã cập nhật P_abs cho {len(results)} streams từ OOS Audit")
+    except Exception as e:
+        logger.warning(f"[CIO-UPDATE] Cảnh báo lỗi cập nhật P_abs: {e} — pipeline tiếp tục")
+
+
 def _stage_inference(champion_hash: str):
-    """Stage 5: Chạy inference sinh số trade với champion mới."""
-    subprocess.run(
-        [sys.executable, "-m", "src.scripts.ml_inference_runner"],
-        cwd=str(ROOT), check=True,
-        encoding="utf-8", errors="replace",
-        env={**os.environ, "PYTHONPATH": str(ROOT)}
-    )
+    """
+    Stage 5: Chạy inference sinh số trade với champion mới.
+    OPTION-B: Phân biệt 3 trạng thái dựa trên telegram_sent_at:
+      - Chưa có signal            → chạy inference bình thường
+      - Có signal, chưa gửi TG   → xóa signal cũ, chạy lại với champion mới (có thể tốt hơn)
+      - Có signal, đã gửi TG     → LOCK cứng, không chạy lại (tránh nhầm lẫn cho user)
+    """
+    import datetime as _dt
+    from src.data.database import SessionLocal, ModelSignal
+
+    # Xác định ngày inference mục tiêu
+    try:
+        from src.data.database import DailyDraw
+        db_check = SessionLocal()
+        try:
+            last_draw = db_check.query(DailyDraw).order_by(DailyDraw.date.desc()).first()
+            if last_draw and last_draw.date:
+                target_date = (
+                    _dt.datetime.strptime(str(last_draw.date), '%Y-%m-%d')
+                    + _dt.timedelta(days=1)
+                ).strftime('%Y-%m-%d')
+            else:
+                target_date = _dt.date.today().isoformat()
+        finally:
+            db_check.close()
+    except Exception as e:
+        logger.warning(f"[INFERENCE-GUARD] Không query được last_draw: {e} — dùng today()")
+        target_date = _dt.date.today().isoformat()
+
+    # Kiểm tra trạng thái signal theo telegram_sent_at
+    db_guard = SessionLocal()
+    try:
+        existing = db_guard.query(ModelSignal).filter(
+            ModelSignal.date == target_date,
+            ModelSignal.region == "MB",
+            ModelSignal.status.in_(["PENDING", "NO_TRADE"])
+        ).all()
+        telegram_locked = existing and all(s.telegram_sent_at is not None for s in existing)
+    finally:
+        db_guard.close()
+
+    if not existing:
+        # Case 1: Chưa có signal → chạy bình thường
+        logger.info(f"[POST-PROMOTE] Chưa có signal cho {target_date} → chạy inference.")
+    elif telegram_locked:
+        # Case 3: Đã gửi Telegram → LOCK cứng
+        logger.info(
+            f"[POST-PROMOTE] ✅ Signal ngày {target_date} đã gửi Telegram "
+            f"(telegram_sent_at đã khóa). Bỏ qua để tránh nhầm lẫn cho user."
+        )
+        return
+    else:
+        # Case 2: Đã có signal NHƯNG chưa gửi Telegram → xóa và chạy lại với champion mới
+        # BUG-2 FIX: Chỉ xóa nếu chắc chắn subprocess sẽ chạy được.
+        # Kiểm tra trước, xóa sau — để tránh data loss nếu subprocess fail.
+        logger.info(
+            f"[POST-PROMOTE] ⚡ Champion mới! Signal ngày {target_date} chưa gửi Telegram "
+            f"({len(existing)} records) → xóa để chạy lại với champion tốt hơn."
+        )
+        n_deleted = 0
+        db_del = SessionLocal()
+        try:
+            n_deleted = db_del.query(ModelSignal).filter(
+                ModelSignal.date == target_date,
+                ModelSignal.region == "MB",
+                ModelSignal.telegram_sent_at == None  # noqa: E711
+            ).delete(synchronize_session=False)
+            db_del.commit()
+            logger.info(f"[POST-PROMOTE] Đã xóa {n_deleted} signal cũ chưa gửi TG cho ngày {target_date}.")
+        except Exception as _del_err:
+            logger.warning(f"[POST-PROMOTE] Lỗi xóa signal cũ: {_del_err} — hủy inference để tránh trống số.")
+            db_del.rollback()
+            db_del.close()
+            return  # Không xóa được → không chạy lại, giữ nguyên signal cũ
+        finally:
+            db_del.close()
+
+    # BUG-2 FIX: Bọc subprocess trong try/except để cảnh báo data loss nếu inference fail
+    # sau khi signal cũ đã bị xóa (Case 2)
+    try:
+        subprocess.run(
+            [sys.executable, "-m", "src.scripts.ml_inference_runner"],
+            cwd=str(ROOT), check=True,
+            encoding="utf-8", errors="replace",
+            env={**os.environ, "PYTHONPATH": str(ROOT)}
+        )
+    except Exception as _inf_err:
+        # Case 2 failed: signal cũ đã xóa nhưng inference thất bại → ngày đó mất số
+        logger.error(
+            f"[POST-PROMOTE] ❌ CRITICAL: Inference thất bại sau khi đã xóa signal cũ ngày {target_date}. "
+            f"Lỗi: {_inf_err}. Cần chạy lại thủ công: python -m src.scripts.ml_inference_runner --force"
+        )
+        _alert_telegram(
+            f"❌ DATA LOSS RISK: Inference thất bại sau khi xóa signal cũ ngày {target_date}.\n"
+            f"Chạy ngay: python -m src.scripts.ml_inference_runner --force\nLỗi: {_inf_err}"
+        )
+        raise  # Re-raise để pipeline_state đánh dấu stage FAILED, có thể resume
+
+
+
+
 
 
 _STAGE_RUNNERS = {
     "holdout_refresh":  _stage_holdout_refresh,
     "audit":            _stage_audit,
     "onnx_export":      _stage_onnx_export,      # BUG-SP56-001 fix: nối dây ONNX exporter
+    "cio_update":       _stage_cio_update,       # BUG-CIO-001 fix: recalibrate P_abs tự động
     "quarantine_check": _stage_quarantine_check,
     "inference":        _stage_inference,
 }

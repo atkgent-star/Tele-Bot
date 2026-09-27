@@ -71,10 +71,20 @@ def _get_active_champion_kelly(stream_name: str) -> float:
             with open(holdout_path, "r", encoding="utf-8") as hf:
                 hdata = json.load(hf)
             for c in hdata.get("champions", []):
-                pnl = c.get("net_pnl") or c.get("pnl") or c.get("oos_pnl") or 0.0
+                pnl = None
+                for k in ("net_pnl", "pnl", "oos_pnl"):
+                    val = c.get(k)
+                    if val is not None:
+                        try:
+                            pnl = float(val)
+                            break
+                        except (ValueError, TypeError):
+                            continue
+                if pnl is None:
+                    pnl = 0.0
                 c_name = c.get("name", "")
                 if c_name:
-                    holdout_map[c_name] = float(pnl)
+                    holdout_map[c_name] = pnl
         except Exception:
             pass
 
@@ -89,7 +99,12 @@ def _get_active_champion_kelly(stream_name: str) -> float:
             try:
                 with open(audit_file, "r", encoding="utf-8") as af:
                     adata = json.load(af)
-                spnl = adata.get("audited", {}).get("pnl", None)
+                s_sim = adata.get("sandbox_simulated", {})
+                spnl = s_sim.get("pnl") if isinstance(s_sim, dict) else None
+                if spnl is None:
+                    spnl = adata.get("audited", {}).get("pnl", None)
+                if spnl is None:
+                    spnl = adata.get("lab_metrics", {}).get("pnl", None)
                 if spnl is not None:
                     return float(spnl)
             except Exception:

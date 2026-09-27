@@ -18,6 +18,7 @@ import sys
 import glob
 import json
 import math
+import re
 import sqlite3
 import argparse
 import subprocess
@@ -35,6 +36,9 @@ LOGS_DIR = ROOT / "logs"
 TRAINER_LOG = LOGS_DIR / "trainer_error.log"
 CLOUD_STATE_FILE = ROOT / "cloud_job_state.json"
 AUTOTRAIN_CONFIG_FILE = ROOT / "autotrain_config.json"
+CGH_ROOT = ROOT.parent / "Cloud GPU Hub"
+CGH_STATE_DB = CGH_ROOT / "hub_state.db"
+CGH_LOG_GLOB = str(CGH_ROOT / "registry" / "temp" / "*" / "dinh-so-xgboost-optuna-wfo-v1.log")
 
 
 def safe_print(*args, **kwargs):
@@ -57,7 +61,7 @@ def check_train_state(cloud_file=CLOUD_STATE_FILE, autotrain_file=AUTOTRAIN_CONF
         "local": {"full_train": False, "background_train": False, "cpu_limit": 0, "active_models": [], "recent_db_mtime": None, "is_training_active": False}
     }
     
-    # 1. Cloud Train State
+    # 1. Cloud Train State (Local JSON cache)
     if os.path.exists(cloud_file):
         try:
             with open(cloud_file, "r", encoding="utf-8") as fp:
@@ -75,6 +79,35 @@ def check_train_state(cloud_file=CLOUD_STATE_FILE, autotrain_file=AUTOTRAIN_CONF
             result["cloud"]["shards_summary"] = ", ".join(summary_parts) if summary_parts else "None"
         except Exception as e:
             result["cloud"]["error"] = str(e)
+
+    # 1b. Hub State DB cross-check (CGH real-time state)
+    if CGH_STATE_DB.exists():
+        try:
+            conn = sqlite3.connect(f"file:{CGH_STATE_DB}?mode=ro", uri=True)
+            cur = conn.cursor()
+            master_id = result["cloud"].get("master_job_id")
+            if master_id:
+                cur.execute(
+                    "SELECT job_id, status, error, updated_at FROM hub_jobs WHERE parent_job_id = ? ORDER BY created_at ASC",
+                    (master_id,)
+                )
+            else:
+                cur.execute(
+                    "SELECT job_id, status, error, updated_at FROM hub_jobs WHERE project_name = 'Dinh_SO' ORDER BY created_at DESC LIMIT 5"
+                )
+            rows = cur.fetchall()
+            if rows:
+                cgh_shards = {}
+                counts = defaultdict(int)
+                for j_id, st, err, upd in rows:
+                    cgh_shards[j_id] = st
+                    counts[st] += 1
+                result["cloud"]["shards_cgh"] = cgh_shards
+                summary_parts = [f"{st}: {cnt}" for st, cnt in counts.items()]
+                result["cloud"]["cgh_summary"] = ", ".join(summary_parts)
+            conn.close()
+        except Exception as e:
+            result["cloud"]["cgh_error"] = str(e)
             
     # 2. Local Train Config & Activity
     if os.path.exists(autotrain_file):
@@ -106,27 +139,74 @@ def check_train_state(cloud_file=CLOUD_STATE_FILE, autotrain_file=AUTOTRAIN_CONF
 # -----------------------------------------------------------------------------
 # MODULE 2: Log Intelligence (Outer Gate, Timeout, Swarm Fallback)
 # -----------------------------------------------------------------------------
-def analyze_trainer_log(log_path=TRAINER_LOG, max_lines=500) -> dict:
-    """Doc va phan tich log loi tu trainer de tim nguyen nhan that bai."""
+def get_latest_cgh_log() -> str | None:
+    """Tim file log Cloud GPU Hub gan nhat neu co."""
+    if not CGH_ROOT.exists():
+        return None
+    matches = glob.glob(CGH_LOG_GLOB)
+    if not matches:
+        return None
+    return max(matches, key=os.path.getmtime)
+
+
+def analyze_trainer_log(log_path=TRAINER_LOG, max_lines=500, prefer_latest=True) -> dict:
+    """Doc va phan tich log loi tu trainer de tim nguyen nhan that bai.
+    Ho tro ca Local trainer_error.log va Cloud GPU Hub log.
+    """
     summary = {
         "log_exists": False,
+        "log_source": "None",
         "total_analyzed_lines": 0,
         "time_budget_timeouts": 0,
+        "detected_timeout_seconds": None,
         "outer_gate_rejections": 0,
         "swarm_fallbacks": 0,
         "recent_streams_run": [],
         "sample_warnings": []
     }
     
-    if not os.path.exists(log_path):
+    chosen_log = log_path
+    is_cgh_json = False
+
+    # Neu uu tien log moi nhat hoac local log khong ton tai
+    if prefer_latest and CGH_ROOT.exists():
+        cgh_log = get_latest_cgh_log()
+        if cgh_log and os.path.exists(cgh_log):
+            local_exists = os.path.exists(log_path) and os.path.getsize(log_path) > 0
+            if not local_exists or os.path.getmtime(cgh_log) > os.path.getmtime(log_path):
+                chosen_log = Path(cgh_log)
+                is_cgh_json = True
+
+    if not os.path.exists(chosen_log):
         return summary
         
     summary["log_exists"] = True
+    if is_cgh_json:
+        summary["log_source"] = f"Cloud GPU Hub ({chosen_log.parent.name})"
+    else:
+        summary["log_source"] = f"Local ({chosen_log.name})"
+
     lines = deque(maxlen=max_lines)
     try:
-        with open(log_path, "r", encoding="utf-8", errors="replace") as fp:
-            for line in fp:
-                lines.append(line.strip())
+        with open(chosen_log, "r", encoding="utf-8", errors="replace") as fp:
+            for raw_line in fp:
+                line_s = raw_line.strip()
+                if is_cgh_json:
+                    if line_s.startswith(","):
+                        line_s = line_s[1:].strip()
+                    if line_s.startswith("{") and line_s.endswith("}"):
+                        try:
+                            obj = json.loads(line_s)
+                            data = obj.get("data", "")
+                            for sub_line in data.splitlines():
+                                if sub_line.strip():
+                                    lines.append(sub_line.strip())
+                        except Exception:
+                            lines.append(line_s)
+                    elif line_s:
+                        lines.append(line_s)
+                else:
+                    lines.append(line_s)
         summary["total_analyzed_lines"] = len(lines)
     except Exception as e:
         summary["error"] = str(e)
@@ -135,6 +215,13 @@ def analyze_trainer_log(log_path=TRAINER_LOG, max_lines=500) -> dict:
     for line in lines:
         if "Hết Time Budget" in line or "Time Budget" in line:
             summary["time_budget_timeouts"] += 1
+            if not summary["detected_timeout_seconds"]:
+                t_match = re.search(r"Time Budget \((\d+\.?\d*)s\)", line)
+                if t_match:
+                    try:
+                        summary["detected_timeout_seconds"] = float(t_match.group(1))
+                    except Exception:
+                        pass
         if "Outer Gate" in line and ("thất bại" in line or "failed" in line or "Không có Champion nào" in line):
             summary["outer_gate_rejections"] += 1
         if "Swarm" in line and ("fallback" in line or "Không có gene nào" in line):
@@ -145,7 +232,13 @@ def analyze_trainer_log(log_path=TRAINER_LOG, max_lines=500) -> dict:
                 model_tag = parts[1].split("LÚC")[0].strip()
                 if model_tag not in summary["recent_streams_run"]:
                     summary["recent_streams_run"].append(model_tag)
-        if any(keyword in line for keyword in ["WARNING", "ERROR", "Cảnh báo"]) and len(summary["sample_warnings"]) < 6:
+        elif "Bắt đầu train nhánh [" in line:
+            parts = line.split("Bắt đầu train nhánh [")
+            if len(parts) > 1:
+                model_tag = parts[1].split("]")[0].strip()
+                if model_tag not in summary["recent_streams_run"]:
+                    summary["recent_streams_run"].append(model_tag)
+        if any(keyword in line for keyword in ["[WARNING]", "[ERROR]", "Cảnh báo"]) and len(summary["sample_warnings"]) < 6:
             clean_l = line.replace("[WARNING]", "").replace("[ERROR]", "").strip()
             if clean_l and clean_l not in summary["sample_warnings"]:
                 summary["sample_warnings"].append(clean_l[:120])
@@ -233,7 +326,7 @@ def parse_oos_jsonl_sample(threshold_file_path: str, sample_days=90) -> dict:
             row = json.loads(l_str)
             pnl = float(row.get("pnl", row.get("daily_pnl", 0.0)))
             bets = int(row.get("bets", row.get("n_bets", row.get("allocated", 0))))
-            hits = int(row.get("hits", row.get("n_hits", 0)))
+            hits = int(row.get("hit", row.get("hits", row.get("n_hits", 0))))
             recent_pnl += pnl
             total_bets += bets
             total_hits += hits
@@ -331,9 +424,15 @@ def compute_trade_quality_score(eq_data: list, n_trades: int, oos_pnl: float) ->
 # MODULE 6: Optuna DB Convergence & Trial Distribution
 # -----------------------------------------------------------------------------
 def analyze_optuna_dbs(models_dir=MODELS_DIR) -> list:
-    """Truy van SQLite Optuna DB de kiem tra tien do va toc do hoi tu."""
+    """Truy van SQLite Optuna DB de kiem tra tien do va toc do hoi tu (v3+ varchar state compatible)."""
     results = []
-    db_paths = glob.glob(str(models_dir / "optuna_wfo_*.db"))
+    # Quét tất cả optuna DBs bao gồm cả WFO streams và A_Allocator
+    db_paths = sorted(
+        glob.glob(str(models_dir / "optuna_wfo_*.db")) +
+        glob.glob(str(models_dir / "optuna_a_allocator*.db")),
+        key=lambda p: os.path.getmtime(p),
+        reverse=True
+    )
     
     for db_path in db_paths:
         db_name = os.path.basename(db_path)
@@ -352,37 +451,58 @@ def analyze_optuna_dbs(models_dir=MODELS_DIR) -> list:
             conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
             cursor = conn.cursor()
             
-            # Check trial states (1=COMPLETE, 2=PRUNED, 3=FAIL)
+            # Check direction từ study_directions (minimize hay maximize)
+            direction = "minimize"
+            try:
+                dir_row = cursor.execute("SELECT direction FROM study_directions LIMIT 1").fetchone()
+                if dir_row and dir_row[0]:
+                    direction = str(dir_row[0]).lower()
+            except Exception:
+                pass
+
+            # Check trial states (Hỗ trợ cả varchar Optuna v3+ lẫn integer v2)
             cursor.execute("SELECT state, COUNT(*) FROM trials GROUP BY state")
             for state_val, cnt in cursor.fetchall():
                 item["total_trials"] += cnt
-                if state_val == 1:
-                    item["complete_trials"] = cnt
-                elif state_val == 2:
-                    item["pruned_trials"] = cnt
-                elif state_val == 3:
-                    item["fail_trials"] = cnt
+                s_str = str(state_val).upper()
+                if state_val == 1 or "COMPLETE" in s_str:
+                    item["complete_trials"] += cnt
+                elif state_val == 2 or "PRUNED" in s_str:
+                    item["pruned_trials"] += cnt
+                elif state_val == 3 or "FAIL" in s_str:
+                    item["fail_trials"] += cnt
 
             # Get best value
-            cursor.execute("SELECT MAX(value) FROM trial_values")
-            best_row = cursor.fetchone()
-            if best_row and best_row[0] is not None:
-                item["best_value"] = round(float(best_row[0]), 2)
+            agg_fn = "MAX" if "maximize" in direction else "MIN"
+            try:
+                cursor.execute(f"SELECT {agg_fn}(value) FROM trial_values")
+                best_row = cursor.fetchone()
+                if best_row and best_row[0] is not None:
+                    item["best_value"] = round(float(best_row[0]), 2)
+            except Exception:
+                pass
 
             # Check convergence (last 50 trials vs overall best)
-            cursor.execute("""
-                SELECT MAX(tv.value) 
-                FROM trial_values tv 
-                JOIN trials t ON tv.trial_id = t.trial_id 
-                WHERE t.trial_id >= (SELECT MAX(trial_id) - 50 FROM trials)
-            """)
-            last50_row = cursor.fetchone()
-            if last50_row and last50_row[0] is not None and item["best_value"] and item["best_value"] > 0:
-                last50_best = float(last50_row[0])
-                ratio = last50_best / item["best_value"]
-                item["convergence_ratio"] = round(ratio, 3)
-                if ratio >= 0.95:
-                    item["converged"] = True
+            try:
+                cursor.execute(f"""
+                    SELECT {agg_fn}(tv.value) 
+                    FROM trial_values tv 
+                    JOIN trials t ON tv.trial_id = t.trial_id 
+                    WHERE t.trial_id >= (SELECT MAX(trial_id) - 50 FROM trials)
+                """)
+                last50_row = cursor.fetchone()
+                if last50_row and last50_row[0] is not None and item["best_value"] is not None:
+                    last50_best = float(last50_row[0])
+                    if abs(item["best_value"]) > 1e50:
+                        item["convergence_ratio"] = 0.0
+                        item["converged"] = False
+                    elif item["best_value"] != 0:
+                        ratio = abs(last50_best / item["best_value"])
+                        item["convergence_ratio"] = round(min(ratio, 1.0), 3)
+                        if ratio >= 0.95:
+                            item["converged"] = True
+            except Exception:
+                pass
 
             conn.close()
             results.append(item)
@@ -539,6 +659,9 @@ def load_all_champions_intelligence() -> list:
                         eq_data = json.load(eq_fp)
                 except Exception:
                     pass
+            else:
+                # Equity curve missing (e.g. MB_m1_match2_win_7) — graceful fallback, quality metrics return 0.0 (not model error)
+                pass
             quality_metrics = compute_trade_quality_score(eq_data, n_trades, oos_pnl)
 
             # XAI Top Features
@@ -628,15 +751,17 @@ def main():
         c_st = train_state["cloud"]
         l_st = train_state["local"]
         safe_print(f"☁️  CLOUD GPU HUB : Status=[{c_st['status']}] | Job=[{c_st['master_job_id'] or 'None'}] | Shards: {c_st['shards_summary']}")
+        if c_st.get("cgh_summary") and c_st.get("cgh_summary") != c_st.get("shards_summary"):
+            safe_print(f"   ↳ [hub_state.db]: Shards thực tế: {c_st['cgh_summary']}")
         local_status_str = "🟢 Đang chạy (Active DB write)" if l_st["is_training_active"] else "⚪ Đang dừng (Idle)"
         safe_print(f"💻 LOCAL TRAIN    : Status=[{local_status_str}] | Full={l_st['full_train']} | Background={l_st['background_train']} | CPU Limit={l_st['cpu_limit']}% | DB Mtime={l_st['recent_db_mtime'] or 'N/A'}")
 
     # 2. LOG INTELLIGENCE SECTION
     if args.mode in ["all", "logs"]:
-        safe_print("\n📌 [2] LOG INTELLIGENCE & REJECTION AUDIT (trainer_error.log)")
+        safe_print(f"\n📌 [2] LOG INTELLIGENCE & REJECTION AUDIT ({log_summary.get('log_source', 'trainer_error.log')})")
         safe_print("-" * 120)
         if log_summary["log_exists"]:
-            safe_print(f"📊 Quét {log_summary['total_analyzed_lines']} dòng log | Time Budget Timeouts: {log_summary['time_budget_timeouts']} | Outer Gate Rejections: {log_summary['outer_gate_rejections']} | Swarm Fallbacks: {log_summary['swarm_fallbacks']}")
+            safe_print(f"📊 Quét {log_summary['total_analyzed_lines']} dòng log [{log_summary.get('log_source', '')}] | Time Budget Timeouts: {log_summary['time_budget_timeouts']} | Outer Gate Rejections: {log_summary['outer_gate_rejections']} | Swarm Fallbacks: {log_summary['swarm_fallbacks']}")
             if log_summary["recent_streams_run"]:
                 safe_print(f"🔄 Các luồng vừa chạy gần nhất: {', '.join(log_summary['recent_streams_run'])}")
             if log_summary["sample_warnings"]:
@@ -644,7 +769,7 @@ def main():
                 for w in log_summary["sample_warnings"][:4]:
                     safe_print(f"   • {w}")
         else:
-            safe_print("ℹ️  Không tìm thấy file logs/trainer_error.log.")
+            safe_print("ℹ️  Không tìm thấy log phù hợp.")
 
     # 3. CHAMPIONS LEADERBOARD & AUDIT SAFETY
     if args.mode in ["all", "champions", "audit", "oos"]:
@@ -731,7 +856,9 @@ def main():
 
     # Check timeout/outer gate
     if log_summary.get("time_budget_timeouts", 0) > 0:
-        safe_print("👉 3. Time Budget (480s) đang bị giới hạn khiến các stream local bị cắt sớm. Đề xuất chuyển sang Cloud Train hoặc tăng time_per_model.")
+        sec = log_summary.get("detected_timeout_seconds")
+        budget_str = f" ({sec:.0f}s ~ {sec/3600:.1f}h)" if sec else ""
+        safe_print(f"👉 3. Time Budget của Trainer{budget_str} đã chạm trần khiến stream bị ngắt sớm. Đề xuất: Tăng tổng thời gian chạy (timeout_seconds / budget) hoặc giảm bớt số stream phân bổ cho mỗi Worker.")
 
     safe_print("=" * 120 + "\n")
 

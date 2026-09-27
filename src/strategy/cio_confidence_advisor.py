@@ -119,6 +119,11 @@ class CIOConfidenceAdvisor:
                 best_p_abs = round(threshold, 4)
                 break  # Percentile scan từ thấp lên — điểm đầu tiên đạt là điểm THẤP NHẤT hợp lệ
 
+        # S47-Hotfix: Áp sàn an toàn tối thiểu theo stream type, triệt tiêu lỗi p_abs = 0.0
+        min_safe_floor = 0.20 if ("combo" in stream.lower() or "cb" in stream.lower()) else 0.05
+        if best_p_abs < min_safe_floor:
+            best_p_abs = min_safe_floor
+
         return {
             "p_abs": best_p_abs,
             "method": "oos_audit_win_rate_scan",

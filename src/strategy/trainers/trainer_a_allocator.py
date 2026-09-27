@@ -685,7 +685,7 @@ class AllocatorTrainer(BaseStreamTrainer):
                     "sub":              trial.suggest_float("sub", 0.6, 1.0),
                     "col":              trial.suggest_float("col", 0.6, 1.0),
                     "lambda":           trial.suggest_float("lambda", 0.5, 5.0),
-                    "kelly_fraction":   trial.suggest_float("kelly_fraction",  0.01, 0.30, log=True),
+                    "kelly_fraction":   trial.suggest_float("kelly_fraction",  0.01, 0.15, log=True),
                     "max_dd_limit":     trial.suggest_float("max_dd_limit",    0.15, 0.60),
                 }
                 
@@ -696,7 +696,7 @@ class AllocatorTrainer(BaseStreamTrainer):
                         "sub": {"low": 0.6, "high": 1.0, "log": False},
                         "col": {"low": 0.6, "high": 1.0, "log": False},
                         "lambda": {"low": 0.5, "high": 5.0, "log": False},
-                        "kelly_fraction": {"low": 0.01, "high": 0.30, "log": True},
+                        "kelly_fraction": {"low": 0.01, "high": 0.15, "log": True},
                         "max_dd_limit": {"low": 0.15, "high": 0.60, "log": False},
                     }
                     if not trial.study.sampler._is_safe(params, _space):
@@ -944,18 +944,30 @@ from src.strategy.dynamic_leverage_policy import (
 def compute_allocator_fitness(
     sharpe: float,
     true_roi: float,
-    drawdown_penalty: float
+    drawdown_penalty: float,
+    activity_rate: float = 1.0
 ) -> float:
     """
-    Hàm mục tiêu chuẩn hóa A_Allocator (Sprint 51 - Task 51.7).
+    Hàm mục tiêu chuẩn hóa A_Allocator (Sprint 51 - Task 51.7 + Hotfix v2.0).
     Cấu trúc bất biến dấu (Non-Canceling Sign Function):
+    - Nếu activity_rate < 20% -> Hard block: return -100.0 (chặn gene tê liệt / Reward Hacking).
     - Nếu Sharpe < 0 hoặc True ROI < 0 -> Penalty luôn âm và tăng theo độ lớn thua lỗ.
     - Nếu cả Sharpe >= 0 và True ROI >= 0 -> Tính Sharpe * True ROI * (1 - DD_Penalty).
     """
+    # ANTI-PARALYSIS GATE (Hotfix v2.0): Phạt nặng gene chọn đứng ngoài quá nhiều
+    MIN_ACTIVITY_RATE = 0.20  # Bắt buộc trade ít nhất 20% số phiên
+    if activity_rate < MIN_ACTIVITY_RATE:
+        penalty_scale = (MIN_ACTIVITY_RATE - activity_rate) * 300.0
+        return float(-100.0 - penalty_scale)  # Vd: activity=5% -> -145.0
+
     if sharpe < 0 or true_roi < 0:
         neg_penalty = -(abs(min(sharpe, 0.0)) + abs(min(true_roi, 0.0)))
-        return float(neg_penalty * (1.0 - drawdown_penalty * 0.5))
-    return float(sharpe * true_roi * max(0.0, 1.0 - drawdown_penalty))
+        return float(neg_penalty * (1.0 + drawdown_penalty))
+
+    # Bonus nhỏ khi tỷ lệ hoạt động cao (khuyến khích tham gia thị trường)
+    activity_bonus = min(activity_rate / 0.50, 1.0) * 0.15
+    base_fitness = sharpe * true_roi * max(0.0, 1.0 - drawdown_penalty)
+    return float(base_fitness * (1.0 + activity_bonus))
 
 
 def compute_vault_confidence_bound(
@@ -1019,18 +1031,226 @@ class AllocatorTrainerV2:
         region: str = "MB",
         mode: str = "offline",
         bankroll_vnd: float = 10_000_000.0,
-        harvester: Optional[SwarmGeneticHarvester] = None
+        harvester: Optional[SwarmGeneticHarvester] = None,
+        gate_strictness: float = 0.80
     ):
         self.region = region
         self.mode = mode
         self.bankroll_vnd = bankroll_vnd
         self.harvester = harvester or SwarmGeneticHarvester()
+        self.gate_strictness = gate_strictness
         self.matrix_engine = SwarmConsensusMatrix(harvester=self.harvester)
         self.combinatorial_engine = CombinatorialPortfolioEngine(region=region, mode=mode)
         self.leverage_policy = DynamicLeveragePolicy(
             max_exposure_cap=MAX_EFFECTIVE_EXPOSURE,
             base_kelly_fraction=0.08
         )
+
+    def _match_draw_payout(
+        self,
+        portfolio: Dict[str, Any],
+        actual_draw: Dict[str, Any]
+    ) -> Tuple[float, Dict[str, Any]]:
+        """
+        Khớp lệnh danh mục với kết quả mở thưởng thực tế (Zero Lookahead).
+        Hỗ trợ Top2, Top3, Match2 và Combos (CB2, CB3, CB4).
+        """
+        targets = portfolio.get("targets", {})
+        gross_payout = 0.0
+        hit_details = {}
+
+        # 1. Khớp Top2 (Giải Đặc Biệt)
+        actual_top2 = actual_draw.get("top2")
+        if "top2" in targets and actual_top2 is not None:
+            top2_res = targets["top2"]
+            top2_orders = top2_res.orders if hasattr(top2_res, "orders") else top2_res.get("orders", [])
+            for ord_item in top2_orders:
+                if ord_item.get("number") == actual_top2:
+                    payout_val = (ord_item["cost_vnd"] / self.combinatorial_engine.top2_cost) * self.combinatorial_engine.top2_payout
+                    gross_payout += payout_val
+                    hit_details["top2_hit"] = True
+
+        # 2. Khớp Top3 (3 Chữ Số)
+        actual_top3 = str(actual_draw.get("top3", ""))
+        if "top3" in targets and actual_top3:
+            top3_res = targets["top3"]
+            top3_orders = top3_res.orders if hasattr(top3_res, "orders") else top3_res.get("orders", [])
+            for ord_item in top3_orders:
+                if ord_item.get("selection") == actual_top3:
+                    payout_val = (ord_item["cost_vnd"] / self.combinatorial_engine.top3_cost) * self.combinatorial_engine.top3_payout
+                    gross_payout += payout_val
+                    hit_details["top3_hit"] = True
+
+        # 3. Khớp Match2 (Combo 27 giải)
+        actual_match2_list = actual_draw.get("match2_list", [])
+        if "match2" in targets and actual_match2_list:
+            match2_res = targets["match2"]
+            match2_orders = match2_res.orders if hasattr(match2_res, "orders") else match2_res.get("orders", [])
+            cost_per_contract = (self.combinatorial_engine.match2_cost / 5.0) * 1_000.0
+            payout_per_contract = (self.combinatorial_engine.match2_payout / 5.0) * 1_000.0
+
+            for ord_item in match2_orders:
+                num = ord_item.get("number")
+                if num in actual_match2_list:
+                    times = actual_match2_list.count(num)
+                    contracts = int(ord_item["cost_vnd"] / cost_per_contract) if cost_per_contract > 0 else 0
+                    payout_val = contracts * times * payout_per_contract
+                    gross_payout += payout_val
+                    hit_details[f"match2_{num}"] = times
+
+        # 4. Khớp Combos (CB2, CB3, CB4)
+        for cb_key, cb_cost, cb_payout in [
+            ("cb2", self.combinatorial_engine.cb2_cost, self.combinatorial_engine.cb2_payout),
+            ("cb3", self.combinatorial_engine.cb3_cost, self.combinatorial_engine.cb3_payout),
+            ("cb4", self.combinatorial_engine.cb4_cost, self.combinatorial_engine.cb4_payout),
+        ]:
+            if cb_key in targets and actual_match2_list:
+                cb_res = targets[cb_key]
+                cb_orders = cb_res.orders if hasattr(cb_res, "orders") else cb_res.get("orders", [])
+                for ord_item in cb_orders:
+                    combo_nums = ord_item.get("combo", [])
+                    if combo_nums and all(cn in actual_match2_list for cn in combo_nums):
+                        payout_val = (ord_item["cost_vnd"] / cb_cost) * cb_payout
+                        gross_payout += payout_val
+                        hit_details[f"{cb_key}_hit"] = combo_nums
+
+        return gross_payout, hit_details
+
+    def _build_raw_daily_eval_cache(
+        self,
+        dates: List[str],
+        sample_preds_cache: Dict[str, Dict[str, np.ndarray]],
+        draw_map: Dict[str, Dict[str, Any]]
+    ) -> Dict[str, np.ndarray]:
+        """
+        Precompute ma trận danh mục giải tổ hợp 6 Targets cho tất cả các ngày (FIX-3 Vectorize).
+        Chạy 1 lần duy nhất trước Optuna study → tăng tốc độ tối ưu hóa từ ~8 phút/trial xuống < 0.01 giây/trial.
+        """
+        div_vals = []
+        has_synergies = []
+        n_aks = []
+        raw_costs = []
+        raw_pnls = []
+
+        for idx_d, d_str in enumerate(dates):
+            if (idx_d + 1) % 250 == 0 or idx_d == len(dates) - 1:
+                logger.info(f"  ⚡ Precomputing ma trận: {idx_d + 1}/{len(dates)} ngày ({((idx_d + 1)/len(dates))*100:.1f}%)...")
+
+            preds = sample_preds_cache.get(d_str, {})
+            actual = draw_map.get(d_str, {})
+            tensor_res = self.matrix_engine.compute_number_tensor(preds, date=d_str)
+            div_val = compute_stream_divergence(preds)
+            raw_portfolio = self.combinatorial_engine.solve_all_targets(tensor_res)
+            raw_cost = float(raw_portfolio.get("total_portfolio_cost", 0.0))
+
+            synergy = tensor_res.get("synergy_signals", {})
+            alpha_kings = synergy.get("alpha_king_match2", [])
+            super_snipers = synergy.get("super_sniper_top2", [])
+            has_strong_synergy = len(alpha_kings) > 0 or len(super_snipers) > 0
+            n_ak = len(alpha_kings)
+
+            raw_gross_payout, _ = self._match_draw_payout(raw_portfolio, actual)
+            raw_pnl = raw_gross_payout - raw_cost
+
+            div_vals.append(div_val)
+            has_synergies.append(has_strong_synergy)
+            n_aks.append(n_ak)
+            raw_costs.append(raw_cost)
+            raw_pnls.append(raw_pnl)
+
+        return {
+            "div_vals": np.asarray(div_vals, dtype=np.float64),
+            "has_synergies": np.asarray(has_synergies, dtype=bool),
+            "n_aks": np.asarray(n_aks, dtype=np.int32),
+            "raw_costs": np.asarray(raw_costs, dtype=np.float64),
+            "raw_pnls": np.asarray(raw_pnls, dtype=np.float64)
+        }
+
+    def _batch_evaluate_policy_gene(
+        self,
+        gene: PolicyGene,
+        eval_cache: Dict[str, np.ndarray],
+        bankroll_vnd: float = 10_000_000.0
+    ) -> Dict[str, Any]:
+        """
+        Đánh giá PolicyGene song song toàn diện bằng NumPy Vectorized Batch (FIX-3).
+        Tính toán PnL, Sharpe, ROI, Drawdown và Fitness trong 1ms.
+        """
+        div_vals = eval_cache["div_vals"]
+        has_synergies = eval_cache["has_synergies"]
+        n_aks = eval_cache["n_aks"]
+        raw_costs = eval_cache["raw_costs"]
+        raw_pnls = eval_cache["raw_pnls"]
+        N = len(div_vals)
+
+        if N == 0:
+            return {
+                "fitness": -100.0,
+                "daily_pnls": np.array([]),
+                "daily_costs": np.array([]),
+                "sharpe": 0.0,
+                "true_roi": 0.0,
+                "dd_penalty": 1.0,
+                "activity_rate": 0.0
+            }
+
+        # 1. Mặt nạ trạng thái giao dịch (Vectorized Stance)
+        no_trade = (div_vals > 0.35) | (div_vals > gene.divergence_gate)
+        sniper = (~no_trade) & has_synergies & (div_vals <= 0.15)
+        defensive = (~no_trade) & (~sniper) & (div_vals > 0.25)
+        balanced = (~no_trade) & (~sniper) & (~defensive)
+
+        leverages = np.zeros(N, dtype=np.float64)
+        sniper_lev = np.where(n_aks >= 2, 2.5, 2.0)
+        leverages[sniper] = np.minimum(gene.leverage_cap, sniper_lev[sniper])
+        leverages[defensive] = np.minimum(gene.leverage_cap, 0.5)
+        leverages[balanced] = np.minimum(gene.leverage_cap, 1.0)
+
+        raw_exposures = gene.base_kelly_fraction * leverages
+        effective_exps = np.minimum(raw_exposures, MAX_EFFECTIVE_EXPOSURE)
+        budget_ceilings = bankroll_vnd * effective_exps
+        desired_costs = raw_costs * leverages
+
+        scale_factors = np.where(
+            no_trade,
+            0.0,
+            np.where(
+                desired_costs > budget_ceilings,
+                budget_ceilings / np.maximum(raw_costs, 1e-8),
+                leverages
+            )
+        )
+
+        daily_pnls = raw_pnls * scale_factors
+        daily_costs = raw_costs * scale_factors
+
+        n_active_days = int(np.sum(scale_factors > 0))
+        activity_rate = n_active_days / max(N, 1)
+
+        mean_p = float(np.mean(daily_pnls))
+        std_p = float(np.std(daily_pnls))
+        sharpe = (mean_p / (std_p + 1e-8)) * np.sqrt(252) if std_p > 0 else 0.0
+
+        total_cost = float(np.sum(daily_costs))
+        true_roi = (float(np.sum(daily_pnls)) / (total_cost + 1e-8)) if total_cost > 0 else 0.0
+
+        # Vectorized Peak-to-Trough Drawdown
+        equity_curve = bankroll_vnd + np.cumsum(daily_pnls)
+        peaks = np.maximum.accumulate(equity_curve)
+        drawdowns = (peaks - equity_curve) / np.maximum(peaks, 1e-8)
+        max_dd = float(np.max(drawdowns)) if len(drawdowns) > 0 else 0.0
+        dd_penalty = min(max_dd, 1.0)
+
+        fitness = compute_allocator_fitness(sharpe, true_roi, dd_penalty, activity_rate=activity_rate)
+        return {
+            "fitness": float(fitness),
+            "daily_pnls": daily_pnls,
+            "daily_costs": daily_costs,
+            "sharpe": sharpe,
+            "true_roi": true_roi,
+            "dd_penalty": dd_penalty,
+            "activity_rate": activity_rate
+        }
 
     def simulate_single_day(
         self,
@@ -1045,18 +1265,16 @@ class AllocatorTrainerV2:
         Tích hợp đầy đủ 7 tham số của PolicyGene (Zero Hardcode).
         """
         bankroll = bankroll_vnd or self.bankroll_vnd
-        
+
         # 1. Tính toán ma trận đồng thuận 100 số
         tensor_res = self.matrix_engine.compute_number_tensor(model_predictions, date=date)
-        tensor_mat = tensor_res.get("tensor_matrix")
 
-        # FIX BUG #1: Tính toán độ phân kỳ bầy đàn phân tách theo luồng (Match2 vs Top2)
-        # Triệt tiêu hiện tượng std xuyên luồng gây divergence = 0.80 và NO_TRADE cứng nhắc mọi ngày
+        # Triệt tiêu hiện tượng std xuyên luồng gây divergence = 0.80
         divergence_val = compute_stream_divergence(model_predictions)
 
         # Áp dụng base_kelly_fraction từ PolicyGene đang tối ưu
         self.leverage_policy.base_kelly_fraction = float(gene.base_kelly_fraction)
-        
+
         # 2. Đánh giá trạng thái giao dịch với ngưỡng của Gene
         stance = self.leverage_policy.evaluate_trading_stance(
             tensor_result=tensor_res,
@@ -1073,17 +1291,17 @@ class AllocatorTrainerV2:
             stance["effective_exposure_fraction"] = 0.0
             stance["risk_gate_passed"] = False
             stance["reason"] = f"Divergence {divergence_val:.2f} > PolicyGene Gate {gene.divergence_gate:.2f} -> NO_TRADE"
-        
+
         # 3. Sinh danh mục 6 Targets
         raw_portfolio = self.combinatorial_engine.solve_all_targets(tensor_res)
-        
+
         # 4. Áp dụng đòn bẩy và điều chỉnh vốn
         scaled_portfolio = self.leverage_policy.apply_leverage_to_portfolio(
             master_portfolio=raw_portfolio,
             stance_result=stance,
             bankroll_vnd=bankroll
         )
-        
+
         # Nếu NO_TRADE -> PnL = 0
         if stance.get("mode") == TradingMode.NO_TRADE:
             return {
@@ -1094,68 +1312,9 @@ class AllocatorTrainerV2:
                 "stance": stance,
                 "hit_details": {}
             }
-            
+
         # 5. Khớp kết quả thực tế để tính PnL thực (Realized PnL)
-        payout_cfg = self.combinatorial_engine.payout_cfg
-        targets = scaled_portfolio.get("targets", {})
-        gross_payout = 0.0
-        hit_details = {}
-        
-        # 5.1 Khớp Top2 (Giải Đặc Biệt)
-        actual_top2 = actual_draw.get("top2")
-        if "top2" in targets and actual_top2 is not None:
-            top2_res = targets["top2"]
-            top2_orders = top2_res.orders if hasattr(top2_res, "orders") else top2_res.get("orders", [])
-            for ord_item in top2_orders:
-                if ord_item.get("number") == actual_top2:
-                    payout_val = (ord_item["cost_vnd"] / self.combinatorial_engine.top2_cost) * self.combinatorial_engine.top2_payout
-                    gross_payout += payout_val
-                    hit_details["top2_hit"] = True
-                    
-        # 5.2 Khớp Top3 (3 Chữ Số)
-        actual_top3 = str(actual_draw.get("top3", ""))
-        if "top3" in targets and actual_top3:
-            top3_res = targets["top3"]
-            top3_orders = top3_res.orders if hasattr(top3_res, "orders") else top3_res.get("orders", [])
-            for ord_item in top3_orders:
-                if ord_item.get("selection") == actual_top3:
-                    payout_val = (ord_item["cost_vnd"] / self.combinatorial_engine.top3_cost) * self.combinatorial_engine.top3_payout
-                    gross_payout += payout_val
-                    hit_details["top3_hit"] = True
-                    
-        # 5.3 Khớp Match2 (Combo 27 giải)
-        actual_match2_list = actual_draw.get("match2_list", [])
-        if "match2" in targets and actual_match2_list:
-            match2_res = targets["match2"]
-            match2_orders = match2_res.orders if hasattr(match2_res, "orders") else match2_res.get("orders", [])
-            cost_per_contract = (self.combinatorial_engine.match2_cost / 5.0) * 1_000.0
-            payout_per_contract = (self.combinatorial_engine.match2_payout / 5.0) * 1_000.0
-            
-            for ord_item in match2_orders:
-                num = ord_item.get("number")
-                if num in actual_match2_list:
-                    times = actual_match2_list.count(num)
-                    contracts = ord_item.get("contracts", int(ord_item["cost_vnd"] / cost_per_contract))
-                    payout_val = contracts * times * payout_per_contract
-                    gross_payout += payout_val
-                    hit_details[f"match2_{num}"] = times
-
-        # 5.4 Khớp Combos (CB2, CB3, CB4)
-        for cb_key, cb_cost, cb_payout in [
-            ("cb2", self.combinatorial_engine.cb2_cost, self.combinatorial_engine.cb2_payout),
-            ("cb3", self.combinatorial_engine.cb3_cost, self.combinatorial_engine.cb3_payout),
-            ("cb4", self.combinatorial_engine.cb4_cost, self.combinatorial_engine.cb4_payout),
-        ]:
-            if cb_key in targets and actual_match2_list:
-                cb_res = targets[cb_key]
-                cb_orders = cb_res.orders if hasattr(cb_res, "orders") else cb_res.get("orders", [])
-                for ord_item in cb_orders:
-                    combo_nums = ord_item.get("combo", [])
-                    if combo_nums and all(cn in actual_match2_list for cn in combo_nums):
-                        payout_val = (ord_item["cost_vnd"] / cb_cost) * cb_payout
-                        gross_payout += payout_val
-                        hit_details[f"{cb_key}_hit"] = combo_nums
-
+        gross_payout, hit_details = self._match_draw_payout(scaled_portfolio, actual_draw)
         total_cost = scaled_portfolio.get("total_portfolio_cost", 0.0)
         realized_pnl = gross_payout - total_cost
         ret_pct = (realized_pnl / (total_cost + 1e-8)) * 100.0 if total_cost > 0 else 0.0
@@ -1173,26 +1332,49 @@ class AllocatorTrainerV2:
     def verify_two_tier_soft_gate(
         self,
         cpcv_daily_pnls: List[float],
-        vault_daily_pnls: List[float]
+        vault_daily_pnls: List[float],
+        strictness: Optional[float] = None
     ) -> Dict[str, Any]:
         """
-        Kiểm định Cổng 2 Tầng (Two-Tier Soft-Gate).
+        Kiểm định Cổng 2 Tầng (Two-Tier Soft-Gate) — Hotfix v2.0.
         - Tier 1: CPCV 10 năm (Mean PnL > 0 và Sharpe > 0).
-        - Tier 2: The Vault Holdout 120d (95% Bootstrap Lower Bound >= 0 hoặc Xác suất PnL dương >= 80%).
+        - Tier 2: The Vault Holdout 120d — Bổ sung kiểm tra activity:
+            * vault_activity_rate >= 15% (tối thiểu 15% phiên có giao dịch thực).
+            * vault_mean_pnl > 0 (không chấp nhận chuỗi toàn số 0).
+            * 95% Bootstrap Lower Bound > 0 HOẶC prob_positive >= strictness.
         """
+        target_strictness = strictness if strictness is not None else getattr(self, "gate_strictness", 0.80)
         cpcv_arr = np.asarray(cpcv_daily_pnls, dtype=np.float64)
         cpcv_mean = float(np.mean(cpcv_arr)) if len(cpcv_arr) > 0 else 0.0
         cpcv_std = float(np.std(cpcv_arr)) if len(cpcv_arr) > 0 else 1.0
         cpcv_sharpe = (cpcv_mean / (cpcv_std + 1e-8)) * np.sqrt(252) if cpcv_std > 0 else 0.0
-        
-        tier1_passed = bool(cpcv_mean > 0.0 and cpcv_sharpe > 0.0)
-        
-        # Tier 2 Bootstrap
-        vault_res = compute_vault_confidence_bound(vault_daily_pnls, n_resamples=1000, confidence_level=0.95)
-        tier2_passed = bool(vault_res["lower_bound_95"] >= 0.0 or vault_res["prob_positive"] >= 0.80)
-        
+
+        # Tier 1: CPCV activity + PnL
+        cpcv_active_days = sum(1 for p in cpcv_daily_pnls if p != 0.0)
+        cpcv_activity_rate = cpcv_active_days / max(len(cpcv_daily_pnls), 1)
+        tier1_passed = bool(cpcv_mean > 0.0 and cpcv_sharpe > 0.0 and cpcv_activity_rate >= 0.20)
+
+        # Tier 2: Vault Bootstrap + Activity Guard (Hotfix v2.0)
+        vault_arr = np.asarray(vault_daily_pnls, dtype=np.float64)
+        vault_active_days = sum(1 for p in vault_daily_pnls if p != 0.0)
+        vault_activity_rate = vault_active_days / max(len(vault_daily_pnls), 1)
+        vault_mean_pnl = float(np.mean(vault_arr)) if len(vault_arr) > 0 else 0.0
+
+        # Chặn gene toàn-0 vượt cổng: yêu cầu tối thiểu 15% phiên có giao dịch THỰC
+        if vault_activity_rate < 0.15 or vault_active_days < 10:
+            tier2_passed = False
+            vault_res = {"lower_bound_95": 0.0, "prob_positive": 0.0, "mean_pnl": vault_mean_pnl,
+                         "n_samples": len(vault_arr), "note": f"FAIL: vault_activity={vault_activity_rate:.1%} < 15%"}
+        else:
+            vault_res = compute_vault_confidence_bound(vault_daily_pnls, n_resamples=1000, confidence_level=0.95)
+            # lower_bound_95 phải > 0 (không cho phép bằng 0 — bẫy gene toàn-0)
+            tier2_passed = bool(
+                (vault_res["lower_bound_95"] > 0.0 and vault_mean_pnl > 0.0)
+                or vault_res["prob_positive"] >= target_strictness
+            )
+
         all_passed = tier1_passed and tier2_passed
-        
+
         return {
             "passed": all_passed,
             "tier1_cpcv_passed": tier1_passed,
@@ -1200,7 +1382,13 @@ class AllocatorTrainerV2:
             "cpcv_metrics": {
                 "mean_pnl": cpcv_mean,
                 "sharpe": cpcv_sharpe,
-                "total_days": len(cpcv_arr)
+                "total_days": len(cpcv_arr),
+                "activity_rate": cpcv_activity_rate
+            },
+            "vault_metrics": {
+                "activity_rate": vault_activity_rate,
+                "active_days": vault_active_days,
+                "mean_pnl": vault_mean_pnl
             },
             "vault_bootstrap": vault_res
         }
@@ -1227,8 +1415,8 @@ class AllocatorTrainerV2:
         # 1. Nạp từ các OOS audit JSONL có sẵn
         audit_files = [f for f in glob.glob("models_champion/*_oos_audit.jsonl") 
                        if "allocator" not in os.path.basename(f)]
-        if len(audit_files) <= 1:
-            audit_files += glob.glob("models_champion/retired/legacy_zombies/*_oos_audit.jsonl")
+        audit_files += [f for f in glob.glob("models_champion/retired/legacy_zombies/*_oos_audit.jsonl")
+                        if "allocator" not in os.path.basename(f)]
 
         audit_data: Dict[str, Dict[str, Dict[int, float]]] = {}
         for af in audit_files:
@@ -1250,7 +1438,7 @@ class AllocatorTrainerV2:
                             continue
                         t = json.loads(line.strip())
                         d_str = t.get("date", "")
-                        if not d_str or d_str >= vault_cutoff:
+                        if not d_str:
                             continue
                         num_val = t.get("number")
                         if isinstance(num_val, int) and 0 <= num_val < 100:
@@ -1262,62 +1450,26 @@ class AllocatorTrainerV2:
             except Exception as e_af:
                 logger.debug(f"Lỗi đọc file audit {af}: {e_af}")
 
-        # 2. Xây dựng cache cho từng ngày trong eval_dates
+        # 2. Xây dựng cache cho từng ngày trong eval_dates (FIX-6 Option A: Strict Mode)
+        # Chỉ giữ lại các ngày có OOS Audit thực tế từ Champion Models (M1/M2/M3/M8)
+        # Triệt tiêu 100% Domain Mismatch, gene được tối ưu đúng trên phân phối xác suất Live Trade
         for idx, d_str in enumerate(eval_dates):
-            past_draws = [draw_map[d] for d in active_dates if d < d_str]
-            past_30 = past_draws[-30:] if len(past_draws) >= 30 else past_draws
-            past_7 = past_draws[-7:] if len(past_draws) >= 7 else past_draws
+            if d_str not in audit_data:
+                continue  # Bỏ qua ngày thiếu OOS audit, không dùng fallback empirical
 
-            # Động lượng 30 ngày (M1)
-            f30_m2 = np.zeros(100, dtype=np.float64)
-            f30_t2 = np.zeros(100, dtype=np.float64)
-            for pd_item in past_30:
-                for num in pd_item.get("match2_list", []):
-                    if 0 <= num < 100:
-                        f30_m2[num] += 1.0
-                t2_val = pd_item.get("top2")
-                if t2_val is not None and 0 <= t2_val < 100:
-                    f30_t2[t2_val] += 1.0
+            day_aud = audit_data[d_str]
+            p_m1_m2 = np.full(100, 0.27, dtype=np.float64)
+            p_m2_m2 = np.full(100, 0.27, dtype=np.float64)
+            p_m3_m2 = np.full(100, 0.27, dtype=np.float64)
+            p_m1_t2 = np.full(100, 0.01, dtype=np.float64)
+            p_m2_t2 = np.full(100, 0.01, dtype=np.float64)
+            p_m3_t2 = np.full(100, 0.01, dtype=np.float64)
 
-            s_m2 = np.sum(f30_m2)
-            s_t2 = np.sum(f30_t2)
-            p_base_m2 = (f30_m2 + 1.0) / (s_m2 + 100.0) * 27.0 if s_m2 > 0 else np.full(100, 0.27)
-            p_base_t2 = (f30_t2 + 1.0) / (s_t2 + 100.0) if s_t2 > 0 else np.full(100, 0.01)
-
-            p_m1_m2 = np.clip(p_base_m2, 0.05, 0.95)
-            p_m1_t2 = np.clip(p_base_t2, 0.001, 0.08)
-
-            # Động lượng ngắn hạn 7 ngày (M2) - Cyclical Momentum thực tế (Zero Synthetic Sin)
-            f7_m2 = np.zeros(100, dtype=np.float64)
-            f7_t2 = np.zeros(100, dtype=np.float64)
-            for pd_item in past_7:
-                for num in pd_item.get("match2_list", []):
-                    if 0 <= num < 100:
-                        f7_m2[num] += 1.0
-                t2_val = pd_item.get("top2")
-                if t2_val is not None and 0 <= t2_val < 100:
-                    f7_t2[t2_val] += 1.0
-
-            s7_m2 = np.sum(f7_m2)
-            s7_t2 = np.sum(f7_t2)
-            p7_m2 = (f7_m2 + 1.0) / (s7_m2 + 100.0) * 27.0 if s7_m2 > 0 else p_base_m2
-            p7_t2 = (f7_t2 + 1.0) / (s7_t2 + 100.0) if s7_t2 > 0 else p_base_t2
-
-            p_m2_m2 = np.clip(p7_m2, 0.05, 0.95)
-            p_m2_t2 = np.clip(p7_t2, 0.001, 0.08)
-
-            # Mô hình M3: Kết hợp thích ứng động lượng dài & ngắn (Adaptive Blend)
-            p_m3_m2 = np.clip(0.60 * p_m1_m2 + 0.40 * p_m2_m2, 0.05, 0.95)
-            p_m3_t2 = np.clip(0.60 * p_m1_t2 + 0.40 * p_m2_t2, 0.001, 0.08)
-
-            # Ghi đè bằng xác suất OOS Audit thực tế nếu có sẵn cho ngày này
-            if d_str in audit_data:
-                day_aud = audit_data[d_str]
-                for st_k, p_arr in [("m1_match2", p_m1_m2), ("m2_match2", p_m2_m2), ("m3_match2", p_m3_m2),
-                                    ("m1_top2", p_m1_t2), ("m2_top2", p_m2_t2), ("m3_top2", p_m3_t2)]:
-                    if st_k in day_aud:
-                        for n_val, prob_val in day_aud[st_k].items():
-                            p_arr[n_val] = prob_val
+            for st_k, p_arr in [("m1_match2", p_m1_m2), ("m2_match2", p_m2_m2), ("m3_match2", p_m3_m2),
+                                ("m1_top2", p_m1_t2), ("m2_top2", p_m2_t2), ("m3_top2", p_m3_t2)]:
+                if st_k in day_aud:
+                    for n_val, prob_val in day_aud[st_k].items():
+                        p_arr[n_val] = prob_val
 
             preds_cache[d_str] = {
                 "m1_match2": p_m1_m2,
@@ -1485,87 +1637,68 @@ class AllocatorTrainerV2:
             load_if_exists=True
         )
         
-        tuning_dates = active_dates[-180:] if len(active_dates) >= 180 else active_dates
-        all_eval_dates = tuning_dates + vault_dates
-        
-        logger.info(f"[A_Allocator V2] Xây dựng cache dự đoán tín hiệu thực cho {len(all_eval_dates)} ngày (Zero Lookahead)...")
-
+        all_candidate_dates = active_dates + vault_dates
+        logger.info(f"[A_Allocator V2] Xây dựng cache dự đoán tín hiệu thực tế (Zero Lookahead)...")
         sample_preds_cache = self._build_real_preds_cache(
-            eval_dates=all_eval_dates,
+            eval_dates=all_candidate_dates,
             active_dates=active_dates,
             draw_map=draw_map,
             vault_cutoff=vault_cutoff
         )
-            
+
+        # Option A Strict: Chỉ nạp ngày có OOS Audit thực tế từ Champion Models
+        tuning_dates = [d for d in active_dates if d in sample_preds_cache]
+        vault_dates = [d for d in vault_dates if d in sample_preds_cache]
+
+        logger.info(f"📊 [A_Allocator V2] Tập Active CPCV (Strict OOS): {len(tuning_dates)} ngày (< {vault_cutoff}) | The Vault: {len(vault_dates)} ngày")
+        if not tuning_dates:
+            logger.error("❌ Không tìm thấy ngày nào có OOS Audit hợp lệ để huấn luyện.")
+            return
+
+        # FIX-3: Precompute ma trận danh mục giải tổ hợp 6 Targets 1 lần duy nhất (Vectorize Acceleration)
+        logger.info(f"⚡ [A_Allocator V2] Đang precompute ma trận danh mục cho {len(tuning_dates)} ngày Active CPCV...")
+        raw_tuning_cache = self._build_raw_daily_eval_cache(tuning_dates, sample_preds_cache, draw_map)
+        logger.info(f"⚡ [A_Allocator V2] Đang precompute ma trận danh mục cho {len(vault_dates)} ngày The Vault...")
+        raw_vault_cache = self._build_raw_daily_eval_cache(vault_dates, sample_preds_cache, draw_map)
+
         def optuna_objective(trial):
             # Khóa cứng Exposure trần 15% (Dynamic Leverage Policy Sprint 51)
+            # Search space đã được siết chặt (Hotfix v2.0): loại bỏ vùng cực đoan gây tê liệt
             gene = PolicyGene(
-                threshold_pct=trial.suggest_int("threshold_pct", 0, 99),
-                base_kelly_fraction=trial.suggest_float("base_kelly_fraction", 0.02, 0.10, log=True),
-                leverage_cap=trial.suggest_float("leverage_cap", 0.0, 3.0),
-                divergence_gate=trial.suggest_float("divergence_gate", 0.10, 0.60),
-                regime_gate=trial.suggest_float("regime_gate", 0.20, 0.80),
-                synergy_boost_weight=trial.suggest_float("synergy_boost_weight", 0.05, 0.40),
-                anti_sniper_gate=trial.suggest_float("anti_sniper_gate", 0.20, 0.80),
+                threshold_pct=trial.suggest_int("threshold_pct", 40, 82),
+                base_kelly_fraction=trial.suggest_float("base_kelly_fraction", 0.03, 0.10, log=True),
+                leverage_cap=trial.suggest_float("leverage_cap", 0.5, 2.5),
+                divergence_gate=trial.suggest_float("divergence_gate", 0.20, 0.50),
+                regime_gate=trial.suggest_float("regime_gate", 0.25, 0.70),
+                synergy_boost_weight=trial.suggest_float("synergy_boost_weight", 0.05, 0.35),
+                anti_sniper_gate=trial.suggest_float("anti_sniper_gate", 0.25, 0.70),
             )
-            
-            cpcv_pnls = []
-            total_cost = 0.0
-            for d_str in tuning_dates:
-                preds = sample_preds_cache.get(d_str, {})
-                actual = draw_map.get(d_str, {})
-                res = self.simulate_single_day(
-                    date=d_str,
-                    model_predictions=preds,
-                    actual_draw=actual,
-                    gene=gene
-                )
-                cpcv_pnls.append(res["realized_pnl"])
-                total_cost += res["portfolio_cost"]
-                
-            arr = np.array(cpcv_pnls, dtype=np.float64)
-            mean_p = float(np.mean(arr)) if len(arr) > 0 else 0.0
-            std_p = float(np.std(arr)) if len(arr) > 0 else 1.0
-            sharpe = (mean_p / (std_p + 1e-8)) * np.sqrt(252) if std_p > 0 else 0.0
-            true_roi = (sum(cpcv_pnls) / (total_cost + 1e-8)) if total_cost > 0 else 0.0
-            
-            # Tính drawdown penalty
-            peak = self.bankroll_vnd
-            curr = self.bankroll_vnd
-            max_dd = 0.0
-            for p in cpcv_pnls:
-                curr += p
-                if curr > peak: peak = curr
-                dd = (peak - curr) / peak if peak > 0 else 0.0
-                if dd > max_dd: max_dd = dd
-            dd_penalty = min(max_dd, 1.0)
-            
-            fitness = compute_allocator_fitness(sharpe, true_roi, dd_penalty)
-            return float(fitness)
-            
-        study.optimize(optuna_objective, n_trials=loops, n_jobs=1, show_progress_bar=False)
+
+            eval_res = self._batch_evaluate_policy_gene(gene, raw_tuning_cache, self.bankroll_vnd)
+            return float(eval_res["fitness"])
+
+        logger.info(f"🚀 [A_Allocator V2] Bắt đầu Optuna Vectorized Optimization ({loops} loops, budget={time_budget_seconds}s)...")
+        study.optimize(
+            optuna_objective,
+            n_trials=loops,
+            timeout=time_budget_seconds if time_budget_seconds > 0 else None,
+            n_jobs=1,
+            show_progress_bar=False
+        )
         best_params = study.best_params
         best_gene = PolicyGene(**best_params)
         logger.info(f"🏆 Optuna Best PolicyGene: {best_params} | Value: {study.best_value:.4f}")
-        
-        # Chạy kiểm định Two-Tier Soft-Gate
-        cpcv_pnls = []
-        for d_str in tuning_dates:
-            preds = sample_preds_cache.get(d_str, {})
-            actual = draw_map.get(d_str, {})
-            res = self.simulate_single_day(d_str, preds, actual, best_gene)
-            cpcv_pnls.append(res["realized_pnl"])
-            
-        vault_pnls = []
-        for d_str in vault_dates:
-            preds = sample_preds_cache.get(d_str, {})
-            actual = draw_map.get(d_str, {})
-            res = self.simulate_single_day(d_str, preds, actual, best_gene)
-            vault_pnls.append(res["realized_pnl"])
-            
-        gate_res = self.verify_two_tier_soft_gate(cpcv_pnls, vault_pnls)
+
+        # Chạy kiểm định Two-Tier Soft-Gate qua Vectorized Engine
+        cpcv_eval = self._batch_evaluate_policy_gene(best_gene, raw_tuning_cache, self.bankroll_vnd)
+        vault_eval = self._batch_evaluate_policy_gene(best_gene, raw_vault_cache, self.bankroll_vnd)
+
+        cpcv_pnls = cpcv_eval["daily_pnls"].tolist()
+        vault_pnls = vault_eval["daily_pnls"].tolist()
+
+        gate_res = self.verify_two_tier_soft_gate(cpcv_pnls, vault_pnls, strictness=self.gate_strictness)
         logger.info(f"🛡️ Kết quả Two-Tier Soft-Gate: passed={gate_res['passed']} (Tier1={gate_res['tier1_cpcv_passed']}, Tier2={gate_res['tier2_vault_passed']})")
-        
+
         self.save_champion_gene(best_gene, gate_res)
         logger.info("✅ Hoàn tất chu trình WFO A_Allocator V2!")
 

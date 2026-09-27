@@ -29,7 +29,7 @@ class TestCandidateHarvesterSecurity(unittest.TestCase):
         self.assertIsNone(res)
 
     def test_reality_gap_missing_weights_mode(self):
-        """Xác nhận RealityGapEvaluator gán MISSING_MODEL_WEIGHTS và không bịa PnL số học."""
+        """Xác nhận RealityGapEvaluator ném ModelArtifactMissingError và không bịa PnL số học."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             cand_id = "MB_fake_unweighted_model_001"
             cand_thresh = os.path.join(tmp_dir, f"{cand_id}_threshold.json")
@@ -42,20 +42,10 @@ class TestCandidateHarvesterSecurity(unittest.TestCase):
                     "gene": {"thr_pct": 50.0}
                 }, f)
 
+            from src.strategy.reality_gap_evaluator import ModelArtifactMissingError
             evaluator = RealityGapEvaluator(staging_dir=tmp_dir)
-            res = evaluator.evaluate_candidate(cand_thresh)
-
-            self.assertEqual(res.get("inference_mode"), "MISSING_MODEL_WEIGHTS")
-            self.assertIsNone(res.get("sandbox_simulated", {}).get("pnl"))
-            self.assertEqual(res.get("status"), "UNCHECKED")
-            self.assertFalse(res.get("production_ready"))
-
-            # Xác nhận file _audit.json tự động được ghi nhận trên đĩa
-            audit_path = os.path.join(tmp_dir, f"{cand_id}_audit.json")
-            self.assertTrue(os.path.exists(audit_path))
-            with open(audit_path, "r", encoding="utf-8") as af:
-                saved_data = json.load(af)
-            self.assertEqual(saved_data.get("inference_mode"), "MISSING_MODEL_WEIGHTS")
+            with self.assertRaises(ModelArtifactMissingError):
+                evaluator.evaluate_candidate(cand_thresh)
 
 
 if __name__ == "__main__":

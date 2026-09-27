@@ -51,6 +51,7 @@ class FeatureEngineer:
         mode: str = "train",
         use_cache: bool = True,
         skip_m2: bool = False,
+        forced_inference_date: str = None,  # BUG FIX DRIFT-2026-09-24: Pin ngày Match mục tiêu từ caller
     ) -> pd.DataFrame:
         """
         Gộp tất cả dữ liệu lại thành 1 DataFrame siêu khổng lồ (365 ngày * 100 số = 36,500 rows)  # noqa: E501
@@ -273,15 +274,21 @@ class FeatureEngineer:
             # Chỉ cần append đúng 1 ngày inference ở logic phía dưới.
 
             if mode == "inference":
-                today_iso = datetime.date.today().isoformat()
-                if today_iso in draw_dict:
-                    # Hôm nay đã lottery draw -> Dự báo ngày mai
-                    inference_date = (
-                        datetime.date.today() + datetime.timedelta(days=1)
-                    ).isoformat()
+                if forced_inference_date:
+                    # BUG FIX DRIFT-2026-09-24: Dùng ngày được pin bởi caller (deterministic)
+                    inference_date = forced_inference_date
+                    logger.info(f"[DRIFT-FIX] inference_date pin từ caller: {inference_date}")
                 else:
-                    # Hôm nay chưa lottery draw -> Dự báo hôm nay
-                    inference_date = today_iso
+                    # Fallback: logic cũ dựa trên datetime.date.today()
+                    today_iso = datetime.date.today().isoformat()
+                    if today_iso in draw_dict:
+                        # Hôm nay đã lottery draw -> Dự báo ngày mai
+                        inference_date = (
+                            datetime.date.today() + datetime.timedelta(days=1)
+                        ).isoformat()
+                    else:
+                        # Hôm nay chưa lottery draw -> Dự báo hôm nay
+                        inference_date = today_iso
 
                 if inference_date not in draw_dict:
                     draw_dict[inference_date] = {}  # Dòng trống không có giải
@@ -750,6 +757,7 @@ class FeatureEngineer:
         region_code: str = "MB",
         mode: str = "train",
         use_cache: bool = True,
+        forced_inference_date: str = None,  # BUG FIX DRIFT-2026-09-24
     ) -> pd.DataFrame:
         """
         Xây dựng Dataset 1000 dòng/ngày cho 3-digit (000-999).
@@ -853,13 +861,18 @@ class FeatureEngineer:
             import datetime
 
             if mode == "inference":
-                today_iso = datetime.date.today().isoformat()
-                if today_iso in draw_dict:
-                    inference_date = (
-                        datetime.date.today() + datetime.timedelta(days=1)
-                    ).isoformat()
+                if forced_inference_date:
+                    # BUG FIX DRIFT-2026-09-24: Dùng ngày được pin bởi caller
+                    inference_date = forced_inference_date
+                    logger.info(f"[DRIFT-FIX 3D] inference_date pin từ caller: {inference_date}")
                 else:
-                    inference_date = today_iso
+                    today_iso = datetime.date.today().isoformat()
+                    if today_iso in draw_dict:
+                        inference_date = (
+                            datetime.date.today() + datetime.timedelta(days=1)
+                        ).isoformat()
+                    else:
+                        inference_date = today_iso
 
                 if inference_date not in sorted_dates:
                     sorted_dates.append(inference_date)

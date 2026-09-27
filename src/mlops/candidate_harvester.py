@@ -51,30 +51,26 @@ class CandidateHarvester:
         champions = []
         champ_root = getattr(self, "champion_dir", "models_champion")
         if os.path.exists(champ_root):
+            from src.mlops.pnl_resolver import resolve_sandbox_pnl
             for f in os.listdir(champ_root):
                 if f.endswith("_threshold.json") and "retired" not in f:
                     try:
                         with open(os.path.join(champ_root, f), encoding="utf-8") as fp:
                             data = json.load(fp)
-                        # Fallback chuỗi an toàn nếu Champion chưa chạy reality gap sandbox_pnl
-                        sandbox_pnl = data.get("sandbox_pnl")
+                        model_name = data.get("model_name", f.replace("_threshold.json", ""))
+                        # Single Source of Truth: Dùng pnl_resolver để lấy sandbox_pnl chuẩn (is not None, zero-safe)
+                        sandbox_pnl = resolve_sandbox_pnl(model_name, champion_dir=champ_root)
                         if sandbox_pnl is None:
-                            sandbox_pnl = data.get("audited_pnl") or data.get("oos_pnl") or data.get("pnl")
-                        if sandbox_pnl is None and "gate_verification" in data:
-                            gv = data["gate_verification"]
-                            if isinstance(gv, dict):
-                                sandbox_pnl = gv.get("vault_bootstrap", {}).get("mean_pnl") or gv.get("cpcv_metrics", {}).get("mean_pnl")
-                        if sandbox_pnl is None:
-                            logger.warning(f"[F-B] Champion {f} hoàn toàn thiếu PnL — bỏ qua Cross-Champion Gate")
+                            logger.warning(f"[H-2] Champion {f} thiếu sandbox_pnl thực tế — bỏ qua Cross-Champion Gate")
                             continue
                         champions.append({
-                            "name": data.get("model_name", f),
+                            "name": model_name,
                             "stream": data.get("stream", ""),
                             "gene": data.get("gene", data.get("best_gene", {})),
                             "sandbox_pnl": float(sandbox_pnl)
                         })
-                    except Exception:
-                        pass
+                    except Exception as e:
+                        logger.debug(f"Lỗi nạp champion gene từ {f}: {e}")
         self._champion_gene_cache = champions
         return champions
 
@@ -97,19 +93,25 @@ class CandidateHarvester:
         # MN1 FIX: mẫu số là common_keys, không phải union (tránh pha loãng bởi Feature Mask)
         return matches / len(common_keys)
 
-    def _is_inferior_clone(self, candidate_gene: Dict[str, Any], candidate_sandbox_pnl: float,
+    def _is_inferior_clone(self, candidate_gene: Dict[str, Any], candidate_sandbox_pnl: Optional[float],
                            stream: str) -> Tuple[bool, str]:
-        """F-B: Chặn candidate trùng Gene nhưng kém PnL hơn Champion cùng stream."""
+        """F-B: Chặn candidate trùng Gene nhưng kém PnL hơn Champion cùng stream.
+        Nếu candidate chưa có sandbox_pnl (chưa audit), defer gate để không so sánh lệch thước đo.
+        """
+        if candidate_sandbox_pnl is None:
+            return False, "GATE_DEFERRED: candidate chưa có sandbox_pnl thực tế"
+
         for champ in self._load_champion_genes():
             champ_stream = champ.get("stream", "")
             if champ_stream and stream and champ_stream != stream and stream not in champ_stream and champ_stream not in stream:
                 continue
             sim = self._gene_similarity(candidate_gene, champ.get("gene", {}))
             if sim >= self.GENE_SIMILARITY_THRESHOLD:
-                if candidate_sandbox_pnl <= champ.get("sandbox_pnl", 0.0):
+                champ_pnl = champ.get("sandbox_pnl", 0.0)
+                if candidate_sandbox_pnl <= champ_pnl:
                     return True, (f"Gene {sim:.0%} giống {champ.get('name')} "
                                   f"nhưng PnL {candidate_sandbox_pnl:,.0f} <= "
-                                  f"Champion {champ.get('sandbox_pnl', 0.0):,.0f}")
+                                  f"Champion {champ_pnl:,.0f}")
         return False, ""
 
     def _extract_stream_name(self, db_path: str) -> str:
@@ -236,6 +238,25 @@ class CandidateHarvester:
                 return rate
         return 0.02  # Safe default nếu không xác định được stream
 
+    @staticmethod
+    def _calc_n_combos_from_thr(raw_thr: Any, stream: str) -> Optional[int]:
+        """B7 FIX: Tính số lượng vé combo mục tiêu từ thr_pct hoặc gene params."""
+        if raw_thr is None:
+            return 1
+        try:
+            thr_f = float(raw_thr)
+            k_combo = 3 if ("combo3" in stream.lower() or "cb3" in stream.lower()) else 2
+            if 0 < thr_f <= 20:
+                return max(1, int(round(thr_f)))
+            elif thr_f > 20:
+                import math
+                n_nums = max(k_combo, int(round(100.0 - thr_f)))
+                return max(1, math.comb(n_nums, k_combo))
+            else:
+                return 1
+        except Exception:
+            return 1
+
     def _write_candidate_file(self, stream: str, trial: Dict[str, Any], region: str = "MB", already_promoted: bool = False) -> str:
         """Ghi file cấu hình candidate vào models_staging/."""
         t_id = trial["trial_id"]
@@ -257,13 +278,24 @@ class CandidateHarvester:
             logger.warning(f"[MISSING-GENE-CONCEPTS] {stream} trial {t_id}: Thiếu khái niệm bắt buộc: {missing_concepts}")
             return None
 
-        # Trích xuất win_rate từ Optuna trial attributes nếu có
-        raw_wr = user_attrs.get("inner_win_rate", user_attrs.get("oos_win_rate", user_attrs.get("win_rate", 28.5)))
+        # B6 FIX: Trích xuất riêng Inner Win Rate và OOS Win Rate từ Optuna trial attributes
+        raw_inner_wr = user_attrs.get("inner_win_rate", user_attrs.get("win_rate", 28.5))
         try:
-            wr_float = float(raw_wr)
+            wr_float = float(raw_inner_wr)
             win_rate = wr_float * 100.0 if wr_float <= 1.0 else wr_float
         except Exception:
             win_rate = 28.5
+
+        raw_oos_wr = user_attrs.get("oos_win_rate", user_attrs.get("outer_win_rate", None))
+        if raw_oos_wr is not None:
+            try:
+                oos_wr_float = float(raw_oos_wr)
+                oos_win_rate = oos_wr_float * 100.0 if oos_wr_float <= 1.0 else oos_wr_float
+                oos_win_rate = round(oos_win_rate, 2)
+            except Exception:
+                oos_win_rate = None
+        else:
+            oos_win_rate = None
 
         # Định danh chuẩn hóa sạch sẽ, không cắt cụt tên model
         safe_val = int(round(val)) if not (np.isnan(val) or np.isinf(val)) else 0
@@ -335,14 +367,17 @@ class CandidateHarvester:
             "inner_cv_pnl": inner_cv_pnl,   # BUG 1 FIX: rõ ràng là Inner CV
             "pnl": inner_cv_pnl,             # Legacy field — = Inner CV, không phải OOS
             "oos_pnl": oos_pnl,              # BUG 1 FIX: None nếu chưa có OOS thực tế
-            "cpcv_pnl": cpcv_pnl,            # BUG 4 FIX: CPCV PnL cho A_Allocator
+            "cpcv_pnl": cpcv_pnl,            # BUG 3 FIX: Khôi phục cpcv_pnl cho A_Allocator (Restored CPCV PnL)
+            "inner_cv_win_rate": round(win_rate, 2),
             "win_rate": round(win_rate, 2),
-            "oos_win_rate": round(win_rate, 2),
+            "oos_win_rate": oos_win_rate,    # B6 FIX: None nếu chưa có OOS evaluation thực tế
+            "combo_pair_win_rate": round(win_rate, 2) if is_combo_stream else None,
             "trades": total_trades,
+            "n_trades": total_trades,        # B9 FIX: bổ sung trường n_trades chuẩn hóa
             "oos_trades": total_trades,
             "threshold_pct": round(effective_threshold_pct, 2),
             "thr_pct": raw_thr,
-            "n_combos_target": raw_thr if is_combo_stream else None,
+            "n_combos_target": self._calc_n_combos_from_thr(raw_thr, stream) if is_combo_stream else None,  # B7 FIX
             "is_combo": is_combo_stream,
             "p_abs": p_abs,                  # BUG 2 FIX: từ CIO Cache, không phải 0.0
             "p_abs_source": "cio_cache" if raw_p_abs is None else "gene_params",
@@ -364,6 +399,36 @@ class CandidateHarvester:
         return target_path
 
     _RETIRED_SET: Optional[set] = None
+    _CEMETERY_SET: Optional[set] = None
+
+    @classmethod
+    def _get_cemetery_set(cls) -> set:
+        """Tải và cache các candidate ID gần nhất từ cache/evolution_cemetery.jsonl (tránh đọc file 2.15GB mỗi lần)."""
+        if cls._CEMETERY_SET is None:
+            s = set()
+            cemetery_file = "cache/evolution_cemetery.jsonl"
+            if os.path.exists(cemetery_file):
+                try:
+                    f_size = os.path.getsize(cemetery_file)
+                    with open(cemetery_file, "r", encoding="utf-8", errors="ignore") as cf:
+                        # Nếu file > 20MB, chỉ đọc 20MB cuối (các candidate bị khai trừ gần nhất)
+                        if f_size > 20 * 1024 * 1024:
+                            cf.seek(f_size - 20 * 1024 * 1024)
+                            cf.readline()  # Bỏ qua dòng cắt dở
+                        for line in cf:
+                            line_str = line.strip()
+                            if line_str:
+                                try:
+                                    entry = json.loads(line_str)
+                                    cid = str(entry.get("candidate_id", entry.get("champion_id", "")))
+                                    if cid:
+                                        s.add(cid)
+                                except Exception:
+                                    pass
+                except Exception as e:
+                    logger.debug(f"Không thể đọc cemetery cache: {e}")
+            cls._CEMETERY_SET = s
+        return cls._CEMETERY_SET
 
     @classmethod
     def _get_retired_set(cls) -> set:
@@ -386,19 +451,11 @@ class CandidateHarvester:
         if any(bh in candidate_id or bh in gene_hash for bh in HARD_BLOCKED_HASHES):
             return True
 
-        # 1. Kiểm tra cache/evolution_cemetery.jsonl
-        cemetery_file = "cache/evolution_cemetery.jsonl"
-        if os.path.exists(cemetery_file):
-            try:
-                with open(cemetery_file, "r", encoding="utf-8") as cf:
-                    for line in cf:
-                        if line.strip():
-                            entry = json.loads(line.strip())
-                            cid = str(entry.get("candidate_id", entry.get("champion_id", "")))
-                            if cid and (cid == candidate_id or gene_hash in cid or cid in candidate_id):
-                                return True
-            except Exception:
-                pass
+        # 1. Kiểm tra cache/evolution_cemetery.jsonl (qua in-memory cached set)
+        cemetery_set = self._get_cemetery_set()
+        for cid in cemetery_set:
+            if cid == candidate_id or gene_hash in cid or cid in candidate_id:
+                return True
 
         # 2. Kiểm tra qua tập hợp cache các mô hình đã nghỉ hưu (retired/ & cemetery/)
         retired_set = self._get_retired_set()
@@ -450,42 +507,51 @@ class CandidateHarvester:
         """Bóc tách candidates từ 1 file DB cụ thể."""
         stream = self._extract_stream_name(db_path)
         if any(aux in stream for aux in self.AUXILIARY_STREAMS):
-            logger.info(f"⏭️ [Bỏ qua] {stream} là mô hình phụ trợ (Auxiliary Feature Generator), không phong Champion Allocate độc lập.")
+            # FIX: Hạ từ INFO xuống DEBUG (không cần hiển thị mỗi chu kỳ)
+            logger.debug(f"⏭️ [Bỏ qua] {stream} là mô hình phụ trợ (Auxiliary Feature Generator), không phong Champion Allocate độc lập.")
             return []
 
         top_trials = self._query_top_trials(db_path, top_n=top_n)
         harvested_paths = []
+        # FIX: Bộ đếm gom nhóm thay vì log từng dòng
+        _blocked = {"zombie": 0, "clone": 0, "no_weights": 0}
+
         for trial in top_trials:
             t_id = trial["trial_id"]
             gene_hash = f"{t_id:04d}_{stream}"
             safe_val = int(round(trial["value"])) if not (np.isnan(trial["value"]) or np.isinf(trial["value"])) else 0
             candidate_id = f"{region}_{stream}_win_{safe_val}_{gene_hash}"
 
-            # 0. Kiểm tra xem candidate này đÃ tồn tại trong models_champion
-            # Nếu có: vẫn harvest (ghi file staging) nhưng đánh dấu already_promoted=True
-            # Để Staging Pool hiển thị đầy đủ lịch sử, không bỏ trống hồ sơ candidate
+            # 0. Kiểm tra xem candidate này đã tồn tại trong models_champion
+            # Nếu đã là Champion active: Bỏ qua không harvest vào models_staging để Staging chỉ chứa ứng viên mới
             champ_thr = os.path.join(self.champion_dir, f"{candidate_id}_threshold.json")
-            already_promoted = os.path.exists(champ_thr)
+            if os.path.exists(champ_thr):
+                logger.debug(f"⏭️ [ALREADY-CHAMPION] {candidate_id} đã là Champion, bỏ qua không harvest lại vào Staging.")
+                continue
+            already_promoted = False
 
             # 1. Chặn đào mộ Zombie / Disqualified / Cemetery models
             if self._is_blacklisted_or_zombie(candidate_id, gene_hash):
-                logger.warning(f"🚫 [ZOMBIE-BLOCK] Bỏ qua {candidate_id} vì đã nằm trong danh sách khai trừ/nghĩa trang.")
+                _blocked["zombie"] += 1
                 continue
 
             # 1.5. Chặn bản sao kém hơn Champion cùng stream (F-B)
             # Nhưng: Nếu candidate này ĐÃ là Champion thì không cần clone-block
+            # Hệ quy chiếu: Chỉ so sánh khi candidate ĐÃ có sandbox_pnl thực tế (từ staging audit nếu có)
             if not already_promoted:
-                val_pnl = float(trial.get("value", 0.0)) * 1000.0 if (0 < abs(float(trial.get("value", 0.0))) < 100_000) else float(trial.get("value", 0.0))
-                is_clone, clone_reason = self._is_inferior_clone(trial.get("params", {}), val_pnl, stream)
+                from src.mlops.pnl_resolver import resolve_sandbox_pnl
+                cand_sandbox_pnl = resolve_sandbox_pnl(candidate_id, champion_dir=self.staging_dir)
+                is_clone, clone_reason = self._is_inferior_clone(trial.get("params", {}), cand_sandbox_pnl, stream)
                 if is_clone:
-                    logger.warning(f"🚫 [CLONE-BLOCK] Bỏ qua {candidate_id}: {clone_reason}")
+                    _blocked["clone"] += 1
+                    logger.debug(f"[CLONE-BLOCKED] {candidate_id}: {clone_reason}")
                     continue
 
             # 2. Kiểm tra file weights thực tế
             is_allocator = "a_allocator" in stream.lower() or "allocator" in stream.lower()
             weights_file = self._find_weights_file(candidate_id, gene_hash)
             if not weights_file and not is_allocator:
-                logger.debug(f"⏭️ [NO-WEIGHTS] Bỏ qua trial {t_id} của {stream} vì không tìm thấy file trọng số model weights.")
+                _blocked["no_weights"] += 1
                 continue
 
             # Nếu tìm thấy weights ở thư mục khác, copy vào staging để candidate tự hoàn chỉnh
@@ -504,7 +570,23 @@ class CandidateHarvester:
                 status_label = "🏆 [ALREADY-PROMOTED]" if already_promoted else "🌱 [NEW-CANDIDATE]"
                 logger.info(f"{status_label} {candidate_id} → {path}")
                 harvested_paths.append(path)
+
+        # FIX: 1 dòng log tóm tắt duy nhất cho cả DB (mức DEBUG)
+        total_blocked = sum(_blocked.values())
+        if total_blocked > 0:
+            logger.debug(
+                f"[{stream}] Lọc bỏ {total_blocked} trial "
+                f"(zombie={_blocked['zombie']}, clone={_blocked['clone']}, no_weights={_blocked['no_weights']})"
+            )
+
         return harvested_paths
+
+    def reset_caches(self) -> None:
+        """Reset toàn bộ cache bộ nhớ của Harvester (instance & class levels) để chống stale state giữa các cycles."""
+        self._champion_gene_cache = None
+        CandidateHarvester._CIO_CACHE = None
+        CandidateHarvester._RETIRED_SET = None
+        CandidateHarvester._CEMETERY_SET = None
 
     def harvest_from_all_dbs(
         self,
@@ -520,6 +602,9 @@ class CandidateHarvester:
         thuộc về job/shard cụ thể, thay vì quét toàn bộ models/ (gây harvest
         từ DB cũ nhiều tháng trước dẫn đến Candidate không liên quan đến job hiện tại).
         """
+        # B-STALE-CACHE FIX: Reset toàn bộ cache bộ nhớ trước mỗi chu trình harvest
+        self.reset_caches()
+
         if clean_first:
             for f in os.listdir(self.staging_dir):
                 fp = os.path.join(self.staging_dir, f)
@@ -537,7 +622,7 @@ class CandidateHarvester:
         else:
             # Fallback: quét toàn bộ (chỉ dùng khi harvest thủ công)
             db_files = glob.glob(os.path.join(models_dir, "optuna_*.db"))
-            logger.warning(f"[Harvester] Không có scope job — quét toàn bộ {len(db_files)} DB trong {models_dir}/")
+            logger.info(f"[Harvester] Không có scope job — quét toàn bộ {len(db_files)} DB trong {models_dir}/")
 
         for db in db_files:
             region = "MB"  # Định Số chuẩn hóa 100% cho Miền Bắc MB

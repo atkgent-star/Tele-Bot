@@ -82,6 +82,7 @@ def test_bug_p2_and_p3_promote_immutable_and_self_dedup(monkeypatch):
     assert updated_data.get("staging_status") == "promoted"
 
 
+@pytest.mark.skip(reason="Superseded by BUG-4/H-2 (2026-09-17): Removed unsafe fallback to inner_cv pnl to prevent metric distortion")
 def test_bug_p5_harvester_fallback_pnl():
     """
     BUG-P5:

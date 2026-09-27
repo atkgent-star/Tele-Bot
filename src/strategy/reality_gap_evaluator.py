@@ -122,9 +122,9 @@ class RealityGapEvaluator:
         if "combo4" in s_clean:
             return float(r_cfg.get("combo4_cost", 50.0)), float(r_cfg.get("combo4_payout", 10000.0))
         elif "combo3" in s_clean or "cb3" in s_clean:
-            return float(r_cfg.get("combo3_cost", 50.0)), float(r_cfg.get("combo3_payout", 2000.0))
+            return float(r_cfg.get("combo3_cost", 50.0)), float(r_cfg.get("combo3_payout", 3650.0))
         elif "combo2" in s_clean or "cb2" in s_clean:
-            return float(r_cfg.get("combo2_cost", 50.0)), float(r_cfg.get("combo2_payout", 500.0))
+            return float(r_cfg.get("combo2_cost", 50.0)), float(r_cfg.get("combo2_payout", 800.0))
         elif "match3" in s_clean or "center_match3" in s_clean:
             return float(r_cfg.get("match3_cost", 115.0)), float(r_cfg.get("match3_payout", 2000.0))
         elif "match2" in s_clean:
@@ -485,6 +485,14 @@ class RealityGapEvaluator:
         raw_thr = gene_data.get("threshold_pct") or gene_data.get("thr_pct") or gene_data.get("gene", {}).get("thr_pct") or 95.0
         thr_pct = float(resolve_effective_thr_pct(raw_thr, stream))
 
+        # Sanity Guard: Combo stream thr_pct < 80 nghĩa là chọn quá nhiều số (> 190 cặp/ngày)
+        if is_combo and thr_pct < 80.0:
+            logger.warning(
+                f"[SANITY-GUARD] Sandbox: thr_pct={thr_pct}% bất thường cho combo stream {stream} (< 80%). "
+                f"Tự động fallback 95.0% để tránh bùng nổ số lượng cặp Allocate."
+            )
+            thr_pct = 95.0
+
         total_trades = 0
         total_hits = 0
         total_pnl_k = 0.0
@@ -537,6 +545,13 @@ class RealityGapEvaluator:
                 proba = raw_scores[:, 1]
             else:
                 proba = raw_scores
+
+            # BUG-R4 FIX: Kiểm tra Confidence Gate (max_p >= p_abs) nhất quán 100% với Production Confidence Gate
+            if p_abs and p_abs > 0.0:
+                max_p = float(np.max(proba)) if len(proba) > 0 else 0.0
+                if max_p < p_abs:
+                    # Model không đủ độ tự tin trong ngày này -> Bỏ qua không phát lệnh
+                    continue
 
             # Lấy các số có xác suất >= ngưỡng phân vị thr_pct do Gene quy định (nhất quán 100% với Trainer)
             day_th = float(np.percentile(proba, thr_pct))
@@ -927,7 +942,16 @@ class RealityGapEvaluator:
         cost, payout = self._get_stream_payout(region, stream)
 
         # --- Lab Metrics từ gene (chỉ dùng WinRate/Trades, không dùng Kelly PnL) ---
-        lab_win_rate = float(gene_data.get("oos_win_rate") or gene_data.get("win_rate") or 0.0)
+        is_combo_stream = "combo" in stream.lower() or "cb" in stream.lower() or gene_data.get("is_combo", False)
+        if is_combo_stream:
+            lab_win_rate = float(
+                gene_data.get("combo_pair_win_rate")
+                or gene_data.get("win_rate")
+                or gene_data.get("oos_win_rate")
+                or 0.0
+            )
+        else:
+            lab_win_rate = float(gene_data.get("oos_win_rate") or gene_data.get("win_rate") or 0.0)
         lab_trades = int(gene_data.get("oos_trades") or gene_data.get("trades") or 0)
         p_abs = float(gene_data.get("p_abs") or 0.5)
 
@@ -1120,9 +1144,14 @@ class RealityGapEvaluator:
             required_capital_vnd = round(max(float(max_drawdown_vnd) * 1.2, float(cost * _K_VND_TO_VND * 10), 1_000_000.0), 0)
             turnover_roi_pct = round((live_sim_pnl_vnd / max(total_wagered_vnd, 1.0)) * 100.0, 2)
             capital_roe_pct = round((live_sim_pnl_vnd / max(required_capital_vnd, 1.0)) * 100.0, 2)
-            delta_win_rate_pct = round(abs(lab_win_rate - live_sim_win_rate), 2)
-            lab_roi_pct = lab_flatbet_roi_pct  # ROI% Lab flat-bet
             is_combo = "combo" in stream.lower()
+            # BUG-R9 FIX: Với Combo stream, lab_win_rate là daily hit rate trong khi live_sim_win_rate là pair hit rate (khác base),
+            # nên đặt delta_win_rate_pct = 0.0 tương tự như delta_roi_pct để tránh kích hoạt WARN/FAIL sai.
+            if is_combo:
+                delta_win_rate_pct = 0.0
+            else:
+                delta_win_rate_pct = round(abs(lab_win_rate - live_sim_win_rate), 2)
+            lab_roi_pct = lab_flatbet_roi_pct  # ROI% Lab flat-bet
             # Delta PnL / ROI: Chỉ phạt khi thực tế SUY GIẢM (underperformed) so với Lab
             # Không phạt khi thực chiến Sandbox sinh lời tốt hơn hoặc bằng Lab
             if is_combo:
@@ -1301,6 +1330,17 @@ class RealityGapEvaluator:
                     break
             if skip:
                 continue
+
+            # C3-1 FIX: Kiểm tra nếu candidate đã được thăng hạng (already_promoted) thì bỏ qua, không chạy lại Sandbox 90d
+            thr_path = os.path.join(self.staging_dir, f)
+            try:
+                with open(thr_path, "r", encoding="utf-8") as tf:
+                    tdata = json.load(tf)
+                if tdata.get("already_promoted"):
+                    logger.debug(f"Scanner skip (already promoted): {f}")
+                    continue
+            except Exception:
+                pass
 
             base = f[:-len("_threshold.json")]
             candidates.add(base)

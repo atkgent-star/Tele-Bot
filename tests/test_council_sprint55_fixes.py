@@ -15,6 +15,7 @@ import os
 import json
 import inspect
 import shutil
+from unittest.mock import patch
 import pytest
 from datetime import datetime
 
@@ -24,6 +25,30 @@ from src.quality_gate import evaluate_champion_candidate
 from src.mlops.post_promote_hook import run_post_promote_hook_locked
 from src.mlops.signal_replay import get_daily_pnl_series
 from src.mlops.autonomous_pipeline import AutonomousPipelineOrchestrator
+
+
+class DummyLock:
+    def __init__(self, *args, **kwargs):
+        self.is_locked = False
+    def acquire(self, *args, **kwargs):
+        self.is_locked = True
+        return self
+    def release(self, *args, **kwargs):
+        self.is_locked = False
+    def __enter__(self):
+        return self
+    def __exit__(self, *args):
+        self.release()
+
+
+@pytest.fixture(autouse=True)
+def mock_telegram_and_harvester():
+    """Tự động mock các cuộc gọi Telegram mạng thật, cách ly harvest và file lock trong test suite."""
+    with patch("src.notifications.telegram_notifier.send_telegram_alert", return_value=True), \
+         patch("src.notifications.telegram_notifier.send_telegram_document", return_value=True), \
+         patch("src.mlops.candidate_harvester.CandidateHarvester.harvest_from_all_dbs", return_value=[]), \
+         patch("filelock.FileLock", DummyLock):
+        yield
 
 
 def _make_test_dir(name: str) -> str:

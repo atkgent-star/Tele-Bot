@@ -12,62 +12,34 @@
   "default_untick_losing_champions": true,
   "quarantined": [
     {
-      "model": "MB_a_allocator_v2_win_0_0012_a_allocator_v2",
-      "quarantined_at": "2026-09-11T08:21:51.894599",
+      "model": "MB_m3_match2_win_619_0290_m3_match2",
+      "stream": "m3_match2",
+      "reason": "Sandbox PnL 90d âm nặng (-707,481₫), MaxDD 929,253₫. Đã có Quán quân thay thế win_51_0225 (+18.78M) và win_575_0336 (+227K).",
+      "quarantined_at": "2026-09-15T17:45:06.331736"
+    },
+    {
+      "model": "MB_m1_match2_win_41_0357_m1_match2",
+      "stream": "m1_match2",
+      "reason": "Sandbox PnL 90d âm nặng (-251,398₫), MaxDD 389,759₫. Đã có Quán quân thay thế win_7_0270 (+7.35M) và win_337_0392 (+1.53M).",
+      "quarantined_at": "2026-09-15T17:45:06.331763"
+    },
+    {
+      "model": "MB_m3_combo2_win_0_0037_m3_combo2",
+      "quarantined_at": "2026-09-17T00:39:04.080812",
       "reason": "daily_audit_fail"
     },
     {
-      "model": "MB_a_allocator_v2_win_0_0195_a_allocator_v2",
-      "quarantined_at": "2026-09-11T08:22:33.611238",
+      "model": "MB_m2_combo2_win_1410_0318_m2_combo2",
+      "quarantined_at": "2026-09-17T00:39:06.031062",
       "reason": "daily_audit_fail"
     },
     {
-      "model": "MB_a_allocator_v2_win_61_0093_a_allocator_v2",
-      "quarantined_at": "2026-09-11T08:23:11.705052",
-      "reason": "daily_audit_fail"
-    },
-    {
-      "model": "MB_a_allocator_v2_win_61_0195_a_allocator_v2",
-      "quarantined_at": "2026-09-11T08:23:49.498203",
-      "reason": "daily_audit_fail"
-    },
-    {
-      "model": "MB_a_allocator_v2_win_61_0160_a_allocator_v2",
-      "quarantined_at": "2026-09-11T08:24:30.442024",
-      "reason": "daily_audit_fail"
-    },
-    {
-      "model": "MB_a_allocator_v2_win_61_0172_a_allocator_v2",
-      "quarantined_at": "2026-09-11T08:25:11.587101",
-      "reason": "daily_audit_fail"
-    },
-    {
-      "model": "MB_a_allocator_v2_win_61_0094_a_allocator_v2",
-      "quarantined_at": "2026-09-11T08:26:42.216309",
-      "reason": "daily_audit_fail"
-    },
-    {
-      "model": "MB_a_allocator_v2_win_61_0198_a_allocator_v2",
-      "quarantined_at": "2026-09-11T08:27:23.694714",
-      "reason": "daily_audit_fail"
-    },
-    {
-      "model": "MB_a_allocator_v2_win_61_0146_a_allocator_v2",
-      "quarantined_at": "2026-09-11T08:28:04.290131",
-      "reason": "daily_audit_fail"
-    },
-    {
-      "model": "MB_a_allocator_v2_win_61_0182_a_allocator_v2",
-      "quarantined_at": "2026-09-11T08:28:43.561845",
-      "reason": "daily_audit_fail"
-    },
-    {
-      "model": "MB_a_allocator_v2_win_0_0117_a_allocator_v2",
-      "quarantined_at": "2026-09-11T08:29:36.208744",
+      "model": "MB_m1_combo2_win_0_0012_m1_combo2",
+      "quarantined_at": "2026-09-17T00:39:08.046511",
       "reason": "daily_audit_fail"
     }
   ],
   "_stream_selection_policy": "SANDBOX_PNL_FIRST: ModelRegistry.load_latest_model() tra cuu holdout_results.json -> audit.json -> filename fallback theo thu tu uu tien.",
-  "_last_updated": "2026-09-08",
-  "_update_reason": "Chuyen sang stream-key config: khong hardcode ten model nua, tu dong chon Top Sandbox PnL cho tung stream"
+  "_last_updated": "2026-09-15T17:45:06.335400",
+  "_update_reason": "Quarantined 2 loss-making models (619_0290 and 41_0357) with active replacements."
 }

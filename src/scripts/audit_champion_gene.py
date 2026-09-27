@@ -333,7 +333,11 @@ def audit_one_champion(model_name: str, days: int = 90, search_dir: Optional[str
     
     # Trích xuất 8 chỉ số Recorded (phòng thủ null an toàn)
     rec_pnl      = float(thr.get("oos_pnl") or thr.get("pnl") or 0.0)
-    rec_wr       = float(thr.get("oos_win_rate") or thr.get("win_rate") or 0.0)
+    is_combo_stream = "combo" in name.lower() or "cb" in name.lower() or thr.get("is_combo", False)
+    if is_combo_stream and thr.get("combo_pair_win_rate") is not None:
+        rec_wr = float(thr["combo_pair_win_rate"])
+    else:
+        rec_wr = float(thr.get("oos_win_rate") or thr.get("win_rate") or 0.0)
     rec_n        = int(thr.get("oos_trades") or thr.get("trades") or thr.get("n_trades") or 0)
     rec_max_dd   = float(thr.get("max_drawdown_vnd") or 0.0)
     rec_req_cap  = float(thr.get("required_capital") or 0.0)
@@ -1095,17 +1099,51 @@ def run_pre_promote_audit(
         max_diff = max(max_diff, wr_diff)
         if wr_diff > 10:
             bugs.append(f"WINRATE_MISMATCH ({wr_diff:.1f}%)")
-        
+
+        # P1 HARDENING: PnL kiểm toán thực chiến OOS phải strictly > 0, cấm promote candidate hòa/lỗ
+        if audited_pnl_vnd <= 0:
+            bugs.append(f"NEGATIVE_OR_ZERO_PNL ({audited_pnl_vnd:,.0f} VND)")
+
         status = "FAIL" if bugs else ("WARN" if max_diff > 5 else "PASS")
         # BUG 2 FIX: production_safe CHỈ khi status == "PASS"
         # Phải thống nhất với RealityGapEvaluator.evaluate_candidate (BUG 3 FIX đã áp dụng)
         # WARN models KHÔNG được promote tự động — cần Human-in-the-Loop review
+        # Tính Max DD và Required Capital từ OOS trades
+        _cum = 0; _peak = 0; _max_dd_vnd = 0
+        for t in trades:
+            _cum += t.get("pnl", 0)
+            if _cum > _peak: _peak = _cum
+            _dd = _peak - _cum
+            if _dd > _max_dd_vnd: _max_dd_vnd = _dd
+        _req_cap = int(max(_max_dd_vnd * 1.2, 1000))
+        _turnover = int(sum(t.get("cost", 1000) for t in trades))
         return {
             "production_safe": status == "PASS",
             "status": status,
             "bug_patterns": bugs,
             "max_diff_pct": round(max_diff, 2),
-            "audit_source": "log_fallback",
+            "audit_source": "oos_jsonl",
+            # Flat keys (để pipeline dùng audit_res.get('pnl') được)
+            "pnl": int(audited_pnl_vnd),
+            "win_rate": audited_wr,
+            "n_trades": len(trades),
+            "max_drawdown_vnd": int(_max_dd_vnd),
+            # Sub-dict chuẩn (compatible với pipeline đọc sandbox_simulated)
+            "audited": {
+                "pnl": int(audited_pnl_vnd),
+                "win_rate": audited_wr,
+                "trades": len(trades),
+                "max_drawdown_vnd": int(_max_dd_vnd),
+                "required_capital": _req_cap,
+                "turnover": _turnover,
+            },
+            "sandbox_simulated": {
+                "pnl": int(audited_pnl_vnd),
+                "win_rate": audited_wr,
+                "max_drawdown_vnd": int(_max_dd_vnd),
+                "required_capital": _req_cap,
+                "turnover": _turnover,
+            },
         }
     except Exception as e:
         # BUG 1 FIX: Fail-closed — audit crash KHÔNG được cho phép promote
@@ -1166,7 +1204,13 @@ def replay_audit_from_db(
         "days_evaluated": days,
         "total_trades": total_trades,
         "total_pnl": total_pnl,
+        "pnl": total_pnl,
         "win_rate": win_rate,
+        "audited": {
+            "pnl": total_pnl,
+            "win_rate": win_rate,
+            "trades": total_trades,
+        },
         "bug_patterns": [] if status == "PASS" else ["NEGATIVE_OR_LOW_WINRATE_PNL"],
     }
 

@@ -35,14 +35,14 @@ class TestSprint56Phase2PolarsStreaming(unittest.TestCase):
         self.assertEqual(EXPECTED_PEAK_RAM_MB["phase2"], 8 * 1024)
         self.assertEqual(EXPECTED_PEAK_RAM_MB["phase3"], 4 * 1024)
 
-        # Default phase in Phase 2 should be 'phase2'
-        self.assertEqual(DEFAULT_SPRINT56_PHASE, "phase2")
+        # Default phase is 'phase3' (project promoted fully to ONNX/InferenceServer phase)
+        self.assertEqual(DEFAULT_SPRINT56_PHASE, "phase3")
 
         with patch.dict(os.environ, {}, clear=True):
-            # When SPRINT56_PHASE is not set, defaults to phase2 -> 8192MB
-            self.assertEqual(get_expected_peak_ram_mb(), 8 * 1024)
-            # Threshold with 1.2 margin = 8192 * 1.2 = 9830MB
-            self.assertEqual(get_ram_min_mb(), int(8 * 1024 * 1.2))
+            # When SPRINT56_PHASE is not set, defaults to phase3 -> 4096MB
+            self.assertEqual(get_expected_peak_ram_mb(), 4 * 1024)
+            # Threshold with 1.2 margin = 4096 * 1.2 = 4915MB
+            self.assertEqual(get_ram_min_mb(), int(4 * 1024 * 1.2))
 
         # Explicit phase
         self.assertEqual(get_expected_peak_ram_mb("phase1"), 12 * 1024)
