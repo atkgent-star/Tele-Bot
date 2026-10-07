@@ -472,19 +472,16 @@ class FeatureEngineer:
                 khung3_lo_counts = {f"{i:02d}": 0 for i in range(100)}
                 de_winner = None
 
-                # Tính match_hit Match của ngày HIỆN TẠI (Intraday)
-                for prize_name, p_list in prizes.items():
-                    is_special = (
-                        "đặc" in prize_name.lower()
-                        or "đb" in prize_name.lower()
-                        or "db" in prize_name.lower()
-                    )
+                # Tính match_hit Match của ngày HIỆN TẠI (Intraday) qua PrizeContract (P0.4)
+                from src.data.prize_contract import PrizeContract
+                p_contract = PrizeContract.parse_draw(date_str, region=region_code, raw_prizes=prizes)
+                for rank_name, p_list in p_contract.prizes_by_rank.items():
+                    is_special = (rank_name == "DB")
                     for p in p_list:
-                        if len(p) >= 2:
-                            last_2 = p[-2:]
-                            daily_lo_counts[last_2] += 1
-                            if is_special:
-                                de_winner = last_2
+                        last_2 = p[-2:]
+                        daily_lo_counts[last_2] += 1
+                        if is_special:
+                            de_winner = last_2
 
                 # Tính match_hit Match của 3 NGÀY TIẾP THEO (Khung 3)
                 # FIX B6: O(1) thay vì O(n)

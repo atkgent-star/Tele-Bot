@@ -1,0 +1,306 @@
+{
+  "sprint": "Sprint 58 — MB_Top2_Sniper",
+  "version": "1.1",
+  "created_at": "2026-10-06",
+  "revised_at": "2026-10-06",
+  "revision_note": "Council review v1.1 — see docs/analysis/features/sprint58-council-review.md",
+  "source_champion": "MB_m1_top3_win_0_3cd1899 (models_champion/retired/legacy_zombies/)",
+  "target_champion": "MB_m4_top2 (pending decision D1)",
+  "changelog": [
+    {"version": "1.0", "date": "2026-10-06", "note": "Initial contract"},
+    {"version": "1.1", "date": "2026-10-06", "note": "Payout x18 -> x70; retrain is_top_2 (100) -> keep 1000-space + marginalize; thr 0.52 hardcode -> nested WFO; drift WR30d -> SPRT/CUSUM; 18:45 -> 20:15; name m1_top2_sniper -> m4_top2; add AC-0 Forward Gate, AC-9 Shadow, AC-10 Challenger, AC-11 name collision"}
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "AC-0",
+      "title": "Forward Validation Gate trước mọi triển khai",
+      "description": "Artifact 3cd1899 phải được reproduce OOS và chấm forward thật 2026-07-31 → hôm nay theo Top2 x70 trước khi sang Epic 1",
+      "priority": "P0",
+      "evidence": {
+        "backend": {
+          "file": ".abi_cache/tmp/s58_sandbox/forward_gate_report.json",
+          "assertion": "reproduce_mismatch_pct < 1 AND verdict in ['GO','NO_GO'] AND binomial test vs breakeven 1/70 được ghi"
+        },
+        "api": {
+          "endpoint": "N/A (offline gate)",
+          "assertion": "Báo cáo GO/NO-GO được user duyệt"
+        },
+        "frontend": {
+          "component": "N/A",
+          "assertion": "N/A"
+        }
+      }
+    },
+    {
+      "id": "AC-1",
+      "title": "Trainer đúng không gian và stream",
+      "description": "TrainerTop2Sniper train trên không gian 1000 (target is_top_3), marginalize về Top2, metadata stream=top2",
+      "priority": "P0",
+      "evidence": {
+        "backend": {
+          "file": "src/strategy/trainers/trainer_top2_sniper.py",
+          "assertion": "STREAM_NAME == 'top2' AND train_space == 1000 AND train_target == 'is_top_3' AND eval_target == 'top2'"
+        },
+        "api": {
+          "endpoint": "GET /api/leaderboard",
+          "assertion": "champion.stream == 'top2' for MB_m4_top2"
+        },
+        "frontend": {
+          "component": "Leaderboard.jsx",
+          "assertion": "Champion card shows stream='top2', không phải top3"
+        }
+      }
+    },
+    {
+      "id": "AC-2",
+      "title": "Gene-filtered trade daily",
+      "description": "Hệ thống chỉ ra số khi P(xy) (sau marginalize) >= thr chọn bằng nested WFO, không trade mù",
+      "priority": "P0",
+      "evidence": {
+        "backend": {
+          "file": "src/pipeline/model_inference.py",
+          "assertion": "m4_top2: predict 1000 rows -> Top2Marginalizer -> P(xy) >= thr => PENDING/SHADOW, else NO_TRADE reason='proba_below_gene_threshold'"
+        },
+        "api": {
+          "endpoint": "GET /api/champion/{model_name}",
+          "assertion": "Response có thr field và today_status trong [TRADE, NO_TRADE, WAITING]"
+        },
+        "frontend": {
+          "component": "Leaderboard.jsx",
+          "assertion": "Badge 'Đứng ngoài' hiển thị đúng khi today_status=NO_TRADE"
+        }
+      }
+    },
+    {
+      "id": "AC-3",
+      "title": "ML Audit 9 chỉ số trước promote",
+      "description": "Champion chỉ được promote sau khi vượt qua 8 chỉ số tài chính + temporal drift, chấm theo Top2 x70",
+      "priority": "P0",
+      "evidence": {
+        "backend": {
+          "file": "src/scripts/audit_champion_gene.py",
+          "assertion": "status='PASS', audit_source='oos_jsonl', hit_rate > 1/70 (top-1) hoặc 3/70 (top-3), temporal drift < 50%, DSR >= 0.95"
+        },
+        "api": {
+          "endpoint": "POST /api/pipeline/promote-candidate",
+          "assertion": "Trả 400 nếu audit chưa PASS, trả 200 khi audit PASS"
+        },
+        "frontend": {
+          "component": "MlAuditHub.jsx",
+          "assertion": "Nút Duyệt bị lock khi audit_status != PASS"
+        }
+      }
+    },
+    {
+      "id": "AC-4",
+      "title": "Drift Detection tự động 4 metrics",
+      "description": "DriftSentinel chạy 20:15 mỗi ngày (sau job inference 20:00): SPRT/CUSUM hit-rate, Binomial 120d, PSI proba, B3 KL-div",
+      "priority": "P1",
+      "evidence": {
+        "backend": {
+          "file": "src/strategy/top2_sniper_drift_sentinel.py",
+          "assertion": "check_all() trả dict với keys: sprt_llr, binom_p_value, psi_proba_30d, b3_kl_div"
+        },
+        "api": {
+          "endpoint": "GET /api/top2-sniper/drift-report",
+          "assertion": "HTTP 200, drift_status in ['STABLE', 'WARNING', 'AUTO_PAUSED', 'RETRAIN_TRIGGERED']"
+        },
+        "frontend": {
+          "component": "MlAuditHub.jsx Drift Monitor panel",
+          "assertion": "Chart hiển thị hit-rate rolling 120d vs break-even, gauge KL-div/PSI render đúng"
+        }
+      }
+    },
+    {
+      "id": "AC-5",
+      "title": "Auto-Retrain khi SPRT phát hiện alpha suy giảm",
+      "description": "Khi SPRT/CUSUM vượt ngưỡng (H1: hit-rate = break-even 1/70), hệ thống trigger Cloud Train tạo Challenger",
+      "priority": "P1",
+      "evidence": {
+        "backend": {
+          "file": "src/strategy/top2_sniper_drift_sentinel.py",
+          "assertion": "should_trigger_retrain() = True khi sprt_llr vượt ngưỡng trên; tuân thủ Cloud Payload Guard 50MB"
+        },
+        "api": {
+          "endpoint": "GET /api/top2-sniper/drift-report",
+          "assertion": "retrain_triggered=true khi vượt ngưỡng"
+        },
+        "frontend": {
+          "component": "MlAuditHub.jsx",
+          "assertion": "Badge đỏ RETRAIN_TRIGGERED, timestamp của lần retrain gần nhất"
+        }
+      }
+    },
+    {
+      "id": "AC-6",
+      "title": "Cooldown 7 ngày giữa các lần auto-retrain",
+      "description": "Không auto-retrain liên tiếp để tránh false-positive và lãng phí Cloud GPU",
+      "priority": "P1",
+      "evidence": {
+        "backend": {
+          "file": "src/strategy/top2_sniper_drift_sentinel.py",
+          "assertion": "trigger_cloud_retrain() kiểm tra last_retrain_date, skip nếu < 7 ngày"
+        },
+        "api": {
+          "endpoint": "GET /api/top2-sniper/drift-report",
+          "assertion": "Response có cooldown_days_remaining field"
+        },
+        "frontend": {
+          "component": "MlAuditHub.jsx",
+          "assertion": "Manual Retrain button disabled khi cooldown_days_remaining > 0"
+        }
+      }
+    },
+    {
+      "id": "AC-7",
+      "title": "Payout đúng chuẩn Top2 x70",
+      "description": "Payout Top2 = 1 ăn 70 (nguồn: recalculate_all_champions_holdout.py, as_top2_audit.json). Break-even hit-rate 1 số/ngày = 1.43%",
+      "priority": "P0",
+      "evidence": {
+        "backend": {
+          "file": "src/pipeline/model_inference.py",
+          "assertion": "m4_top2 dùng payout top2 = 70.0"
+        },
+        "api": {
+          "endpoint": "GET /api/leaderboard",
+          "assertion": "payout_multiplier của MB_m4_top2 == 70"
+        },
+        "frontend": {
+          "component": "Leaderboard.jsx",
+          "assertion": "PnL calculation hiển thị đúng với Top2 payout x70"
+        }
+      }
+    },
+    {
+      "id": "AC-8",
+      "title": "Không ảnh hưởng regression các Champion hiện tại",
+      "description": "Thêm m4_top2 không làm hỏng m1_top2, m2_top2, m3_top2 và các stream khác",
+      "priority": "P0",
+      "evidence": {
+        "backend": {
+          "file": "tests/test_sprint58_top2_sniper.py",
+          "assertion": "Tất cả unit tests PASSED, bao gồm regression test các Top2 stream cũ"
+        },
+        "api": {
+          "endpoint": "GET /api/leaderboard",
+          "assertion": "Tất cả champion Top2 cũ vẫn hiển thị đúng stream và PnL"
+        },
+        "frontend": {
+          "component": "Leaderboard.jsx",
+          "assertion": "Champion cũ không bị ảnh hưởng badge, signal, payout"
+        }
+      }
+    },
+    {
+      "id": "AC-9",
+      "title": "Shadow mode trước khi LIVE",
+      "description": "Champion mới chạy SHADOW 30 ngày hoặc đủ 20 lệnh (pending D3), chỉ LIVE khi Shadow PnL >= 0; AUTO-PAUSE về SHADOW khi Binomial 120d kém hơn break-even (p < 0.10)",
+      "priority": "P0",
+      "evidence": {
+        "backend": {
+          "file": "config/trade_champions.json + src/pipeline/model_inference.py",
+          "assertion": "mode in ['SHADOW','LIVE']; SHADOW ghi DB nhưng không tính vốn thật"
+        },
+        "api": {
+          "endpoint": "GET /api/top2-sniper/drift-report",
+          "assertion": "Response có field mode"
+        },
+        "frontend": {
+          "component": "Leaderboard.jsx",
+          "assertion": "Nhãn SHADOW/LIVE hiển thị đúng; Telegram gắn [SHADOW]"
+        }
+      }
+    },
+    {
+      "id": "AC-10",
+      "title": "Champion/Challenger gate khi retrain",
+      "description": "Model retrain chỉ thay thế Incumbent nếu thắng trên forward 90 ngày gần nhất (PnL và DSR)",
+      "priority": "P1",
+      "evidence": {
+        "backend": {
+          "file": "src/strategy/top2_sniper_drift_sentinel.py",
+          "assertion": "promote_challenger() trả False và giữ Incumbent khi Challenger thua"
+        },
+        "api": {
+          "endpoint": "GET /api/top2-sniper/drift-report",
+          "assertion": "Ghi last_challenger_result"
+        },
+        "frontend": {
+          "component": "MlAuditHub.jsx",
+          "assertion": "Hiển thị kết quả so sánh Challenger vs Incumbent"
+        }
+      }
+    },
+    {
+      "id": "AC-11",
+      "title": "Chống va chạm tên model",
+      "description": "model_inference.py kích hoạt theo substring; tên mới không được chứa 'm1_top2'/'m2_top2'/'m3_top2'",
+      "priority": "P0",
+      "evidence": {
+        "backend": {
+          "file": "tests/test_sprint58_top2_sniper.py",
+          "assertion": "Bật m4_top2 không kích hoạt m1_top2/m2_top2/m3_top2 và ngược lại"
+        },
+        "api": {
+          "endpoint": "GET /api/leaderboard",
+          "assertion": "Không xuất hiện model bị kích hoạt nhầm"
+        },
+        "frontend": {
+          "component": "N/A",
+          "assertion": "N/A"
+        }
+      }
+    }
+  ],
+  "technical_constraints": {
+    "train_space": "Giữ không gian 1000 (center x 2 số, build_3digit_dataset, target is_top_3); KHÔNG retrain trên is_top_2 100 số làm model chính (chỉ là Track C control)",
+    "marginalization": "P(xy) = 1 - prod_c(1 - p(c,xy)) hoặc max_c — chọn bằng nested WFO (pending D4)",
+    "stream_metadata": "stream='top2' cho payout/leaderboard; module 'm4' (pending D1)",
+    "gene_filter": "P(xy) >= thr bắt buộc; thr chọn bằng nested WFO, lưu dạng percentile + giá trị tuyệt đối tham chiếu; KHÔNG hardcode 0.52",
+    "payout": "Top2 = 1 ăn 70; break-even 1/70 = 1.43% (top-1)",
+    "warm_start": "Seed Optuna từ gene 3cd1899, chỉ dùng nếu is_warm_start_safe() = True",
+    "p_abs": "CIOConfidenceAdvisor tự tính lại P_abs từ OOS data, không hardcode",
+    "schedule": "Drift Sentinel 20:15 (sau daily_ingestion_and_inference_2 20:00)",
+    "cloud_train_payload": "Tuân thủ 50MB hard cap (AGENTS.md Rule)",
+    "oos_writer": "OOS jsonl phải ghi thêm center, number3, stream_eval",
+    "taxonomy": "Tuân thủ Taxonomy Guard — 0 vi phạm từ ngữ nhạy cảm"
+  },
+  "pending_decisions": {
+    "D1": "Tên champion — đề xuất MB_m4_top2",
+    "D2": "Số lượng số/ngày — đề xuất top-1 mặc định, top-3 là biến thể gene",
+    "D3": "Thời gian Shadow — đề xuất 30 ngày hoặc 20 lệnh, lấy cái đến sau",
+    "D4": "Phương pháp marginalize — noisy_or vs max, chọn bằng nested WFO"
+  },
+  "test_requirements": {
+    "unit_tests": {
+      "min_count": 30,
+      "files": [
+        "tests/test_sprint58_top2_sniper.py",
+        "tests/test_top2_marginalizer.py",
+        "tests/test_drift_sentinel.py",
+        "tests/test_top2_sniper_inference.py"
+      ]
+    },
+    "e2e_tests": [
+      "Epic 0: Forward test artifact 3cd1899 ra báo cáo GO/NO-GO",
+      "Train + Promote: MB_m4_top2_win_*.json xuất hiện trong models_champion/, mode=SHADOW",
+      "Inference P(xy) >= thr: Signal PENDING/SHADOW ghi vào DB",
+      "Inference P(xy) < thr: NO_TRADE ghi với reason",
+      "Chuỗi giả lập alpha chết: SPRT trigger retrain + AUTO-PAUSE",
+      "Challenger thua Incumbent: không thay thế"
+    ],
+    "regression_tests": "Tất cả Top2 champions cũ vẫn trade đúng sau khi thêm m4_top2"
+  },
+  "definition_of_done": [
+    "D0: Epic 0 Forward Gate có báo cáo GO/NO-GO",
+    "D1: MB_m4_top2_win_*.json trong models_champion/ với stream=top2, train_space=1000",
+    "D2: Daily inference chỉ ra số khi P(xy) >= thr (thr từ nested WFO)",
+    "D3: DriftSentinel chạy 20:15 không crash",
+    "D4: QA Pro 10 Tầng — tất cả layers GREEN",
+    "D5: Unit tests >= 30 passed",
+    "D6: Vite build exit 0, 0 Taxonomy violations",
+    "D7: Telegram nhận tín hiệu [SHADOW] ngày đầu tiên",
+    "D8: SPRT/CUSUM trigger retrain + AUTO-PAUSE hoạt động; Challenger gate chặn model kém",
+    "D9: Payout Top2 = x70 ở mọi tầng"
+  ]
+}

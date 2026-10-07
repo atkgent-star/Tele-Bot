@@ -1,0 +1,271 @@
+{
+  "sprint_id": "sprint-auto-heal-scrape-inference",
+  "generated_at": "2026-09-25T11:31:48+07:00",
+  "plan_source": "docs/planning/prd-auto-heal-scrape-inference.md",
+  "features": [
+    {
+      "feature_id": "FEAT-AH-001",
+      "name": "Smart Incremental Scraper",
+      "epic": "E-001",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-001",
+          "description": "Pre-fetch existing dates tu DB 1 lan duy nhat truoc vong lap",
+          "backend_evidence": {
+            "source_file": "src/scripts/bulk_scrape.py",
+            "config_key": "",
+            "grep_pattern": "existing_mb"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-002",
+          "description": "Ngay da co trong DB → skip, khong goi HTTP",
+          "backend_evidence": {
+            "source_file": "src/scripts/bulk_scrape.py",
+            "config_key": "",
+            "grep_pattern": "skip_existing and date_str in existing_mb"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-003",
+          "description": "Chi gui HTTP request cho ngay thuc su thieu",
+          "backend_evidence": {
+            "source_file": "src/scripts/bulk_scrape.py",
+            "config_key": "",
+            "grep_pattern": "SequenceScraper.fetch_results"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-004",
+          "description": "FeatureCacheManager.invalidate_all() chi goi 1 lan sau batch",
+          "backend_evidence": {
+            "source_file": "src/scripts/bulk_scrape.py",
+            "config_key": "",
+            "grep_pattern": "if scraped > 0"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-005",
+          "description": "API nhan smart_mode=true (mac dinh) → chi cao ngay thieu",
+          "backend_evidence": {
+            "source_file": "src/dinhso_engine.py",
+            "config_key": "",
+            "grep_pattern": "smart_mode: bool = True"
+          },
+          "api_evidence": {
+            "endpoint": "POST /api/pipeline/scrape",
+            "payload_field": "smart_mode"
+          },
+          "frontend_evidence": {
+            "component": "StreamManager.jsx",
+            "jsx_pattern": "smart_mode: smartMode",
+            "element_id": "smart-mode-toggle",
+            "api_import_required": "triggerScrape"
+          }
+        },
+        {
+          "ac_id": "AC-006",
+          "description": "API nhan smart_mode=false → full rescrape (debug)",
+          "backend_evidence": {
+            "source_file": "src/dinhso_engine.py",
+            "config_key": "",
+            "grep_pattern": "skip_existing"
+          },
+          "api_evidence": {
+            "endpoint": "POST /api/pipeline/scrape",
+            "payload_field": "force"
+          },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-007",
+          "description": "Frontend mac dinh smart_mode=true, hien thi nhan Incremental Mode",
+          "backend_evidence": { "source_file": "", "config_key": "", "grep_pattern": "" },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": {
+            "component": "StreamManager.jsx",
+            "jsx_pattern": "smartMode, setSmartMode",
+            "element_id": "smart-mode-toggle",
+            "api_import_required": "triggerScrape"
+          }
+        },
+        {
+          "ac_id": "AC-008",
+          "description": "Log phan biet ro [SKIP] vs [SCRAPE] kem ngay cu the",
+          "backend_evidence": {
+            "source_file": "src/scripts/bulk_scrape.py",
+            "config_key": "",
+            "grep_pattern": "\\[SKIP\\]"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-AH-002",
+      "name": "Auto-Heal Startup Inference",
+      "epic": "E-002",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-009",
+          "description": "Khi lifespan() khoi dong, check ngay trade du kien da co signal chua",
+          "backend_evidence": {
+            "source_file": "src/dinhso_engine.py",
+            "config_key": "",
+            "grep_pattern": "_startup_auto_heal_check"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-010",
+          "description": "Chua co signal → tu chay Inference sau 60s",
+          "backend_evidence": {
+            "source_file": "src/dinhso_engine.py",
+            "config_key": "",
+            "grep_pattern": "startup_auto_heal_once"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-011",
+          "description": "Signal da gui TG → khong chay lai",
+          "backend_evidence": {
+            "source_file": "src/dinhso_engine.py",
+            "config_key": "",
+            "grep_pattern": "telegram_sent_at"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-012",
+          "description": "Signal co nhung chua gui TG → chay lai va gui TG bu",
+          "backend_evidence": {
+            "source_file": "src/dinhso_engine.py",
+            "config_key": "",
+            "grep_pattern": "AutoHealResend"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-013",
+          "description": "Log ro: [AUTO-HEAL] Phat hien thieu so trade ngay YYYY-MM-DD",
+          "backend_evidence": {
+            "source_file": "src/dinhso_engine.py",
+            "config_key": "",
+            "grep_pattern": "\\[AUTO-HEAL\\]"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-014",
+          "description": "Auto-Heal that bai → gui Telegram alert, khong crash he thong",
+          "backend_evidence": {
+            "source_file": "src/dinhso_engine.py",
+            "config_key": "",
+            "grep_pattern": "send_telegram_alert"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-AH-003",
+      "name": "save_daily_draw cache isolation",
+      "epic": "E-001",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S2-001",
+          "description": "save_daily_draw nhan tham so invalidate_cache=False khi goi tu batch",
+          "backend_evidence": {
+            "source_file": "src/data/database.py",
+            "config_key": "",
+            "grep_pattern": "invalidate_cache: bool = True"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-AH-004",
+      "name": "Scheduled Auto-Heal & Holiday Guard State Machine",
+      "epic": "E-003",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-015",
+          "description": "Job 23:00 hang ngay check draw va signal",
+          "backend_evidence": {
+            "source_file": "src/dinhso_engine.py",
+            "config_key": "",
+            "grep_pattern": "_scheduled_heal_2300_job"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-016",
+          "description": "Job 10:00 sang hom sau check ngay hom qua",
+          "backend_evidence": {
+            "source_file": "src/dinhso_engine.py",
+            "config_key": "",
+            "grep_pattern": "_scheduled_heal_1000_job"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-017",
+          "description": "State machine cache/heal_state.json ghi nhan NO_DRAW_DAY va chan retry",
+          "backend_evidence": {
+            "source_file": "src/dinhso_engine.py",
+            "config_key": "",
+            "grep_pattern": "NO_DRAW_DAY"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-018",
+          "description": "Gioi han retry toi da 2 lan moi ngay",
+          "backend_evidence": {
+            "source_file": "src/dinhso_engine.py",
+            "config_key": "",
+            "grep_pattern": "heal_attempts.*>= 2"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-019",
+          "description": "Reset heal_state.json luc 00:05 hang ngay",
+          "backend_evidence": {
+            "source_file": "src/dinhso_engine.py",
+            "config_key": "",
+            "grep_pattern": "_heal_state_reset_job"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        }
+      ]
+    }
+  ]
+}

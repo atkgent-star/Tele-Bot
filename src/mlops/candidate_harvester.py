@@ -30,9 +30,11 @@ class CandidateHarvester:
         "kelly":     {"kelly_fraction", "base_kelly_fraction"}
     }
 
-    def __init__(self, staging_dir: str = "models_staging", champion_dir: str = "models_champion"):
+    def __init__(self, staging_dir: str = "models_staging", champion_dir: str = "models_champion",
+                 weight_source_dir: Optional[str] = None):
         self.staging_dir = staging_dir
         self.champion_dir = champion_dir
+        self.weight_source_dir = weight_source_dir
         self._champion_gene_cache: Optional[List[Dict[str, Any]]] = None
         os.makedirs(self.staging_dir, exist_ok=True)
 
@@ -470,6 +472,20 @@ class CandidateHarvester:
         Chỉ tìm kiếm trong các nguồn cấp model hợp lệ (models, models/cloud_artifacts, models_champion).
         TUYỆT ĐỐI KHÔNG tìm trong models_champion/retired.
         """
+        if self.weight_source_dir is not None:
+            # Cloud job provenance: only this artifact may provide weights.
+            for root, _, files in os.walk(self.weight_source_dir):
+                for fname in files:
+                    if fname.endswith((".json", ".joblib", ".pkl", ".ubj")) and (
+                        fname == f"{candidate_id}{os.path.splitext(fname)[1]}"
+                        or (gene_hash and gene_hash in fname)
+                    ) and not fname.endswith((
+                        "_threshold.json", "_audit.json", "_encode_maps.json",
+                        "_calibration.json", "_macro_only.json", "_equity_curve.json",
+                        "_xai_importance.json",
+                    )):
+                        return os.path.join(root, fname)
+            return None
         # Kiểm tra trước trong chính staging_dir xem đã có weights chưa
         meta_suffixes = (
             '_threshold.json', '_audit.json', '_encode_maps.json', 
@@ -503,7 +519,13 @@ class CandidateHarvester:
 
     AUXILIARY_STREAMS = {"center_top3", "center_match3", "center"}
 
-    def harvest_from_db(self, db_path: str, top_n: int = 3, region: str = "MB") -> List[str]:
+    def harvest_from_db(
+        self,
+        db_path: str,
+        top_n: int = 3,
+        region: str = "MB",
+        allowed_candidate_ids: Optional[List[str]] = None
+    ) -> List[str]:
         """Bóc tách candidates từ 1 file DB cụ thể."""
         stream = self._extract_stream_name(db_path)
         if any(aux in stream for aux in self.AUXILIARY_STREAMS):
@@ -521,6 +543,15 @@ class CandidateHarvester:
             gene_hash = f"{t_id:04d}_{stream}"
             safe_val = int(round(trial["value"])) if not (np.isnan(trial["value"]) or np.isinf(trial["value"])) else 0
             candidate_id = f"{region}_{stream}_win_{safe_val}_{gene_hash}"
+
+            # Scope lọc candidate_ids trước khi can thiệp staging
+            if allowed_candidate_ids is not None:
+                def _matches_cand(cid_target: str, cand_id: str) -> bool:
+                    if not cid_target:
+                        return False
+                    return cand_id == cid_target or cand_id.startswith(f"{cid_target}_") or cand_id.startswith(f"{cid_target}.")
+                if not any(_matches_cand(cid, candidate_id) for cid in allowed_candidate_ids):
+                    continue
 
             # 0. Kiểm tra xem candidate này đã tồn tại trong models_champion
             # Nếu đã là Champion active: Bỏ qua không harvest vào models_staging để Staging chỉ chứa ứng viên mới
@@ -594,6 +625,7 @@ class CandidateHarvester:
         top_n: int = 2,
         clean_first: bool = False,
         allowed_dbs: Optional[List[str]] = None,
+        allowed_candidate_ids: Optional[List[str]] = None,
     ) -> List[str]:
         """
         Quét các file Optuna DB và trích xuất candidates.
@@ -601,6 +633,7 @@ class CandidateHarvester:
         GAP 9 FIX: Tham số `allowed_dbs` cho phép scope theo danh sách DB
         thuộc về job/shard cụ thể, thay vì quét toàn bộ models/ (gây harvest
         từ DB cũ nhiều tháng trước dẫn đến Candidate không liên quan đến job hiện tại).
+        `allowed_candidate_ids` cho phép lọc chặt ứng viên trước khi copy và ghi staging.
         """
         # B-STALE-CACHE FIX: Reset toàn bộ cache bộ nhớ trước mỗi chu trình harvest
         self.reset_caches()
@@ -626,7 +659,9 @@ class CandidateHarvester:
 
         for db in db_files:
             region = "MB"  # Định Số chuẩn hóa 100% cho Miền Bắc MB
-            paths = self.harvest_from_db(db, top_n=top_n, region=region)
+            paths = self.harvest_from_db(
+                db, top_n=top_n, region=region, allowed_candidate_ids=allowed_candidate_ids
+            )
             all_harvested.extend(paths)
         return all_harvested
 

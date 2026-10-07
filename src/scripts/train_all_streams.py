@@ -31,15 +31,24 @@ def main():
     
     # Định nghĩa 18 tổ hợp module và stream (MLOps V2)
     modules = ["m1", "m2", "m3"]
-    streams = ["match2", "match3", "top2", "top3", "combo2", "combo3"]
+    base_streams = ["match2", "match3", "top2", "top3"]
     
     tasks = []
     for m in modules:
-        for s in streams:
+        for s in base_streams:
             tasks.append({
                 "name": f"{m.upper()}-{s.upper()}",
                 "cmd": [sys.executable, "-m", f"src.strategy.trainers.trainer_{s}", "--loops", "50", "--module", m]
             })
+        # Combo2 và Combo3 dùng trainer_combo_meta (chuẩn pair-bet 8 features)
+        tasks.append({
+            "name": f"{m.upper()}-COMBO2",
+            "cmd": [sys.executable, "-m", "src.strategy.trainers.trainer_combo_meta", "--loops", "50", "--module", m, "--stream", "cb2"]
+        })
+        tasks.append({
+            "name": f"{m.upper()}-COMBO3",
+            "cmd": [sys.executable, "-m", "src.strategy.trainers.trainer_combo_meta", "--loops", "50", "--module", m, "--stream", "cb3"]
+        })
             
     # Đưa M8 và M4 vào cuối hàng đợi
     tasks.append({

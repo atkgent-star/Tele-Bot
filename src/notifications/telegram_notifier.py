@@ -132,6 +132,23 @@ def send_telegram_alert(msg: str):
                 resp_body = e.read().decode('utf-8') if e.fp else str(e)
                 last_error = f"HTTP {e.code}: {e.reason} - {resp_body}"
                 logger.warning(f"Lỗi kết nối tới IP {ip}: {last_error}")
+                if e.code == 400 and "can't parse entities" in resp_body:
+                    try:
+                        # Fallback gửi Plain Text không qua HTML parser để bảo đảm tin nhắn luôn đến tay người dùng
+                        fallback_payload = {
+                            "chat_id": chat_id,
+                            "text": f"🚨 [DESTINY-QUANT ALERT]\n{msg}"
+                        }
+                        fallback_data = json.dumps(fallback_payload).encode("utf-8")
+                        fallback_req = urllib.request.Request(url, data=fallback_data, headers=headers)
+                        with urllib.request.urlopen(fallback_req, timeout=5, context=ssl_ctx) as fb_resp:
+                            fb_res = json.loads(fb_resp.read().decode("utf-8"))
+                            if fb_res.get("ok"):
+                                logger.info(f"✅ Đã gửi thành công alert qua Plain Text fallback (IP: {ip})")
+                                _telegram_real_ip = ip
+                                return True
+                    except Exception as fb_err:
+                        logger.warning(f"Lỗi gửi fallback plain text tới IP {ip}: {fb_err}")
             except Exception as e:
                 last_error = str(e)
                 logger.warning(f"Lỗi kết nối tới IP {ip}: {e}")

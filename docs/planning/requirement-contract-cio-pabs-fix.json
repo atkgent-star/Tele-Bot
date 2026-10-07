@@ -1,0 +1,76 @@
+{
+  "contract_id": "CONTRACT-CIO-PABS-FIX-20260916",
+  "name": "CIO Confidence Advisor Recalibration & Post-Promote Pipeline Stage",
+  "version": "1.0",
+  "created_at": "2026-09-16T00:28:00+07:00",
+  "features": [
+    {
+      "feature_id": "FEAT-CIO-001",
+      "name": "Recalibrate P_abs from OOS Audit Records",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-CIO-001",
+          "description": "cache/cio_confidence_thresholds.json stores recalculated p_abs for m3_match2 and m1_match2",
+          "backend_evidence": {
+            "source_file": "cache/cio_confidence_thresholds.json",
+            "grep_pattern": "\"m3_match2\""
+          },
+          "api_evidence": {},
+          "frontend_evidence": {}
+        },
+        {
+          "ac_id": "AC-CIO-002",
+          "description": "CIOConfidenceAdvisor calculates breakeven win-rate using OOS audit data scan",
+          "backend_evidence": {
+            "source_file": "src/strategy/cio_confidence_advisor.py",
+            "grep_pattern": "def run_full_advisory"
+          },
+          "api_evidence": {},
+          "frontend_evidence": {}
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-CIO-002",
+      "name": "Post-Promote Pipeline cio_update Stage Automation",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-CIO-003",
+          "description": "STAGES in pipeline_state.py includes cio_update stage",
+          "backend_evidence": {
+            "source_file": "src/mlops/pipeline_state.py",
+            "grep_pattern": "\"cio_update\""
+          },
+          "api_evidence": {},
+          "frontend_evidence": {}
+        },
+        {
+          "ac_id": "AC-CIO-004",
+          "description": "_STAGE_RUNNERS in post_promote_hook.py registers _stage_cio_update",
+          "backend_evidence": {
+            "source_file": "src/mlops/post_promote_hook.py",
+            "grep_pattern": "\"cio_update\":       _stage_cio_update"
+          },
+          "api_evidence": {},
+          "frontend_evidence": {}
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-CIO-003",
+      "name": "Live Inference Generates Active Bets for Match2 Streams",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-CIO-005",
+          "description": "model_inference.py resolves P_abs from centralized CIO cache",
+          "backend_evidence": {
+            "source_file": "src/pipeline/model_inference.py",
+            "grep_pattern": "def resolve_p_abs"
+          },
+          "api_evidence": {},
+          "frontend_evidence": {}
+        }
+      ]
+    }
+  ]
+}

@@ -10,6 +10,7 @@ import sys
 import json
 import logging
 import subprocess
+from datetime import datetime
 from pathlib import Path
 
 from filelock import Timeout
@@ -174,14 +175,119 @@ def _stage_cio_update(champion_hash: str):
         logger.warning(f"[CIO-UPDATE] Cảnh báo lỗi cập nhật P_abs: {e} — pipeline tiếp tục")
 
 
+def verify_candidate_inference(
+    candidate_id: str,
+    bundle_hash: str = "",
+    run_id: str = None,
+    champion_dir: str = "models_champion",
+    timeout: int = 600
+) -> dict:
+    """
+    Cổng kiểm định Live Inference dùng chung cho cả Auto và Manual Promotion (AC-07 Contract).
+    - Chạy ml_inference_runner trong verification_mode cô lập
+    - KHÔNG bỏ qua khi ngày khóa: candidate vẫn phải chạy predict và sinh xác suất,
+      nhưng đầu ra lưu artifact tạm, DB sản xuất được bảo toàn 100%.
+    - Đọc và thẩm định receipt thực tế từ đĩa:
+      + Bắt buộc có receipt file
+      + Khớp candidate_id, bundle_hash (nếu có), run_id
+      + target_predicted == True
+      + status thuộc ("VERIFIED", "VERIFIED_LOCKED_DAY", "SIGNALS_COMMITTED", "SUCCESS_GENERATED")
+      + TUYỆT ĐỐI không coi None hoặc exit code 0 là bằng chứng thành công.
+    """
+    if not candidate_id:
+        raise ValueError("candidate_id là bắt buộc để xác minh inference")
+
+    # Resolve bundle hash nếu chưa truyền vào
+    if not bundle_hash:
+        try:
+            from src.mlops.promotion_gate import resolve_candidate_bundle
+            manifest = resolve_candidate_bundle(champion_dir, candidate_id)
+            bundle_hash = manifest.bundle_hash
+        except Exception as _b_err:
+            logger.warning(f"[VERIFY-GATE] Không thể resolve bundle manifest cho {candidate_id}: {_b_err}")
+
+    c_run_id = run_id or f"verif_{candidate_id}_{int(datetime.now().timestamp())}"
+    receipt_dir = os.environ.get("INFERENCE_RECEIPT_DIR", "cache/inference_receipts")
+    os.makedirs(receipt_dir, exist_ok=True)
+    receipt_path = os.path.join(receipt_dir, f"receipt_{c_run_id}.json")
+    latest_rec_path = os.path.join(receipt_dir, "latest_receipt.json")
+
+    for _p in (receipt_path, latest_rec_path):
+        if os.path.exists(_p):
+            try:
+                os.remove(_p)
+            except Exception:
+                pass
+
+    env = {
+        **os.environ,
+        "PYTHONPATH": str(ROOT),
+        "INFERENCE_TARGET_CANDIDATE": candidate_id,
+        "INFERENCE_TARGET_HASH": bundle_hash or "",
+        "INFERENCE_RUN_ID": c_run_id,
+        "INFERENCE_FORCE": "0",
+        "INFERENCE_RECEIPT_DIR": receipt_dir,
+    }
+
+    try:
+        subprocess.run(
+            [sys.executable, "-m", "src.scripts.ml_inference_runner"],
+            cwd=str(ROOT),
+            check=True,
+            timeout=timeout,
+            encoding="utf-8",
+            errors="replace",
+            env=env
+        )
+    except subprocess.CalledProcessError as _cpe:
+        logger.error(f"[VERIFY-GATE] Subprocess runner lỗi exit {_cpe.returncode} cho candidate {candidate_id}")
+        raise RuntimeError(f"Subprocess runner exit non-zero: {_cpe.returncode}") from _cpe
+    except Exception as _e:
+        logger.error(f"[VERIFY-GATE] Ngoại lệ khi chạy subprocess cho {candidate_id}: {_e}")
+        raise
+
+    # Đọc receipt file thực tế từ đĩa (KHÔNG coi exit 0 là bằng chứng)
+    chosen_receipt = receipt_path if os.path.exists(receipt_path) else (latest_rec_path if os.path.exists(latest_rec_path) else None)
+    if not chosen_receipt or not os.path.exists(chosen_receipt):
+        raise RuntimeError(f"Subprocess hoàn tất nhưng KHÔNG tìm thấy inference receipt cho candidate {candidate_id}")
+
+    try:
+        with open(chosen_receipt, "r", encoding="utf-8") as rf:
+            rec_data = json.load(rf)
+    except Exception as _jf:
+        raise RuntimeError(f"File receipt cho {candidate_id} bị hỏng hoặc không phải JSON hợp lệ: {_jf}") from _jf
+
+    rec_status = rec_data.get("status")
+    rec_cand = rec_data.get("candidate_id")
+    rec_hash = rec_data.get("bundle_hash")
+    rec_run = rec_data.get("run_id")
+    target_pred = rec_data.get("target_predicted", False)
+
+    # Thẩm định provenance
+    if not rec_run or rec_run != c_run_id:
+        raise RuntimeError(f"Receipt provenance sai lệch run_id: '{rec_run}' != '{c_run_id}'")
+    if rec_cand != candidate_id:
+        raise RuntimeError(f"Receipt provenance sai lệch candidate: '{rec_cand}' != '{candidate_id}'")
+    if bundle_hash and rec_hash != bundle_hash:
+        raise RuntimeError(f"Receipt provenance sai lệch bundle_hash: '{rec_hash}' != '{bundle_hash}'")
+    if not target_pred:
+        raise RuntimeError(f"Candidate {candidate_id} dự báo thất bại (target_predicted=False): status={rec_status}, reason={rec_data.get('reason')}")
+    if rec_status not in ("VERIFIED", "VERIFIED_LOCKED_DAY", "SIGNALS_COMMITTED", "SUCCESS_GENERATED"):
+        raise RuntimeError(f"Trạng thái receipt không hợp lệ cho {candidate_id}: {rec_status} ({rec_data.get('reason')})")
+
+    logger.info(f"[VERIFY-GATE] ✅ Candidate {candidate_id} xác minh inference thành công (status={rec_status}, signals={rec_data.get('signals_count', 0)})")
+    return rec_data
+
+
 def _stage_inference(champion_hash: str):
     """
     Stage 5: Chạy inference sinh số trade với champion mới.
-    OPTION-B: Phân biệt 3 trạng thái dựa trên telegram_sent_at:
-      - Chưa có signal            → chạy inference bình thường
-      - Có signal, chưa gửi TG   → xóa signal cũ, chạy lại với champion mới (có thể tốt hơn)
-      - Có signal, đã gửi TG     → LOCK cứng, không chạy lại (tránh nhầm lẫn cho user)
+    Nếu có champion_hash: Sử dụng verify_candidate_inference để kiểm định candidate tường minh.
+    Nếu không có champion_hash: chạy generic theo telegram_sent_at guard.
     """
+    if champion_hash:
+        return verify_candidate_inference(candidate_id=champion_hash)
+
     import datetime as _dt
     from src.data.database import SessionLocal, ModelSignal
 
@@ -217,43 +323,20 @@ def _stage_inference(champion_hash: str):
         db_guard.close()
 
     if not existing:
-        # Case 1: Chưa có signal → chạy bình thường
         logger.info(f"[POST-PROMOTE] Chưa có signal cho {target_date} → chạy inference.")
     elif telegram_locked:
-        # Case 3: Đã gửi Telegram → LOCK cứng
         logger.info(
             f"[POST-PROMOTE] ✅ Signal ngày {target_date} đã gửi Telegram "
             f"(telegram_sent_at đã khóa). Bỏ qua để tránh nhầm lẫn cho user."
         )
         return
     else:
-        # Case 2: Đã có signal NHƯNG chưa gửi Telegram → xóa và chạy lại với champion mới
-        # BUG-2 FIX: Chỉ xóa nếu chắc chắn subprocess sẽ chạy được.
-        # Kiểm tra trước, xóa sau — để tránh data loss nếu subprocess fail.
         logger.info(
-            f"[POST-PROMOTE] ⚡ Champion mới! Signal ngày {target_date} chưa gửi Telegram "
-            f"({len(existing)} records) → xóa để chạy lại với champion tốt hơn."
+            f"[POST-PROMOTE] ⚡ Champion mới! Kích hoạt inference cập nhật cho ngày {target_date} "
+            f"({len(existing)} records hiện hữu)..."
         )
-        n_deleted = 0
-        db_del = SessionLocal()
-        try:
-            n_deleted = db_del.query(ModelSignal).filter(
-                ModelSignal.date == target_date,
-                ModelSignal.region == "MB",
-                ModelSignal.telegram_sent_at == None  # noqa: E711
-            ).delete(synchronize_session=False)
-            db_del.commit()
-            logger.info(f"[POST-PROMOTE] Đã xóa {n_deleted} signal cũ chưa gửi TG cho ngày {target_date}.")
-        except Exception as _del_err:
-            logger.warning(f"[POST-PROMOTE] Lỗi xóa signal cũ: {_del_err} — hủy inference để tránh trống số.")
-            db_del.rollback()
-            db_del.close()
-            return  # Không xóa được → không chạy lại, giữ nguyên signal cũ
-        finally:
-            db_del.close()
 
-    # BUG-2 FIX: Bọc subprocess trong try/except để cảnh báo data loss nếu inference fail
-    # sau khi signal cũ đã bị xóa (Case 2)
+    # Chạy subprocess inference
     try:
         subprocess.run(
             [sys.executable, "-m", "src.scripts.ml_inference_runner"],
@@ -261,21 +344,13 @@ def _stage_inference(champion_hash: str):
             encoding="utf-8", errors="replace",
             env={**os.environ, "PYTHONPATH": str(ROOT)}
         )
+        logger.info(f"[POST-PROMOTE] ✅ Inference thành công cho ngày {target_date}.")
     except Exception as _inf_err:
-        # Case 2 failed: signal cũ đã xóa nhưng inference thất bại → ngày đó mất số
         logger.error(
-            f"[POST-PROMOTE] ❌ CRITICAL: Inference thất bại sau khi đã xóa signal cũ ngày {target_date}. "
-            f"Lỗi: {_inf_err}. Cần chạy lại thủ công: python -m src.scripts.ml_inference_runner --force"
+            f"[POST-PROMOTE] ❌ Inference thất bại cho ngày {target_date}: {_inf_err}. "
+            f"Toàn bộ signal cũ vẫn được bảo toàn nguyên vẹn trong DB."
         )
-        _alert_telegram(
-            f"❌ DATA LOSS RISK: Inference thất bại sau khi xóa signal cũ ngày {target_date}.\n"
-            f"Chạy ngay: python -m src.scripts.ml_inference_runner --force\nLỗi: {_inf_err}"
-        )
-        raise  # Re-raise để pipeline_state đánh dấu stage FAILED, có thể resume
-
-
-
-
+        raise
 
 
 _STAGE_RUNNERS = {
@@ -284,8 +359,19 @@ _STAGE_RUNNERS = {
     "onnx_export":      _stage_onnx_export,      # BUG-SP56-001 fix: nối dây ONNX exporter
     "cio_update":       _stage_cio_update,       # BUG-CIO-001 fix: recalibrate P_abs tự động
     "quarantine_check": _stage_quarantine_check,
-    "inference":        _stage_inference,
 }
+
+
+def run_post_promote_inference(champion_hash: str, bundle_hash: str = "", champion_dir: str = "models_champion") -> dict:
+    """
+    T2.7: Cổng kiểm định Live Inference dùng chung cho cả Auto và Manual Promotion.
+    Bắt buộc kiểm tra receipt thực tế, cấm coi None hoặc subprocess exit 0 là thành công.
+    """
+    return verify_candidate_inference(
+        candidate_id=champion_hash,
+        bundle_hash=bundle_hash,
+        champion_dir=champion_dir
+    )
 
 
 def run_post_promote_hook(champion_hash: str):
@@ -296,6 +382,8 @@ def run_post_promote_hook(champion_hash: str):
     - Default-safe: champion không được trade cho đến khi pipeline hoàn tất.
     """
     logger.info(f"[POST-PROMOTE] Bắt đầu pipeline cho champion_hash={champion_hash}")
+    failed_stage = None
+    last_err = None
     try:
         with get_lock(champion_hash):
             while (stage := next_pending_stage(champion_hash)) is not None:
@@ -306,6 +394,8 @@ def run_post_promote_hook(champion_hash: str):
                     mark_stage(champion_hash, stage, "done")
                     logger.info(f"[POST-PROMOTE] ✅ Stage '{stage}' hoàn tất")
                 except Exception as e:
+                    failed_stage = stage
+                    last_err = str(e)
                     mark_stage(champion_hash, stage, "failed")
                     msg = f"Pipeline stuck tại stage='{stage}' hash={champion_hash}: {e}"
                     logger.error(f"[POST-PROMOTE] ❌ {msg}")
@@ -313,11 +403,15 @@ def run_post_promote_hook(champion_hash: str):
                     break  # Dừng, không bỏ qua stage lỗi
             else:
                 logger.info(f"[POST-PROMOTE] ✅ Toàn bộ pipeline hoàn tất cho {champion_hash}")
+                return {"status": "DONE", "failed_stage": None, "error": None}
     except Timeout:
         logger.info(
             f"[POST-PROMOTE] Hook {champion_hash} đang chạy ở process khác "
             f"— idempotency guard kích hoạt, bỏ qua."
         )
+        return {"status": "BUSY", "failed_stage": None, "error": "LOCK_TIMEOUT"}
+
+    return {"status": "FAILED", "failed_stage": failed_stage, "error": last_err}
 
 
 def notify_inference_server_reload(port: int = None) -> bool:
@@ -341,12 +435,14 @@ def notify_inference_server_reload(port: int = None) -> bool:
         return False
 
 
-def run_post_promote_hook_locked(champion_hash: str):
+def run_post_promote_hook_locked(champion_hash: str, trigger_reload: bool = False) -> dict:
     """
-    Task 55.10 (C2): Unified locked wrapper cho post_promote_hook.
+    Task 55.10 (C2): Unified locked wrapper cho post_promote_hook (Governance Hook).
     Đảm bảo tất cả các luồng promote (Local, Autonomous, API) đều qua hook này.
-    Sprint 56 Phase 3 (C3 fix): Kích hoạt /reload trên InferenceServer sau promote.
+    Tách biệt governance hook khỏi server reload: chỉ reload nếu trigger_reload=True.
+    (Mặc định False: server reload được kích hoạt SAU KHI candidate publish active=True).
     """
     res = run_post_promote_hook(champion_hash)
-    notify_inference_server_reload()
+    if trigger_reload and isinstance(res, dict) and res.get("status") == "DONE":
+        notify_inference_server_reload()
     return res

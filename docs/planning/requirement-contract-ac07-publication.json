@@ -1,0 +1,163 @@
+{
+  "contract_id": "AC-07-ATOMIC-PUBLICATION-CLOSURE",
+  "version": "1.0.0",
+  "status": "COMPLETED",
+  "features": [
+    {
+      "feature_id": "W0",
+      "name": "Test Isolation Harness & Safety Invariants",
+      "acceptance_criteria": [
+        {
+          "ac_id": "S01",
+          "description": "Production DB protection guard: fail-closed if test points to dinhso.db or real workspace DB",
+          "backend_evidence": {
+            "source_file": "tests/support/ac07_isolated_runner.py",
+            "grep_pattern": "def assert_isolated_environment"
+          }
+        },
+        {
+          "ac_id": "S02",
+          "description": "Directory namespace isolation: dedicated temp dirs for staging and champion",
+          "backend_evidence": {
+            "source_file": "tests/support/ac07_isolated_runner.py",
+            "grep_pattern": "assert_isolated_environment"
+          }
+        },
+        {
+          "ac_id": "S03",
+          "description": "Lock namespace isolation: test-scoped lock files avoiding cache/promotion.lock",
+          "backend_evidence": {
+            "source_file": "tests/support/ac07_isolated_runner.py",
+            "grep_pattern": "PROMOTION_LOCK_FILE"
+          }
+        },
+        {
+          "ac_id": "S04",
+          "description": "Protected champion hash guard: prevent overwriting baseline champions",
+          "backend_evidence": {
+            "source_file": "tests/support/ac07_isolated_runner.py",
+            "grep_pattern": "PROTECTED_BASELINE_CHAMPIONS"
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "W1",
+      "name": "Schema Migration & Atomic Publication Repository",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC07-W1-01",
+          "description": "Add live_signal_commits, live_stream_revisions, signal_day_freezes, telegram_delivery_outbox tables",
+          "backend_evidence": {
+            "source_file": "src/data/database.py",
+            "grep_pattern": "class LiveSignalCommit"
+          }
+        },
+        {
+          "ac_id": "AC07-W1-02",
+          "description": "Implement LivePublicationRepository with atomic BEGIN IMMEDIATE transaction",
+          "backend_evidence": {
+            "source_file": "src/mlops/live_publication.py",
+            "grep_pattern": "class LivePublicationRepository"
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "W2",
+      "name": "Canonical Signal Rows & Pure Builders",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC07-W2-01",
+          "description": "Pure builder build_signal_rows independent of DB sessions",
+          "backend_evidence": {
+            "source_file": "src/pipeline/db_persistence.py",
+            "grep_pattern": "def build_signal_rows"
+          }
+        },
+        {
+          "ac_id": "AC07-W2-02",
+          "description": "Transactional writer write_signal_rows accepting an open session",
+          "backend_evidence": {
+            "source_file": "src/pipeline/db_persistence.py",
+            "grep_pattern": "def write_signal_rows"
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "W3",
+      "name": "One Promotion Protocol (Prepare / Finalize / Reconcile)",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC07-W3-01",
+          "description": "prepare_candidate stages candidate with active=False, pending_verification=True",
+          "backend_evidence": {
+            "source_file": "src/mlops/promotion_service.py",
+            "grep_pattern": "def prepare_candidate"
+          }
+        },
+        {
+          "ac_id": "AC07-W3-02",
+          "description": "finalize_candidate verifies receipt and executes atomic repository closure",
+          "backend_evidence": {
+            "source_file": "src/mlops/promotion_service.py",
+            "grep_pattern": "def finalize_candidate"
+          }
+        },
+        {
+          "ac_id": "AC07-W3-03",
+          "description": "reconcile_operation handles unfinalized and orphaned operations",
+          "backend_evidence": {
+            "source_file": "src/mlops/promotion_service.py",
+            "grep_pattern": "def reconcile_operation"
+          }
+        },
+        {
+          "ac_id": "AC07-W3-04",
+          "description": "Stage 7 in autonomous_pipeline.py uses prepare_candidate without skip_hook/execute_inference bypass",
+          "backend_evidence": {
+            "source_file": "src/mlops/autonomous_pipeline.py",
+            "grep_pattern": "promo_service.prepare_candidate"
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "W4",
+      "name": "Inference Serving & Telegram Freeze-Before-Send",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC07-W4-01",
+          "description": "Inference server tracks active commit revision and hash gracefully",
+          "backend_evidence": {
+            "source_file": "src/pipeline/inference_server.py",
+            "grep_pattern": "/revision"
+          }
+        },
+        {
+          "ac_id": "AC07-W4-02",
+          "description": "Telegram freeze snapshot before enqueueing and sending",
+          "backend_evidence": {
+            "source_file": "src/pipeline/notifications.py",
+            "grep_pattern": "freeze_stream_day"
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "W5",
+      "name": "End-to-End Hardening & Proof of Closure",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC07-W5-01",
+          "description": "All S01-S04 safety guards and T01-T32 tests pass in isolated runner",
+          "backend_evidence": {
+            "source_file": "tests/support/ac07_isolated_runner.py",
+            "grep_pattern": "exit 0"
+          }
+        }
+      ]
+    }
+  ]
+}

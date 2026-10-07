@@ -233,8 +233,9 @@ def run_watch_mode(poll_interval: int = POLL_INTERVAL):
             if new_champions:
                 logger.info(f"[WATCH] Phát hiện {len(new_champions)} Champion mới cần kiểm toán...")
                 for model_name, _ in new_champions:
-                    process_champion(model_name)
-                    audited_set.add(model_name)
+                    result = process_champion(model_name)
+                    if result in {"PASS", "WARN", "FAIL"}:
+                        audited_set.add(model_name)
                     state["audited_files"] = list(audited_set)
                     state["last_run"] = datetime.now().isoformat()
                     save_state(state)
@@ -260,21 +261,22 @@ def run_daily_mode(since_hours: int = 25):
     if not new_champions:
         logger.info("[DAILY] Không có Champion mới nào cần kiểm toán.")
         write_log("SYSTEM", "INFO", f"Daily audit: Không có Champion mới trong {since_hours}h qua")
-        return
+        return {}
 
     summary = {"PASS": 0, "WARN": 0, "FAIL": 0, "SKIP": 0, "ERROR": 0}
     for model_name, _ in new_champions:
         res = process_champion(model_name)
         summary[res] = summary.get(res, 0) + 1
-        audited_set.add(model_name)
-
-    state["audited_files"] = list(audited_set)
-    state["last_run"] = datetime.now().isoformat()
-    save_state(state)
+        if res in {"PASS", "WARN", "FAIL"}:
+            audited_set.add(model_name)
+        state["audited_files"] = list(audited_set)
+        state["last_run"] = datetime.now().isoformat()
+        save_state(state)
 
     summary_str = " | ".join(f"{k}={v}" for k, v in summary.items() if v > 0)
     write_log("SYSTEM", "SUMMARY", f"Daily audit hoàn tất: {summary_str}")
     logger.info(f"[DAILY] Hoàn tất: {summary_str}")
+    return summary
 
 
 def run_full_mode():
@@ -289,7 +291,8 @@ def run_full_mode():
         model_name = f.name.replace("_threshold.json", "")
         res = process_champion(model_name)
         summary[res] = summary.get(res, 0) + 1
-        audited_set.add(model_name)
+        if res in {"PASS", "WARN", "FAIL"}:
+            audited_set.add(model_name)
 
     state["audited_files"] = list(audited_set)
     state["last_run"] = datetime.now().isoformat()
@@ -297,6 +300,7 @@ def run_full_mode():
 
     summary_str = " | ".join(f"{k}={v}" for k, v in summary.items() if v > 0)
     logger.info(f"[FULL] Hoàn tất kiểm toán toàn bộ: {summary_str}")
+    return summary
 
 
 # -----------------------------------------------------------------------
@@ -314,11 +318,13 @@ def main():
 
     if args.watch:
         run_watch_mode(poll_interval=args.poll)
+        return 0
     elif args.full:
-        run_full_mode()
+        summary = run_full_mode()
     else:
-        run_daily_mode(since_hours=args.since_hours)
+        summary = run_daily_mode(since_hours=args.since_hours)
+    return 1 if any(count for status, count in summary.items() if status not in {"PASS", "WARN", "FAIL"}) else 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

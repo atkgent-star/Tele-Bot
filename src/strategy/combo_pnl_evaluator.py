@@ -68,6 +68,8 @@ def evaluate_combo_pnl(
                 "date": str(row["date"]),
                 "pair": row["pair"],
                 "score": float(row["pred"]),
+                "proba": float(row["pred"]),
+                "prob": float(row["pred"]),
                 "allocated": True,
                 "hit": is_win,
                 "pnl": float(pnl_trade)

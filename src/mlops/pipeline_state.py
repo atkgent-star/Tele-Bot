@@ -15,8 +15,8 @@ from filelock import FileLock, Timeout
 logger = logging.getLogger(__name__)
 
 ROOT = Path(__file__).resolve().parent.parent.parent
-STATE_DIR = str(ROOT / ".abi_cache" / "tmp" / "pipeline_states")
-STAGES = ["holdout_refresh", "audit", "onnx_export", "cio_update", "quarantine_check", "inference"]
+STATE_DIR = os.environ.get("PIPELINE_STATE_DIR", str(ROOT / ".abi_cache" / "tmp" / "pipeline_states"))
+STAGES = ["holdout_refresh", "audit", "onnx_export", "cio_update", "quarantine_check"]
 
 
 def _atomic_write(path: str, data: dict):
@@ -84,12 +84,19 @@ def load_state(champion_hash: str) -> dict:
     }
 
 
+VALID_STAGE_STATUSES = {
+    "pending", "running", "done", "failed",
+    "no_eligible", "waiting_approval", "blocked",
+    "reconciliation", "skipped_low_ram", "pending_verification", "skipped"
+}
+
+
 def mark_stage(champion_hash: str, stage: str, status: str):
     """
-    Cập nhật status cho 1 stage: pending | running | done | failed.
+    Cập nhật status cho 1 stage: pending | running | done | failed | waiting_approval | etc.
     Idempotent: gọi nhiều lần với cùng status -> không corrupt.
     """
-    assert status in ("pending", "running", "done", "failed"), f"Invalid status: {status}"
+    assert status in VALID_STAGE_STATUSES, f"Invalid status: {status}"
     state = load_state(champion_hash)
     state["stages"][stage] = status
     state["updated_at"] = datetime.now().isoformat()
@@ -134,3 +141,25 @@ def get_lock(champion_hash: str) -> FileLock:
     os.makedirs(STATE_DIR, exist_ok=True)
     lock_path = os.path.join(STATE_DIR, f"{champion_hash}.lock")
     return FileLock(lock_path, timeout=0)
+
+
+def resolve_auto_promote_policy(explicit_mode: str | None = None, config_path: str = "autotrain_config.json") -> str:
+    """
+    SSoT Resolver xác định chế độ vận hành (mode) của Autonomous Pipeline:
+    1. Precedence 1: Explicit mode truyền từ UI / API ('auto' hoặc 'review').
+    2. Precedence 2: Cấu hình lâu dài trong autotrain_config.json -> cloud_train.auto_promote_green.
+    3. Fallback mặc định: 'review' (Fail-Closed, an toàn tuyệt đối khi thiếu/hỏng cấu hình).
+    """
+    if explicit_mode and explicit_mode.lower() in ("auto", "review"):
+        return explicit_mode.lower()
+
+    try:
+        if os.path.exists(config_path):
+            with open(config_path, "r", encoding="utf-8") as f:
+                cfg = json.load(f)
+                auto_green = cfg.get("cloud_train", {}).get("auto_promote_green", False)
+                return "auto" if auto_green is True else "review"
+    except Exception as e:
+        logger.warning(f"Lỗi đọc {config_path} cho auto_promote_green ({e}), fallback an toàn 'review'")
+
+    return "review"

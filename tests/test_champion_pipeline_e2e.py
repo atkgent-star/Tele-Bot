@@ -101,18 +101,36 @@ def test_atomic_write_no_orphan_tmp(tmp_path):
 
 
 def test_idempotency_no_double_alert(synthetic_champion_fixture, mock_subprocesses, mock_telegram):
-    """Kiểm tra Idempotency: Gọi hook 2 lần chỉ thực thi đúng 1 lần các subprocess và không double alert."""
+    """Kiểm tra Idempotency: Gọi hook 2 lần chỉ thực thi đúng 1 lần các subprocess và không double alert.
+
+    Patch SessionLocal để cô lập khỏi DB thật — đảm bảo _stage_inference luôn
+    đi vào Case 1 (no existing signals) và gọi subprocess.run bình thường.
+    """
     from src.mlops.post_promote_hook import run_post_promote_hook
+    from unittest.mock import MagicMock
+
+    # Mock DB session: trả về no existing signals → Case 1: chạy inference bình thường
+    mock_session = MagicMock()
+    mock_session.__enter__ = MagicMock(return_value=mock_session)
+    mock_session.__exit__ = MagicMock(return_value=False)
+    mock_session.query.return_value.order_by.return_value.first.return_value = None
+    mock_session.query.return_value.filter.return_value.all.return_value = []
+    mock_session.query.return_value.filter.return_value.delete.return_value = 0
+    mock_session.close = MagicMock()
+
+    mock_session_cls = MagicMock(return_value=mock_session)
 
     gene_hash = synthetic_champion_fixture["gene_hash"]
-    # Lần 1: Chạy hoàn tất
-    run_post_promote_hook(gene_hash)
-    # Lần 2: Tất cả đã 'done' -> No-op ngay lập tức
-    run_post_promote_hook(gene_hash)
 
-    # Chỉ có 3 subprocess được gọi: holdout_refresh, audit, inference (quarantine_check đọc file)
-    assert mock_subprocesses.call_count == 3, (
-        f"Kỳ vọng 3 lệnh subprocess (holdout, audit, inference), thực tế nhận {mock_subprocesses.call_count}"
+    with patch("src.data.database.SessionLocal", mock_session_cls):
+        # Lần 1: Chạy hoàn tất
+        run_post_promote_hook(gene_hash)
+        # Lần 2: Tất cả đã 'done' -> No-op ngay lập tức
+        run_post_promote_hook(gene_hash)
+
+    # Chỉ có 2 subprocess được gọi: holdout_refresh, audit (inference được tách riêng theo T2.6 / T2.7)
+    assert mock_subprocesses.call_count == 2, (
+        f"Kỳ vọng 2 lệnh subprocess (holdout, audit), thực tế nhận {mock_subprocesses.call_count}"
     )
 
 

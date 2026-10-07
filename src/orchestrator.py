@@ -97,8 +97,15 @@ def run_full_pipeline(mode: str = "daily", process_tracker=None):
             PIPELINE_STATUS["progress_pct"] = 65
 
         if PIPELINE_STATUS.get("current_stage") != "idle":
-            # BƯỚC 3: HOLDOUT VALIDATOR
-            run_subprocess(f'"{sys.executable}" -m src.strategy.holdout_validator --region MB --top 150', "holdout_validation", process_tracker)
+            # BƯỚC 3: HOLDOUT VALIDATOR (chỉ chạy nếu có model trong models/ để validate)
+            import glob as _glob
+            _legacy_models = _glob.glob("models/xgb_ensemble_v2_win_*.json") + \
+                             _glob.glob("models/MB_xgb_vip_ensemble*.json") + \
+                             _glob.glob("models/MB_xgb_ensemble_v2_win_*.json")
+            if _legacy_models:
+                run_subprocess(f'"{sys.executable}" -m src.strategy.holdout_validator --region MB --top 150', "holdout_validation", process_tracker)
+            else:
+                logger.info("⏭️  [HOLDOUT SKIP] models/ rỗng — không có model Legacy cần validate. Bỏ qua để tiết kiệm RAM.")
             PIPELINE_STATUS["progress_pct"] = 75
 
         if PIPELINE_STATUS.get("current_stage") != "idle":

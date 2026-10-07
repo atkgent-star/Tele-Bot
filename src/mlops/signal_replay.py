@@ -101,17 +101,18 @@ def get_daily_pnl_series(
                 continue
 
             raw_pnl = r["actual_pnl"]
-            pnl_val = float(raw_pnl) if raw_pnl is not None else 0.0
-            # Chuẩn hóa đơn vị: nếu pnl trong DB là k VND (ví dụ: 105.0, -5.0), nhân 1000
-            if 0 < abs(pnl_val) < 100_000:
-                pnl_vnd = pnl_val * 1000.0
+            if raw_pnl is None:
+                pnl_vnd = None
+                is_settled = False
             else:
-                pnl_vnd = pnl_val
+                pnl_vnd = float(raw_pnl)
+                is_settled = True
 
             results.append({
                 "date": str(r["date"]),
                 "stake": 50000.0,
                 "pnl": pnl_vnd,
+                "is_settled": is_settled,
                 "has_result": True,
             })
 

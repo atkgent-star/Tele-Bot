@@ -19,7 +19,7 @@ except Exception:
 
 logger = logging.getLogger("Notifications")
 
-def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_allocations=None, drawdown_warnings=None):
+def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_allocations=None, drawdown_warnings=None, force=False):
     """Gửi Telegram Report"""
     logger.debug("Đang chuẩn bị gửi Telegram Report...")
     try:
@@ -37,6 +37,7 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
         m1_top2_nums = []
         m2_top2_nums = []
         m3_top2_nums = []
+        m4_top2_nums = []
         m1_top3_nums = []
         m1_match3_nums = []
         m1_cb2_pairs = []
@@ -50,7 +51,7 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
         import itertools
         swarm_files = _glob.glob(os.path.join("models_champion", "*_threshold.json"))
         # BUG B10 FIX: Đếm số stream đang active (1 per stream), không tất cả champions
-        ACTIVE_STREAMS = {"m1_match2", "m2_match2", "m3_match2", "m1_combo2", "m2_combo2", "m3_combo2"}
+        ACTIVE_STREAMS = {"m1_match2", "m2_match2", "m3_match2", "m1_combo2", "m2_combo2", "m3_combo2", "m4_top2"}
         swarm_stream_seen = set()
         swarm_active = 0
         for sf in swarm_files:
@@ -106,6 +107,7 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
                     elif name_clean in ["m1_top2", "m1_top_2"]: m1_top2_nums = nums_str
                     elif name_clean in ["m2_top2", "m2_top_2"]: m2_top2_nums = nums_str
                     elif name_clean in ["m3_top2", "m3_top_2"]: m3_top2_nums = nums_str
+                    elif name_clean in ["m4_top2", "m4_top_2"]: m4_top2_nums = nums_str
                     elif name_clean in ["m1_top3", "m1_top_3"]: m1_top3_nums = nums_str[:6]
                     elif name_clean in ["m1_match3", "m1_match_3", "m3_center_match3"]: m1_match3_nums = nums_str[:6]
                     elif "allocator" in name_clean: allocator_nums = nums_str
@@ -227,6 +229,7 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
    • M1: {_fmt_stream(m1_top2_nums, 'm1_top2')}
    • M2: {_fmt_stream(m2_top2_nums, 'm2_top2')}
    • M3: {_fmt_stream(m3_top2_nums, 'm3_top2')}
+   • M4 (Sniper): {_fmt_stream(m4_top2_nums, 'm4_top2')}
 
 🎲 TOP 3 (3D POOL):
    • M1: {_fmt_stream(m1_top3_nums, 'm1_top3')}
@@ -236,8 +239,60 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
 
 
         
-        logger.debug("Đã build xong report text. Bắt đầu gọi send_telegram_alert() qua Subprocess...")
-        
+        logger.debug("Đã build xong report text. Bắt đầu quy trình Freeze-Before-Send và Outbox...")
+
+        # AC-07: Freeze-Before-Send & Transactional Outbox (P0 Fix: Nguyên tử trong 1 transaction)
+        import uuid
+        import time
+        from src.mlops.live_publication import LivePublicationRepository
+        repo = LivePublicationRepository()
+        commit_id = f"commit_tg_{infer_date}_{uuid.uuid4().hex[:8]}"
+
+        # 1. Thu thập danh sách luồng có mặt trong ngày để freeze
+        active_streams_to_freeze = set()
+        for s in signals:
+            if s.model_name:
+                active_streams_to_freeze.add(s.model_name)
+        active_streams_to_freeze.add("all")
+
+        # Nếu có force unfreeze (ví dụ admin cập nhật Champion trong ngày)
+        if force:
+            try:
+                from src.data.database import SignalDayFreeze
+                _s_force = repo._get_session()
+                try:
+                    _s_force.query(SignalDayFreeze).filter_by(date=infer_date).delete()
+                    _s_force.commit()
+                    logger.info(f"🔓 [FORCE UNFREEZE] Đã mở khóa SignalDayFreeze ngày {infer_date} để cập nhật bản tin.")
+                except Exception as _fe_clean:
+                    _s_force.rollback()
+                    logger.warning(f"Không thể unfreeze ngày {infer_date}: {_fe_clean}")
+                finally:
+                    _s_force.close()
+            except Exception as _fe_imp:
+                logger.warning(f"Lỗi import SignalDayFreeze: {_fe_imp}")
+
+        # 2. Thực thi Freeze Day và Enqueue Outbox trong CÙNG MỘT TRANSACTION duy nhất (Fail-Closed)
+        try:
+            fe_res = repo.freeze_day_and_enqueue(
+                streams=list(active_streams_to_freeze),
+                date=infer_date,
+                commit_id=commit_id,
+                payload_snapshot={"report": report, "date": infer_date},
+                outbox_payload={"report": report, "date": infer_date},
+                region="MB",
+                frozen_by="TELEGRAM_OUTBOX",
+            )
+            outbox_id = fe_res["outbox_id"]
+            if repo.mark_outbox_sending(outbox_id) is not True:
+                raise RuntimeError(f"Could not persist Telegram outbox SENDING state: {outbox_id}")
+        except Exception as fe:
+            logger.critical(
+                f"🚨 [FAIL-CLOSED] Freeze & Enqueue thất bại cho ngày {infer_date}: {fe}. "
+                f"DỪNG GỬI TELEGRAM NGAY LẬP TỨC để bảo vệ tính bất biến!"
+            )
+            return
+
         project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         tmp_dir = os.path.join(project_root, ".abi_cache", "tmp")
         msg_file = os.path.join(tmp_dir, "telegram_msg.txt")
@@ -246,7 +301,6 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
         with open(msg_file, "w", encoding="utf-8") as f:
             f.write(report)
             
-        import time
         max_retries = 3
         success = False
         last_error_details = ""
@@ -262,6 +316,8 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
                 if result.returncode == 0:
                     success = True
                     logger.info("✅ Đã gửi Telegram report!")
+                    repo.mark_outbox_sent(outbox_id)
+
                     # OPTION-B: Đánh dấu telegram_sent_at = NOW() cho toàn bộ signal ngày infer_date
                     # Đây là LOCK cứng — post_promote_hook sẽ biết "đã chốt" và không gửi lại
                     try:
@@ -294,6 +350,7 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
                 time.sleep(5)
                 
         if not success:
+            repo.mark_outbox_failed(outbox_id, error_message=last_error_details, force_failed=True)
             raise RuntimeError(f"Không thể gửi Telegram report sau 3 lần thử (API timeout/blocked)!\nChi tiết:\n{last_error_details}")
     except Exception as e:
         err_msg = f"❌ Lỗi gửi Telegram: {e}"
@@ -307,34 +364,80 @@ def send_allocator_telegram_report(allocator_result: dict, infer_date: str = Non
     BUG-4 FIX: Đánh dấu telegram_sent_at cho signal a_allocator sau khi gửi thành công.
     """
     try:
+        import uuid
         from src.strategy.a_allocator import A_Allocator
+        from src.mlops.live_publication import LivePublicationRepository
+        repo = LivePublicationRepository()
+
+        target_date = infer_date or allocator_result.get("date") or "UNKNOWN_DATE"
+        alloc_commit_id = f"commit_alloc_{target_date}_{uuid.uuid4().hex[:8]}"
+
         allocator = A_Allocator(region=allocator_result.get("region", "MB"))
         report_text = allocator.format_telegram_report(allocator_result)
         
-        from src.notifications.telegram_notifier import send_telegram_alert
-        ok = send_telegram_alert(report_text)
+        # AC-07: Atomic Fail-Closed Freeze & Enqueue trong CÙNG MỘT TRANSACTION
+        try:
+            out_rec = repo.freeze_day_and_enqueue(
+                streams=["a_allocator", "all"],
+                date=target_date,
+                commit_id=alloc_commit_id,
+                payload_snapshot=allocator_result,
+                outbox_payload={"report": report_text, "date": target_date},
+                frozen_by="ALLOCATOR_TELEGRAM_OUTBOX",
+            )
+        except Exception as fe:
+            logger.critical(f"🚨 [ATOMIC_FREEZE_FAIL][a_allocator] Freeze/Enqueue thất bại: {fe}. Dừng gửi ngay lập tức.")
+            return False
 
-        # BUG-4 FIX: Lock telegram_sent_at cho signal a_allocator sau khi gửi OK
-        if ok and infer_date:
+        if not isinstance(out_rec, dict) or not out_rec.get("outbox_id"):
+            logger.critical("[ATOMIC_FREEZE_INVALID_RESULT][a_allocator] Freeze/enqueue has no outbox_id.")
+            return False
+        outbox_id = out_rec["outbox_id"]
+        if repo.mark_outbox_sending(outbox_id) is not True:
+            logger.critical("[OUTBOX_STATE_FAIL][a_allocator] Could not persist SENDING state; refusing transport send.")
+            return False
+
+        from src.notifications.telegram_notifier import send_telegram_alert
+        import time
+
+        ok = False
+        last_error_details = "send_telegram_alert returned False"
+        for attempt in range(1, 4):
             try:
-                from src.data.database import SessionLocal, ModelSignal
-                from datetime import datetime as _dt_now
-                _db_lock = SessionLocal()
+                ok = send_telegram_alert(report_text)
+                if ok:
+                    break
+            except Exception as _send_err:
+                last_error_details = str(_send_err)
+                logger.warning(f"⚠️ [A_ALLOCATOR TELEGRAM RETRY] Lần {attempt} thất bại: {_send_err}")
+            time.sleep(0.5)
+
+        if ok:
+            repo.mark_outbox_sent(outbox_id)
+            # BUG-4 FIX: Lock telegram_sent_at cho signal a_allocator sau khi gửi OK
+            if target_date:
                 try:
-                    _target = _db_lock.query(ModelSignal).filter(
-                        ModelSignal.date == infer_date,
-                        ModelSignal.region == "MB",
-                        ModelSignal.model_name == "a_allocator",
-                        ModelSignal.telegram_sent_at == None  # noqa: E711
-                    ).first()
-                    if _target:
-                        _target.telegram_sent_at = _dt_now.utcnow()
-                        _db_lock.commit()
-                        logger.info(f"🔒 [LOCK] Đã đánh dấu telegram_sent_at cho a_allocator ngày {infer_date}.")
-                finally:
-                    _db_lock.close()
-            except Exception as _lock_err:
-                logger.warning(f"⚠️ [LOCK][a_allocator] Không đánh dấu được: {_lock_err} — bỏ qua.")
+                    from src.data.database import SessionLocal, ModelSignal
+                    from datetime import datetime as _dt_now
+                    _db_lock = SessionLocal()
+                    try:
+                        _target = _db_lock.query(ModelSignal).filter(
+                            ModelSignal.date == target_date,
+                            ModelSignal.region == "MB",
+                            ModelSignal.model_name == "a_allocator",
+                            ModelSignal.telegram_sent_at == None  # noqa: E711
+                        ).first()
+                        if _target:
+                            _target.telegram_sent_at = _dt_now.utcnow()
+                            _db_lock.commit()
+                            logger.info(f"🔒 [LOCK] Đã đánh dấu telegram_sent_at cho a_allocator ngày {target_date}.")
+                    finally:
+                        _db_lock.close()
+                except Exception as _lock_err:
+                    logger.warning(f"⚠️ [LOCK][a_allocator] Không đánh dấu được: {_lock_err} — bỏ qua.")
+        else:
+            repo.mark_outbox_failed(outbox_id, error_message=last_error_details, force_failed=True)
+
         return ok
     except Exception as e:
         import logging

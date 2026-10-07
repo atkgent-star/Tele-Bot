@@ -122,7 +122,14 @@ class B2_Calibrator:
                 w = 999.0 if "3" in model_key else 99.0
             
             calibrated_preds = {}
-            for num, p in preds.items():
+            if isinstance(preds, dict):
+                items = preds.items()
+            elif isinstance(preds, (list, tuple)) or (hasattr(preds, "__iter__") and hasattr(preds, "tolist")):
+                items = [(str(i).zfill(2), float(p)) for i, p in enumerate(preds)]
+            else:
+                items = [(str(0).zfill(2), float(preds))]
+
+            for num, p in items:
                 if "top" in model_key or "match" in model_key:
                     # Nắn chỉnh xác suất
                     if p <= 1.0:

@@ -79,32 +79,53 @@ class SequenceScraper:
             
             # Rút trích tất cả số trong hàng (bỏ qua cột tiêu đề)
             nums = []
-            for td in row.find_all('td'):
-                if td == title_tag or td.get('title') == title_tag.get('title'):
-                    continue
+            content_tds = [td for td in row.find_all('td') if td != title_tag and td.get('title') != title_tag.get('title')]
+            # Đối với MB trên xskt, các cột phụ (ĐẦU, ĐUÔI) nằm ở các td phía sau.
+            # Ô chứa kết quả quay số giải thưởng luôn là td đầu tiên ngay sau title_tag.
+            if region_code == 'MB' and content_tds:
+                target_tds = [content_tds[0]]
+            else:
+                target_tds = content_tds
+
+            for td in target_tds:
                 nums.extend(re.findall(r'\d+', td.get_text(" ")))
                 
             if not nums:
                 continue
             
             if "ĐB" in title or "ĐẶC BIỆT" in title or "ALPHA" in title:
-                results["DB"].extend(nums)
+                # DB dài 5 chữ số
+                results["DB"].extend([n for n in nums if len(n) == 5])
             elif "G1" in title or "NHẤT" in title:
-                results["G1"].extend(nums)
+                # G1 dài 5 chữ số
+                results["G1"].extend([n for n in nums if len(n) == 5])
             elif "G2" in title or "HAI" in title:
-                results["G2"].extend(nums)
+                # G2 dài 5 chữ số
+                results["G2"].extend([n for n in nums if len(n) == 5])
             elif "G3" in title or "BA" in title:
-                results["G3"].extend(nums)
+                # G3 dài 5 chữ số
+                results["G3"].extend([n for n in nums if len(n) == 5])
             elif "G4" in title or "TƯ" in title:
-                results["G4"].extend(nums)
+                # G4 dài 4 chữ số
+                results["G4"].extend([n for n in nums if len(n) == 4])
             elif "G5" in title or "NĂM" in title:
-                results["G5"].extend(nums)
+                # G5 dài 4 chữ số
+                results["G5"].extend([n for n in nums if len(n) == 4])
             elif "G6" in title or "SÁU" in title:
-                results["G6"].extend(nums)
+                # G6 dài 3 chữ số
+                results["G6"].extend([n for n in nums if len(n) == 3])
             elif "G7" in title or "BẢY" in title:
-                results["G7"].extend(nums)
+                # Ưu tiên 4 token đúng 2 chữ số; chỉ pad 1 chữ số khi thiếu slot (Prioritize 2-digit tokens; pad 1-digit only if slots needed)
+                two_digit = [n for n in nums if len(n) == 2 and n.isdigit()]
+                if len(two_digit) >= 4:
+                    clean_g7 = two_digit[:4]
+                else:
+                    needed = 4 - len(two_digit)
+                    one_digit_padded = [n.zfill(2) for n in nums if len(n) == 1 and n.isdigit()][:needed]
+                    clean_g7 = two_digit + one_digit_padded
+                results["G7"].extend(clean_g7)
             elif "G8" in title or "TÁM" in title:
-                results["G8"].extend(nums)
+                results["G8"].extend([n for n in nums if len(n) == 2])
 
         return {
             "success": True,
@@ -132,7 +153,7 @@ class SequenceScraper:
             nums = [s.text.strip() for s in spans if s.text.strip().isdigit()]
             
             if len(nums) == 27:
-                results = {
+                candidate_results = {
                     "DB": [nums[0]],
                     "G1": [nums[1]],
                     "G2": nums[2:4],
@@ -142,11 +163,24 @@ class SequenceScraper:
                     "G6": nums[20:23],
                     "G7": nums[23:27]
                 }
-                return {
-                    "success": True,
-                    "date": target_date.isoformat(),
-                    "results": results
-                }
+                from src.data.prize_contract import PrizeContract
+                c_res = PrizeContract.parse_draw(target_date.isoformat(), region="MB", raw_prizes=candidate_results)
+                if c_res.is_complete:
+                    return {
+                        "success": True,
+                        "date": target_date.isoformat(),
+                        "results": c_res.prizes_by_rank
+                    }
+                else:
+                    logger.warning(
+                        f"[DaiPhat Fallback] {target_date}: 27 tokens nhưng PrizeContract không hợp lệ. "
+                        f"Sample: {nums[:8]}... → parse thất bại."
+                    )
+            else:
+                logger.warning(
+                    f"[DaiPhat Fallback] {target_date}: nhận {len(nums)} tokens (cần 27). "
+                    f"Sample: {nums[:8]}... → parse thất bại."
+                )
             return {"success": False, "date": target_date.isoformat(), "message": "DaiPhat table structure mismatch"}
             
         except Exception as e:

@@ -13,7 +13,192 @@ logger = logging.getLogger(__name__)
 
 CACHE_DIR = Path("cache/models")
 REGISTRY_PATH = CACHE_DIR / "model_registry.json"
-MIN_AUC_TO_PROMOTE = 0.501
+CHAMPION_DIR = "models_champion"
+
+
+def is_model_governance_valid(model_path: str, **kwargs) -> bool:
+    """Kiểm tra tính hợp lệ governance của model (alias cho is_model_audit_safe)."""
+    return is_model_audit_safe(model_path, **kwargs)
+
+
+def is_model_audit_safe(
+    model_path: str,
+    stream: str = "",
+    allow_shadow: bool = False,
+    quarantined_models: Optional[set] = None
+) -> bool:
+    """Kiểm tra model có đạt tiêu chuẩn an toàn thực chiến từ Viện Kiểm Sát Audit không.
+    Dùng chung (SSoT) cho ModelRegistry và Inference Pipeline (Combo Meta serving).
+
+    Quy tắc Live Gate nghiêm ngặt (allow_shadow=False):
+    1. Không thuộc vùng cách ly (quarantine/cemetery) hoặc danh sách quarantined_models.
+    2. File _audit.json phải tồn tại và đọc hợp lệ.
+    3. production_safe == True và overall_status != 'FAIL', status != 'FAIL'.
+    4. audit_version PHẢI CHÍNH XÁC LÀ 'v2'. (Chặn hoàn toàn None, v1, v3...).
+    5. Với stream combo: settlement_version PHẢI LÀ 'ONCE_PER_DAY'.
+    6. Ngày kiểm toán as_of phải tồn tại, parse được và tuổi đời <= 60 ngày.
+    7. PnL kiểm toán thực tế > 0 (không cấp phép model hòa hoặc lỗ).
+    """
+    norm_path = model_path.replace("\\", "/")
+    if "quarantine" in norm_path or "cemetery" in norm_path:
+        logger.warning(f"[ModelRegistry-GOVERNANCE] Model {os.path.basename(model_path)} thuộc vùng cách ly (quarantine/cemetery) -> Loại khỏi danh sách Live.")
+        return False
+
+    basename = os.path.basename(model_path).replace(".json", "").replace(".pkl", "")
+    activation_hash = None
+    if not allow_shadow:
+        candidate_id = os.path.splitext(os.path.basename(model_path))[0]
+        activation_file = os.path.join(
+            os.path.dirname(model_path), f"{candidate_id}_activation.json"
+        )
+        if os.path.lexists(activation_file):
+            try:
+                if os.path.islink(activation_file):
+                    return False
+                with open(activation_file, "r", encoding="utf-8") as activation_stream:
+                    activation = json.load(activation_stream)
+                if (activation.get("candidate_id") != candidate_id
+                        or activation.get("active") is not True
+                        or activation.get("pending_verification") is not False
+                        or not isinstance(activation.get("bundle_hash"), str)
+                        or not activation["bundle_hash"].strip()):
+                    logger.warning(
+                        "[ModelRegistry-GOVERNANCE] %s activation chưa được xác minh; chặn Live",
+                        candidate_id,
+                    )
+                    return False
+                activation_hash = activation["bundle_hash"]
+            except (OSError, ValueError, TypeError) as exc:
+                logger.warning("Không đọc được activation của %s: %s", candidate_id, exc)
+                return False
+    if quarantined_models:
+        for qm in quarantined_models:
+            if qm and (basename.startswith(qm) or qm.startswith(basename)):
+                logger.warning(f"[ModelRegistry-GOVERNANCE] Model {basename} thuộc danh sách quarantine cấu hình -> Loại khỏi danh sách Live.")
+                return False
+
+    audit_file = os.path.splitext(model_path)[0] + "_audit.json"
+    if not os.path.exists(audit_file):
+        logger.warning(f"[ModelRegistry-GOVERNANCE] Model {os.path.basename(model_path)} thiếu file audit -> Bị chặn (Fail-closed).")
+        return False
+
+    try:
+        with open(audit_file, "r", encoding="utf-8") as af:
+            audit_data = json.load(af)
+        if activation_hash is not None:
+            has_explicit_provenance = bool(audit_data.get("candidate_id") or "bundle_hash" in audit_data)
+            if has_explicit_provenance:
+                if (
+                    (audit_data.get("candidate_id") and audit_data.get("candidate_id") != candidate_id)
+                    or audit_data.get("bundle_hash") != activation_hash
+                ):
+                    logger.warning(
+                        "[ModelRegistry-GOVERNANCE] %s audit/activation provenance mismatch",
+                        candidate_id,
+                    )
+                    return False
+
+        if audit_data.get("production_safe") is not True or audit_data.get("overall_status") == "FAIL" or audit_data.get("status") == "FAIL":
+            logger.warning(f"[ModelRegistry-GOVERNANCE] Model {os.path.basename(model_path)} bị Viện Kiểm Sát từ chối (production_safe: False / FAIL) -> Loại khỏi danh sách Live.")
+            return False
+
+        # P0.1-EXT: settlement_version PHẢI là ONCE_PER_DAY nếu là combo stream
+        _sv = audit_data.get("settlement_version") or audit_data.get("ledger", {}).get("settlement_version")
+        is_combo = "combo" in stream.lower() or "cb" in stream.lower()
+        if is_combo:
+            if _sv != "ONCE_PER_DAY":
+                logger.warning(
+                    f"[ModelRegistry-GOVERNANCE] Combo model {os.path.basename(model_path)} yêu cầu settlement_version='ONCE_PER_DAY' "
+                    f"(hiện là '{_sv}') -> Loại khỏi danh sách Live."
+                )
+                return False
+        else:
+            if _sv is not None and _sv != "ONCE_PER_DAY":
+                logger.warning(
+                    f"[ModelRegistry-GOVERNANCE] Model {os.path.basename(model_path)} có settlement_version='{_sv}' "
+                    f"(cần ONCE_PER_DAY) -> Loại khỏi danh sách Live."
+                )
+                return False
+
+        # P0.1-EXT: audit_version check — CHÍNH XÁC 'v2' / 'v2.0' CHO LIVE GATE
+        _av = str(audit_data.get("audit_version", "")).strip()
+        if _av not in ("v2", "v2.0"):
+            if not allow_shadow:
+                logger.warning(
+                    f"[ModelRegistry-GOVERNANCE] Model {os.path.basename(model_path)} có audit_version='{_av}' "
+                    f"(yêu cầu chính xác 'v2' cho Live) -> Fail-closed: Loại khỏi danh sách Live."
+                )
+                return False
+            logger.info(
+                f"[ModelRegistry-GOVERNANCE] Model {os.path.basename(model_path)} dùng audit_version='{_av}' (chấp nhận cho shadow)."
+            )
+
+        # P0.1-EXT: Staleness check — as_of thiếu hoặc không parse được -> Fail-closed cho Live
+        _as_of_str = audit_data.get("as_of") or (audit_data.get("metadata") or {}).get("as_of")
+        if not _as_of_str:
+            if not allow_shadow:
+                logger.warning(
+                    f"[ModelRegistry-GOVERNANCE] Model {os.path.basename(model_path)} thiếu ngày kiểm toán as_of "
+                    f"-> Fail-closed: Loại khỏi danh sách Live (chỉ cho phép khi allow_shadow=True)."
+                )
+                return False
+            logger.info(f"[ModelRegistry-GOVERNANCE] Model {os.path.basename(model_path)} thiếu as_of nhưng allow_shadow=True.")
+        else:
+            try:
+                from datetime import date as _dt_date, datetime as _dt_datetime
+                _as_of = _dt_datetime.strptime(str(_as_of_str)[:10], "%Y-%m-%d").date()
+                _age_days = (_dt_date.today() - _as_of).days
+                if _age_days > 60:
+                    logger.warning(
+                        f"[ModelRegistry-GOVERNANCE] Model {os.path.basename(model_path)} audit cũ {_age_days} ngày "
+                        f"(as_of={_as_of_str}) -> STALE, loại khỏi danh sách Live."
+                    )
+                    return False
+            except Exception as _se:
+                logger.warning(f"[ModelRegistry-GOVERNANCE] Không parse được as_of ({_as_of_str}): {_se} -> Fail-closed cho Live.")
+                if not allow_shadow:
+                    return False
+
+        # P0.1 Check: Sandbox/Ledger PnL phải tồn tại và > 0 (không cấp phép model hòa, lỗ hoặc thiếu PnL)
+        s_pnl = None
+        if isinstance(audit_data.get("ledger"), dict):
+            s_pnl = audit_data["ledger"].get("total_pnl")
+        if s_pnl is None and isinstance(audit_data.get("sandbox_simulated"), dict):
+            s_pnl = audit_data["sandbox_simulated"].get("pnl")
+        if s_pnl is None and isinstance(audit_data.get("audited"), dict):
+            s_pnl = audit_data["audited"].get("pnl")
+        if s_pnl is None and audit_data.get("pnl") is not None:
+            s_pnl = audit_data.get("pnl")
+
+        if s_pnl is None:
+            if not allow_shadow:
+                logger.warning(
+                    f"[ModelRegistry-GOVERNANCE] Model {os.path.basename(model_path)} thiếu PnL kiểm toán hợp lệ "
+                    f"-> Fail-closed: Loại khỏi danh sách Live."
+                )
+                return False
+            logger.info(f"[ModelRegistry-GOVERNANCE] Model {os.path.basename(model_path)} thiếu PnL (chấp nhận trong shadow).")
+        else:
+            try:
+                s_pnl_val = float(s_pnl)
+                if s_pnl_val <= 0:
+                    logger.warning(
+                        f"[ModelRegistry-GOVERNANCE] Model {os.path.basename(model_path)} có PnL <= 0 ({s_pnl_val}) "
+                        f"-> Loại khỏi danh sách Live."
+                    )
+                    return False
+            except (ValueError, TypeError) as _pe:
+                logger.warning(
+                    f"[ModelRegistry-GOVERNANCE] Model {os.path.basename(model_path)} có PnL không hợp lệ ({s_pnl}): {_pe} "
+                    f"-> Loại khỏi danh sách Live."
+                )
+                return False
+    except Exception as e:
+        logger.warning(f"[ModelRegistry-GOVERNANCE] Lỗi đọc audit file {audit_file}: {e} -> Bị chặn (Fail-closed).")
+        return False
+
+    return True
+
 
 class ModelRegistry:
     """
@@ -116,27 +301,34 @@ class ModelRegistry:
                         
                 self._save_registry(registry)
 
-    def load_latest_model(self, module: str, stream: str):
+    def load_latest_model(self, module: str, stream: str, allow_shadow: bool = False):
         """Tải model đang chạy Production.
         Ưu tiên: models_champion/*.json (XGBoost native, mới nhất)
         Fallback: cache/models/*_latest.pkl (joblib, phiên bản cũ)
+        allow_shadow: False = Live Gate nghiêm ngặt (Fail-closed: bắt buộc audit_version v2, as_of hợp lệ).
+                      True = Cho phép legacy models chạy shadow/sandbox evaluation.
         """
+        return self._load_champion_model_safe(module, stream, allow_shadow=allow_shadow)
+
+    get_model = load_latest_model
+
+    def _load_champion_model_safe(self, module: str, stream: str, allow_shadow: bool = False):
         import glob as _glob
         import xgboost as _xgb
 
         # 1. Tìm champion mới nhất theo module + stream (hỗ trợ cả .json native và .pkl Hierarchical)
         patterns = [
-            f"models_champion/*_{module}_{stream}_win_*.json",
-            f"models_champion/*{module}*{stream}*win*.json",
-            f"models_champion/*_{module}_{stream}_win_*.pkl",
-            f"models_champion/*{module}*{stream}*win*.pkl",
+            f"{CHAMPION_DIR}/*_{module}_{stream}_win_*.json",
+            f"{CHAMPION_DIR}/*{module}*{stream}*win*.json",
+            f"{CHAMPION_DIR}/*_{module}_{stream}_win_*.pkl",
+            f"{CHAMPION_DIR}/*{module}*{stream}*win*.pkl",
         ]
         champion_files = []
         for pattern in patterns:
             champion_files.extend(_glob.glob(pattern))
 
         if champion_files:
-            # Loại bỏ metadata files và macro_only fallback
+            # Loại bỏ metadata files, macro_only, cemetery và quarantine
             non_model_suffixes = [
                 "_threshold.json",
                 "_audit.json",
@@ -155,6 +347,7 @@ class ModelRegistry:
                 if not any(f.endswith(sfx) or sfx in f for sfx in non_model_suffixes) 
                 and "macro_only" not in f
                 and "cemetery" not in f.replace("\\", "/")
+                and "quarantine" not in f.replace("\\", "/")
             ]
             
         if champion_files:
@@ -167,24 +360,10 @@ class ModelRegistry:
             holdout_map = self._load_holdout_pnl_map()
             score_func = lambda f: self._sandbox_pnl_score(f, holdout_map=holdout_map)
 
-            def _is_audit_safe(f: str) -> bool:
-                """Kiểm tra model có đạt tiêu chuẩn an toàn thực chiến từ Viện Kiểm Sát Audit không."""
-                audit_file = f.replace(".json", "_audit.json").replace(".pkl", "_audit.json")
-                if os.path.exists(audit_file):
-                    try:
-                        with open(audit_file, "r", encoding="utf-8") as af:
-                            audit_data = json.load(af)
-                        if audit_data.get("production_safe") is False or audit_data.get("overall_status") == "FAIL":
-                            logger.warning(f"[ModelRegistry-GOVERNANCE] Model {os.path.basename(f)} bị Viện Kiểm Sát từ chối (production_safe: False / FAIL) -> Loại khỏi danh sách Live.")
-                            return False
-                    except Exception:
-                        pass
-                return True
-
-            safe_files = [f for f in champion_files if _is_audit_safe(f)]
+            safe_files = [f for f in champion_files if is_model_audit_safe(f, stream=stream, allow_shadow=allow_shadow)]
             if not safe_files:
-                logger.warning(f"[ModelRegistry-GOVERNANCE] CẢNH BÁO: Tất cả candidate của {module}_{stream} đều tạch Audit! Dùng tạm candidate tốt nhất trong số đó.")
-                safe_files = champion_files
+                logger.warning(f"[ModelRegistry-GOVERNANCE] CẢNH BÁO: Tất cả candidate của {module}_{stream} đều tạch Audit hoặc bị Quarantine! (NO_SAFE_MODEL) -> Dừng, không load trọng số live.")
+                return None
 
             sorted_files = sorted(safe_files, key=score_func, reverse=True)
             top3_info = ", ".join(
@@ -208,29 +387,7 @@ class ModelRegistry:
                 except Exception as e:
                     logger.warning(f"[ModelRegistry] Cannot load champion ({best_file}): {e}")
 
-        # 2. Fallback về ubj mới (HF-1)
-        latest_ubj = CACHE_DIR / f"{module}_{stream}_latest.ubj"
-        if latest_ubj.exists():
-            logger.info(f"[ModelRegistry] Fallback UBJ: {latest_ubj.name}")
-            model = _xgb.Booster()
-            model.load_model(latest_ubj)
-            model.champion_path = str(latest_ubj)
-            model.champion_name = latest_ubj.name
-            return model
-            
-        # 3. Fallback về pkl cũ
-        latest_pkl = CACHE_DIR / f"{module}_{stream}_latest.pkl"
-        if latest_pkl.exists():
-            logger.info(f"[ModelRegistry] Fallback PKL: {latest_pkl.name}")
-            model = joblib.load(latest_pkl)
-            try:
-                model.champion_path = str(latest_pkl)
-                model.champion_name = latest_pkl.name
-            except Exception:
-                pass
-            return model
-
-        logger.warning(f"❌ [ModelRegistry] Không tìm thấy model nào cho {module}_{stream}")
+        logger.warning(f"❌ [ModelRegistry] Không tìm thấy model an toàn (NO_SAFE_MODEL) cho {module}_{stream}")
         return None
 
     def _load_holdout_pnl_map(self) -> dict:

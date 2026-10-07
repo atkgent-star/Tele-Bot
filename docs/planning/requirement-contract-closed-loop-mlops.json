@@ -1,0 +1,186 @@
+{
+  "sprint_id": "closed-loop-mlops-v3-audit-hub-fixes",
+  "generated_at": "2026-09-24T00:58:30+07:00",
+  "plan_source": "brain/753b33dc-a510-4219-8c82-54ec4ff1d16f/implementation_plan.md",
+  "features": [
+    {
+      "feature_id": "FEAT-MLOPS-301",
+      "name": "Staging Candidates Pool Isolation & Mirror Guard",
+      "epic": "Closed-Loop-MLOps-v3",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-MLOPS-001",
+          "description": "Lọc bỏ hoàn toàn các mirror champion đã promote khỏi Staging Pool, chỉ hiển thị ứng viên mới",
+          "backend_evidence": {
+            "source_file": "src/dinhso_engine.py",
+            "grep_pattern": "already_promoted"
+          },
+          "api_evidence": {
+            "endpoint": "GET /api/pipeline/staging-candidates"
+          },
+          "frontend_evidence": {
+            "component": "MlAuditHub.jsx",
+            "jsx_pattern": "id=\"staging-candidates-pool\""
+          }
+        },
+        {
+          "ac_id": "AC-MLOPS-002",
+          "description": "Harvester không harvest lặp lại các model đã tồn tại trong models_champion/",
+          "backend_evidence": {
+            "source_file": "src/mlops/candidate_harvester.py",
+            "grep_pattern": "champ_thr = os.path.join(self.champion_dir"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-MLOPS-302",
+      "name": "Financial 8-Metric Audit Table Real Schema Parity",
+      "epic": "Closed-Loop-MLOps-v3",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-MLOPS-003",
+          "description": "Trích xuất Net PnL, WinRate, Max DD, Vốn thực tế từ sandbox_simulated/lab_metrics và holdout_results.json",
+          "backend_evidence": {
+            "source_file": "src/dinhso_engine.py",
+            "grep_pattern": "sandbox_sim.get(\"pnl\")"
+          },
+          "api_evidence": {
+            "endpoint": "GET /api/pipeline/mlops-pipeline-status"
+          },
+          "frontend_evidence": {
+            "component": "MlAuditHub.jsx",
+            "jsx_pattern": "Bảng Kiểm Toán 8 Chỉ Số Tài Chính"
+          }
+        },
+        {
+          "ac_id": "AC-MLOPS-004",
+          "description": "Cập nhật realityGapData tức thì trên giao diện mỗi chu kỳ poll",
+          "backend_evidence": {
+            "source_file": "src/frontend_app/src/components/MlAuditHub.jsx",
+            "grep_pattern": "setRealityGapData(pipeRes.data.reality_gap_results)"
+          },
+          "api_evidence": {
+            "endpoint": "GET /api/pipeline/mlops-pipeline-status"
+          },
+          "frontend_evidence": {
+            "component": "MlAuditHub.jsx",
+            "jsx_pattern": "setRealityGapData(pipeRes.data.reality_gap_results)"
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-MLOPS-303",
+      "name": "Cross-Champion Dedup Gate with PnL Resolver",
+      "epic": "Closed-Loop-MLOps-v3",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-MLOPS-005",
+          "description": "Dùng pnl_resolver lấy Sandbox PnL thực VNĐ so sánh candidate vs champion",
+          "backend_evidence": {
+            "source_file": "src/dinhso_engine.py",
+            "grep_pattern": "resolve_sandbox_pnl"
+          },
+          "api_evidence": {
+            "endpoint": "POST /api/pipeline/promote-candidate"
+          },
+          "frontend_evidence": {
+            "component": "MlAuditHub.jsx",
+            "jsx_pattern": "handlePromote"
+          }
+        },
+        {
+          "ac_id": "AC-MLOPS-006",
+          "description": "Chỉ thay thế và retire Champion cũ khi candidate mới có PnL thực sự lớn hơn (>)",
+          "backend_evidence": {
+            "source_file": "src/dinhso_engine.py",
+            "grep_pattern": "if cand_pnl_val <= ex_pnl_val:"
+          },
+          "api_evidence": {
+            "endpoint": "POST /api/pipeline/promote-candidate"
+          },
+          "frontend_evidence": {
+            "component": "MlAuditHub.jsx",
+            "jsx_pattern": "DUPLICATE_GENE"
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-MLOPS-304",
+      "name": "Closed-Loop 8-Stage Autonomous Pipeline Hardening",
+      "epic": "Closed-Loop-MLOps-v3",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-MLOPS-007",
+          "description": "Tích hợp p_abs confidence gate vào vòng lặp sandbox 90 ngày",
+          "backend_evidence": {
+            "source_file": "src/strategy/reality_gap_evaluator.py",
+            "grep_pattern": "BUG-R4 FIX: Kiểm tra Confidence Gate"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-MLOPS-008",
+          "description": "Guard already_promoted trong Stage 7 để không copy đè champion đang active",
+          "backend_evidence": {
+            "source_file": "src/mlops/autonomous_pipeline.py",
+            "grep_pattern": "C7-1 GUARD: Kiểm tra nếu đã được promoted rồi thì bỏ qua"
+          },
+          "api_evidence": {
+            "endpoint": "POST /api/pipeline/run-autonomous-cycle"
+          },
+          "frontend_evidence": {
+            "component": "MlAuditHub.jsx",
+            "jsx_pattern": "btn-run-autonomous-cycle"
+          }
+        },
+        {
+          "ac_id": "AC-MLOPS-009",
+          "description": "API /run-autonomous-cycle sinh và trả run_id đồng bộ trạng thái review mode",
+          "backend_evidence": {
+            "source_file": "src/dinhso_engine.py",
+            "grep_pattern": "run_id = f\"cycle_{datetime.now().strftime"
+          },
+          "api_evidence": {
+            "endpoint": "POST /api/pipeline/run-autonomous-cycle"
+          },
+          "frontend_evidence": {
+            "component": "MlAuditHub.jsx",
+            "jsx_pattern": "handleRunAutonomousCycle"
+          }
+        },
+        {
+          "ac_id": "AC-MLOPS-010",
+          "description": "Đồng bộ fallback combo2 payout = 800 và combo3 payout = 3650",
+          "backend_evidence": {
+            "source_file": "src/strategy/reality_gap_evaluator.py",
+            "grep_pattern": "float(r_cfg.get(\"combo2_payout\", 800.0))"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -148,6 +148,7 @@ def test_orchestrator_handles_sandbox_simulated_none_fallback_to_audited(tmp_pat
          patch.object(orchestrator.evaluator, "evaluate_all_staging_candidates", return_value={}), \
          patch("src.mlops.autonomous_pipeline.run_pre_promote_audit", return_value=mock_audit), \
          patch("src.mlops.autonomous_pipeline.replay_audit_from_db", return_value={}), \
+         patch("src.strategy.reality_gap_evaluator.RealityGapEvaluator.check_horizon_alignment", return_value={"within_ci": True, "status": "PASS"}), \
          patch("src.mlops.post_promote_hook.run_post_promote_hook_locked"), \
          patch("subprocess.run"), \
          patch("src.notifications.telegram_notifier.send_telegram_alert"), \
@@ -329,6 +330,7 @@ def test_orchestrator_reads_db_replay_total_pnl_correctly(tmp_path):
          patch.object(orchestrator.evaluator, "evaluate_all_staging_candidates", return_value={}), \
          patch("src.mlops.autonomous_pipeline.run_pre_promote_audit", return_value=mock_db_audit), \
          patch("src.mlops.autonomous_pipeline.replay_audit_from_db", return_value=mock_db_audit), \
+         patch("src.strategy.reality_gap_evaluator.RealityGapEvaluator.check_horizon_alignment", return_value={"within_ci": True, "status": "PASS"}), \
          patch("src.mlops.post_promote_hook.run_post_promote_hook_locked"), \
          patch("subprocess.run"), \
          patch("src.notifications.telegram_notifier.send_telegram_alert"), \
@@ -397,6 +399,7 @@ def test_orchestrator_falls_back_when_db_replay_insufficient_trades(tmp_path):
          patch.object(orchestrator.evaluator, "evaluate_all_staging_candidates", return_value={}), \
          patch("src.mlops.autonomous_pipeline.replay_audit_from_db", return_value=mock_db_audit), \
          patch("src.mlops.autonomous_pipeline.run_pre_promote_audit", return_value=mock_log_audit) as mock_pre_promote, \
+         patch("src.strategy.reality_gap_evaluator.RealityGapEvaluator.check_horizon_alignment", return_value={"within_ci": True, "status": "PASS"}), \
          patch("src.mlops.post_promote_hook.run_post_promote_hook_locked"), \
          patch("subprocess.run"), \
          patch("src.notifications.telegram_notifier.send_telegram_alert"), \

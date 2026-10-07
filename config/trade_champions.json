@@ -7,7 +7,8 @@
     "m2_combo2",
     "m3_match2",
     "m3_combo2",
-    "a_allocator"
+    "a_allocator",
+    "m4_top2"
   ],
   "default_untick_losing_champions": true,
   "quarantined": [
@@ -24,22 +25,18 @@
       "quarantined_at": "2026-09-15T17:45:06.331763"
     },
     {
-      "model": "MB_m3_combo2_win_0_0037_m3_combo2",
-      "quarantined_at": "2026-09-17T00:39:04.080812",
-      "reason": "daily_audit_fail"
+      "model": "MB_m1_combo2_win_1500",
+      "stream": "m1_combo2",
+      "reason": "Sandbox PnL 90d âm nặng (-4,200,000₫), WinRate 5.17%, MaxDD 4.2M do overfit 15 ngày holdout. Phục hồi Quán quân Sniper win_0_0012 (+3.15M, WinRate 17.24%).",
+      "quarantined_at": "2026-10-03T16:12:00.000000"
     },
     {
-      "model": "MB_m2_combo2_win_1410_0318_m2_combo2",
-      "quarantined_at": "2026-09-17T00:39:06.031062",
-      "reason": "daily_audit_fail"
-    },
-    {
-      "model": "MB_m1_combo2_win_0_0012_m1_combo2",
-      "quarantined_at": "2026-09-17T00:39:08.046511",
+      "model": "MB_m4_top2_win_0_3cd1899",
+      "quarantined_at": "2026-10-07T12:30:03.987360",
       "reason": "daily_audit_fail"
     }
   ],
   "_stream_selection_policy": "SANDBOX_PNL_FIRST: ModelRegistry.load_latest_model() tra cuu holdout_results.json -> audit.json -> filename fallback theo thu tu uu tien.",
-  "_last_updated": "2026-09-15T17:45:06.335400",
-  "_update_reason": "Quarantined 2 loss-making models (619_0290 and 41_0357) with active replacements."
+  "_last_updated": "2026-10-03T16:12:00.000000",
+  "_update_reason": "Quarantined MB_m1_combo2_win_1500 due to -4.2M 90d sandbox loss. Restored MB_m1_combo2_win_0_0012 as active champion (+3.15M 90d sandbox profit, 17.24% win rate)."
 }

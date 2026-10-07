@@ -1,11 +1,13 @@
 import os
 import json
+import sqlite3
 import numpy as np
 import pandas as pd
-from typing import List, Tuple
+from typing import List, Tuple, Optional
 import logging
 from itertools import combinations
 from src.strategy.feature_engineer import FeatureEngineer
+from src.data.prize_contract import PrizeContract
 logger = logging.getLogger("combo_feature_engineer")
 logger.setLevel(logging.INFO)
 
@@ -23,26 +25,83 @@ class ComboFeatureEngineer:
             return pd.DataFrame()
         return pd.read_parquet(score_path)
         
-    def _load_draw_history(self) -> pd.DataFrame:
-        print("      -> [DEBUG CB2] _load_draw_history: Calculating start_date...")
-        # Tái cấu trúc draw dictionary thành ma trận [date x 100] (1 nếu có nổ, 0 nếu ko)
-        import datetime
-        start_date = (datetime.date.today() - datetime.timedelta(days=90)).isoformat()
-        
-        print("      -> [DEBUG CB2] _load_draw_history: Calling build_dataset(mode='all')...")
-        df_full = self.fe.build_dataset(region_code=self.region, start_date=start_date, use_cache=False, mode="all")
-        print("      -> [DEBUG CB2] _load_draw_history: DONE build_dataset(mode='all')")
-        
-        # df_full có cột 'date', 'number', 'match_2_hits'
-        if df_full.empty:
+    def _load_draw_history(
+        self,
+        start_date: Optional[str] = None,
+        end_date: Optional[str] = None,
+        db_path: str = "dinhso.db"
+    ) -> pd.DataFrame:
+        """
+        Tái cấu trúc lịch sử mở thưởng thành ma trận nhị phân [date x 100].
+        Sử dụng PrizeContract làm SSoT từ database daily_draws đã được làm sạch.
+        Không hardcode số ngày lookback.
+        """
+        print(f"      -> [DEBUG CB2] _load_draw_history: Loading draws (start={start_date}, end={end_date})...")
+        if not os.path.exists(db_path):
+            logger.error(f"[CB2-LOAD] db_path không tồn tại: '{db_path}' -> fail-safe: DataFrame rỗng.")
             return pd.DataFrame()
+
+        try:
+            conn = sqlite3.connect(db_path)
+            conn.row_factory = sqlite3.Row
+            c = conn.cursor()
             
-        print("      -> [DEBUG CB2] _load_draw_history: Pivoting dataframe...")
-        # Pivot: index=date, columns=number, values=match_2_hits > 0
-        hit_df = df_full.pivot_table(index="date", columns="number", values="match_2_hits", aggfunc="sum").fillna(0)
-        hit_df = (hit_df > 0).astype(int)
-        print("      -> [DEBUG CB2] _load_draw_history: DONE Pivoting!")
-        return hit_df
+            query = "SELECT date, all_prizes FROM daily_draws WHERE all_prizes IS NOT NULL AND all_prizes != ''"
+            params = []
+            if start_date:
+                query += " AND date >= ?"
+                params.append(start_date)
+            if end_date:
+                query += " AND date <= ?"
+                params.append(end_date)
+            query += " ORDER BY date ASC"
+            
+            rows = c.execute(query, tuple(params)).fetchall()
+            conn.close()
+            
+            if rows:
+                dates = []
+                matrix_rows = []
+                for r in rows:
+                    d_str = str(r["date"])
+                    p_raw = r["all_prizes"]
+                    try:
+                        p_data = json.loads(p_raw) if isinstance(p_raw, str) else p_raw
+                    except Exception:
+                        continue
+                    
+                    if isinstance(p_data, dict):
+                        res = PrizeContract.parse_draw(d_str, region=self.region, raw_prizes=p_data)
+                    elif isinstance(p_data, list):
+                        res = PrizeContract.parse_flat_tokens(d_str, region=self.region, flat_tokens=p_data)
+                    else:
+                        continue
+                    
+                    # Vector 100 chiều: 1 nếu số 2D xuất hiện trong prize_set_2d, 0 nếu không
+                    row_vec = np.zeros(100, dtype=int)
+                    for token in res.prize_set_2d:
+                        try:
+                            num = int(token)
+                            if 0 <= num < 100:
+                                row_vec[num] = 1
+                        except ValueError:
+                            pass
+                    
+                    dates.append(d_str)
+                    matrix_rows.append(row_vec)
+                    
+                if matrix_rows:
+                    hit_df = pd.DataFrame(matrix_rows, index=dates, columns=list(range(100)))
+                    hit_df.index.name = "date"
+                    print(f"      -> [DEBUG CB2] _load_draw_history: Loaded {len(hit_df)} days via PrizeContract!")
+                    return hit_df
+            return pd.DataFrame()
+        except Exception as e:
+            logger.error(
+                f"[CB2-LOAD] Lỗi đọc daily_draws ({db_path}): {e} "
+                f"-> fail-safe (KHÔNG fallback sang FeatureEngineer)."
+            )
+            return pd.DataFrame()
         
     def _compute_rolling_co_occur(self, hit_df: pd.DataFrame, num_a: int, num_b: int, window: int) -> pd.Series:
         """Tính số lần 2 số cùng nổ trong window N ngày trước đó (không tính ngày hiện tại)."""
@@ -50,16 +109,35 @@ class ComboFeatureEngineer:
         # Shift(1) để không bị leakage (không lấy tương lai/hiện tại)
         return co_hit.shift(1).rolling(window=window, min_periods=1).sum().fillna(0)
         
-    def build_cb2_dataset(self, module_name: str = None, max_pairs_per_day: int = 500) -> pd.DataFrame:
+    def build_cb2_dataset(
+        self,
+        module_name: str = None,
+        max_pairs_per_day: int = 500,
+        start_date: Optional[str] = None,
+        end_date: Optional[str] = None
+    ) -> pd.DataFrame:
         logger.info("Đang xây dựng dataset CB2...")
         
         scores_df = self._load_base_scores()
-        hit_df = self._load_draw_history()
+        if scores_df.empty:
+            return pd.DataFrame()
+            
+        if start_date is None and "date" in scores_df.columns:
+            start_date = str(scores_df["date"].min())
+        if end_date is None and "date" in scores_df.columns:
+            end_date = str(scores_df["date"].max())
+            
+        hit_df = self._load_draw_history(start_date=start_date, end_date=end_date)
         
-        if scores_df.empty or hit_df.empty:
+        if hit_df.empty:
             return pd.DataFrame()
             
         dates = sorted(scores_df["date"].unique())
+        # Nếu có ngày inference (chưa quay thưởng) trong scores_df, bổ sung hàng rỗng (toàn 0)
+        # để phép tính shift(1).rolling(30) tính đúng co_occur_30d từ lịch sử trước đó
+        for d in dates:
+            if d not in hit_df.index:
+                hit_df.loc[d] = np.zeros(100, dtype=int)
         score_cols = [c for c in scores_df.columns if c.startswith("score_")]
         
         if module_name:

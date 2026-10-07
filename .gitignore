@@ -15,14 +15,23 @@ models/
 *.zip
 bot_config.json
 *.bak
+*.bak2
+releases/
 
 # ===== ML ARTIFACTS (Không lưu GitHub, dùng Kaggle/S3/GCS) =====
 # Model Champion files — file JSON model có thể lên tới 100MB+
 models_champion/*.json
 models_champion/*.joblib
 models_champion/*.pkl
-# OOS Audit files — file JSONL có thể lên tới 300MB+
 models_champion/*.jsonl
+models_champion/cemetery/
+models_champion/quarantine/
+models_champion/retired/
+models_champion/staging/
+models_champion_archive/
+models_champion_backup*/
+docs/reports/autonomous_cycle_*
+.tmp.driveupload/
 # Equity curve và XAI
 models_champion/*.json
 # Parquet data cache
@@ -40,8 +49,9 @@ cache/
 test_models/
 scratch/
 # Log files
-*.log
+*.log*
 temp_night.log
+audit_log/
 # One-off scripts (không phải source code chính thức)
 read_log.py
 read_tail_logs.py

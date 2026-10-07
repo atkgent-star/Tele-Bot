@@ -7,6 +7,7 @@ cho từng stream bằng thuật toán Percentile Scan & Breakeven Auto-Inferenc
 import json
 import glob
 import logging
+import os
 import numpy as np
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -42,17 +43,80 @@ class CIOConfidenceAdvisor:
         cutoff_str = cutoff_date.strftime("%Y-%m-%d")
 
         trades = []
+        is_combo_stream = "combo" in stream.lower() or "cb" in stream.lower()
         for f in audit_files:
             try:
+                # ── PRODUCTION-SAFE GATE ──────────────────────────────────────
+                # Chỉ đọc OOS từ model đã PASS audit (production_safe=True, status=PASS).
+                # Nếu đọc từ model FAIL, p_abs sẽ bị tính sai → ngưỡng ảo cao → NO_TRADE.
+                _audit_json = f.replace("_oos_audit.jsonl", "_audit.json")
+                if os.path.exists(_audit_json):
+                    try:
+                        with open(_audit_json, "r", encoding="utf-8") as _af:
+                            _audit_meta = json.load(_af)
+                        _prod_safe = _audit_meta.get("production_safe", False)
+                        _status = _audit_meta.get("status", "UNKNOWN")
+                        if not _prod_safe or _status == "FAIL":
+                            logger.warning(
+                                f"[CIO-ADVISOR] Bỏ qua {Path(f).name}: "
+                                f"model không production-safe (production_safe={_prod_safe}, status={_status}). "
+                                f"Tránh nhiễm OOS data từ model lỗi vào calibration."
+                            )
+                            continue
+                    except Exception as _ae:
+                        logger.warning(f"[CIO-ADVISOR] Không đọc được audit json {_audit_json}: {_ae} — bỏ qua file OOS này.")
+                        continue
+                # ── END PRODUCTION-SAFE GATE ─────────────────────────────────
                 lines = Path(f).read_text(encoding="utf-8").splitlines()
+                # ── P1.2 STREAM-SPECIFIC VERSION GATE ─────────────────────────
+                # Với Combo2: Bắt buộc AUDIT_HEADER settlement_version='ONCE_PER_DAY'.
+                # Tuyệt đối loại bỏ file legacy không header khỏi hiệu chuẩn Combo2 mới.
+                # Với Non-Combo (Match2, v.v.): Giữ contract tương ứng, không ép ONCE_PER_DAY.
+                _has_any_header = any("_type" in ln for ln in lines)
+                if is_combo_stream and not _has_any_header:
+                    logger.warning(
+                        f"[CIO-ADVISOR] Bỏ qua file {Path(f).name}: "
+                        f"Combo2 bắt buộc có AUDIT_HEADER settlement_version='ONCE_PER_DAY' (loại bỏ legacy không header)."
+                    )
+                    continue
+
+                _header_ok = False
+                _file_trades = []
                 for line in lines:
                     if not line.strip():
                         continue
                     t = json.loads(line)
                     if t.get("_type") == "AUDIT_HEADER":
+                        if is_combo_stream:
+                            _sv = t.get("settlement_version")
+                            _sv_ok = (_sv == "ONCE_PER_DAY")
+                            if not _sv_ok:
+                                logger.warning(
+                                    f"[CIO-ADVISOR] Bỏ qua file {Path(f).name}: "
+                                    f"Combo2 settlement_version='{_sv}' (cần ONCE_PER_DAY) — audit cũ pre-retrain."
+                                )
+                                break  # Bỏ qua toàn bộ file này
+                        _header_ok = True
                         continue
+
+                    if is_combo_stream and not _header_ok:
+                        continue
+
+                    if not is_combo_stream and not _has_any_header:
+                        # Non-combo legacy format without header
+                        pass
+                    elif not _header_ok:
+                        continue
+
                     if t.get("allocated") and t.get("date", "") >= cutoff_str:
-                        trades.append(t)
+                        _file_trades.append(t)
+
+                if _header_ok:
+                    trades.extend(_file_trades)
+                elif not is_combo_stream and not _has_any_header:
+                    logger.info(f"[CIO-ADVISOR] File non-combo {Path(f).name} không có AUDIT_HEADER (legacy format) — đọc với cảnh báo")
+                    trades.extend(_file_trades)
+                # ── END VERSION GATE ──────────────────────────────────────────
             except Exception as e:
                 logger.warning(f"[CIO-ADVISOR] Lỗi đọc file {f}: {e}")
 
@@ -101,7 +165,7 @@ class CIOConfidenceAdvisor:
         if breakeven_win_rate is None:
             breakeven_win_rate = self._infer_breakeven(trades)
 
-        probs = np.array([float(t.get("proba", t.get("prob", 0.0))) for t in trades])
+        probs = np.array([float(t.get("proba", t.get("prob", t.get("score", 0.0)))) for t in trades])
         hits = np.array([1 if t.get("hit") else 0 for t in trades])
 
         # Scan qua các percentile từ thấp đến cao (5% -> 95%), tìm điểm THẤP NHẤT

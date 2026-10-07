@@ -18,11 +18,30 @@ import sqlite3
 import logging
 import math
 import itertools
+import hashlib
 from typing import Dict, Any, List, Optional, Tuple
 from datetime import datetime, timedelta
 from pathlib import Path
 
 logger = logging.getLogger("RealityGapEvaluator")
+
+def _compute_sha256_str(content: str) -> str:
+    """Tính SHA256 cho chuỗi UTF-8."""
+    return hashlib.sha256(content.encode("utf-8")).hexdigest()
+
+def _compute_file_sha256(filepath: str) -> str:
+    """Tính SHA256 cho file trên đĩa."""
+    if not filepath or not os.path.exists(filepath):
+        return "N/A"
+    try:
+        h = hashlib.sha256()
+        with open(filepath, "rb") as f:
+            while chunk := f.read(8192):
+                h.update(chunk)
+        return h.hexdigest()
+    except Exception:
+        return "N/A"
+
 
 # Hệ số quy đổi đơn vị: toàn bộ cost/payout trong payout_config là k VND
 # Nhân × 1000 để ra VNĐ thực khi hiển thị.
@@ -138,8 +157,8 @@ class RealityGapEvaluator:
     # SECTION 2: DATABASE HELPERS
     # ------------------------------------------------------------------
 
-    def load_real_draws(self, region: str = "MB", days: int = 90) -> list:
-        """Đọc kết quả mở thưởng thực tế từ database dinhso.db."""
+    def load_real_draws(self, region: str = "MB", days: int = 90, as_of: Optional[str] = None) -> list:
+        """Đọc kết quả mở thưởng thực tế từ database dinhso.db (hỗ trợ as_of để pin snapshot)."""
         if not os.path.exists(self.db_path):
             return []
         try:
@@ -147,22 +166,28 @@ class RealityGapEvaluator:
             conn.row_factory = sqlite3.Row
             c = conn.cursor()
             table_name = "daily_draws_mt" if region == "MT" else "daily_draws_mn" if region == "MN" else "daily_draws"
-            rows = c.execute(
-                f"SELECT date, special_prize, first_prize, all_prizes FROM {table_name} ORDER BY date DESC LIMIT ?",
-                (days,)
-            ).fetchall()
+            if as_of:
+                rows = c.execute(
+                    f"SELECT date, special_prize, first_prize, all_prizes FROM {table_name} WHERE date <= ? ORDER BY date DESC LIMIT ?",
+                    (str(as_of)[:10], days)
+                ).fetchall()
+            else:
+                rows = c.execute(
+                    f"SELECT date, special_prize, first_prize, all_prizes FROM {table_name} ORDER BY date DESC LIMIT ?",
+                    (days,)
+                ).fetchall()
             conn.close()
             return [dict(r) for r in reversed(rows)]
         except Exception as e:
             logger.warning(f"Lỗi đọc {self.db_path}: {e}")
             return []
 
-    def _load_draws_for_inference(self, region: str, days: int) -> List[Dict[str, Any]]:
+    def _load_draws_for_inference(self, region: str, days: int, as_of: Optional[str] = None) -> List[Dict[str, Any]]:
         """
         Tải draws với all_prizes đã parse thành list số (2 chữ số).
-        Trả về list[{date, numbers: list[str], special_2d: str}] theo thứ tự cũ→mới.
+        Trả về list[{date, numbers, special_2d, special_prize, first_prize, prizes_by_rank, parser_version}] theo thứ tự cũ→mới.
         """
-        draws = self.load_real_draws(region=region, days=days)
+        draws = self.load_real_draws(region=region, days=days, as_of=as_of)
         result = []
         for row in draws:
             all_p = row.get("all_prizes") or "[]"
@@ -171,21 +196,20 @@ class RealityGapEvaluator:
             except Exception:
                 prizes_raw = {}
 
-            # Trích xuất tất cả số 2 chữ số (đuôi) từ prizes_raw
-            numbers_2d = set()
+            # Trích xuất tất cả số 2 chữ số (đuôi) từ prizes_raw qua PrizeContract (P0.4 Unification)
+            from src.data.prize_contract import PrizeContract
             if isinstance(prizes_raw, dict):
-                for prize_nums in prizes_raw.values():
-                    if isinstance(prize_nums, list):
-                        for n in prize_nums:
-                            s = str(n).zfill(5)
-                            numbers_2d.add(s[-2:])
+                p_contract = PrizeContract.parse_draw(row.get("date", ""), region=region, raw_prizes=prizes_raw)
             elif isinstance(prizes_raw, list):
-                for n in prizes_raw:
-                    s = str(n).zfill(5)
-                    numbers_2d.add(s[-2:])
+                p_contract = PrizeContract.parse_flat_tokens(row.get("date", ""), region=region, flat_tokens=prizes_raw)
+            else:
+                p_contract = PrizeContract.parse_flat_tokens(row.get("date", ""), region=region, flat_tokens=[])
+
+            numbers_2d = set(p_contract.prize_set_2d)
 
             # Đặc biệt: 2 chữ số cuối giải đặc biệt
             special_raw = str(row.get("special_prize", "") or "")
+            first_raw = str(row.get("first_prize", "") or "")
             special_2d = special_raw.zfill(5)[-2:] if special_raw else ""
 
             result.append({
@@ -193,6 +217,9 @@ class RealityGapEvaluator:
                 "numbers": sorted(numbers_2d),
                 "special_2d": special_2d,
                 "special_prize": special_raw,
+                "first_prize": first_raw,
+                "prizes_by_rank": p_contract.prizes_by_rank if hasattr(p_contract, "prizes_by_rank") else {},
+                "parser_version": getattr(p_contract, "parser_version", "v2.0.0"),
                 "all_prizes": prizes_raw,
             })
         return result
@@ -502,6 +529,7 @@ class RealityGapEvaluator:
         cum_pnl_k = 0.0
         days_with_action = 0
         day_pnl_log = []
+        trade_tickets = []
 
         dates_in_df = sorted(df["date"].unique()) if "date" in df.columns else []
 
@@ -585,8 +613,30 @@ class RealityGapEvaluator:
                 day_hits = 0
                 for combo in combos:
                     # Combo Hit nếu tất cả số trong combo nằm trong hit_numbers
-                    if all(n in hit_numbers for n in combo):
+                    hit = all(n in hit_numbers for n in combo)
+                    if hit:
                         day_hits += 1
+                    t_cost_vnd = cost * _K_VND_TO_VND
+                    t_payout_vnd = (payout * _K_VND_TO_VND) if hit else 0.0
+                    t_pnl_vnd = t_payout_vnd - t_cost_vnd
+                    c_probs = []
+                    for n in combo:
+                        try:
+                            n_idx = np.where(numbers_arr == int(n))[0]
+                            if len(n_idx) > 0:
+                                c_probs.append(float(proba[n_idx[0]]))
+                        except Exception:
+                            pass
+                    combo_p = round(float(np.mean(c_probs)), 4) if c_probs else 0.5
+                    trade_tickets.append({
+                        "date": date_str,
+                        "pair": list(combo),
+                        "proba": combo_p,
+                        "hit": hit,
+                        "cost_vnd": t_cost_vnd,
+                        "payout_vnd": t_payout_vnd,
+                        "pnl_vnd": t_pnl_vnd,
+                    })
 
                 day_payout_k = day_hits * payout
                 day_pnl_k = day_payout_k - day_cost_k
@@ -595,7 +645,36 @@ class RealityGapEvaluator:
                 # Top: đặt từng số, Hit nếu số nằm trong 2 (hoặc 3) số đầu
                 day_bets = len(selected_numbers)
                 day_cost_k = day_bets * cost
-                day_hits = sum(1 for n in selected_numbers if n in hit_numbers)
+                day_hits = 0
+                for n_str in selected_numbers:
+                    if "top2" in stream.lower():
+                        hit = (n_str == special_2d)
+                    elif "top3" in stream.lower():
+                        special_3d = str(draw.get("special_prize", "") or "")[-3:]
+                        hit = (n_str == special_3d)
+                    else:
+                        hit = (n_str in hit_numbers)
+                    if hit:
+                        day_hits += 1
+                    t_cost_vnd = cost * _K_VND_TO_VND
+                    t_payout_vnd = (payout * _K_VND_TO_VND) if hit else 0.0
+                    t_pnl_vnd = t_payout_vnd - t_cost_vnd
+                    p_val = 0.5
+                    try:
+                        n_idx = np.where(numbers_arr == int(n_str))[0]
+                        if len(n_idx) > 0:
+                            p_val = float(proba[n_idx[0]])
+                    except Exception:
+                        pass
+                    trade_tickets.append({
+                        "date": date_str,
+                        "pair": [n_str],
+                        "proba": round(p_val, 4),
+                        "hit": hit,
+                        "cost_vnd": t_cost_vnd,
+                        "payout_vnd": t_payout_vnd,
+                        "pnl_vnd": t_pnl_vnd,
+                    })
                 day_payout_k = day_hits * payout
                 day_pnl_k = day_payout_k - day_cost_k
 
@@ -603,7 +682,30 @@ class RealityGapEvaluator:
                 # Match2: đặt từng số, Hit nếu số nằm trong bộ hit
                 day_bets = len(selected_numbers)
                 day_cost_k = day_bets * cost
-                day_hits = sum(1 for n in selected_numbers if n in hit_numbers)
+                day_hits = 0
+                for n_str in selected_numbers:
+                    hit = (n_str in hit_numbers)
+                    if hit:
+                        day_hits += 1
+                    t_cost_vnd = cost * _K_VND_TO_VND
+                    t_payout_vnd = (payout * _K_VND_TO_VND) if hit else 0.0
+                    t_pnl_vnd = t_payout_vnd - t_cost_vnd
+                    p_val = 0.5
+                    try:
+                        n_idx = np.where(numbers_arr == int(n_str))[0]
+                        if len(n_idx) > 0:
+                            p_val = float(proba[n_idx[0]])
+                    except Exception:
+                        pass
+                    trade_tickets.append({
+                        "date": date_str,
+                        "pair": [n_str],
+                        "proba": round(p_val, 4),
+                        "hit": hit,
+                        "cost_vnd": t_cost_vnd,
+                        "payout_vnd": t_payout_vnd,
+                        "pnl_vnd": t_pnl_vnd,
+                    })
                 day_payout_k = day_hits * payout
                 day_pnl_k = day_payout_k - day_cost_k
 
@@ -635,6 +737,7 @@ class RealityGapEvaluator:
             "total_wagered_vnd": round(total_wagered_k * _K_VND_TO_VND, 0),
             "days_with_action": days_with_action,
             "inference_mode": "REAL_XGBOOST",
+            "trade_log": trade_tickets,
         }
 
     def _run_synthetic_fallback(
@@ -691,40 +794,59 @@ class RealityGapEvaluator:
         model_name: str,
         days: int = 90,
         holdout_daily_pnls: Optional[List[float]] = None,
+        sandbox_daily_pnls: Optional[List[float]] = None,
         confidence: float = 0.95,
+        random_seed: Optional[int] = None,
     ) -> Dict[str, Any]:
         """
-        HN3 & H2 FIX: Bootstrap 95% Confidence Interval thay vì so sánh % chênh lệch phẳng.
-        Sử dụng nguồn chân lý DUY NHẤT từ signal_replay.get_daily_pnl_series().
+        HN3 & H2 FIX (AC-01 / T1.1 / T1.4): Bootstrap 95% Confidence Interval.
+        - Nhận sandbox_daily_pnls tường minh hoặc fallback sang get_daily_pnl_series().
+        - Nếu một trong 2 vế rỗng: Trả về status='NOT_EVALUABLE', within_ci=False.
+        - Hỗ trợ random_seed cho kiểm thử tất định (deterministic).
         """
         import numpy as np
         from src.mlops.signal_replay import get_daily_pnl_series
 
-        series = get_daily_pnl_series(model_name, days=days, db_path=self.db_path)
-        sandbox_daily_pnls = [float(r["pnl"]) for r in series]
+        if sandbox_daily_pnls is None:
+            series = get_daily_pnl_series(model_name, days=days, db_path=self.db_path)
+            sandbox_daily_pnls = [float(r["pnl"]) for r in series]
 
-        if not sandbox_daily_pnls or not holdout_daily_pnls:
+        if not sandbox_daily_pnls or not holdout_daily_pnls or len(sandbox_daily_pnls) == 0 or len(holdout_daily_pnls) == 0:
             return {
-                "within_ci": True,
+                "status": "NOT_EVALUABLE",
+                "evaluable": False,
+                "within_ci": False,
+                "reason": "INSUFFICIENT_SAMPLE_DAYS",
                 "ci_lower": 0.0,
                 "ci_upper": 0.0,
                 "sandbox_mean": float(np.mean(sandbox_daily_pnls)) if sandbox_daily_pnls else 0.0,
+                "n_sandbox_days": len(sandbox_daily_pnls) if sandbox_daily_pnls else 0,
+                "n_holdout_days": len(holdout_daily_pnls) if holdout_daily_pnls else 0,
             }
 
+        rng = np.random.default_rng(random_seed) if random_seed is not None else np.random.default_rng()
+        sample_size = min(len(holdout_daily_pnls), days)
+        holdout_arr = np.array(holdout_daily_pnls, dtype=float)
+
         boot_means = [
-            float(np.mean(np.random.choice(holdout_daily_pnls, min(len(holdout_daily_pnls), 90), replace=True)))
+            float(np.mean(rng.choice(holdout_arr, size=sample_size, replace=True)))
             for _ in range(2000)
         ]
         alpha = (1.0 - confidence) / 2.0 * 100.0
         lower = float(np.percentile(boot_means, alpha))
         upper = float(np.percentile(boot_means, 100.0 - alpha))
         sandbox_mean = float(np.mean(sandbox_daily_pnls))
+        within = bool(lower <= sandbox_mean <= upper)
 
         return {
-            "within_ci": lower <= sandbox_mean <= upper,
+            "status": "PASS" if within else "FAIL",
+            "evaluable": True,
+            "within_ci": within,
             "ci_lower": lower,
             "ci_upper": upper,
             "sandbox_mean": sandbox_mean,
+            "n_sandbox_days": len(sandbox_daily_pnls),
+            "n_holdout_days": len(holdout_daily_pnls),
         }
 
     def _check_daily_breadth(self, trades_count: int, stream: str, max_centers: int = 1) -> List[str]:
@@ -818,6 +940,7 @@ class RealityGapEvaluator:
         total_cost = 0.0
         daily_pnls = []
         days_with_action = 0
+        allocator_tickets = []
 
         bankroll = float(self.bankroll_vnd)
         peak = bankroll
@@ -857,6 +980,15 @@ class RealityGapEvaluator:
                 total_trades += 1
                 if pnl > 0:
                     total_hits += 1
+                allocator_tickets.append({
+                    "date": d_str,
+                    "pair": ["portfolio"],
+                    "proba": 1.0,
+                    "hit": bool(pnl > 0),
+                    "cost_vnd": cost,
+                    "payout_vnd": cost + pnl,
+                    "pnl_vnd": pnl,
+                })
 
             curr += pnl
             if curr > peak:
@@ -884,18 +1016,22 @@ class RealityGapEvaluator:
             "days_with_action": days_with_action,
             "inference_mode": "PORTFOLIO_ALLOCATOR",
             "simulation_source": "portfolio_simulation_v2",
+            "trade_log": allocator_tickets,
         }
 
     # ------------------------------------------------------------------
     # SECTION 5: MAIN EVALUATION ENTRY POINT
     # ------------------------------------------------------------------
 
-    def evaluate_candidate(self, candidate_name_or_file: str, days: int = 90) -> Dict[str, Any]:
+    def calculate_candidate_audit(
+        self,
+        candidate_name_or_file: str,
+        days: int = 90,
+        as_of: Optional[str] = None
+    ) -> Dict[str, Any]:
         """
-        Thực hiện đánh giá Sandbox 90 ngày cho 1 Candidate cụ thể trên dữ liệu thực tế.
-
-        P0 UPGRADE: Ưu tiên chạy Real XGBoost Inference.
-        Chỉ fallback về Synthetic khi không tìm được model file.
+        Thực hiện tính toán đánh giá Sandbox 90 ngày cho 1 Candidate (READ-ONLY).
+        Tuyệt đối không ghi file ra đĩa. Trả về audit payload theo chuẩn Schema v2.
         """
         # --- Kiểm tra input hợp lệ ---
         if not candidate_name_or_file or not str(candidate_name_or_file).strip():
@@ -966,8 +1102,8 @@ class RealityGapEvaluator:
         # Kelly PnL (từ Optuna, chỉ để hiển thị — không dùng so sánh)
         lab_pnl_kelly = float(gene_data.get("oos_pnl") or gene_data.get("pnl") or gene_data.get("objective_value") or 0.0)
 
-        # --- Đọc 90 ngày draws ---
-        recent_draws = self._load_draws_for_inference(region, days)
+        # --- Đọc 90 ngày draws (hỗ trợ as_of để pin snapshot) ---
+        recent_draws = self._load_draws_for_inference(region, days, as_of=as_of)
         n_days_active = len(recent_draws)
 
         # --- Bước 1: Thử tìm trade log file (_oos_audit.jsonl) làm fallback nếu cần ---
@@ -981,6 +1117,7 @@ class RealityGapEvaluator:
 
         sandbox_result = None
         inference_mode = "NONE"
+        model_path = None
 
         # KIỂM TRA ĐẶC BIỆT CHO A_ALLOCATOR (Meta-Policy Portfolio, không phải model XGBoost)
         is_allocator = "a_allocator" in stream.lower() or "allocator" in base_name.lower()
@@ -997,8 +1134,6 @@ class RealityGapEvaluator:
                 except Exception as alloc_sim_err:
                     logger.warning(f"Lỗi mô phỏng Allocator Portfolio: {alloc_sim_err}")
             if sandbox_result is None:
-                # C-1 FIX: Không tự bịa số PnL ảo hoặc hardcode MaxDD 1.5M.
-                # Fail honestly nếu không thể chạy Portfolio Simulation thật.
                 logger.warning(f"[INFERENCE] ⚠️ Không thể chạy Portfolio Simulation cho {base_name} (Thiếu dữ liệu mở thưởng hoặc lỗi mô phỏng)")
                 sandbox_result = {
                     "trades": 0,
@@ -1025,6 +1160,7 @@ class RealityGapEvaluator:
                 model_path, encode_maps_path = None, None
                 model_missing_err = me
 
+            booster = None
             if model_path and os.path.exists(model_path):
                 booster = self._load_xgb_booster(model_path)
 
@@ -1074,11 +1210,24 @@ class RealityGapEvaluator:
                     total_hits = 0
                     total_trades = 0
                     total_pnl_k = 0.0
+                    trade_tickets = []
 
                     for t in recent_trades:
                         t_pnl_k = float(t.get("pnl", 0.0))
                         t_bets = int(t.get("bets", 1))
                         t_hits = int(t.get("hits", 1 if t_pnl_k > 0 else 0))
+                        t_cost_vnd = float(t.get("cost_vnd") or round(t_bets * cost * _K_VND_TO_VND, 0))
+                        t_pnl_vnd = float(t.get("pnl_vnd") or round(t_pnl_k * _K_VND_TO_VND, 0))
+                        t_payout_vnd = float(t.get("payout_vnd") or (t_cost_vnd + t_pnl_vnd))
+                        trade_tickets.append({
+                            "date": t.get("date"),
+                            "pair": t.get("pair") or t.get("numbers") or t.get("selected_numbers") or [],
+                            "proba": float(t.get("proba") or t.get("confidence") or 0.5),
+                            "hit": bool(t_hits > 0),
+                            "cost_vnd": t_cost_vnd,
+                            "payout_vnd": t_payout_vnd,
+                            "pnl_vnd": t_pnl_vnd,
+                        })
                         total_trades += t_bets
                         total_hits += t_hits
                         total_pnl_k += t_pnl_k
@@ -1102,6 +1251,7 @@ class RealityGapEvaluator:
                         "total_wagered_vnd": round(total_wagered_k * _K_VND_TO_VND, 0),
                         "days_with_action": len(set(t.get("date") for t in recent_trades if t.get("date"))),
                         "inference_mode": "TRADE_LOG",
+                        "trade_log": trade_tickets,
                     }
                     inference_mode = "TRADE_LOG"
                 except Exception as e:
@@ -1110,6 +1260,23 @@ class RealityGapEvaluator:
             # Nếu không có model weights và cũng không có trade log -> ném lỗi theo Sprint 55
             if sandbox_result is None and model_missing_err is not None:
                 raise model_missing_err
+
+            # Nếu model booster có mặt nhưng không có draws trong DB để chạy
+            if sandbox_result is None and booster is not None:
+                sandbox_result = {
+                    "trades": 0,
+                    "hits": 0,
+                    "pnl_kvnd": 0.0,
+                    "pnl_vnd": 0.0,
+                    "win_rate": 0.0,
+                    "max_drawdown_kvnd": 0.0,
+                    "max_drawdown_vnd": 0.0,
+                    "total_wagered_kvnd": 0.0,
+                    "total_wagered_vnd": 0.0,
+                    "days_with_action": 0,
+                    "inference_mode": "REAL_XGBOOST",
+                }
+                inference_mode = "REAL_XGBOOST"
 
         if sandbox_result is None:
             # PATH C: Missing Model Weights (Chỉ có Gene, không tự bịa số PnL ảo)
@@ -1145,18 +1312,13 @@ class RealityGapEvaluator:
             turnover_roi_pct = round((live_sim_pnl_vnd / max(total_wagered_vnd, 1.0)) * 100.0, 2)
             capital_roe_pct = round((live_sim_pnl_vnd / max(required_capital_vnd, 1.0)) * 100.0, 2)
             is_combo = "combo" in stream.lower()
-            # BUG-R9 FIX: Với Combo stream, lab_win_rate là daily hit rate trong khi live_sim_win_rate là pair hit rate (khác base),
-            # nên đặt delta_win_rate_pct = 0.0 tương tự như delta_roi_pct để tránh kích hoạt WARN/FAIL sai.
             if is_combo:
                 delta_win_rate_pct = 0.0
             else:
                 delta_win_rate_pct = round(abs(lab_win_rate - live_sim_win_rate), 2)
-            lab_roi_pct = lab_flatbet_roi_pct  # ROI% Lab flat-bet
-            # Delta PnL / ROI: Chỉ phạt khi thực tế SUY GIẢM (underperformed) so với Lab
-            # Không phạt khi thực chiến Sandbox sinh lời tốt hơn hoặc bằng Lab
+            lab_roi_pct = lab_flatbet_roi_pct
+
             if is_combo:
-                # Đối với Combo, Lab metrics trong threshold.json ghi nhận win_rate theo ngày (daily hit rate),
-                # trong khi Sandbox tính ROI theo tổ hợp C(n, 2). Tránh sai lệch cơ sở tính (Bug #1).
                 delta_roi_pct = 0.0 if turnover_roi_pct > 0 else round(abs(turnover_roi_pct), 2)
             elif lab_roi_pct > 0 and turnover_roi_pct < lab_roi_pct:
                 delta_roi_pct = round(lab_roi_pct - turnover_roi_pct, 2)
@@ -1164,7 +1326,7 @@ class RealityGapEvaluator:
                 delta_roi_pct = round(abs(lab_roi_pct - turnover_roi_pct), 2)
             else:
                 delta_roi_pct = 0.0
-            delta_pnl_pct = delta_roi_pct  # alias backward-compat
+            delta_pnl_pct = delta_roi_pct
             participation_drift_pct = round(
                 abs(lab_trades - live_sim_trades) / (abs(lab_trades) + 1e-6) * 100.0, 2
             ) if lab_trades != 0 else 0.0
@@ -1216,16 +1378,100 @@ class RealityGapEvaluator:
 
             production_ready = (
                 status == "PASS"
-                and inference_mode in PRODUCTION_ELIGIBLE_MODES  # chặn cứng tại đây
+                and inference_mode in PRODUCTION_ELIGIBLE_MODES
                 and live_sim_pnl_vnd is not None
                 and live_sim_pnl_vnd > 0
                 and delta_pnl_pct <= 35.0
                 and "TURNOVER_DRAG_WARNING" not in " ".join(issues)
             )
 
+        # --- Invariant Hash Tracking & Audit v2 Metadata ---
+        payout_config_hash = _compute_sha256_str(json.dumps(self.payout_config, sort_keys=True))
+        if threshold_file and os.path.exists(threshold_file):
+            gene_hash = _compute_file_sha256(threshold_file)
+        else:
+            gene_hash = _compute_sha256_str(json.dumps(gene_data, sort_keys=True))
+
+        model_hash = _compute_file_sha256(model_path) if (model_path and os.path.exists(model_path)) else "N/A"
+        if recent_draws:
+            # P0.5 FIX: Hash toàn bộ kết quả chuẩn hóa theo từng hạng giải kèm parser_version
+            prize_fingerprints = [
+                f"{d.get('date', '')}|{d.get('parser_version', 'v2.0.0')}|{d.get('special_prize', '')}|{d.get('first_prize', '')}|{json.dumps(d.get('prizes_by_rank', {}), sort_keys=True)}"
+                for d in recent_draws
+            ]
+            data_snapshot_hash = _compute_sha256_str("_".join(prize_fingerprints))
+            window_start = str(recent_draws[0].get("date", ""))
+            window_end = str(recent_draws[-1].get("date", ""))
+        else:
+            data_snapshot_hash = _compute_sha256_str("empty")
+            window_start = ""
+            window_end = ""
+
+        as_of_val = str(as_of) if as_of else (window_end or datetime.now().strftime("%Y-%m-%d"))
+
+        total_pnl_vnd_val = float(live_sim_pnl_vnd) if live_sim_pnl_vnd is not None else 0.0
+        total_cost_vnd_val = float(total_wagered_vnd) if total_wagered_vnd is not None else 0.0
+        total_payout_vnd_val = total_pnl_vnd_val + total_cost_vnd_val
+
+        # P0.5 FIX: Per-ticket ledger — lấy từ sandbox_result.trade_log nếu có
+        _trade_log = sandbox_result.get("trade_log", []) if sandbox_result else []
+        _tickets = [
+            {
+                "date": t.get("date"),
+                "pair": t.get("pair") or t.get("numbers"),
+                "proba": t.get("proba") or t.get("confidence") or t.get("joint_proba"),
+                "hit": t.get("hit"),
+                "cost_vnd": float(t.get("cost_vnd") or t.get("cost") or 0.0),
+                "payout_vnd": float(t.get("payout_vnd") or t.get("payout") or 0.0),
+                "pnl_vnd": float(t.get("pnl_vnd") or t.get("pnl") or 0.0),
+            }
+            for t in _trade_log
+        ] if _trade_log else []
+
+        # P1.3 Kiểm tra đối soát ledger và tickets trước khi cấp PASS:
+        if _tickets:
+            sum_ticket_cost = sum(t["cost_vnd"] for t in _tickets)
+            sum_ticket_pnl = sum(t["pnl_vnd"] for t in _tickets)
+            if len(_tickets) != int(live_sim_trades or 0):
+                issues.append(f"LEDGER_COUNT_MISMATCH: Số vé ledger ({len(_tickets)}) không khớp trades_count ({live_sim_trades})")
+                status = "FAIL"
+                production_ready = False
+            elif abs(sum_ticket_cost - total_cost_vnd_val) > 1.0 or abs(sum_ticket_pnl - total_pnl_vnd_val) > 1.0:
+                issues.append(f"LEDGER_SUM_MISMATCH: Tổng vé (cost={sum_ticket_cost:,.0f}, pnl={sum_ticket_pnl:,.0f}) lệch ledger (cost={total_cost_vnd_val:,.0f}, pnl={total_pnl_vnd_val:,.0f})")
+                status = "FAIL"
+                production_ready = False
+        elif int(live_sim_trades or 0) > 0 and inference_mode in PRODUCTION_ELIGIBLE_MODES:
+            issues.append(f"LEDGER_TICKETS_MISSING: Có {live_sim_trades} giao dịch nhưng danh sách ledger.tickets bị rỗng")
+            status = "FAIL"
+            production_ready = False
+
+        ledger = {
+            "total_pnl": total_pnl_vnd_val,
+            "total_cost": total_cost_vnd_val,
+            "total_payout": total_payout_vnd_val,
+            "trades_count": int(live_sim_trades or 0),
+            "settlement_version": "ONCE_PER_DAY",
+            "tickets": _tickets,  # P0.5: per-ticket log để tái lập snapshot
+        }
+
         audit_payload = {
             "candidate_id": base_name,
             "model_name": base_name,
+            "audit_version": "v2",
+            "settlement_version": "ONCE_PER_DAY",
+            "parser_version": "v2.0.0",
+            "feature_version": "v2.0",
+            "target_version": "v2.0",
+            "payout_config_hash": payout_config_hash,
+            "model_hash": model_hash,
+            "gene_hash": gene_hash,
+            "data_snapshot_hash": data_snapshot_hash,
+            "as_of": as_of_val,
+            "window_start": window_start,
+            "window_end": window_end,
+            "timezone": "Asia/Ho_Chi_Minh",
+            "units": "VND",
+            "ledger": ledger,
             "production_safe": production_ready,
             "status": status,
             "audit_date": datetime.now().isoformat(),
@@ -1233,24 +1479,24 @@ class RealityGapEvaluator:
             "days_evaluated": days,
             "stream": stream,
             "region": region,
-            "inference_mode": inference_mode,   # REAL_XGBOOST | TRADE_LOG | PORTFOLIO_ALLOCATOR | MISSING_MODEL_WEIGHTS
+            "inference_mode": inference_mode,
             "simulation_source": sandbox_result.get("simulation_source", "portfolio_simulation_v2" if inference_mode in ["REAL_XGBOOST", "PORTFOLIO_ALLOCATOR", "TRADE_LOG"] else "legacy_hardcoded"),
             "bug_patterns": issues,
             "issues": issues,
             "max_diff_pct": delta_pnl_pct,
             "lab_metrics": {
-                "pnl": lab_pnl_kelly,               # Kelly compounding (Optuna objective, k VND)
-                "pnl_kelly": lab_pnl_kelly,          # Same, explicit alias
-                "pnl_flatbet_kvnd": lab_flatbet_pnl_k,  # Flat-bet Lab PnL (k VND)
-                "pnl_flatbet_vnd": lab_flatbet_pnl_vnd,  # Flat-bet Lab PnL (VNĐ thực)
-                "roi_pct": lab_flatbet_roi_pct,      # ROI% flat-bet Lab
+                "pnl": lab_pnl_kelly,
+                "pnl_kelly": lab_pnl_kelly,
+                "pnl_flatbet_kvnd": lab_flatbet_pnl_k,
+                "pnl_flatbet_vnd": lab_flatbet_pnl_vnd,
+                "roi_pct": lab_flatbet_roi_pct,
                 "win_rate": lab_win_rate,
                 "trades": lab_trades,
                 "p_abs": p_abs,
             },
             "sandbox_simulated": {
-                "pnl": live_sim_pnl_vnd,             # VNĐ thực (đã nhân × 1000)
-                "pnl_kvnd": live_sim_pnl_k,          # k VND nội bộ
+                "pnl": live_sim_pnl_vnd,
+                "pnl_kvnd": live_sim_pnl_k,
                 "win_rate": live_sim_win_rate,
                 "trades": live_sim_trades,
                 "days_with_action": sandbox_result.get("days_with_action", 0),
@@ -1267,29 +1513,64 @@ class RealityGapEvaluator:
             "reality_gap": {
                 "delta_win_rate_pct": delta_win_rate_pct,
                 "delta_roi_pct": delta_roi_pct,
-                "delta_pnl_pct": delta_pnl_pct,          # alias = delta_roi_pct
+                "delta_pnl_pct": delta_pnl_pct,
                 "participation_drift_pct": participation_drift_pct,
             },
             "production_ready": production_ready,
+            "_cand_dir": cand_dir,
         }
 
-        # Tự động lưu hoặc cập nhật file _audit.json
-        save_dirs = {cand_dir, self.staging_dir}
-        if os.path.exists(os.path.join("models_champion", f"{base_name}.json")) or \
-           os.path.exists(os.path.join("models_champion", f"{base_name}_threshold.json")):
-            save_dirs.add("models_champion")
+        return audit_payload
 
-        for s_dir in save_dirs:
+    def persist_candidate_audit(
+        self,
+        audit_payload: Dict[str, Any],
+        save_dirs: Optional[List[str]] = None
+    ) -> List[str]:
+        """
+        Lưu audit_payload vào file _audit.json tại các thư mục hợp lệ.
+        Trả về danh sách đường dẫn các file đã được ghi.
+        """
+        base_name = audit_payload.get("candidate_id") or audit_payload.get("model_name")
+        if not base_name:
+            raise ValueError("audit_payload thiếu candidate_id hoặc model_name")
+
+        cand_dir = audit_payload.get("_cand_dir")
+        if save_dirs is None:
+            target_dirs = set()
+            if cand_dir and os.path.exists(cand_dir):
+                target_dirs.add(cand_dir)
+            target_dirs.add(self.staging_dir)
+            if os.path.exists(os.path.join("models_champion", f"{base_name}.json")) or \
+               os.path.exists(os.path.join("models_champion", f"{base_name}_threshold.json")):
+                target_dirs.add("models_champion")
+        else:
+            target_dirs = set(save_dirs)
+
+        saved_paths = []
+        payload_to_save = {k: v for k, v in audit_payload.items() if not k.startswith("_")}
+
+        for s_dir in target_dirs:
             if not s_dir:
                 continue
+            os.makedirs(s_dir, exist_ok=True)
             audit_file_path = os.path.join(s_dir, f"{base_name}_audit.json")
             try:
                 with open(audit_file_path, "w", encoding="utf-8") as af:
-                    json.dump(audit_payload, af, indent=2, ensure_ascii=False)
-                logger.info(f"💾 [AUDIT-SAVED] Đã ghi nhận _audit.json tại {s_dir} cho {base_name} (mode: {inference_mode}, status: {status})")
+                    json.dump(payload_to_save, af, indent=2, ensure_ascii=False)
+                logger.info(f"💾 [AUDIT-SAVED] Đã ghi nhận _audit.json tại {s_dir} cho {base_name}")
+                saved_paths.append(audit_file_path)
             except Exception as _we:
                 logger.warning(f"Không thể ghi _audit.json tại {s_dir} cho {base_name}: {_we}")
 
+        return saved_paths
+
+    def evaluate_candidate(self, candidate_name_or_file: str, days: int = 90) -> Dict[str, Any]:
+        """
+        Thực hiện đánh giá Sandbox 90 ngày cho 1 Candidate cụ thể trên dữ liệu thực tế và lưu file audit.
+        """
+        audit_payload = self.calculate_candidate_audit(candidate_name_or_file, days=days)
+        self.persist_candidate_audit(audit_payload)
         return audit_payload
 
     # ------------------------------------------------------------------

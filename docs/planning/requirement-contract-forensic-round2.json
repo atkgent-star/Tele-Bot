@@ -1,0 +1,129 @@
+{
+  "contract_id": "CONTRACT-FORENSIC-ROUND2-20260916",
+  "name": "Forensic Audit Round 2 Pipeline & Inference Bug Fixes",
+  "version": "1.0",
+  "created_at": "2026-09-16T15:20:00+07:00",
+  "features": [
+    {
+      "feature_id": "FEAT-FR2-001",
+      "name": "INF-RACE-1 Execution Order & Skip Models in ml_inference_runner.py",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-FR2-001",
+          "description": "save_all_signals_to_db accepts skip_models and skips already handled models",
+          "backend_evidence": {
+            "source_file": "src/pipeline/db_persistence.py",
+            "grep_pattern": "def save_all_signals_to_db(proba_dict, m3_allocation, infer_date, skip_models=None):"
+          },
+          "api_evidence": {},
+          "frontend_evidence": {}
+        },
+        {
+          "ac_id": "AC-FR2-002",
+          "description": "ml_inference_runner runs combo meta inference before save_all_signals_to_db with skip_models",
+          "backend_evidence": {
+            "source_file": "src/scripts/ml_inference_runner.py",
+            "grep_pattern": "save_all_signals_to_db(proba_dict, m3_allocation, infer_date, skip_models=combo_written)"
+          },
+          "api_evidence": {},
+          "frontend_evidence": {}
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-FR2-002",
+      "name": "INF-RACE-2 Consistent Execution Order in dinhso_engine.py Post-Train",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-FR2-003",
+          "description": "dinhso_engine.py post-train callback tracks combo_written and passes skip_models",
+          "backend_evidence": {
+            "source_file": "src/dinhso_engine.py",
+            "grep_pattern": "save_all_signals_to_db(proba_dict, m3_allocation, infer_date, skip_models=combo_written)"
+          },
+          "api_evidence": {},
+          "frontend_evidence": {}
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-FR2-003",
+      "name": "COMBO-SIZE Gene-Compliant Sizing with Minimum Floor",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-FR2-004",
+          "description": "run_combo_meta_inference reads n_combos_target via _extract_n_combos_target",
+          "backend_evidence": {
+            "source_file": "src/pipeline/model_inference.py",
+            "grep_pattern": "n_combos_target = _extract_n_combos_target(strategy, f\"{module}_combo2\") or 1"
+          },
+          "api_evidence": {},
+          "frontend_evidence": {}
+        },
+        {
+          "ac_id": "AC-FR2-005",
+          "description": "DynamicSizingController cannot force PASS when gene specifies combos",
+          "backend_evidence": {
+            "source_file": "src/pipeline/model_inference.py",
+            "grep_pattern": "top_k = n_combos_target"
+          },
+          "api_evidence": {},
+          "frontend_evidence": {}
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-FR2-004",
+      "name": "TEL-COMBO Multi-Pair Combo Accumulation in Telegram Notification",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-FR2-006",
+          "description": "notifications.py accumulates all combo pairs without overwriting earlier pairs",
+          "backend_evidence": {
+            "source_file": "src/pipeline/notifications.py",
+            "grep_pattern": "if p not in m1_cb2_pairs:"
+          },
+          "api_evidence": {},
+          "frontend_evidence": {}
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-FR2-005",
+      "name": "LB-COMBO Multi-Pair Aggregation in Leaderboard API",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-FR2-007",
+          "description": "dinhso_engine.py leaderboard queries all combo signals and formats pair strings",
+          "backend_evidence": {
+            "source_file": "src/dinhso_engine.py",
+            "grep_pattern": "is_combo_stream = any(k in (s_key or \"\").lower() for k in [\"combo\", \"cb\"])"
+          },
+          "api_evidence": {
+            "endpoint": "GET /api/leaderboard"
+          },
+          "frontend_evidence": {
+            "component": "Leaderboard.jsx",
+            "jsx_pattern": "isCombo2"
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-FR2-006",
+      "name": "SWARM-ACTIVE-PNL Canonical vault_6m_pnl Fallback Chain",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-FR2-008",
+          "description": "notifications.py includes vault_6m_pnl as primary PnL in active swarm count",
+          "backend_evidence": {
+            "source_file": "src/pipeline/notifications.py",
+            "grep_pattern": "pnl_val = d.get(\"vault_6m_pnl\") or d.get(\"sandbox_pnl\")"
+          },
+          "api_evidence": {},
+          "frontend_evidence": {}
+        }
+      ]
+    }
+  ]
+}

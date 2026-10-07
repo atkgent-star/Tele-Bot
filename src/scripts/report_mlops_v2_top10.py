@@ -85,6 +85,18 @@ def read_audit_check(champion_json_path: str) -> dict:
         prod_safe = data.get("production_safe", status == "PASS")
         diff_pct = data.get("max_diff_pct", data.get("diff_pct", {}).get("pnl", 0.0))
         
+        audit_version = data.get("audit_version", "v1")
+        settlement_version = data.get("settlement_version", "legacy")
+        bug_patterns = list(data.get("bug_patterns", []))
+        
+        # P1.3 Guard: Audit STALE khong mang PASS
+        is_stale = (audit_version != "v2") or (settlement_version != "ONCE_PER_DAY")
+        if is_stale:
+            if status == "PASS":
+                status = "STALE"
+            prod_safe = False
+            bug_patterns.append("Audit cũ (chưa xác thực theo schema v2 ONCE_PER_DAY)")
+        
         # Sửa Bug 2: Đọc sandbox_simulated (nguồn chân lý 90d) thay vì audited
         sandbox_sim = data.get("sandbox_simulated", {})
         lab = data.get("lab_metrics", {})
@@ -97,6 +109,8 @@ def read_audit_check(champion_json_path: str) -> dict:
             "has_audit": True,
             "status": status,
             "production_safe": prod_safe,
+            "audit_version": audit_version,
+            "settlement_version": settlement_version,
             "pnl_diff_pct": round(float(diff_pct), 1) if diff_pct is not None else None,
             "recorded_pnl": recorded.get("pnl"),
             "audited_pnl": float(s_pnl) if s_pnl is not None else None,
@@ -104,7 +118,7 @@ def read_audit_check(champion_json_path: str) -> dict:
             "sandbox_win_rate": float(sandbox_sim.get("win_rate")) if isinstance(sandbox_sim, dict) and sandbox_sim.get("win_rate") is not None else None,
             "sandbox_max_dd": float(sandbox_sim.get("max_drawdown_vnd")) if isinstance(sandbox_sim, dict) and sandbox_sim.get("max_drawdown_vnd") is not None else None,
             "audited_metrics": sandbox_sim if sandbox_sim else lab,
-            "bug_patterns": data.get("bug_patterns", []),
+            "bug_patterns": bug_patterns,
             "audit_date": data.get("audit_date")
         }
     except Exception as e:

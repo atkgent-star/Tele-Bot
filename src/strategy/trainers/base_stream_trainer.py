@@ -1084,8 +1084,14 @@ class BaseStreamTrainer(ABC):
         max_l_streak_seen  = 0
         last_dd            = 0.0
 
-        is_combo = "combo" in self.stream_name.lower()
-        n_combo  = int(self.stream_name.replace("combo", "")) if is_combo else 0
+        is_combo = "combo" in self.stream_name.lower() or "cb" in self.stream_name.lower()
+        if is_combo:
+            if "combo3" in self.stream_name.lower() or "cb3" in self.stream_name.lower():
+                n_combo = 3
+            else:
+                n_combo = 2
+        else:
+            n_combo = 0
 
         if kelly_fraction > 0:
             for d in sorted(daily_results.keys()):
@@ -1096,8 +1102,10 @@ class BaseStreamTrainer(ABC):
                     if is_combo and day_bets >= n_combo:
                         possible_combos = math.comb(day_bets, n_combo)
                         valid_hits = [h for h in daily_results[d].get("hit_counts", []) if h > 0]
+                        # Q1 ONCE_PER_DAY (26/09/2026): 1 lần/ngày nếu cả 2 số có mặt trong 27 giải hợp lệ
+                        # Xóa bỏ hoàn toàn nhánh min(sub) nhiều nháy
                         winning_combos = (
-                            sum(min(sub) for sub in itertools.combinations(valid_hits, n_combo))
+                            math.comb(len(valid_hits), n_combo)
                             if len(valid_hits) >= n_combo else 0
                         )
                         bet_per_combo = (bankroll * kelly_fraction) / possible_combos
@@ -1158,8 +1166,9 @@ class BaseStreamTrainer(ABC):
                 if d["bets"] >= n_combo:
                     possible_combos = math.comb(d["bets"], n_combo)
                     valid_hits = [h for h in d.get("hit_counts", []) if h > 0]
+                    # Q1 ONCE_PER_DAY: 1 lần/ngày nếu cả 2 số có mặt trong 27 giải hợp lệ
                     winning_combos = (
-                        sum(min(sub) for sub in itertools.combinations(valid_hits, n_combo))
+                        math.comb(len(valid_hits), n_combo)
                         if len(valid_hits) >= n_combo else 0
                     )
                     raw_pnl += winning_combos * win_payout - possible_combos * cost

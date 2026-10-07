@@ -81,55 +81,68 @@ class HoldoutValidator:
                 "test_pnl": pnl
             })
         
-        # Sắp xếp theo PnL cao nhất và lấy Top N
+        # Sắp xếp theo PnL cao nhất và lấy top_n
         candidates.sort(key=lambda x: x["test_pnl"], reverse=True)
         return candidates[:self.top_n]
 
     def run_validation(self):
         print("="*60)
-        print(f"🏆 GIẢI ĐẤU HOLDOUT — VÒNG CHUNG KẾT ({self.region})")
+        print(f"🏆 GIẢI ĐẤU HOLDOUT — VÒNG CHUNG KẺT ({self.region})")
         print(f"   Lấy Top {self.top_n} Model từ kho models/ ra thi đấu")
         print("="*60)
-        
+
+        # EARLY-EXIT: Kiểm tra trước khi load data — tránh tốn RAM vô ích (Fix RAM Guard)
+        candidates = self._find_candidate_models()
+        if not candidates:
+            print("❌ Không tìm thấy model nào trong kho models/. SKIP để tiết kiệm RAM.")
+            return
+
+        print(f"\n📋 Đã tìm thấy {len(candidates)} thí sinh từ kho models/:")
+        for i, c in enumerate(candidates):
+            print(f"   #{i+1}: {os.path.basename(c['model_path'])} (Test PnL: +{c['test_pnl']:,} VND)")
+
         # 1. Chuẩn bị dữ liệu (Chia 4 phần)
         fe = FeatureEngineer()
         df_raw = fe.build_dataset(region_code=self.region)
         df_filtered = self.vip_helper.apply_vanly_filter(df_raw)
-        
+
         if len(df_filtered) < 1000:
             print("❌ Dữ liệu quá ít.")
             return
 
         X_raw = df_filtered.drop(columns=['date', 'match_2_hits', 'match_2_hits_next_3_days', 'is_top_2', 'number'], errors='ignore')
-        X = pd.get_dummies(X_raw)
-        
+
+        # FIX RAM: Thay pd.get_dummies() bằng Label Encoding nhẹ hơn — giảm 10-20x RAM
+        # pd.get_dummies() tạo dense int64 matrix tốn ~73MB+, Label Encoding chỉ tốn ~5-7MB
+        X = X_raw.copy()
+        for col in X.select_dtypes(include=['object', 'category']).columns:
+            X[col] = X[col].astype('category').cat.codes.astype('int16')
+        # Đảm bảo tất cả column đều là numeric (float32 tiết kiệm hơn float64)
+        X = X.astype('float32', errors='ignore')
+
         hits_all = df_filtered['match_2_hits'].values
-        
+
         # Chia 4 phần: Train(50%) | Val(20%) | Test(15%) | Holdout(15%)
         total = len(df_filtered)
         s1 = int(total * 0.50)
         s2 = int(total * 0.70)
         s3 = int(total * 0.85)
-        
+
         # HOLDOUT = 15% cuối cùng (Dữ liệu gần nhất — chưa ai đụng)
         X_holdout = X.iloc[s3:]
         hits_holdout = hits_all[s3:]
         holdout_dates = df_filtered.iloc[s3:]
-        
+
         print(f"📦 Tập HOLDOUT (Bí mật): {len(X_holdout)} mẫu")
         print(f"   Khoảng thời gian: {holdout_dates['date'].iloc[0]} → {holdout_dates['date'].iloc[-1]}")
+
+        # GC sau khi chia dữ liệu — giải phóng RAM trước khi predict
+        import gc
+        del df_raw, df_filtered, X
+        gc.collect()
+
         
-        # 2. Tìm thí sinh
-        candidates = self._find_candidate_models()
-        if not candidates:
-            print("❌ Không tìm thấy model nào trong kho models/.")
-            return
-            
-        print(f"\n📋 Đã tìm thấy {len(candidates)} thí sinh từ kho models/:")
-        for i, c in enumerate(candidates):
-            print(f"   #{i+1}: {os.path.basename(c['model_path'])} (Test PnL: +{c['test_pnl']:,} VND)")
-        
-        # 3. Cho từng Model thi đấu trên Holdout
+# 3. Cho từng Model thi đấu trên Holdout
         champions = []
         print(f"\n{'='*60}")
         print("⚔️ BẮT ĐẦU THI ĐẤU HOLDOUT!")

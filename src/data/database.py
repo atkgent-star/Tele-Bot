@@ -1,3 +1,4 @@
+import os
 import json
 from datetime import datetime
 from sqlalchemy import create_engine, Column, String, Integer, Float, Boolean, DateTime, Text
@@ -5,7 +6,15 @@ from sqlalchemy.orm import declarative_base
 from sqlalchemy.orm import sessionmaker
 import logging
 
+from pathlib import Path
+
 logger = logging.getLogger(__name__)
+
+CORRUPT_LOG_FILE = Path(".abi_cache/tmp/corrupt_draws.jsonl")
+
+class DataIntegrityError(Exception):
+    """Ngoại lệ khi dữ liệu Match vi phạm nghiêm trọng tính toàn vẹn."""
+    pass
 
 Base = declarative_base()
 
@@ -244,10 +253,95 @@ class UserVLTKSignal3D(Base):
     )
 
 
+# ==============================================================================
+# AC-07: ATOMIC PUBLICATION & GOVERNANCE MODELS (W1)
+# ==============================================================================
+
+class LiveSignalCommit(Base):
+    """
+    AC-07: Bản ghi cam kết phát hành tín hiệu nguyên tử (Single Source of Publication Commit).
+    Mỗi đợt commit tín hiệu (qua promotion hoặc standalone inference) tạo ra một bản ghi bất biến.
+    """
+    __tablename__ = 'live_signal_commits'
+
+    commit_id = Column(String(64), primary_key=True)  # UUID hoặc hash định danh đợt commit
+    idempotency_key = Column(String(128), unique=True, index=True, nullable=True)  # Canonical key idempotency
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+    published_date = Column(String(10), index=True, nullable=False)  # YYYY-MM-DD
+    region = Column(String(10), default="MB", nullable=False)  # Miền (MB, MT, MN)
+    stream = Column(String(50), index=True, nullable=False)  # VD: m1_match2, m2_combo2, a_allocator
+    model_id = Column(String(100), nullable=False)  # Tên định danh model / champion
+    bundle_hash = Column(String(64), nullable=False)  # Hash gói bundle đã ký
+    source_operation_id = Column(String(100), nullable=True)  # Liên kết với PromotionOperation
+    payload_hash = Column(String(64), nullable=True)  # SHA-256 của tập tín hiệu phát hành
+    previous_revision = Column(Integer, default=0)  # Sequence revision trước đó
+    publication_revision = Column(Integer, default=1)  # Sequence revision mới được gán
+    signal_rows_count = Column(Integer, default=0)  # Số dòng signal được commit
+    status = Column(String(20), default="COMMITTED")  # COMMITTED, SUPERSEDED, ROLLED_BACK
+    outcome = Column(String(30), default="COMMITTED")  # COMMITTED, SUPERSEDED, VERIFIED_LOCKED_DAY
+    canonical_rows_json = Column(Text, nullable=True)  # Dữ liệu rows chuẩn hóa lưu trữ phục vụ đối soát
+    metadata_json = Column(Text, default="{}")  # Dữ liệu bổ trợ dạng JSON
+
+
+class LiveStreamRevision(Base):
+    """
+    AC-07: Con trỏ phiên bản hiện hành duy nhất của từng luồng theo ngày (Revision Pointer).
+    Đảm bảo tính nhất quán đọc (Read Consistency) cho Inference Server và Dashboard.
+    """
+    __tablename__ = 'live_stream_revisions'
+
+    stream = Column(String(50), primary_key=True)  # PK composite 1
+    date = Column(String(10), primary_key=True)  # PK composite 2 (YYYY-MM-DD)
+    region = Column(String(10), default="MB")  # Miền
+    active_commit_id = Column(String(64), nullable=False)  # FK logic trỏ tới LiveSignalCommit
+    model_id = Column(String(100), nullable=False)
+    bundle_hash = Column(String(64), nullable=False)
+    revision_seq = Column(Integer, default=1)  # Số thứ tự revision (tự tăng 1, 2, 3...)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class SignalDayFreeze(Base):
+    """
+    AC-07: Khóa ngày tín hiệu (Immutable Day Freeze).
+    Khi ngày đã freeze (VD: sau khi chuẩn bị gửi Telegram), cấm tuyệt đối mọi thao tác ghi đè.
+    """
+    __tablename__ = 'signal_day_freezes'
+
+    stream = Column(String(50), primary_key=True)  # PK composite 1
+    date = Column(String(10), primary_key=True)  # PK composite 2 (YYYY-MM-DD)
+    region = Column(String(10), default="MB")
+    frozen_at = Column(DateTime, default=datetime.utcnow)
+    frozen_by = Column(String(50), default="TELEGRAM_OUTBOX")  # Tác nhân freeze
+    commit_id = Column(String(64), nullable=False)  # Commit ID được snapshot khóa
+    payload_snapshot = Column(Text, nullable=False)  # Snapshot JSON bất biến của các số dự báo
+    snapshot_hash = Column(String(64), nullable=True)  # SHA-256 của snapshot
+
+
+class TelegramDeliveryOutbox(Base):
+    """
+    AC-07: Hàng đợi gửi tin Telegram bảo đảm độ tin cậy giao dịch (Transactional Outbox).
+    Payload được snapshot và lưu trữ trước khi transport thực tế.
+    """
+    __tablename__ = 'telegram_delivery_outbox'
+
+    outbox_id = Column(String(64), primary_key=True)  # UUID định danh tin nhắn
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+    date = Column(String(10), index=True, nullable=False)  # YYYY-MM-DD
+    region = Column(String(10), default="MB")
+    stream = Column(String(50), nullable=False)
+    commit_id = Column(String(64), nullable=False)
+    payload_json = Column(Text, nullable=False)  # Nội dung tin nhắn / dữ liệu cần gửi
+    snapshot_hash = Column(String(64), nullable=True)  # Hash tương ứng với snapshot ngày
+    status = Column(String(20), default="ENQUEUED", index=True)  # ENQUEUED, SENDING, SENT, FAILED
+    attempts = Column(Integer, default=0)
+    sent_at = Column(DateTime, nullable=True)
+    error_message = Column(Text, nullable=True)
+
+
 # Tạo connection (Dùng SQLite cục bộ siêu tốc độ)
 # FIX HIGH: Thêm timeout=30.0 để tránh "database is locked" khi concurrent access
 engine = create_engine(
-    'sqlite:///dinhso.db',
+    f"sqlite:///{os.environ.get('DINHSO_DB_PATH', 'dinhso.db')}",
     connect_args={"check_same_thread": False, "timeout": 30.0},
     pool_timeout=30
 )
@@ -260,7 +354,8 @@ from sqlalchemy import event as _sa_event
 def _set_sqlite_wal_mode(dbapi_conn, connection_record):
     dbapi_conn.execute("PRAGMA journal_mode=WAL")        # Write-Ahead Logging: cho phép đọc/ghi đồng thời
     dbapi_conn.execute("PRAGMA busy_timeout=30000")       # 30s busy timeout (ms) thay vì mặc định 5s
-    dbapi_conn.execute("PRAGMA synchronous=NORMAL")       # Cân bằng an toàn và hiệu suất
+    sync_mode = os.environ.get("SQLITE_SYNCHRONOUS", "FULL").upper()
+    dbapi_conn.execute(f"PRAGMA synchronous={sync_mode}")       # FULL (mặc định AC-07 cho an toàn giao dịch tối đa)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 def init_db():
@@ -312,39 +407,67 @@ def get_db():
 def save_daily_draw(date_str: str, results: dict, region_code: str = "MB", invalidate_cache: bool = True):
     """
     Lưu kết quả lottery draw của một ngày vào Database (Upsert). Hỗ trợ 3 miền.
+    P0.3 Ingest Guard: Xác thực cấu trúc giải qua PrizeContract trước khi upsert.
     """
     db = SessionLocal()
     try:
-        # Lấy số giải đặc biệt và giải nhất
-        db_prize = results.get("DB", [""])[0] if results.get("DB") else ""
-        g1_prize = results.get("G1", [""])[0] if results.get("G1") else ""
-        
         if region_code == "MB":
+            from src.data.prize_contract import PrizeContract
+            contract_res = PrizeContract.parse_draw(date_str, region="MB", raw_prizes=results)
+
+            if not contract_res.is_complete:
+                # Ghi corrupt log
+                try:
+                    CORRUPT_LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
+                    log_entry = {
+                        "date": date_str,
+                        "region": "MB",
+                        "reason": "incomplete_or_invalid_prizes",
+                        "prize_counts": {r: len(v) for r, v in contract_res.prizes_by_rank.items()},
+                        "timestamp": datetime.utcnow().isoformat()
+                    }
+                    with open(CORRUPT_LOG_FILE, "a", encoding="utf-8") as clf:
+                        clf.write(json.dumps(log_entry, ensure_ascii=False) + "\n")
+                except Exception as log_err:
+                    logger.debug(f"Không thể ghi corrupt log: {log_err}")
+
+                logger.warning(
+                    f"❌ [IngestGuard] Kết quả MB ngày {date_str} không hoàn chỉnh (is_complete=False) -> "
+                    f"Từ chối upsert để bảo vệ Database sạch."
+                )
+                return False
+
+            clean_results = contract_res.prizes_by_rank
+            db_prize = clean_results.get("DB", [""])[0] if clean_results.get("DB") else ""
+            g1_prize = clean_results.get("G1", [""])[0] if clean_results.get("G1") else ""
+
             draw = db.query(DailyDraw).filter(DailyDraw.date == date_str).first()
             if not draw:
                 draw = DailyDraw(date=date_str)
                 db.add(draw)
-                
+
             draw.special_prize = db_prize
             draw.first_prize = g1_prize
-            draw.set_all_prizes(results)
-            
+            draw.set_all_prizes(clean_results)
+
         elif region_code == "MT":
+            db_prize = results.get("DB", [""])[0] if results.get("DB") else ""
             draw = db.query(DailyDrawMT).filter(DailyDrawMT.date == date_str).first()
             if not draw:
                 draw = DailyDrawMT(date=date_str, province="ALL")
                 db.add(draw)
             draw.special_prize = db_prize
             draw.all_prizes = json.dumps(results)
-            
+
         elif region_code == "MN":
+            db_prize = results.get("DB", [""])[0] if results.get("DB") else ""
             draw = db.query(DailyDrawMN).filter(DailyDrawMN.date == date_str).first()
             if not draw:
                 draw = DailyDrawMN(date=date_str, province="ALL")
                 db.add(draw)
             draw.special_prize = db_prize
             draw.all_prizes = json.dumps(results)
-        
+
         db.commit()
         logger.info(f"✅ Đã lưu kết quả {region_code} ngày {date_str} vào DB.")
 

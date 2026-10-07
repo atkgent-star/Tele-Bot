@@ -47,7 +47,7 @@ def test_negative_path_corrupt_json():
     assert response.status_code == 500
 
 @patch("src.dinhso_engine._load_cloud_state")
-@patch("src.dinhso_engine._save_cloud_state")
+@patch("src.dinhso_engine._update_cloud_state")
 @patch("src.mlops.hub_client.download_and_promote")
 @patch("src.notifications.telegram_notifier.send_telegram_alert")
 def test_webhook_completed_with_new_champion(mock_tg, mock_dl, mock_save, mock_load):
@@ -57,6 +57,7 @@ def test_webhook_completed_with_new_champion(mock_tg, mock_dl, mock_save, mock_l
         "shards": {"job_shard_1": "RUNNING"},
         "status": "RUNNING"
     }
+    mock_save.side_effect = lambda mutate: mutate(mock_load.return_value)
     
     payload = json.dumps({
         "job_id": "job_shard_1",
@@ -76,12 +77,13 @@ def test_webhook_completed_with_new_champion(mock_tg, mock_dl, mock_save, mock_l
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
     mock_save.assert_called_once()
-    saved_state = mock_save.call_args[0][0]
-    assert saved_state["shards"]["job_shard_1"] == "COMPLETED_NEW_CHAMP"
-    assert saved_state["status"] == "COMPLETED_NEW_CHAMP"
+    saved_state = mock_load.return_value
+    assert saved_state["shards"]["job_shard_1"] == "ARTIFACT_PENDING"
+    assert saved_state["status"] == "ARTIFACT_PENDING"
+    assert saved_state["hub_status"]["job_shard_1"] == "COMPLETED"
 
 @patch("src.dinhso_engine._load_cloud_state")
-@patch("src.dinhso_engine._save_cloud_state")
+@patch("src.dinhso_engine._update_cloud_state")
 @patch("src.mlops.hub_client.download_and_promote")
 @patch("src.notifications.telegram_notifier.send_telegram_alert")
 def test_webhook_completed_outer_gate_filtered_no_champion(mock_tg, mock_dl, mock_save, mock_load):
@@ -91,6 +93,7 @@ def test_webhook_completed_outer_gate_filtered_no_champion(mock_tg, mock_dl, moc
         "shards": {"job_shard_2": "RUNNING"},
         "status": "RUNNING"
     }
+    mock_save.side_effect = lambda mutate: mutate(mock_load.return_value)
     
     payload = json.dumps({
         "job_id": "job_shard_2",
@@ -110,12 +113,12 @@ def test_webhook_completed_outer_gate_filtered_no_champion(mock_tg, mock_dl, moc
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
     mock_save.assert_called_once()
-    saved_state = mock_save.call_args[0][0]
-    assert saved_state["shards"]["job_shard_2"] == "COMPLETED_NO_CHAMP"
-    assert saved_state["status"] == "COMPLETED_NO_CHAMP"
+    saved_state = mock_load.return_value
+    assert saved_state["shards"]["job_shard_2"] == "ARTIFACT_PENDING"
+    assert saved_state["status"] == "ARTIFACT_PENDING"
 
 @patch("src.dinhso_engine._load_cloud_state")
-@patch("src.dinhso_engine._save_cloud_state")
+@patch("src.dinhso_engine._update_cloud_state")
 @patch("src.mlops.hub_client.download_and_promote")
 def test_webhook_done_status_handled_as_terminal(mock_dl, mock_save, mock_load):
     """Positive Path: Webhook 'DONE' status properly transitions shard to terminal state"""
@@ -124,6 +127,7 @@ def test_webhook_done_status_handled_as_terminal(mock_dl, mock_save, mock_load):
         "shards": {"job_shard_3": "RUNNING"},
         "status": "RUNNING"
     }
+    mock_save.side_effect = lambda mutate: mutate(mock_load.return_value)
     
     payload = json.dumps({
         "job_id": "job_shard_3",
@@ -140,10 +144,9 @@ def test_webhook_done_status_handled_as_terminal(mock_dl, mock_save, mock_load):
     )
     
     assert response.status_code == 200
-    saved_state = mock_save.call_args[0][0]
-    assert saved_state["shards"]["job_shard_3"] == "COMPLETED_NO_CHAMP"
-    # Because all shards terminal and no new champ -> status is COMPLETED_NO_CHAMP
-    assert saved_state["status"] == "COMPLETED_NO_CHAMP"
+    saved_state = mock_load.return_value
+    assert saved_state["shards"]["job_shard_3"] == "ARTIFACT_PENDING"
+    assert saved_state["status"] == "ARTIFACT_PENDING"
 
 
 @patch("src.dinhso_engine._load_cloud_state")
@@ -159,11 +162,6 @@ def test_get_cloud_status_normalizes_rejected_shards(mock_load):
         "status": "COMPLETED",
         "error": None
     }
-    # Clear cache
-    from src.dinhso_engine import _cloud_status_cache
-    _cloud_status_cache["last_fetch"] = 0
-    _cloud_status_cache["data"] = None
-
     response = client.get("/api/pipeline/cloud_status")
     assert response.status_code == 200
     data = response.json()

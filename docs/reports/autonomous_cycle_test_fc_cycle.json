@@ -1,7 +1,9 @@
 {
   "run_id": "test_fc_cycle",
   "mode": "review",
-  "started_at": "2026-09-24T01:29:41.893702",
+  "job_id": null,
+  "candidate_ids": null,
+  "started_at": "2026-10-02T09:01:33.770397",
   "stages_completed": [
     "1_train",
     "2_staging_ingestion",
@@ -19,9 +21,10 @@
     "sandbox_evaluations": [],
     "audit_summaries": [],
     "allowlist": [],
-    "promotion_status": "AWAITING_HUMAN_APPROVAL",
+    "promotion_status": "NO_ELIGIBLE_CANDIDATE",
     "promoted_count": 0,
+    "ghost_blocked": [],
     "live_inference": "SKIPPED_NO_PROMOTION"
   },
-  "completed_at": "2026-09-24T01:29:42.364741"
+  "completed_at": "2026-10-02T09:01:40.371542"
 }

@@ -28,8 +28,20 @@ def _resolve_target_date(target_date_str: str = None) -> str:
             last_draw = db.query(DailyDraw).order_by(DailyDraw.date.desc()).first()
             if last_draw and last_draw.date:
                 last_draw_dt = dt.datetime.strptime(str(last_draw.date), '%Y-%m-%d')
-                target_dt = last_draw_dt + dt.timedelta(days=1)
-                target_date = target_dt.strftime('%Y-%m-%d')
+                computed_date = last_draw_dt + dt.timedelta(days=1)
+                now = dt.datetime.now()
+                today = now.date()
+
+                # DRIFT GUARD: nếu computed < today & giờ >= 18:30 → override dùng today (hôm nay)
+                if computed_date.date() < today:
+                    if now.hour >= 19 or (now.hour == 18 and now.minute >= 30):
+                        logger.warning(
+                            f"[DRIFT-GUARD] computed={computed_date.date()} < today={today}, "
+                            f"giờ={now.hour}:{now.minute:02d} → override target=today"
+                        )
+                        return today.strftime('%Y-%m-%d')
+
+                target_date = computed_date.strftime('%Y-%m-%d')
                 logger.info(
                     f"[DRIFT-FIX] target_date anchored to DB: last_draw={last_draw.date} "
                     f"→ target={target_date} (deterministic, không phụ thuộc đồng hồ)"

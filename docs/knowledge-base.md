@@ -75,6 +75,7 @@ robots: index, follow
 | **Báo Cáo QA Pro v4.0 (P_abs CIO Fix)** | Kiểm định 10 tầng thể chế cho Hotfix P_abs CIO Update đạt 100% Green (5/5 ACs verified). | [`qa-pro-report-20260916-cio-pabs-fix.md`](file:///e:/GrowMindset/Dinh%20so/docs/qa/qa-pro-report-20260916-cio-pabs-fix.md) |
 | **Release Notes v2.13.4 (Auto-Heal Engine)** | **[MỚI]** Auto-Heal Engine: Smart Incremental Scraper, Startup Recovery Hook & Scheduled Inference State Machine. 10/10 QA layers PASSED, 21 regression tests GREEN. | [`RELEASE_NOTES_v2.13.4.md`](file:///e:/GrowMindset/Dinh%20so/docs/releases/RELEASE_NOTES_v2.13.4.md) |
 | **Báo Cáo QA Pro v4.0 (Auto-Heal Engine)** | **[MỚI v2.13.4]** Kiểm định 10 tầng Institutional Quality Gate cho Auto-Heal Engine. 20/20 ACs verified, 10/10 unit tests, 21/21 regression PASS. | [`qa-pro-report-20260925-auto-heal-scrape-inference.md`](file:///e:/GrowMindset/Dinh%20so/docs/qa/qa-pro-report-20260925-auto-heal-scrape-inference.md) |
+| **Báo Cáo QA Pro v4.0 (AutoTrain & ML Audit Hub Hardening)** | **[MỚI v2.13.5]** Kiểm toán toàn diện 15 Findings (F1–F15), 15 ACs (AC-01–AC-15), 17 PRs. 76/76 unit & regression tests 100% GREEN, Frontend Vite build exit 0. | [`qa-pro-report-20261001-autotrain-hardening.md`](file:///e:/GrowMindset/Dinh%20so/docs/qa/qa-pro-report-20261001-autotrain-hardening.md) |
 
 ---
 

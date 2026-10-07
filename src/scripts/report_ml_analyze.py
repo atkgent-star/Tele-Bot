@@ -259,19 +259,40 @@ def read_audit_check(threshold_file_path: str) -> dict:
             "pnl_diff_pct": None,
             "audited_pnl": None,
             "production_safe": None,
+            "audit_version": None,
+            "settlement_version": None,
+            "unit": "points",
             "bug_patterns": ["Chưa được kiểm toán độc lập (/ml-audit)"]
         }
     
     try:
         with open(audit_path, "r", encoding="utf-8") as fp:
             data = json.load(fp)
+            
+        status = data.get("status", "UNKNOWN")
+        prod_safe = data.get("production_safe", False)
+        audit_version = data.get("audit_version", "v1")
+        settlement_version = data.get("settlement_version", "legacy")
+        bug_patterns = list(data.get("bug_patterns", []))
+        
+        # P1.3 Guard: Audit STALE khong mang PASS
+        is_stale = (audit_version != "v2") or (settlement_version != "ONCE_PER_DAY")
+        if is_stale:
+            if status == "PASS":
+                status = "STALE"
+            prod_safe = False
+            bug_patterns.append("Audit cũ (chưa xác thực theo schema v2 ONCE_PER_DAY)")
+
         return {
             "has_audit": True,
-            "status": data.get("status", "UNKNOWN"),
+            "status": status,
             "pnl_diff_pct": data.get("diff_pct", {}).get("pnl", data.get("max_diff_pct")),
             "audited_pnl": data.get("audited", {}).get("pnl"),
-            "production_safe": data.get("production_safe", False),
-            "bug_patterns": data.get("bug_patterns", []),
+            "production_safe": prod_safe,
+            "audit_version": audit_version,
+            "settlement_version": settlement_version,
+            "unit": data.get("units", "VND" if "sandbox_simulated" in data else "points"),
+            "bug_patterns": bug_patterns,
             "audit_date": data.get("audit_date")
         }
     except Exception as e:
@@ -280,6 +301,9 @@ def read_audit_check(threshold_file_path: str) -> dict:
             "status": "ERROR",
             "error": str(e),
             "production_safe": False,
+            "audit_version": None,
+            "settlement_version": None,
+            "unit": "points",
             "bug_patterns": [f"Lỗi đọc file audit: {e}"]
         }
 

@@ -31,8 +31,10 @@ def _extract_n_combos_target(th_data: dict, model_name: str):
 
     k_combo = 3 if ("combo3" in model_name.lower() or "cb3" in model_name.lower()) else 2
 
-    # 1. Kiểm tra field n_combos_target trực tiếp ở root (Sprint 54+)
+    # 1. Kiểm tra field n_combos_target trực tiếp ở root (Sprint 54+) hoặc top_k
     n_target = th_data.get("n_combos_target")
+    if n_target is None:
+        n_target = th_data.get("top_k")
     if n_target is not None:
         try:
             return int(n_target)
@@ -45,6 +47,11 @@ def _extract_n_combos_target(th_data: dict, model_name: str):
         if "n_combos_target" in gene:
             try:
                 return int(gene["n_combos_target"])
+            except (ValueError, TypeError):
+                pass
+        if "top_k" in gene:
+            try:
+                return int(gene["top_k"])
             except (ValueError, TypeError):
                 pass
         gene_thr = gene.get("thr_pct")
@@ -80,6 +87,19 @@ def _extract_n_combos_target(th_data: dict, model_name: str):
     return 3 if k_combo == 2 else 1
 
 
+_VERIFICATION_THRESHOLD_OVERRIDES = {}
+
+
+def set_verification_threshold_override(stream: str, threshold_dict: dict):
+    """Thiết lập override threshold phục vụ kiểm định candidate verification."""
+    _VERIFICATION_THRESHOLD_OVERRIDES[stream] = threshold_dict
+
+
+def clear_verification_threshold_overrides():
+    """Xóa toàn bộ threshold override sau khi kiểm định xong."""
+    _VERIFICATION_THRESHOLD_OVERRIDES.clear()
+
+
 def _get_active_champion_threshold(model_name: str) -> tuple:
     """
     Đọc thr_pct, p_abs_threshold, kelly_fraction, n_combos_target từ _threshold.json của champion đang active (PnL cao nhất).
@@ -87,7 +107,17 @@ def _get_active_champion_threshold(model_name: str) -> tuple:
     Returns:
         tuple: (thr_pct, p_abs_threshold, kelly_fraction, n_combos_target)
     """
+    if model_name in _VERIFICATION_THRESHOLD_OVERRIDES:
+        th = _VERIFICATION_THRESHOLD_OVERRIDES[model_name]
+        return (
+            float(th.get("thr_pct", 97.0)),
+            float(th.get("p_abs", 0.0)),
+            float(th.get("kelly_fraction", 0.01)),
+            th.get("n_combos_target")
+        )
+
     files = _glob.glob(f"models_champion/*{model_name}*_threshold.json")
+
     if not files:
         # Fallback tìm kiếm linh hoạt hơn
         module_name = "m3" if "m3_" in model_name else ("m2" if "m2_" in model_name else "m1")
@@ -226,364 +256,379 @@ def _detect_flat_probas(probas_vals: list, model_name: str) -> bool:
     return False
 
 
-def save_all_signals_to_db(proba_dict, m3_allocation, infer_date, skip_models=None):
+def build_signal_rows(proba_dict=None, m3_allocation=None, infer_date=None, skip_models=None, **kwargs) -> list:
+    """
+    Pure builder: Sinh danh sách dictionary đại diện cho các dòng ModelSignal mà KHÔNG truy cập Database.
+    Mỗi phần tử:
+    {
+        "date": infer_date,
+        "region": "MB",
+        "model_name": str,
+        "predicted_numbers": str (JSON list),
+        "confidence_score": float,
+        "status": str ("PENDING" | "NO_TRADE" | "WAITING"),
+        "tag": str
+    }
+    """
+    rows = []
+    if proba_dict is None:
+        proba_dict = {}
+    if infer_date is None:
+        from datetime import datetime
+        infer_date = datetime.now().strftime("%Y-%m-%d")
+
+    for model_name, probas in proba_dict.items():
+        if skip_models and model_name in skip_models:
+            continue
+
+        # --- XỬ LÝ CHUYÊN BIỆT CHO A_ALLOCATOR 2.0 (SWARM COMMANDER) ---
+        if model_name == "a_allocator":
+            allocator_cache_file = os.environ.get("A_ALLOCATOR_CACHE_FILE", "cache/a_allocator_latest.json")
+            alloc_data = None
+            if os.path.exists(allocator_cache_file):
+                try:
+                    with open(allocator_cache_file, "r", encoding="utf-8") as _af:
+                        alloc_data = json.load(_af)
+                except Exception as _e:
+                    logger.warning(f"Lỗi đọc cache A_Allocator: {_e}")
+
+            if alloc_data and alloc_data.get("success"):
+                stance = alloc_data.get("stance", {})
+                mode_label = stance.get("mode", "BALANCED")
+                exposure = float(stance.get("effective_exposure_fraction", 0.15))
+                targets = alloc_data.get("targets", {})
+
+                orders_display = []
+                for t_name in ["top2", "match2", "cb2", "cb3", "cb4", "top3"]:
+                    t_info = targets.get(t_name, {})
+                    orders = t_info.get("orders", [])
+                    for ord_item in orders:
+                        sel = ord_item.get("selection")
+                        if isinstance(sel, list):
+                            orders_display.append("-".join(sel))
+                        elif sel is not None:
+                            orders_display.append(str(sel))
+
+                seen = set()
+                unique_orders = [x for x in orders_display if not (x in seen or seen.add(x))]
+                tag_str = f"[A_ALLOCATOR 2.0 - {mode_label}]"
+                rows.append({
+                    "date": infer_date,
+                    "region": "MB",
+                    "model_name": "a_allocator",
+                    "predicted_numbers": json.dumps(unique_orders),
+                    "confidence_score": exposure,
+                    "status": "PENDING" if unique_orders else "NO_TRADE",
+                    "tag": tag_str,
+                })
+            else:
+                rows.append({
+                    "date": infer_date,
+                    "region": "MB",
+                    "model_name": "a_allocator",
+                    "predicted_numbers": json.dumps([]),
+                    "confidence_score": 0.0,
+                    "status": "WAITING",
+                    "tag": "[A_ALLOCATOR — Cache Pending]",
+                })
+            continue
+
+        # Lấy thông số Gene của Champion đang active
+        thr_pct, p_abs_threshold, kelly_frac, n_combos_target = _get_active_champion_threshold(model_name)
+        # Áp dụng sàn an toàn tối thiểu cho p_abs nếu <= 0.0
+        if p_abs_threshold <= 0.0:
+            p_abs_threshold = 0.20 if ("combo" in model_name.lower() or "cb" in model_name.lower()) else 0.05
+
+        if not probas:
+            actual_p_max = 0.0
+            try:
+                status_cache = "cache/today_confidence_status.json"
+                if os.path.exists(status_cache):
+                    with open(status_cache, "r", encoding="utf-8") as _sf:
+                        s_data = json.load(_sf)
+                        if model_name in s_data:
+                            actual_p_max = float(s_data[model_name].get("p_max", 0.0))
+            except Exception:
+                pass
+
+            rows.append({
+                "date": infer_date,
+                "region": "MB",
+                "model_name": model_name,
+                "predicted_numbers": json.dumps([]),
+                "confidence_score": actual_p_max,
+                "status": "NO_TRADE",
+                "tag": "",
+            })
+            continue
+
+        if isinstance(probas, dict):
+            probas_items = probas
+            probas_vals = list(probas.values())
+        elif isinstance(probas, (list, tuple, np.ndarray)):
+            probas_vals = [float(p) for p in probas]
+            probas_items = {f"{i:02d}": float(p) for i, p in enumerate(probas)}
+        else:
+            probas_items = {}
+            probas_vals = []
+
+        is_flat = _detect_flat_probas(probas_vals, model_name)
+        p_max = float(max(probas_vals)) if probas_vals else 0.0
+
+        # --- KIỂM TRA ĐIỀU KIỆN GENE SNIPER (P_max >= P_abs) ---
+        if p_abs_threshold > 0 and p_max < p_abs_threshold:
+            rows.append({
+                "date": infer_date,
+                "region": "MB",
+                "model_name": model_name,
+                "predicted_numbers": json.dumps([]),
+                "confidence_score": p_max,
+                "status": "NO_TRADE",
+                "tag": "",
+            })
+            continue
+
+        is_combo = "combo" in model_name.lower() or "cb" in model_name.lower()
+        is_3d = "top3" in model_name.lower() or "match3" in model_name.lower()
+        valid_p_abs = p_abs_threshold if (0.0 < p_abs_threshold <= 1.0) else 0.0
+
+        if is_flat:
+            top_nums = sorted(probas_items.items(), key=lambda x: x[1], reverse=True)[:1]
+        elif is_combo:
+            k_combo = 3 if ("combo3" in model_name.lower() or "cb3" in model_name.lower()) else 2
+            from src.strategy.trainers.base_stream_trainer import _inverse_comb
+
+            target_n_combos = n_combos_target if (n_combos_target and n_combos_target > 0) else 1
+            target_nums = max(k_combo, _inverse_comb(target_n_combos, k_combo))
+            max_k = target_nums
+
+            qualified = [(n, p) for n, p in probas_items.items() if (valid_p_abs <= 0 or p >= valid_p_abs)]
+            qualified = sorted(qualified, key=lambda x: x[1], reverse=True)
+
+            if len(qualified) < k_combo:
+                rows.append({
+                    "date": infer_date,
+                    "region": "MB",
+                    "model_name": model_name,
+                    "predicted_numbers": json.dumps([]),
+                    "confidence_score": p_max,
+                    "status": "NO_TRADE",
+                    "tag": "",
+                })
+                continue
+            top_nums = qualified[:max_k]
+        else:
+            threshold_val = float(np.percentile(probas_vals, thr_pct))
+            effective_threshold = max(threshold_val, valid_p_abs) if valid_p_abs > 0 else threshold_val
+            top_nums = [(n, p) for n, p in probas_items.items() if p >= effective_threshold]
+
+            gene_min_k = 1 if thr_pct >= 99 else 2
+            min_k = max(1, gene_min_k)
+            if not top_nums or len(top_nums) < min_k:
+                qualified = [(n, p) for n, p in probas_items.items() if (valid_p_abs <= 0 or p >= valid_p_abs)]
+                if len(qualified) >= min_k:
+                    top_nums = sorted(qualified, key=lambda x: x[1], reverse=True)[:min_k]
+                else:
+                    top_nums = []
+
+
+            if not top_nums:
+                rows.append({
+                    "date": infer_date,
+                    "region": "MB",
+                    "model_name": model_name,
+                    "predicted_numbers": json.dumps([]),
+                    "confidence_score": p_max,
+                    "status": "NO_TRADE",
+                    "tag": "",
+                })
+                continue
+
+            top_nums = sorted(top_nums, key=lambda x: x[1], reverse=True)
+            if is_3d:
+                max_k = 6
+            elif "m4_top2" in model_name:
+                max_k = 2  # Sniper Top 2 số theo Sweet Spot ROI/Drawdown
+            else:
+                thr_pct_int = int(round(float(thr_pct)))
+                target_k = max(1, 100 - thr_pct_int)
+                max_k = max(gene_min_k, min(5, target_k))
+            top_nums = top_nums[:max_k]
+
+        if "top3" in model_name or "match3" in model_name:
+            numbers = [str(n).zfill(3) for n, p in top_nums]
+        else:
+            numbers = [str(n).zfill(2) for n, p in top_nums]
+        mean_proba = sum(p for n, p in top_nums) / len(top_nums) if top_nums else 0.0
+
+        rows.append({
+            "date": infer_date,
+            "region": "MB",
+            "model_name": model_name,
+            "predicted_numbers": json.dumps(numbers),
+            "confidence_score": mean_proba,
+            "status": "PENDING",
+            "tag": "",
+        })
+
+    # Save M3
+    if m3_allocation:
+        m3_list = m3_allocation.get("allocations", []) if isinstance(m3_allocation, dict) else m3_allocation
+        from collections import defaultdict
+        m3_grouped = defaultdict(lambda: {"numbers": [], "confidences": []})
+
+        for alloc in m3_list:
+            stream = alloc.get("stream", "top2")
+            nums = alloc.get("numbers", [])
+            proba = alloc.get("confidence", 0.0)
+            stream = (stream
+                .replace("top_2", "top2")
+                .replace("match_2", "match2")
+                .replace("top_3", "top3")
+                .replace("match_3", "match3")
+                .replace("combo_2", "combo2")
+                .replace("combo_3", "combo3")
+            )
+            if nums:
+                for n in nums:
+                    if n not in m3_grouped[stream]["numbers"]:
+                        m3_grouped[stream]["numbers"].append(n)
+                m3_grouped[stream]["confidences"].append(proba)
+
+        for stream, grp in m3_grouped.items():
+            nums = grp["numbers"]
+            if not nums:
+                continue
+            s_lower = stream.lower()
+            is_3d = any(k in s_lower for k in ["top3", "match3", "top_3", "match_3", "3cang", "center_top3", "center_match3"])
+            if is_3d:
+                formatted_nums = [str(n).zfill(3) for n in nums]
+            else:
+                formatted_nums = [str(n).zfill(2) for n in nums]
+
+            model_name = f"m3_{stream}"
+            mean_conf = sum(grp["confidences"]) / len(grp["confidences"]) if grp["confidences"] else 0.0
+            pred_json = json.dumps([{"stream": stream, "numbers": formatted_nums}])
+
+            rows.append({
+                "date": infer_date,
+                "region": "MB",
+                "model_name": model_name,
+                "predicted_numbers": pred_json,
+                "confidence_score": mean_conf,
+                "status": "PENDING",
+                "tag": "",
+            })
+
+    return rows
+
+
+def write_signal_rows(session, rows: list, publication_context=None) -> list:
+    """
+    Ghi / cập nhật danh sách các dòng signal vào session hiện tại (Transactional).
+    TUYỆT ĐỐI KHÔNG commit hay rollback trong hàm này để transaction owner quản lý toàn vẹn.
+    
+    Args:
+        session: SQLAlchemy session đang mở.
+        rows: Danh sách dict signal từ build_signal_rows.
+        publication_context: Metadata ngữ cảnh publication (nếu có).
+        
+    Returns:
+        committed_models: Danh sách tên model đã được ghi.
+    """
+    committed_models = []
+    for r in rows:
+        infer_date = r["date"]
+        region = r.get("region", "MB")
+        model_name = r["model_name"]
+        pred_json = r.get("predicted_numbers", "[]")
+        conf_score = float(r.get("confidence_score", 0.0))
+        status = r.get("status", "PENDING")
+        tag = r.get("tag", "")
+
+        existing = session.query(ModelSignal).filter_by(
+            date=infer_date, region=region, model_name=model_name
+        ).first()
+
+        if existing:
+            existing.predicted_numbers = pred_json
+            existing.confidence_score = conf_score
+            existing.status = status
+            if tag:
+                existing.tag = tag
+        else:
+            signal = ModelSignal(
+                date=infer_date,
+                region=region,
+                model_name=model_name,
+                predicted_numbers=pred_json,
+                confidence_score=conf_score,
+                status=status,
+                tag=tag,
+            )
+            session.add(signal)
+        committed_models.append(model_name)
+
+    return committed_models
+
+
+def save_all_signals_to_db(proba_dict, m3_allocation, infer_date, skip_models=None, session=None, force=False):
     """Lưu kết quả M1, M2, M3 vào DB theo kỷ luật Gene Tuyệt Đối"""
     print("\n💾 Đang lưu dữ liệu dự báo vào Database (Tuân thủ Kỷ luật Gene Sniper)...")
-    db = SessionLocal()
+    rows = build_signal_rows(
+        proba_dict=proba_dict,
+        m3_allocation=m3_allocation,
+        infer_date=infer_date,
+        skip_models=skip_models
+    )
+
+    from src.data.database import SignalDayFreeze
+    from src.mlops.live_publication import PublicationFreezeConflictError
+
+    owned_session = False
+    if session is None:
+        db = SessionLocal()
+        owned_session = True
+    else:
+        db = session
+
     try:
-        # Save M1, M2 models
-        for model_name, probas in proba_dict.items():
-            if skip_models and model_name in skip_models:
-                print(f"  [⏭️ SKIP][{model_name}] Đã được xử lý bởi Meta-Learner (Layer 2), bỏ qua lưu trữ Layer 1.")
-                continue
+        if force:
+            db.query(SignalDayFreeze).filter_by(date=infer_date).delete()
+            db.commit()
+            print(f"🔓 [FORCE UNFREEZE] Đã mở khóa SignalDayFreeze ngày {infer_date} để cập nhật tín hiệu.")
 
-            # --- XỬ LÝ CHUYÊN BIỆT CHO A_ALLOCATOR 2.0 (SWARM COMMANDER) ---
-            # NC-5 FIX: a_allocator có cơ chế lưu trữ riêng (từ cache 6 targets),
-            # tuyệt đối không để lọt vào bộ lọc percentile và min_k của model thông thường.
-            if model_name == "a_allocator":
-                allocator_cache_file = f"cache/a_allocator_latest.json"
-                alloc_data = None
-                if os.path.exists(allocator_cache_file):
-                    try:
-                        with open(allocator_cache_file, "r", encoding="utf-8") as _af:
-                            alloc_data = json.load(_af)
-                    except Exception as _e:
-                        print(f"  ⚠️ Lỗi đọc cache A_Allocator: {_e}")
-                
-                if alloc_data and alloc_data.get("success"):
-                    stance = alloc_data.get("stance", {})
-                    mode_label = stance.get("mode", "BALANCED")
-                    exposure = float(stance.get("effective_exposure_fraction", 0.15))
-                    targets = alloc_data.get("targets", {})
-                    
-                    # Gom danh sách lệnh trực quan từ 6 Targets
-                    orders_display = []
-                    for t_name in ["top2", "match2", "cb2", "cb3", "cb4", "top3"]:
-                        t_info = targets.get(t_name, {})
-                        orders = t_info.get("orders", [])
-                        for ord_item in orders:
-                            sel = ord_item.get("selection")
-                            if isinstance(sel, list):
-                                orders_display.append("-".join(sel))
-                            elif sel is not None:
-                                orders_display.append(str(sel))
-                    
-                    # Loại bỏ trùng lặp giữ nguyên thứ tự
-                    seen = set()
-                    unique_orders = [x for x in orders_display if not (x in seen or seen.add(x))]
-                    
-                    existing = db.query(ModelSignal).filter_by(
-                        date=infer_date, region="MB", model_name="a_allocator"
-                    ).first()
-                    
-                    tag_str = f"[A_ALLOCATOR 2.0 - {mode_label}]"
-                    if existing:
-                        existing.predicted_numbers = json.dumps(unique_orders)
-                        existing.confidence_score = exposure
-                        existing.status = "PENDING" if unique_orders else "NO_TRADE"
-                        existing.tag = tag_str
-                    else:
-                        signal = ModelSignal(
-                            date=infer_date,
-                            region="MB",
-                            model_name="a_allocator",
-                            predicted_numbers=json.dumps(unique_orders),
-                            confidence_score=exposure,
-                            status="PENDING" if unique_orders else "NO_TRADE",
-                            tag=tag_str
-                        )
-                        db.add(signal)
-                    print(f"  [✅ A_ALLOCATOR 2.0] Đã lưu {len(unique_orders)} lệnh trade từ 6 Targets ({tag_str}).")
-                else:
-                    print(f"  [⚠️ A_ALLOCATOR] Cache invalid/missing → WAITING.")
-                    existing = db.query(ModelSignal).filter_by(
-                        date=infer_date, region="MB", model_name="a_allocator"
-                    ).first()
-                    if not existing:
-                        db.add(ModelSignal(
-                            date=infer_date,
-                            region="MB",
-                            model_name="a_allocator",
-                            predicted_numbers=json.dumps([]),
-                            confidence_score=0.0,
-                            status="WAITING",
-                            tag="[A_ALLOCATOR — Cache Pending]"
-                        ))
-                    elif existing and json.loads(existing.predicted_numbers or "[]") == ["00", "01"]:
-                        existing.status = "WAITING"
-                        existing.predicted_numbers = json.dumps([])
-                        logger.warning(f"[A_ALLOCATOR] Sửa signal SAI (00/01) của {infer_date} → WAITING")
-                continue
+        # Check day freeze
+        streams_to_check = ["all"] + [r["model_name"] for r in rows]
+        freeze_rec = db.query(SignalDayFreeze).filter(
+            SignalDayFreeze.date == infer_date,
+            SignalDayFreeze.stream.in_(streams_to_check)
+        ).first()
+        if freeze_rec:
+            raise PublicationFreezeConflictError(
+                f"Ngày {infer_date} (stream '{freeze_rec.stream}') đã bị đóng băng bất biến! Cấm ghi đè tín hiệu."
+            )
 
-            # Lấy thông số Gene của Champion đang active (bao gồm n_combos_target)
-            thr_pct, p_abs_threshold, kelly_frac, n_combos_target = _get_active_champion_threshold(model_name)
-            
-            if not probas:
-                # Đọc p_max thực tế từ cache/today_confidence_status.json nếu có
-                actual_p_max = 0.0
+        write_signal_rows(db, rows)
+
+        if owned_session:
+            # Retry logic for DB commit
+            max_retries = 3
+            for attempt in range(max_retries):
                 try:
-                    status_cache = "cache/today_confidence_status.json"
-                    if os.path.exists(status_cache):
-                        with open(status_cache, "r", encoding="utf-8") as _sf:
-                            s_data = json.load(_sf)
-                            if model_name in s_data:
-                                actual_p_max = float(s_data[model_name].get("p_max", 0.0))
-                except Exception:
-                    pass
-
-                # Trường hợp model bị Confidence Gate chặn (PASS / Đứng ngoài)
-                print(
-                    f"  [🛡️ NO_TRADE][{model_name}] Confidence Gate: P_max={actual_p_max:.4f} < P_abs={p_abs_threshold:.4f}. "
-                    f"Tuân thủ Kỷ luật Gene -> ĐỨNG NGOÀI (PASS) bảo toàn vốn."
-                )
-                existing = db.query(ModelSignal).filter_by(
-                    date=infer_date, region="MB", model_name=model_name
-                ).first()
-                if existing:
-                    existing.predicted_numbers = json.dumps([])
-                    existing.confidence_score = actual_p_max
-                    existing.status = "NO_TRADE"
-                else:
-                    signal = ModelSignal(
-                        date=infer_date,
-                        region="MB",
-                        model_name=model_name,
-                        predicted_numbers=json.dumps([]),
-                        confidence_score=actual_p_max,
-                        status="NO_TRADE"
-                    )
-                    db.add(signal)
-                continue
-            
-            probas_vals = list(probas.values())
-            is_flat = _detect_flat_probas(probas_vals, model_name)
-            p_max = float(max(probas_vals)) if probas_vals else 0.0
-            
-            # --- KIỂM TRA ĐIỀU KIỆN GENE SNIPER (P_max >= P_abs) ---
-            if p_abs_threshold > 0 and p_max < p_abs_threshold:
-                print(
-                    f"  [🛡️ NO_TRADE][{model_name}] P_max={p_max:.4f} < P_abs={p_abs_threshold:.4f}. "
-                    f"Tuân thủ Gene Sniper -> ĐỨNG NGOÀI (PASS) để bảo toàn vốn."
-                )
-                existing = db.query(ModelSignal).filter_by(
-                    date=infer_date, region="MB", model_name=model_name
-                ).first()
-                if existing:
-                    existing.predicted_numbers = json.dumps([])
-                    existing.confidence_score = p_max
-                    existing.status = "NO_TRADE"
-                else:
-                    signal = ModelSignal(
-                        date=infer_date,
-                        region="MB",
-                        model_name=model_name,
-                        predicted_numbers=json.dumps([]),
-                        confidence_score=p_max,
-                        status="NO_TRADE"
-                    )
-                    db.add(signal)
-                continue
-            
-            is_combo = "combo" in model_name.lower() or "cb" in model_name.lower()
-            is_3d = "top3" in model_name.lower() or "match3" in model_name.lower()
-            valid_p_abs = p_abs_threshold if (0.0 < p_abs_threshold <= 1.0) else 0.0
-
-            if is_flat:
-                # Nếu phẳng, ép lấy top 1 để tránh cháy túi
-                top_nums = sorted(probas.items(), key=lambda x: x[1], reverse=True)[:1]
-                print(f"  [⚠️ FLAT_PROBA_FALLBACK] Ép {model_name} chỉ Allocate 1 số duy nhất để bảo vệ vốn.")
-            elif is_combo:
-                # SPRINT 54+: Lọc số Combo theo đúng n_combos_target từ Gene
-                # TUYỆT ĐỐI KHÔNG FALLBACK THEO GENE (No-Fallback Mandate)
-                k_combo = 3 if ("combo3" in model_name.lower() or "cb3" in model_name.lower()) else 2
-                from src.strategy.trainers.base_stream_trainer import _inverse_comb
-
-                target_n_combos = n_combos_target if (n_combos_target and n_combos_target > 0) else 1
-                target_nums = max(k_combo, _inverse_comb(target_n_combos, k_combo))
-                max_k = target_nums
-
-                # Các số đạt chuẩn Confidence Gate (p >= valid_p_abs)
-                qualified = [(n, p) for n, p in probas.items() if (valid_p_abs <= 0 or p >= valid_p_abs)]
-                qualified = sorted(qualified, key=lambda x: x[1], reverse=True)
-
-                # Nếu số lượng số vượt gate ít hơn k_combo (không đủ ghép ít nhất 1 cặp/combo):
-                # Đứng ngoài bảo toàn vốn (NO_TRADE), tuyệt đối không bổ sung số dưới gate
-                if len(qualified) < k_combo:
-                    print(
-                        f"  [🛡️ NO_TRADE][{model_name}] Số lượng số đạt chuẩn ({len(qualified)}) < k_combo ({k_combo}). "
-                        f"ĐỨNG NGOÀI (PASS) bảo toàn vốn."
-                    )
-                    existing = db.query(ModelSignal).filter_by(
-                        date=infer_date, region="MB", model_name=model_name
-                    ).first()
-                    if existing:
-                        existing.predicted_numbers = json.dumps([])
-                        existing.confidence_score = p_max
-                        existing.status = "NO_TRADE"
+                    db.commit()
+                    print("✅ Đã lưu kết quả dự báo thành công!")
+                    break
+                except Exception as e:
+                    db.rollback()
+                    if attempt < max_retries - 1:
+                        print(f"⚠️ Lỗi commit DB (Attempt {attempt+1}/{max_retries}), retrying: {e}")
+                        import time
+                        time.sleep(1)
                     else:
-                        signal = ModelSignal(
-                            date=infer_date,
-                            region="MB",
-                            model_name=model_name,
-                            predicted_numbers=json.dumps([]),
-                            confidence_score=p_max,
-                            status="NO_TRADE"
-                        )
-                        db.add(signal)
-                    continue
-
-                # Lấy tối đa max_k số hạt nhân (nếu qualified ít hơn max_k thì lấy đúng số qualified, không fallback bù)
-                top_nums = qualified[:max_k]
-            else:
-                # Non-combo models (Match2, Top2, Top3, Match3)
-                threshold_val = float(np.percentile(probas_vals, thr_pct))
-                effective_threshold = max(threshold_val, valid_p_abs) if valid_p_abs > 0 else threshold_val
-                top_nums = [(n, p) for n, p in probas.items() if p >= effective_threshold]
-                
-                # NC-3 FIX: Cho phép sniper gene (thr_pct >= 99) lấy đúng 1 số, không ép min_k = 2
-                gene_min_k = 1 if thr_pct >= 99 else 2
-                min_k = max(1, gene_min_k)
-                if not top_nums or len(top_nums) < min_k:
-                    # Lấy từ qualified numbers nếu có
-                    qualified = [(n, p) for n, p in probas.items() if (valid_p_abs <= 0 or p >= valid_p_abs)]
-                    if len(qualified) >= min_k:
-                        top_nums = sorted(qualified, key=lambda x: x[1], reverse=True)[:min_k]
-                    else:
-                        top_nums = []
-
-                if not top_nums:
-                    print(
-                        f"  [🛡️ NO_TRADE][{model_name}] Không đủ số đạt ngưỡng Confidence Gate (p_abs={valid_p_abs:.4f}). "
-                        f"ĐỨNG NGOÀI (PASS) để bảo toàn vốn."
-                    )
-                    existing = db.query(ModelSignal).filter_by(
-                        date=infer_date, region="MB", model_name=model_name
-                    ).first()
-                    if existing:
-                        existing.predicted_numbers = json.dumps([])
-                        existing.confidence_score = p_max
-                        existing.status = "NO_TRADE"
-                    else:
-                        signal = ModelSignal(
-                            date=infer_date,
-                            region="MB",
-                            model_name=model_name,
-                            predicted_numbers=json.dumps([]),
-                            confidence_score=p_max,
-                            status="NO_TRADE"
-                        )
-                        db.add(signal)
-                    continue
-
-                top_nums = sorted(top_nums, key=lambda x: x[1], reverse=True)
-                if is_3d:
-                    max_k = 6
-                else:
-                    target_k = max(1, int(round((100 * (100 - thr_pct)) / 100)) or 1)
-                    max_k = max(gene_min_k, min(5, target_k))
-                top_nums = top_nums[:max_k]
-
-            if "top3" in model_name or "match3" in model_name:
-                numbers = [str(n).zfill(3) for n, p in top_nums]
-            else:
-                numbers = [str(n).zfill(2) for n, p in top_nums]
-            mean_proba = sum(p for n, p in top_nums) / len(top_nums)
-            
-
-
-            existing = db.query(ModelSignal).filter_by(
-                date=infer_date, region="MB", model_name=model_name
-            ).first()
-            
-            if existing:
-                existing.predicted_numbers = json.dumps(numbers)
-                existing.confidence_score = mean_proba
-                existing.status = "PENDING"
-            else:
-                signal = ModelSignal(
-                    date=infer_date,
-                    region="MB",
-                    model_name=model_name,
-                    predicted_numbers=json.dumps(numbers),
-                    confidence_score=mean_proba,
-                    status="PENDING"
-                )
-                db.add(signal)
-            
-        # Save M3
-        if m3_allocation:
-            m3_list = m3_allocation.get("allocations", []) if isinstance(m3_allocation, dict) else m3_allocation
-            from collections import defaultdict
-            m3_grouped = defaultdict(lambda: {"numbers": [], "confidences": []})
-
-            for alloc in m3_list:
-                stream = alloc.get("stream", "top2")
-                nums = alloc.get("numbers", [])
-                proba = alloc.get("confidence", 0.0)
-                # BUG-M3 Fix: Normalize stream name (top_2 -> top2, match_2 -> match2, etc.)
-                stream = (stream
-                    .replace("top_2", "top2")
-                    .replace("match_2", "match2")
-                    .replace("top_3", "top3")
-                    .replace("match_3", "match3")
-                    .replace("combo_2", "combo2")
-                    .replace("combo_3", "combo3")
-                )
-                if nums:
-                    for n in nums:
-                        if n not in m3_grouped[stream]["numbers"]:
-                            m3_grouped[stream]["numbers"].append(n)
-                    m3_grouped[stream]["confidences"].append(proba)
-
-            for stream, grp in m3_grouped.items():
-                nums = grp["numbers"]
-                if not nums:
-                    continue
-                s_lower = stream.lower()
-                is_3d = any(k in s_lower for k in ["top3", "match3", "top_3", "match_3", "3cang", "center_top3", "center_match3"])
-                if is_3d:
-                    formatted_nums = [str(n).zfill(3) for n in nums]
-                else:
-                    formatted_nums = [str(n).zfill(2) for n in nums]
-
-                model_name = f"m3_{stream}"
-                mean_conf = sum(grp["confidences"]) / len(grp["confidences"]) if grp["confidences"] else 0.0
-                pred_json = json.dumps([{"stream": stream, "numbers": formatted_nums}])
-
-
-                existing = db.query(ModelSignal).filter_by(
-                    date=infer_date, region="MB", model_name=model_name
-                ).first()
-
-                if existing:
-                    existing.predicted_numbers = pred_json
-                    existing.confidence_score = mean_conf
-                    existing.status = "PENDING"
-                else:
-                    signal = ModelSignal(
-                        date=infer_date,
-                        region="MB",
-                        model_name=model_name,
-                        predicted_numbers=pred_json,
-                        confidence_score=mean_conf,
-                        status="PENDING"
-                    )
-                    db.add(signal)
-                    
-        # Retry logic for DB commit
-        max_retries = 3
-        for attempt in range(max_retries):
-            try:
-                db.commit()
-                print("✅ Đã lưu kết quả dự báo thành công!")
-                break
-            except Exception as e:
-                db.rollback()
-                if attempt < max_retries - 1:
-                    print(f"⚠️ Lỗi commit DB (Attempt {attempt+1}/{max_retries}), retrying: {e}")
-                    import time
-                    time.sleep(1)
-                else:
-                    print(f"❌ Lỗi khi lưu dự báo vào DB sau {max_retries} lần thử: {e}")
+                        print(f"❌ Lỗi khi lưu dự báo vào DB sau {max_retries} lần thử: {e}")
     finally:
-        db.close()
+        if owned_session:
+            db.close()
+
+

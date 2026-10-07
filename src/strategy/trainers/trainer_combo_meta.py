@@ -1,4 +1,12 @@
 import os
+import sys
+from pathlib import Path
+
+# Đảm bảo root workspace có trong sys.path
+PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent.parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
 import json
 import joblib
 import numpy as np
@@ -66,9 +74,22 @@ class ComboMetaTrainer(BaseStreamTrainer):
             logger.info("🧬 [COMBO_META] Đã kích hoạt CombinatorialPurgedBlockSplitter 10 năm thành công!")
         except Exception as e:
             logger.warning(f"⚠️ [COMBO_META] Fallback sang WFOSplitter do lỗi: {e}")
-            from src.strategy.wfo_splitter import WFOSplitter
-            splitter = WFOSplitter(n_folds=5, val_window_days=365, gap_days=16, min_train_days=180)
-            folds = list(splitter.split(df_full))
+            try:
+                from src.strategy.wfo_splitter import WFOSplitter
+                splitter = WFOSplitter(n_folds=5, val_window_days=365, gap_days=16, min_train_days=180)
+                folds = list(splitter.split(df_full))
+            except Exception as e2:
+                logger.warning(f"⚠️ [COMBO_META] Dữ liệu < 561 ngày. Fallback sang PurgedTimeSeriesSplit: {e2}")
+                from collections import namedtuple
+                SimpleFold = namedtuple("SimpleFold", ["fold_id", "train_idx", "val_idx"])
+                min_train = max(20, int(n_total_days * 0.5))
+                purge = 3 if n_total_days > 40 else 1
+                n_splits = 3 if n_total_days < 100 else 5
+                pts_splitter = PurgedTimeSeriesSplit(n_splits=n_splits, purge_days=purge, min_train_days=min_train)
+                folds = [
+                    SimpleFold(fold_id=idx + 1, train_idx=tr, val_idx=va)
+                    for idx, (tr, va) in enumerate(pts_splitter.split(df_full))
+                ]
         
         if not folds:
             logger.warning("Dữ liệu không đủ để tạo Cross-Validation Folds.")
@@ -146,11 +167,6 @@ class ComboMetaTrainer(BaseStreamTrainer):
                 os.makedirs("models_champion", exist_ok=True)
                 
                 mapped_stream = "combo2" if self.stream_name == "cb2" else "combo3"
-                import glob as _glob
-                old_files = _glob.glob(f"models_champion/*_{self.module_name}_{mapped_stream}_win_*.json")
-                for old_f in old_files:
-                    try: os.remove(old_f)
-                    except: pass
 
                 from datetime import datetime
                 ts = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -164,11 +180,17 @@ class ComboMetaTrainer(BaseStreamTrainer):
                     with open(strategy_path, "w") as _tf:
                         json.dump({
                             "top_k": best_top_k,
+                            "n_combos_target": best_top_k,  # Gap-5 fix: consumer đọc field này, không fallback 3
                             "holdout_pnl": holdout_pnl,
+                            "oos_pnl": holdout_pnl * 1000.0,
+                            "pnl": holdout_pnl * 1000.0,
+                            "trades": len(best_trades),
+                            "n_trades": len(best_trades),
                             "stream": self.stream_name,
                             "module": self.module_name,
                             "win_rate": best_win_rate,
-                            "features": features
+                            "features": features,
+                            "settlement_version": "ONCE_PER_DAY"
                         }, _tf, indent=2)
                         
                     # Ghi OOS AUDIT LOG CHI TIẾT
@@ -179,7 +201,8 @@ class ComboMetaTrainer(BaseStreamTrainer):
                             "_type": "AUDIT_HEADER",
                             "n_rows_expected": len(best_trades),
                             "total_pnl_expected": int(holdout_pnl),
-                            "schema_version": "v2.5_wfo"
+                            "schema_version": "v2.5_wfo",
+                            "settlement_version": "ONCE_PER_DAY"
                         }) + "\n")
                         # Ghi từng lệnh
                         for trade in best_trades:

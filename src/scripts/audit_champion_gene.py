@@ -107,7 +107,8 @@ def get_payout(region: str, stream: str, bookmaker: str = "offline") -> tuple:
 # Core: Sandbox Evaluator 8 Chỉ Số Tài Chính & Temporal Drift
 # -----------------------------------------------------------------------
 def evaluate_gene_sandbox(daily_results: dict, gene: dict, stream: str,
-                          win_payout: float, cost: float, days: int = 90) -> dict:
+                          win_payout: float, cost: float, days: int = 90,
+                          is_pair_bet_mode: bool = False) -> dict:
     """
     Tái tạo môi trường Sandbox để tính toán lại toàn diện 8 chỉ số tài chính độc lập:
     1. Net PnL (₫)
@@ -169,19 +170,28 @@ def evaluate_gene_sandbox(daily_results: dict, gene: dict, stream: str,
                 bet_cap = float(cost * 3.0)
 
                 if is_combo and n_combo > 0 and day_bets >= n_combo:
-                    possible_combos = math.comb(day_bets, n_combo)
-                    valid_hits = [h for h in daily_results[d].get("hit_counts", []) if h > 0]
-                    winning_combos = (
-                        sum(min(sub) for sub in itertools.combinations(valid_hits, n_combo))
-                        if len(valid_hits) >= n_combo else 0
-                    )
-                    raw_bet = (bankroll * kelly_eff) / max(possible_combos, 1)
-                    bet_per_combo = min(raw_bet, bet_cap)
-                    day_wagered = bet_per_combo * possible_combos
-                    day_win_amount = bet_per_combo * winning_combos * (win_payout / cost)
-                    
-                    bankroll += (day_win_amount - day_wagered)
-                    current_streak = 0 if winning_combos > 0 else current_streak + 1
+                    if is_pair_bet_mode:
+                        # trainer_combo_meta: bets = số PAIR đã chọn sẵn (không nhân C(n,2))
+                        raw_bet = (bankroll * kelly_eff) / max(day_bets, 1)
+                        bet_per_pair = min(raw_bet, bet_cap)
+                        day_wagered = bet_per_pair * day_bets
+                        day_win_amount = bet_per_pair * day_hits * (win_payout / cost)
+                        bankroll += (day_win_amount - day_wagered)
+                        current_streak = 0 if day_hits > 0 else current_streak + 1
+                    else:
+                        possible_combos = math.comb(day_bets, n_combo)
+                        valid_hits = [h for h in daily_results[d].get("hit_counts", []) if h > 0]
+                        winning_combos = (
+                            sum(min(sub) for sub in itertools.combinations(valid_hits, n_combo))
+                            if len(valid_hits) >= n_combo else 0
+                        )
+                        raw_bet = (bankroll * kelly_eff) / max(possible_combos, 1)
+                        bet_per_combo = min(raw_bet, bet_cap)
+                        day_wagered = bet_per_combo * possible_combos
+                        day_win_amount = bet_per_combo * winning_combos * (win_payout / cost)
+                        
+                        bankroll += (day_win_amount - day_wagered)
+                        current_streak = 0 if winning_combos > 0 else current_streak + 1
 
                 elif not is_combo:
                     raw_bet = (bankroll * kelly_eff) / max(day_bets, 1)
@@ -194,16 +204,23 @@ def evaluate_gene_sandbox(daily_results: dict, gene: dict, stream: str,
             else:
                 # Flat bet fallback nếu kelly = 0
                 if is_combo and n_combo > 0 and day_bets >= n_combo:
-                    possible_combos = math.comb(day_bets, n_combo)
-                    valid_hits = [h for h in daily_results[d].get("hit_counts", []) if h > 0]
-                    winning_combos = (
-                        sum(min(sub) for sub in itertools.combinations(valid_hits, n_combo))
-                        if len(valid_hits) >= n_combo else 0
-                    )
-                    day_wagered = possible_combos * cost
-                    day_win_amount = winning_combos * win_payout
-                    bankroll += (day_win_amount - day_wagered)
-                    current_streak = 0 if winning_combos > 0 else current_streak + 1
+                    if is_pair_bet_mode:
+                        # trainer_combo_meta: bets = số PAIR đã chọn sẵn (không nhân C(n,2))
+                        day_wagered = day_bets * cost
+                        day_win_amount = day_hits * win_payout
+                        bankroll += (day_win_amount - day_wagered)
+                        current_streak = 0 if day_hits > 0 else current_streak + 1
+                    else:
+                        possible_combos = math.comb(day_bets, n_combo)
+                        valid_hits = [h for h in daily_results[d].get("hit_counts", []) if h > 0]
+                        winning_combos = (
+                            sum(min(sub) for sub in itertools.combinations(valid_hits, n_combo))
+                            if len(valid_hits) >= n_combo else 0
+                        )
+                        day_wagered = possible_combos * cost
+                        day_win_amount = winning_combos * win_payout
+                        bankroll += (day_win_amount - day_wagered)
+                        current_streak = 0 if winning_combos > 0 else current_streak + 1
                 else:
                     day_wagered = day_bets * cost
                     day_win_amount = day_hits * win_payout
@@ -331,8 +348,16 @@ def audit_one_champion(model_name: str, days: int = 90, search_dir: Optional[str
     gene = thr.get("gene", thr.get("best_gene", thr.get("params", {})))
     lineage = thr.get("lineage", {})
     
+    # Nhận diện chế độ pair-bet từ settlement_version hoặc metadata
+    settlement_version = thr.get("settlement_version", "LEGACY")
+    is_pair_bet_mode = (
+        settlement_version == "ONCE_PER_DAY"
+        or thr.get("is_pair_bet_mode", False)
+        or gene.get("is_pair_bet_mode", False)
+    )
+
     # Trích xuất 8 chỉ số Recorded (phòng thủ null an toàn)
-    rec_pnl      = float(thr.get("oos_pnl") or thr.get("pnl") or 0.0)
+    rec_pnl      = float(thr.get("oos_pnl") or thr.get("pnl") or thr.get("holdout_pnl") or 0.0)
     is_combo_stream = "combo" in name.lower() or "cb" in name.lower() or thr.get("is_combo", False)
     if is_combo_stream and thr.get("combo_pair_win_rate") is not None:
         rec_wr = float(thr["combo_pair_win_rate"])
@@ -345,9 +370,12 @@ def audit_one_champion(model_name: str, days: int = 90, search_dir: Optional[str
     rec_roi      = float(thr.get("roi_on_invested_pct") or 0.0)
     rec_roe      = float(thr.get("roi_on_required_capital_pct") or 0.0)
 
-    # Chuẩn hóa đơn vị Recorded sang VNĐ thực (Sprint 56 Scale Fix):
+    # Chuẩn hóa đơn vị Recorded sang VNĐ thực (Sprint 56 Scale Fix & CB2 Pair-Bet Fix):
     if "objective_value_k_vnd" in thr:
         rec_pnl = float(thr["objective_value_k_vnd"]) * 1000.0
+    elif is_pair_bet_mode and "holdout_pnl" in thr and "oos_pnl" not in thr:
+        # holdout_pnl trong trainer_combo_meta lưu bằng đơn vị nghìn VNĐ (k VND)
+        rec_pnl = float(thr["holdout_pnl"]) * 1000.0
     elif 0 < abs(rec_pnl) < 1000.0:
         rec_pnl = rec_pnl * 1000.0
     # Nếu rec_pnl >= 1000: đã là VNĐ thực (ví dụ 51437 đ), giữ nguyên không nhân 1000
@@ -376,6 +404,10 @@ def audit_one_champion(model_name: str, days: int = 90, search_dir: Optional[str
                     try:
                         row = json.loads(line.strip())
                         if row.get("_type") == "AUDIT_HEADER":
+                            if rec_n == 0 and "n_rows_expected" in row:
+                                rec_n = int(row["n_rows_expected"])
+                            if row.get("settlement_version") == "ONCE_PER_DAY":
+                                is_pair_bet_mode = True
                             continue
                         dt = row.get("date", "")
                         if not dt:
@@ -429,6 +461,10 @@ def audit_one_champion(model_name: str, days: int = 90, search_dir: Optional[str
                                 daily_results[dt]["hit_counts"].append(1)
         except Exception:
             pass
+
+    # Phòng thủ Phantom Zero-Trades: nếu n_trades chưa ghi vào JSON nhưng có trong OOS audit log
+    if rec_n == 0 and daily_results:
+        rec_n = sum(int(daily_results[dt]["bets"]) for dt in daily_results)
 
     # Trường hợp Phantom Zero-Trades
     if rec_n == 0 and rec_pnl != 0:
@@ -508,7 +544,7 @@ def audit_one_champion(model_name: str, days: int = 90, search_dir: Optional[str
                 "recorded": {"pnl": rec_pnl, "win_rate": rec_wr, "n_trades": rec_n}
             }
     else:
-        aud = evaluate_gene_sandbox(daily_results, gene, stream, win_payout, cost, days=days)
+        aud = evaluate_gene_sandbox(daily_results, gene, stream, win_payout, cost, days=days, is_pair_bet_mode=is_pair_bet_mode)
 
     # 4. Tính toán Diff % cho các chỉ số
     def calc_diff(recorded_val: float, audited_val: float) -> float:
@@ -597,6 +633,8 @@ def audit_one_champion(model_name: str, days: int = 90, search_dir: Optional[str
         "stream":   stream,
         "status":   status,
         "production_safe": status == "PASS",
+        "settlement_version": settlement_version,
+        "as_of": datetime.now().strftime("%Y-%m-%d"),
         "recorded": {
             "pnl":                      rec_pnl,
             "win_rate":                 rec_wr,
@@ -702,7 +740,7 @@ def print_audit_table(results: list):
             safe_print()
 
 
-def save_audit_results(results: list):
+def save_audit_results(results: list, run_id: Optional[str] = None):
     """Lưu kết quả kiểm toán 8 chỉ số vào file JSON per-model và Markdown tổng hợp."""
     REPORT_DIR.mkdir(parents=True, exist_ok=True)
     date_str = datetime.now().strftime("%Y-%m-%d")
@@ -713,8 +751,11 @@ def save_audit_results(results: list):
             continue
         audit_file = CHAMPION_DIR / f"{r['model']}_audit.json"
         audit_data = {
+            "run_id":            run_id,
             "audit_date":        datetime.now().isoformat(),
-            "audit_version":     "v2.0",
+            "as_of":             r.get("as_of", datetime.now().strftime("%Y-%m-%d")),
+            "audit_version":     "v2",
+            "settlement_version": r.get("settlement_version", "ONCE_PER_DAY"),
             "status":            r.get("status", "FAIL"),
             "production_safe":   r.get("production_safe", False),
             "max_diff_pct":      r.get("max_diff_pct", 0.0),
@@ -802,6 +843,7 @@ def main():
     parser.add_argument("--all",       action="store_true", help="Audit toàn bộ Champions")
     parser.add_argument("--json",      action="store_true", help="Xuất kết quả định dạng JSON")
     parser.add_argument("--save",      action="store_true", default=True, help="Lưu kết quả ra file JSON & Markdown")
+    parser.add_argument("--run-id",    type=str, default=None, help="Mã phiên kiểm toán (run_id) phục vụ traceability & concurrency")
     args = parser.parse_args()
 
     if args.portfolio:
@@ -896,7 +938,7 @@ def main():
     print_audit_table(results)
 
     if args.save:
-        save_audit_results(results)
+        save_audit_results(results, run_id=args.run_id)
 
 
 def compute_8_financial_metrics(trades: list) -> dict:
@@ -1060,6 +1102,8 @@ def run_pre_promote_audit(
             return {
                 "production_safe": bool(res.get("production_ready", False)),
                 "status": res.get("status", "FAIL"),
+                "audit_version": res.get("audit_version", "v2"),
+                "settlement_version": "ONCE_PER_DAY",
                 "audit_date": datetime.now().isoformat(),
                 "candidate_id": os.path.basename(candidate_json_path).replace("_threshold.json", ""),
                 "inference_mode": res.get("inference_mode", "UNKNOWN"),
@@ -1079,11 +1123,9 @@ def run_pre_promote_audit(
         max_diff = 0.0
         
         rec_pnl = recorded["pnl"]
-        # Chuẩn hóa đơn vị: audited_pnl trong _oos_audit.jsonl có thể ở thang k_VNĐ (points)
-        # Nếu rec_pnl ở thang VNĐ thực (> 1,000) và audited_pnl ở thang k_VNĐ (< 50,000), quy đổi về cùng VNĐ
-        audited_pnl_vnd = audited_pnl
-        if abs(rec_pnl) >= 1000.0 and abs(audited_pnl) < 50000.0:
-            audited_pnl_vnd = audited_pnl * 1000.0
+        # P0.1 Data Integrity Fix: Tuyệt đối không suy đoán magnitude bằng ngưỡng nhân 1000.
+        # Đơn vị giữ nguyên float(audited_pnl) chuẩn xác từ log/ledger.
+        audited_pnl_vnd = float(audited_pnl)
 
         if rec_pnl != 0:
             # Nếu cả 2 đều dương và audited >= rec, không phạt
@@ -1120,6 +1162,8 @@ def run_pre_promote_audit(
         return {
             "production_safe": status == "PASS",
             "status": status,
+            "audit_version": "v2",
+            "settlement_version": "ONCE_PER_DAY",
             "bug_patterns": bugs,
             "max_diff_pct": round(max_diff, 2),
             "audit_source": "oos_jsonl",

@@ -16,6 +16,9 @@ if sys.platform == "win32":
 
 logger = logging.getLogger(__name__)
 
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ROOT = PROJECT_ROOT
+
 # Model tiêu thụ output của model khác — loại trừ để tránh self-loop (INF-4 / H3)
 META_MODELS = {"a_allocator", "m8_consensus"}
 
@@ -26,7 +29,7 @@ PRODUCTION_ELIGIBLE_MODES = {
 }
 
 
-from src.mlops.model_registry import ModelRegistry
+from src.mlops.model_registry import ModelRegistry, is_model_audit_safe
 from src.strategy.m8_consensus_engineer import build_consensus_matrix, get_champions
 from src.config.m8_constants import M8_MODEL_PATH, M8_TOP_K_M2, M8_TOP_K_T2
 from src.strategy.m8_combo_generator import generate_dynamic_combos
@@ -86,7 +89,7 @@ def get_active_trade_models() -> set:
                 # Chuẩn hóa thêm stream key ngắn gọn cho từng model được tick
                 for s in selected:
                     s_lower = str(s).lower()
-                    for mod in ["m1", "m2", "m3"]:
+                    for mod in ["m1", "m2", "m3", "m4"]:
                         for st in ["match2", "top2", "top3", "match3", "combo2"]:
                             if f"{mod}_{st}" in s_lower:
                                 active_set.add(f"{mod}_{st}")
@@ -110,7 +113,7 @@ def get_active_trade_models() -> set:
                 name = champ.get("name", "")
                 if pnl > 0:
                     active_set.add(name)
-                    for mod in ["m1", "m2", "m3"]:
+                    for mod in ["m1", "m2", "m3", "m4"]:
                         for st in ["match2", "top2", "top3", "match3", "combo2"]:
                             if f"{mod}_{st}" in name.lower():
                                 active_set.add(f"{mod}_{st}")
@@ -156,6 +159,9 @@ def load_best_model(prefix, min_pnl: float = None):
                                 top_champ_path = f"{top_champ_path}{ext}"
                                 break
                     if os.path.exists(top_champ_path):
+                        if not is_model_audit_safe(top_champ_path, stream=prefix):
+                            logger.warning("[LIVE GATE] Holdout candidate %s không đủ audit/activation", champ_name)
+                            continue
                         # SAFETY GATE: Kiểm tra xem candidate có đang trong pipeline chưa hoàn thành không
                         try:
                             from src.mlops.pipeline_state import is_champion_trade_ready, extract_champion_hash, _state_path
@@ -178,7 +184,7 @@ def load_best_model(prefix, min_pnl: float = None):
     # Exclude non-model json files
     exclude_patterns = [
         "_threshold", "_encode_maps", "_golden", "_strategy", "_pnl_report",
-        "_audit", "_xai_importance", "_calibration", "_equity_curve", "_pca_encoder", "_oos_audit"
+        "_audit", "_activation", "_xai_importance", "_calibration", "_equity_curve", "_pca_encoder", "_oos_audit"
     ]
     files = [f for f in files if not any(pat in f for pat in exclude_patterns)]
     if not files:
@@ -233,6 +239,8 @@ def load_best_model(prefix, min_pnl: float = None):
     # Lọc bỏ các file chưa trade-ready nếu có pipeline state
     ready_files = []
     for f in sorted(files, key=get_pnl, reverse=True):
+        if not is_model_audit_safe(f, stream=prefix):
+            continue
         try:
             from src.mlops.pipeline_state import is_champion_trade_ready, extract_champion_hash, _state_path
             f_hash = extract_champion_hash(f)
@@ -244,7 +252,7 @@ def load_best_model(prefix, min_pnl: float = None):
         ready_files.append(f)
 
     if not ready_files:
-        ready_files = files  # Fallback nếu không có file nào
+        return None  # Không fallback sang file audit/activation chưa đủ điều kiện Live
 
     for best_file in sorted(ready_files, key=get_pnl, reverse=True):
         best_pnl = get_pnl(best_file)
@@ -344,6 +352,12 @@ def resolve_p_abs(model_key: str, best_champion_file: str = None) -> tuple[float
                     logger.warning(f"[CONFIDENCE-GATE] BUG-M1 Detected: p_abs={p_raw} >1.0 (likely percentile). Normalizing /100.")
                     p_raw = p_raw / 100.0
                 return p_raw, "threshold_json_p10_fallback"
+            if "p_abs" in th_data:
+                p_raw = float(th_data["p_abs"])
+                if p_raw > 1.0:
+                    p_raw = p_raw / 100.0
+                if p_raw > 0.0:
+                    return p_raw, "threshold_json_p_abs_fallback"
         except Exception as e:
             logger.warning(f"[CONFIDENCE-GATE] Loi doc {th_path}: {e}")
     else:
@@ -414,7 +428,7 @@ def load_m1_m2_models():
     """Load các mô hình M1, M2 theo danh sách tick chọn trong cấu hình (Mặc định bỏ tick các model lỗ)"""
     registry = ModelRegistry()
     STREAMS = ["match2", "top2", "top3", "match3", "combo2"]
-    MODULES = ["m1", "m2", "m3"]
+    MODULES = ["m1", "m2", "m3", "m4"]
     active_selected = get_active_trade_models()
     
     loaded_models = {}
@@ -478,7 +492,7 @@ def run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_
     _model_count = 0
     for model_key, model in list(loaded_models.items()):
         try:
-            is_3d = ("top3" in model_key or "match3" in model_key) and _X_3d_f32 is not None and day_data_numbers_3d is not None
+            is_3d = ("top3" in model_key or "match3" in model_key or "m4_top2" in model_key) and _X_3d_f32 is not None and day_data_numbers_3d is not None
             current_X = _X_3d_f32 if is_3d else _X_2d_f32
             current_numbers = day_data_numbers_3d if is_3d else day_data_numbers
             _is_copied = False
@@ -486,17 +500,19 @@ def run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_
             # --- Áp dụng Label Encoding cho model mới ---
             import glob, json
             encode_maps = None
-            module_name = "m3" if "m3_" in model_key else ("m2" if "m2_" in model_key else "m1")
+            module_name = "m4" if "m4_" in model_key else ("m3" if "m3_" in model_key else ("m2" if "m2_" in model_key else "m1"))
             stream_name = model_key.replace(f"{module_name}_", "")
             
-            # Ưu tiên 1: Exact match từ model.champion_path
+            # Ưu tiên 1: Exact match từ model.encode_maps_path hoặc model.champion_path
             best_map_file = None
-            if hasattr(model, 'champion_path') and model.champion_path:
+            if hasattr(model, 'encode_maps_path') and model.encode_maps_path and os.path.exists(model.encode_maps_path):
+                best_map_file = model.encode_maps_path
+            elif hasattr(model, 'champion_path') and model.champion_path:
                 direct_map = model.champion_path.replace(".json", "_encode_maps.json").replace(".pkl", "_encode_maps.json")
                 if os.path.exists(direct_map):
                     best_map_file = direct_map
 
-            if not best_map_file:
+            if not best_map_file and not getattr(model, "is_verification_model", False):
                 patterns = [
                     f"models_champion/*_{module_name}_{stream_name}_win_*_encode_maps.json",
                     f"models_champion/*{module_name}*{stream_name}*win*_encode_maps.json",
@@ -552,7 +568,7 @@ def run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_
                 if os.path.exists(direct_pca):
                     best_pca_file = direct_pca
 
-            if not best_pca_file:
+            if not best_pca_file and not getattr(model, "is_verification_model", False):
                 pca_patterns = [
                     f"models_champion/*_{module_name}_{stream_name}_win_*_pca_encoder.pkl",
                     f"models_champion/*{module_name}*{stream_name}*win*_pca_encoder.pkl",
@@ -621,6 +637,18 @@ def run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_
                     preds = model.predict(dmatrix)
 
             if preds is not None:
+                # --- [SPRINT 58] Áp dụng Top2 Marginalization cho m4_top2 (1000 số -> 100 số) ---
+                if model_key == "m4_top2" and len(preds) == 1000:
+                    from src.strategy.top2_marginalizer import Top2Marginalizer
+                    _marginalizer = Top2Marginalizer()
+                    _temp_df = pd.DataFrame({
+                        "last2": [f"{int(n)%100:02d}" for n in current_numbers],
+                        "proba": preds
+                    })
+                    _preds_100 = _marginalizer.marginalize(_temp_df, proba_col="proba", last2_col="last2", method="noisy_or")
+                    current_numbers = [item[0] for item in _preds_100]
+                    preds = np.array([item[1] for item in _preds_100])
+
                 # --- [SPRINT 47 TASK 3] Áp dụng Confidence Gate (P_abs) ---
                 p_abs, p_abs_source = resolve_p_abs(model_key, best_champion_file=getattr(model, 'champion_path', None))
                 if p_abs_source == "no_source_found":
@@ -935,7 +963,7 @@ def run_combo_meta_inference(infer_date: str) -> list:
     try:
         print("  - Running ComboScoreExporter for L1 Scores...")
         exporter = ComboScoreExporter()
-        scores_df = exporter.export_historical_scores()
+        scores_df = exporter.export_historical_scores(infer_date=infer_date)
     except Exception as e:
         print(f"[ERROR] ComboScoreExporter error: {e}")
         return []
@@ -958,6 +986,52 @@ def run_combo_meta_inference(infer_date: str) -> list:
             continue
             
         files = glob.glob(f"models_champion/*_{module}_combo2_win_*.json")
+        # ── P1.3 QUARANTINE GATE ─────────────────────────────────────────────
+        # Lọc bỏ files bị quarantine theo trade_champions.json và kiểm tra audit safety
+        _tc_read_failed = False
+        _quarantined_models = set()
+        try:
+            _tc_path = os.path.join(ROOT, "config", "trade_champions.json")
+            if not os.path.exists(_tc_path):
+                _tc_path = "config/trade_champions.json"
+            if os.path.exists(_tc_path):
+                with open(_tc_path, encoding="utf-8") as _tcf:
+                    _tc = json.load(_tcf)
+                for _q in _tc.get("quarantined", []):
+                    if isinstance(_q, dict):
+                        _quarantined_models.add(_q.get("model", ""))
+                    elif isinstance(_q, str):
+                        _quarantined_models.add(_q)
+            else:
+                logger.error(f"[CB2-QUARANTINE] Không tìm thấy file cấu hình {_tc_path} — fail-closed")
+                _tc_read_failed = True
+        except Exception as _qe:
+            logger.error(f"[CB2-QUARANTINE] Không đọc được trade_champions.json: {_qe} — fail-closed")
+            _tc_read_failed = True
+
+        def _is_cb2_audit_safe(f: str) -> bool:
+            """Check combo2 champion audit safety: dùng chung bộ kiểm tra SSoT với ModelRegistry.
+            Yêu cầu nghiêm ngặt cho Live Gate:
+            - Không nằm trong quarantine config (trade_champions.json)
+            - audit_version == 'v2'
+            - settlement_version == 'ONCE_PER_DAY'
+            - as_of hợp lệ và <= 60 ngày
+            - production_safe == True, overall_status/status != 'FAIL'
+            - Sandbox PnL > 0
+            """
+            if _tc_read_failed:
+                logger.error(f"[CB2-GATE] Lỗi đọc cấu hình quarantine -> chặn model {os.path.basename(f)} (fail-closed)")
+                return False
+            return is_model_audit_safe(
+                f,
+                stream="combo2",
+                allow_shadow=False,
+                quarantined_models=_quarantined_models
+            )
+
+        files = [f for f in files if _is_cb2_audit_safe(f)]
+        # ── END QUARANTINE GATE ──────────────────────────────────────────────
+
         if not files:
             print(f"[WARN] No champion model for {module}_combo2")
             continue
@@ -1010,13 +1084,104 @@ def run_combo_meta_inference(infer_date: str) -> list:
                 logger.warning(f"Dynamic sizing controller fallback for {module}_combo2: {e}")
 
 
-            features = strategy.get("features", [])
-            
-            X_infer = day_cb2[features]
-            preds = meta_model.predict(xgb.DMatrix(X_infer))
-            day_cb2["meta_score"] = preds
-            
-            top_k_df = day_cb2.sort_values(by="meta_score", ascending=False).head(top_k) if top_k > 0 else pd.DataFrame()
+            features = strategy.get("features") or []
+            # FEATURE FALLBACK: Nếu threshold.json không có features (null/rỗng),
+            # lấy feature_names trực tiếp từ XGBoost booster (được lưu khi train).
+            if not features:
+                features = getattr(meta_model, "feature_names", None) or []
+                if features:
+                    logger.warning(
+                        f"[CB2] {module}_combo2: threshold.json thiếu 'features' — "
+                        f"fallback sang {len(features)} feature names từ XGBoost booster."
+                    )
+            if not features:
+                logger.error(
+                    f"[CB2] {module}_combo2: Không xác định được features (threshold.json=null, booster=none). "
+                    f"Bỏ qua module để tránh inference sai."
+                )
+                continue
+
+            is_legacy_l1 = any(f in features for f in ["head", "tail", "gan", "sum_2", "freq_30"]) or not set(features).issubset(set(day_cb2.columns))
+            model_db_name = f"{module}_combo2"
+            p_abs, p_abs_source = resolve_p_abs(model_db_name, best_champion_file=best_file)
+            logger.info(f"[CB2-CONFIDENCE-GATE] {model_db_name}: P_abs={p_abs:.4f} (nguồn: {p_abs_source})")
+
+            if is_legacy_l1:
+                # Xử lý mô hình Legacy Layer 1 (chọn Top 2 số đơn lẻ -> 1 Cặp Sniper)
+                logger.info(f"[CB2-LEGACY-SNIPER] {module}_combo2 sử dụng kiến trúc L1 Sniper ({len(features)} features)...")
+                try:
+                    from src.strategy.feature_engineer import FeatureEngineer
+                    fe = FeatureEngineer()
+                    df_today = fe.build_dataset(
+                        region_code="MB",
+                        start_date=infer_date,
+                        mode="inference",
+                        forced_inference_date=infer_date,
+                        use_cache=True
+                    )
+                    df_infer_nums = df_today[df_today["date"] == infer_date].copy() if df_today is not None else pd.DataFrame()
+                    if not df_infer_nums.empty:
+                        X_l1 = df_infer_nums.drop(columns=["date"], errors="ignore").copy()
+                        for t in ["match_2_hits", "is_top_2", "match_3_hits", "is_top_3", "combo_2_hits", "combo_3_hits"]:
+                            if t in X_l1.columns:
+                                X_l1 = X_l1.drop(columns=[t])
+
+                        encode_map_path = best_file.replace(".json", "_encode_maps.json")
+                        if os.path.exists(encode_map_path):
+                            try:
+                                with open(encode_map_path, "r", encoding="utf-8") as emf:
+                                    _em = json.load(emf)
+                                for _col, _map in _em.items():
+                                    if _col in X_l1.columns:
+                                        X_l1[_col] = X_l1[_col].astype(str).map(_map).fillna(0).astype(float)
+                            except Exception as _ex:
+                                logger.warning(f"Lỗi đọc encode_maps cho {module}_combo2: {_ex}")
+
+                        for _col in X_l1.columns:
+                            if X_l1[_col].dtype == object or str(X_l1[_col].dtype) == "category":
+                                X_l1[_col] = pd.to_numeric(X_l1[_col], errors="coerce").fillna(0.0)
+
+                        X_l1_input = X_l1.reindex(columns=features, fill_value=0.0)
+                        df_infer_nums["num_proba"] = meta_model.predict(xgb.DMatrix(X_l1_input))
+
+                        valid_l1 = df_infer_nums[df_infer_nums["num_proba"] >= p_abs].sort_values("num_proba", ascending=False)
+                        if len(valid_l1) >= 2:
+                            top2 = valid_l1.head(2)
+                            num_a = int(top2.iloc[0]["number"])
+                            num_b = int(top2.iloc[1]["number"])
+                            joint_p = float((top2.iloc[0]["num_proba"] + top2.iloc[1]["num_proba"]) / 2.0)
+                            if num_a > num_b:
+                                num_a, num_b = num_b, num_a
+                            top_k_df = pd.DataFrame([{
+                                "num_a": num_a,
+                                "num_b": num_b,
+                                "meta_score": joint_p
+                            }])
+                            logger.info(f"✅ [CB2-LEGACY-SNIPER] Sinh thành công 1 Cặp Sniper: [{num_a:02d}-{num_b:02d}] (Conf={joint_p:.4f})")
+                        else:
+                            top_k_df = pd.DataFrame()
+                            logger.warning(f"[CB2-LEGACY-SNIPER] Không đủ 2 số vượt P_abs ({p_abs:.4f}). Đứng ngoài.")
+                    else:
+                        top_k_df = pd.DataFrame()
+                except Exception as _l1_err:
+                    logger.error(f"[CB2-LEGACY-SNIPER] Lỗi suy luận: {_l1_err}")
+                    top_k_df = pd.DataFrame()
+            else:
+                X_infer = day_cb2[features]
+                preds = meta_model.predict(xgb.DMatrix(X_infer))
+                day_cb2["meta_score"] = preds
+
+                # FAIL-CLOSED CONFIDENCE GATE CHO COMBO2:
+                if p_abs_source == "no_source_found" or p_abs <= 0.0:
+                    logger.warning(
+                        f"[CB2-CONFIDENCE-GATE] {model_db_name} không có ngưỡng P_abs hợp lệ (nguồn: {p_abs_source}, p_abs={p_abs}) "
+                        f"-> FAIL-CLOSED: Chuyển sang NO_TRADE, không phát sinh vé Allocate liều mạng."
+                    )
+                    qualified_df = pd.DataFrame()
+                else:
+                    qualified_df = day_cb2[day_cb2["meta_score"] >= p_abs]
+
+                top_k_df = qualified_df.sort_values(by="meta_score", ascending=False).head(top_k) if (top_k > 0 and not qualified_df.empty) else pd.DataFrame()
             
             db_cb = SessionLocal()
             try:

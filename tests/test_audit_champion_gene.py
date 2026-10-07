@@ -92,6 +92,32 @@ class TestAuditChampionGene(unittest.TestCase):
         self.assertGreater(temp_analysis["first_half_wr"], temp_analysis["second_half_wr"])
         self.assertEqual(temp_analysis["second_half_wr"], 0.0)
 
+    def test_combo2_pair_bet_mode(self):
+        # 5 days, 5 pair bets each day, cost=50, payout=500
+        daily_results = {
+            "2026-08-01": {"bets": 5, "hits": 1, "pnl": 250.0, "hit_counts": [1, 0, 0, 0, 0]},
+            "2026-08-02": {"bets": 5, "hits": 0, "pnl": -250.0, "hit_counts": [0, 0, 0, 0, 0]},
+            "2026-08-03": {"bets": 5, "hits": 2, "pnl": 750.0, "hit_counts": [1, 1, 0, 0, 0]},
+            "2026-08-04": {"bets": 5, "hits": 0, "pnl": -250.0, "hit_counts": [0, 0, 0, 0, 0]},
+            "2026-08-05": {"bets": 5, "hits": 0, "pnl": -250.0, "hit_counts": [0, 0, 0, 0, 0]},
+        }
+        gene = {"kelly_fraction": 0.0}
+
+        # Pair-bet mode (ONCE_PER_DAY): 25 bets * 50k = 1,250k; 3 hits * 500k = 1,500k -> PnL = +250k (+250,000đ)
+        res_pair = evaluate_gene_sandbox(daily_results, gene, stream="combo2",
+                                         win_payout=500.0, cost=50.0, is_pair_bet_mode=True)
+        self.assertEqual(res_pair["pnl"], 250000.0)
+        self.assertEqual(res_pair["n_trades"], 25)
+        self.assertEqual(res_pair["win_rate"], 12.0)
+        self.assertEqual(res_pair["actual_invested_capital"], 1250000.0)
+
+        # Legacy mode: C(5, 2) = 10 combos per day -> 50 combos * 50k = 2,500k wagered -> PnL is negative
+        res_legacy = evaluate_gene_sandbox(daily_results, gene, stream="combo2",
+                                           win_payout=500.0, cost=50.0, is_pair_bet_mode=False)
+        self.assertLess(res_legacy["pnl"], 0.0)
+        self.assertEqual(res_legacy["n_trades"], 25)
+
 
 if __name__ == "__main__":
     unittest.main()
+

@@ -2,6 +2,7 @@ import os
 import glob
 import joblib
 import pandas as pd
+import json
 from typing import List
 
 import logging
@@ -50,24 +51,45 @@ class ComboScoreExporter:
                     
         return [f for f, _ in best_models.values()]
 
-    def export_historical_scores(self) -> pd.DataFrame:
+    def export_historical_scores(self, start_date: str = None, days: int = None, infer_date: str = None) -> pd.DataFrame:
         """
-        Dùng các mô hình Layer 1 để predict xác suất trên toàn bộ lịch sử gần nhất (90 ngày).
+        Dùng các mô hình Layer 1 để predict xác suất trên lịch sử.
         Mỗi mô hình sẽ tạo ra 1 cột feature cho Layer 2.
         
-        LƯU Ý BẢO VỆ CHỐNG RÒ RỈ DỮ LIỆU (Zero Data Leakage):
-        Khi train Layer 2 với L1 scores, các mô hình Layer 1 lý tưởng nhất phải là Out-of-Fold (OOF).
-        Giới hạn 90 ngày giúp thu hẹp phạm vi và tránh sử dụng in-sample predictions sâu trong quá khứ.
+        Hỗ trợ start_date hoặc days tùy chỉnh, không cố định lookback.
         """
-        logger.info(f"Bắt đầu export scores cho {self.region} (giới hạn 90 ngày gần nhất để giảm thiểu In-Sample Leakage)")
+        logger.info(f"Bắt đầu export scores cho {self.region} (start_date={start_date}, days={days}, infer_date={infer_date})")
         
-        # 1. Lấy Full Dataset (giới hạn 90 ngày để tránh OOM nhưng đủ cho rolling 30 ngày)
+        # 1. Lấy Full Dataset
         import datetime
-        start_date = (datetime.date.today() - datetime.timedelta(days=90)).isoformat()
+        if start_date is None:
+            lookback_days = days if days is not None else 180
+            start_date = (datetime.date.today() - datetime.timedelta(days=lookback_days)).isoformat()
+            
         df_full = self.fe.build_dataset(region_code=self.region, start_date=start_date, use_cache=True, mode="all")
         if df_full.empty:
             logger.error("Dataset rỗng.")
             return pd.DataFrame()
+
+        # Bổ sung 100 số của ngày inference nếu được yêu cầu
+        if infer_date and (df_full.empty or infer_date not in df_full["date"].values):
+            try:
+                infer_dt = datetime.datetime.strptime(infer_date, "%Y-%m-%d")
+                infer_lookback = (infer_dt - datetime.timedelta(days=35)).strftime("%Y-%m-%d")
+                df_infer = self.fe.build_dataset(
+                    region_code=self.region,
+                    start_date=infer_lookback,
+                    mode="inference",
+                    forced_inference_date=infer_date,
+                    use_cache=True
+                )
+                if df_infer is not None and not df_infer.empty:
+                    df_infer_today = df_infer[df_infer["date"] == infer_date]
+                    if not df_infer_today.empty:
+                        df_full = pd.concat([df_full, df_infer_today], ignore_index=True)
+                        logger.info(f"✅ Đã bổ sung 100 số của ngày inference {infer_date} vào L1 score dataset.")
+            except Exception as _ie:
+                logger.warning(f"⚠️ Không thể bổ sung inference row cho {infer_date}: {_ie}")
             
         base_models = self._find_base_models()
         if not base_models:
@@ -85,9 +107,9 @@ class ComboScoreExporter:
             if t in X_infer.columns:
                 X_infer = X_infer.drop(columns=[t])
                 
-        # Dùng get_dummies để sinh ra đúng các feature model đã học
-        X_infer = pd.get_dummies(X_infer).astype(float)
-                
+        # FIX: Không dùng pd.get_dummies() vì tạo one-hot schema khác với training (XGBoost dùng LabelEncoded numeric)
+        # Giữ nguyên DataFrame gốc để apply encode_maps per-model (Keep original DF to apply model-specific encode_maps)
+
         # 2. Score với từng model
         for model_path in base_models:
             # Lấy tên cột (ví dụ: m1_match2)
@@ -96,6 +118,26 @@ class ComboScoreExporter:
             
             logger.info(f"Đang scoring với model: {col_name} ({model_path})")
             try:
+                # Chuẩn bị DataFrame inference riêng cho model này (Prepare isolated infer DF for model)
+                X_model_infer = X_infer.copy()
+
+                # Áp dụng encode_maps nếu có file tương ứng (Apply model-specific label encodings)
+                encode_map_path = model_path.replace(".json", "_encode_maps.json")
+                if os.path.exists(encode_map_path):
+                    try:
+                        with open(encode_map_path, "r", encoding="utf-8") as _f:
+                            _encode_maps = json.load(_f)
+                        for _col, _mapping in _encode_maps.items():
+                            if _col in X_model_infer.columns:
+                                X_model_infer[_col] = X_model_infer[_col].astype(str).map(_mapping).fillna(0).astype(float)
+                    except Exception as _em_err:
+                        logger.warning(f"Không thể áp dụng encode_maps cho {col_name}: {_em_err}")
+
+                # Chuyển đổi các cột object/category còn lại sang float numeric, fillna(0.0)
+                for _col in X_model_infer.columns:
+                    if X_model_infer[_col].dtype == object or str(X_model_infer[_col].dtype) == 'category':
+                        X_model_infer[_col] = pd.to_numeric(X_model_infer[_col], errors='coerce').fillna(0.0)
+
                 if model_path.endswith(".json"):
                     import xgboost as xgb
                     model = xgb.Booster()
@@ -104,9 +146,9 @@ class ComboScoreExporter:
                     # Đọc feature names nếu có lưu
                     feats = model.feature_names
                     if feats is not None:
-                        X_input = X_infer.reindex(columns=feats, fill_value=0.0)
+                        X_input = X_model_infer.reindex(columns=feats, fill_value=0.0)
                     else:
-                        X_input = X_infer
+                        X_input = X_model_infer
                         
                     # Chuyển đổi DataFrame sang DMatrix để dự báo
                     print(f"    -> [DEBUG] Creating DMatrix for {col_name}...")
@@ -125,11 +167,9 @@ class ComboScoreExporter:
                     # Get model features if available
                     feats = getattr(model, "feature_names_in_", None)
                     if feats is not None:
-                        available_feats = [f for f in feats if f in X_infer.columns]
-                        # Reindex để bù vào các feature get_dummies bị thiếu
-                        X_input = X_infer.reindex(columns=feats, fill_value=0.0)
+                        X_input = X_model_infer.reindex(columns=feats, fill_value=0.0)
                     else:
-                        X_input = X_infer
+                        X_input = X_model_infer
                         
                     # BUG GAP FIX: Inject context cho HierarchicalWrapper trong Combo Exporter
                     if hasattr(model, 'set_predict_context') and 'number' in df_full.columns:

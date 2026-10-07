@@ -24,6 +24,7 @@
         "selected_models": [
             "m1_match2",
             "m1_top2",
+            "m4_top2",
             "m1_combo2",
             "m2_match2",
             "m2_top2",
@@ -46,6 +47,7 @@
         "m3_top2",
         "m2_top2",
         "m1_top2",
+        "m4_top2",
         "m8_consensus"
     ]
 }

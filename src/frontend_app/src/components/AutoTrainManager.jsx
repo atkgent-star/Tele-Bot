@@ -87,7 +87,7 @@ const DEFAULT_CONFIG = {
     schedule_time: "00:00",
     n_trials: 300,
     max_hours: 3.0,
-    auto_promote_green: true,
+    auto_promote_green: null, // Không mặc định Auto khi chưa tải cấu hình
     selected_models: ["m1_match2", "m2_combo2", "m3_top2", "a_allocator"]
   },
   models: ALL_MODELS.filter(m => m.default).map(m => m.id),
@@ -97,6 +97,8 @@ export default function AutoTrainManager() {
   const [activeSubTab, setActiveSubTab] = useState('training'); // 'training' | 'audit'
   const [config, setConfig]       = useState(DEFAULT_CONFIG);
   const [selected, setSelected]   = useState(new Set(DEFAULT_CONFIG.models));
+  const [configLoaded, setConfigLoaded] = useState(false);
+  const [configError, setConfigError]   = useState(null);
   const [saving, setSaving]       = useState(false);
   const [status, setStatus]       = useState('');
   const [timePerModel, setTimePerModel] = useState(null);
@@ -116,6 +118,7 @@ export default function AutoTrainManager() {
         if (res.data) setCloudStatus(res.data);
       } catch (err) {
         console.error("Lỗi polling cloud_status", err);
+        setCloudStatus(null); // Không cho Push khi không xác minh được trạng thái backend.
       }
       try {
         const shardsRes = await getCloudShardsDetail();
@@ -150,9 +153,14 @@ export default function AutoTrainManager() {
         if (res.data && res.data.full_train) {
           setConfig(res.data);
           setSelected(new Set(res.data.models || []));
+          setConfigLoaded(true);
+          setConfigError(null);
         }
       })
-      .catch(() => {/* dùng default nếu lỗi */});
+      .catch((err) => {
+        console.error("Lỗi khi tải cấu hình AutoTrain:", err);
+        setConfigError("Không thể tải cấu hình từ máy chủ. Vui lòng tải lại trước khi lưu để tránh ghi đè cấu hình mặc định.");
+      });
   }, []);
 
   const toggleModel = (id) => {
@@ -195,6 +203,10 @@ export default function AutoTrainManager() {
   };
 
   const handleSave = async () => {
+    if (!configLoaded) {
+      setStatus('❌ Chưa tải được cấu hình từ máy chủ. Không thể lưu cấu hình mặc định để bảo vệ an toàn hệ thống.');
+      return;
+    }
     setSaving(true);
     setStatus('');
     try {
@@ -230,6 +242,10 @@ export default function AutoTrainManager() {
   };
 
   const handleCloudTrain = async () => {
+    if (cloudPushBlocked) {
+      setStatus(`⏳ Chưa thể Push Cloud: ${cloudPushReason}`);
+      return;
+    }
     const cloudModels = Array.from(selected).filter(id => {
       const model = ALL_MODELS.find(m => m.id === id);
       return model && model.tier <= 2;
@@ -276,7 +292,8 @@ export default function AutoTrainManager() {
       const payload = {
         n_trials,
         timeout_seconds,
-        selected_models: cloudModels
+        selected_models: cloudModels,
+        promotion_mode: ct.auto_promote_green === true ? 'auto' : 'review'
       };
       const res = await triggerCloudTrain(payload);
       if (res.data && res.data.success) {
@@ -288,10 +305,30 @@ export default function AutoTrainManager() {
       }
     } catch (err) {
       setStatus('❌ Lỗi Cloud Hub: ' + (err.response?.data?.message || err.message));
+      try {
+        const statusRes = await getCloudStatus();
+        setCloudStatus(statusRes.data || null);
+      } catch {
+        setCloudStatus(null);
+      }
     } finally {
       setIsCloudLoading(false);
     }
   };
+
+  const activeDispatchStatuses = new Set([
+    'RESERVED', 'SUBMITTING', 'SUBMIT_UNKNOWN', 'PENDING', 'RUNNING',
+    'DOWNLOADING', 'NEEDS_RECONCILIATION'
+  ]);
+  const dispatchStatus = cloudStatus?.dispatch_status;
+  const cloudPushBlocked = !configLoaded || !dispatchStatus || activeDispatchStatuses.has(dispatchStatus);
+  const cloudPushReason = !configLoaded
+    ? 'chưa tải xong cấu hình Auto/Review từ backend'
+    : !dispatchStatus
+    ? 'chưa tải được trạng thái điều phối từ backend'
+    : dispatchStatus === 'SUBMIT_UNKNOWN'
+      ? 'trạng thái submit chưa rõ; cần reconcile với Hub'
+      : cloudStatus?.reason || `dispatch đang ở trạng thái ${dispatchStatus}`;
 
   const tierGroups = [1, 2, 3].map(tier => ({
     tier,
@@ -327,9 +364,9 @@ export default function AutoTrainManager() {
         <div className="flex items-center gap-2">
           <button
             onClick={handleCloudTrain}
-            disabled={selected.size === 0 || isCloudLoading}
+            disabled={selected.size === 0 || isCloudLoading || cloudPushBlocked}
             className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-lg shadow-blue-500/20 transition-all border border-blue-400/30 active:scale-[0.98]"
-            title="Kích hoạt phân tán 5 Shards lên Kaggle GPU ngay lập tức"
+            title={cloudPushBlocked ? cloudPushReason : "Kích hoạt phân tán 5 Shards lên Kaggle GPU ngay lập tức"}
           >
             <CloudLightning size={15} className={isCloudLoading ? 'animate-bounce text-yellow-300' : 'text-yellow-300'} />
             {isCloudLoading ? 'Đang gửi...' : 'Push To Cloud GPU'}
@@ -397,6 +434,9 @@ export default function AutoTrainManager() {
                       <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase border ${
                         cloudStatus.status === 'COMPLETED_NEW_CHAMP' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' :
                         cloudStatus.status === 'COMPLETED_NO_CHAMP'  ? 'bg-blue-500/10 text-blue-400 border-blue-500/30' :
+                        cloudStatus.status === 'REVIEW_PENDING' || cloudStatus.status === 'AUDIT_PENDING' ? 'bg-amber-500/10 text-amber-300 border-amber-500/30' :
+                        cloudStatus.status === 'AUDIT_FAILED' ? 'bg-red-500/10 text-red-400 border-red-500/30' :
+                        cloudStatus.status === 'AUDIT_COMPLETED' ? 'bg-blue-500/10 text-blue-300 border-blue-500/30' :
                         cloudStatus.status === 'COMPLETED'            ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' :
                         cloudStatus.status === 'PARTIAL_COMPLETED'    ? 'bg-yellow-500/10 text-yellow-400 border-yellow-500/30' :
                         cloudStatus.status === 'RUNNING'              ? 'bg-blue-500/10 text-blue-400 border-blue-500/30 animate-pulse' :
@@ -405,6 +445,10 @@ export default function AutoTrainManager() {
                       }`}>
                         {cloudStatus.status === 'COMPLETED_NEW_CHAMP' ? '🏆 Có Champion Mới' :
                          cloudStatus.status === 'COMPLETED_NO_CHAMP'  ? '🛡️ Giữ Champion Cũ' :
+                         cloudStatus.status === 'REVIEW_PENDING' ? '⏳ Audit xong • chờ duyệt' :
+                         cloudStatus.status === 'AUDIT_COMPLETED' ? '✅ Audit hoàn tất' :
+                         cloudStatus.status === 'AUDIT_FAILED' ? '❌ Audit thất bại' :
+                         cloudStatus.status === 'AUDIT_PENDING' ? '🧪 Đang thẩm định' :
                          cloudStatus.status === 'PARTIAL_COMPLETED'   ? '⚡ Một Phần Hoàn Tất' :
                          `Master: ${cloudStatus.status}`}
                       </span>
@@ -419,11 +463,12 @@ export default function AutoTrainManager() {
               <div className="flex items-center gap-3">
                 <button
                   onClick={handleSave}
-                  disabled={saving}
+                  disabled={saving || !configLoaded}
                   className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-purple-500/20 transition-all disabled:opacity-50"
+                  title={!configLoaded ? "Chưa tải xong cấu hình từ máy chủ" : "Lưu cấu hình"}
                 >
                   <Save size={14} />
-                  {saving ? 'Đang lưu...' : 'Lưu Cấu Hình'}
+                  {saving ? 'Đang lưu...' : !configLoaded ? '⏳ Đang tải...' : 'Lưu Cấu Hình'}
                 </button>
               </div>
             </div>
@@ -437,15 +482,20 @@ export default function AutoTrainManager() {
               }))).map((shard, idx) => {
                 const isNewChamp = shard.status === 'COMPLETED_NEW_CHAMP';
                 const isNoChamp  = shard.status === 'COMPLETED_NO_CHAMP';
-                const isDone     = isNewChamp || isNoChamp || shard.status === 'COMPLETED' || shard.status === 'DONE';
-                const isRun      = shard.status === 'RUNNING';
-                const isFail     = shard.status === 'FAILED' || shard.status === 'DEAD_LETTER' || shard.status === 'TIMEOUT';
+                const isDone     = isNewChamp || isNoChamp || shard.status === 'COMPLETED' || shard.status === 'DONE' || (shard.status === 'AUDIT_QUEUED' && shard.audit_status === 'DONE');
+                const isRun      = shard.status === 'RUNNING' || (shard.status === 'AUDIT_QUEUED' && ['QUEUED', 'RUNNING'].includes(shard.audit_status));
+                const isFail     = shard.status === 'FAILED' || shard.status === 'DEAD_LETTER' || shard.status === 'TIMEOUT' || shard.audit_status === 'FAILED';
                 const isPartial  = shard.status === 'PARTIAL_COMPLETED';
 
                 // Helper: text label cho badge
                 const shardStatusLabel = (
                   shard.status === 'COMPLETED_NEW_CHAMP' ? '🏆 New Champ' :
                   shard.status === 'COMPLETED_NO_CHAMP'  ? '🛡️ No Champ' :
+                  shard.status === 'AUDIT_QUEUED' && shard.audit_status === 'DONE' && shard.promotion_status === 'WAITING_APPROVAL' ? '⏳ Chờ duyệt' :
+                  shard.status === 'AUDIT_QUEUED' && shard.audit_status === 'DONE' ? '✅ Audit xong' :
+                  shard.status === 'AUDIT_QUEUED' && shard.audit_status === 'FAILED' ? '❌ Audit lỗi' :
+                  shard.status === 'AUDIT_QUEUED' ? '🧪 Đang audit' :
+                  shard.status === 'ARTIFACT_PENDING' || shard.status === 'ARTIFACT_RETRY' ? '📥 Artifact chờ xử lý' :
                   shard.status === 'PARTIAL_COMPLETED'   ? '⚡ Partial' :
                   shard.status
                 );
@@ -566,7 +616,7 @@ export default function AutoTrainManager() {
                     <span className="text-gray-300">Tự động Thăng Hạng nếu đạt Green:</span>
                     <input
                       type="checkbox"
-                      checked={ct.auto_promote_green !== false}
+                      checked={ct.auto_promote_green === true}
                       onChange={e => updateCloudScheduler('auto_promote_green', e.target.checked)}
                       className="rounded accent-blue-500"
                     />
@@ -576,7 +626,8 @@ export default function AutoTrainManager() {
                   <button
                     type="button"
                     onClick={handleCloudTrain}
-                    disabled={isCloudLoading || selected.size === 0}
+                    disabled={isCloudLoading || selected.size === 0 || cloudPushBlocked}
+                    title={cloudPushBlocked ? cloudPushReason : "Gửi Cloud Train"}
                     className="w-full mt-2 py-2.5 px-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 disabled:opacity-50 text-white text-xs font-bold rounded-xl shadow-lg shadow-blue-500/20 transition-all flex items-center justify-center gap-2 border border-blue-400/30 active:scale-[0.98]"
                   >
                     <CloudLightning size={16} className={isCloudLoading ? 'animate-bounce' : 'text-yellow-300'} />
@@ -687,11 +738,12 @@ export default function AutoTrainManager() {
               {/* Save Button */}
               <button
                 onClick={handleSave}
-                disabled={saving}
+                disabled={saving || !configLoaded}
                 className="w-full py-2.5 bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 disabled:opacity-50 text-white text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-2 shadow-lg shadow-purple-600/20"
+                title={!configLoaded ? "Chưa tải xong cấu hình từ máy chủ" : "Lưu cấu hình"}
               >
                 <Save size={14} />
-                {saving ? 'Đang lưu...' : 'Lưu Cấu Hình AutoTrain & Schedulers'}
+                {saving ? 'Đang lưu...' : !configLoaded ? '⏳ Đang tải cấu hình...' : 'Lưu Cấu Hình AutoTrain & Schedulers'}
               </button>
             </div>
 

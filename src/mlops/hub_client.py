@@ -8,7 +8,11 @@ import time
 import json
 import threading
 import stat
+import hashlib
+import re
+import uuid
 from datetime import datetime
+from filelock import FileLock, Timeout
 
 from dotenv import load_dotenv
 load_dotenv()
@@ -401,6 +405,23 @@ CLOUD_STATE_FILE = "cloud_job_state.json"
 _PROCESSED_JOBS = set()  # Fix G30: Idempotency in-memory
 _state_file_lock = threading.Lock()
 
+
+def _cloud_audit_run_id(job_id: str) -> str:
+    """Run ID per-shard: dễ đọc nhưng hash toàn bộ Hub job_id để tránh collision."""
+    if not isinstance(job_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", job_id):
+        raise ValueError("Cloud job_id không hợp lệ")
+    return f"cloud_{job_id[:20]}_{hashlib.sha256(job_id.encode('utf-8')).hexdigest()[:16]}"
+
+
+def _resolve_cloud_job_mode(job_id: str) -> str:
+    """Mode của đúng shard đã snapshot lúc dispatch; legacy/không rõ -> Review."""
+    from src.mlops.cloud_dispatch import CloudDispatchCoordinator
+    state = CloudDispatchCoordinator(state_file=CLOUD_STATE_FILE).load_state()
+    intent = state.get("active_intent") or {}
+    shards = intent.get("shards") or {}
+    mode = (intent.get("payload") or {}).get("promotion_mode")
+    return mode if job_id in shards and mode in ("auto", "review") else "review"
+
 def _atomic_write_cloud_state(filepath: str, data: dict):
     """Ghi atomic file json thông qua temporary file và os.replace để chống corrupt dữ liệu."""
     tmp_path = f"{filepath}.tmp"
@@ -412,255 +433,332 @@ def _is_job_already_processed(job_id: str) -> bool:
     """Kiểm tra job đã được xử lý chưa từ RAM hoặc cloud_job_state.json"""
     if job_id in _PROCESSED_JOBS:
         return True
-    with _state_file_lock:
-        if os.path.exists(CLOUD_STATE_FILE):
-            try:
-                with open(CLOUD_STATE_FILE, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                    return job_id in set(data.get("processed_jobs", []))
-            except Exception:
-                pass
-    return False
+    from src.mlops.cloud_dispatch import CloudDispatchCoordinator
+    data = CloudDispatchCoordinator(state_file=CLOUD_STATE_FILE).load_state()
+    return job_id in set(data.get("processed_jobs", []))
 
-def _record_processed_job(job_id: str):
-    """Ghi nhận job đã xử lý vào RAM và persist an toàn sang cloud_job_state.json"""
+def _record_processed_job(job_id: str, outcome: str = "AUDIT_QUEUED"):
+    """Marker chỉ có hiệu lực sau khi đã persist cùng outcome dưới dispatch lock."""
+    from src.mlops.cloud_dispatch import CloudDispatchCoordinator
+    coord = CloudDispatchCoordinator(state_file=CLOUD_STATE_FILE)
+    with coord.lock:
+        data = coord.load_state()
+        data["processed_jobs"] = sorted(set(data.get("processed_jobs", [])) | {job_id})
+        data.setdefault("processed_outcomes", {})[job_id] = outcome
+        coord.save_state(data)
     _PROCESSED_JOBS.add(job_id)
-    with _state_file_lock:
-        if os.path.exists(CLOUD_STATE_FILE):
-            try:
-                with open(CLOUD_STATE_FILE, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-            except Exception:
-                data = {}
-        else:
-            data = {}
-        pj = set(data.get("processed_jobs", []))
-        pj.add(job_id)
-        data["processed_jobs"] = sorted(list(pj))
-        try:
-            _atomic_write_cloud_state(CLOUD_STATE_FILE, data)
-        except Exception as e:
-            logger.warning(f"Không thể ghi atomic processed_jobs vào {CLOUD_STATE_FILE}: {e}")
 
 def _unrecord_processed_job(job_id: str):
     """Xóa job khỏi danh sách processed khi download thất bại để cho phép thử lại"""
-    _PROCESSED_JOBS.discard(job_id)
-    with _state_file_lock:
+    from src.mlops.cloud_dispatch import CloudDispatchCoordinator
+    coord = CloudDispatchCoordinator(state_file=CLOUD_STATE_FILE)
+    with coord.lock:
         if os.path.exists(CLOUD_STATE_FILE):
-            try:
-                with open(CLOUD_STATE_FILE, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                pj = set(data.get("processed_jobs", []))
-                if job_id in pj:
-                    pj.discard(job_id)
-                    data["processed_jobs"] = sorted(list(pj))
-                    _atomic_write_cloud_state(CLOUD_STATE_FILE, data)
-            except Exception:
-                pass
+            data = coord.load_state()
+            if job_id in data.get("processed_jobs", []):
+                data["processed_jobs"] = sorted(set(data["processed_jobs"]) - {job_id})
+                data.setdefault("processed_outcomes", {}).pop(job_id, None)
+                # Explicit removal bypasses save_state's preservation/union policy.
+                _atomic_write_cloud_state(CLOUD_STATE_FILE, data)
+    _PROCESSED_JOBS.discard(job_id)
+
+def _extract_verified_artifact(archive: zipfile.ZipFile, destination) -> None:
+    """Validate the whole ZIP before writing any member into an isolated directory."""
+    root = os.path.abspath(os.fspath(destination))
+    seen = set()
+    total_size = 0
+    members = archive.infolist()
+    if len(members) > 10000:
+        raise ValueError("Artifact ZIP has too many members")
+    for info in members:
+        name = info.filename.replace("\\", "/")
+        parts = name.rstrip("/").split("/")
+        if (not name or name.startswith("/") or ":" in name
+                or any(part in ("", ".", "..") or part.endswith((" ", ".")) for part in parts)
+                or stat.S_IFMT(info.external_attr >> 16) == stat.S_IFLNK):
+            raise ValueError(f"Unsafe artifact ZIP member: {info.filename!r}")
+        target = os.path.abspath(os.path.join(root, *parts))
+        if os.path.commonpath((root, target)) != root:
+            raise ValueError(f"Artifact ZIP member escapes destination: {info.filename!r}")
+        key = name.rstrip("/").casefold()
+        if key in seen:
+            raise ValueError(f"Duplicate artifact ZIP member: {info.filename!r}")
+        seen.add(key)
+        total_size += info.file_size
+        if total_size > 4 * 1024 * 1024 * 1024:
+            raise ValueError("Artifact ZIP uncompressed size exceeds 4 GiB")
+    corrupt = archive.testzip()
+    if corrupt is not None:
+        raise ValueError(f"Corrupt artifact ZIP member: {corrupt}")
+    os.makedirs(root, exist_ok=False)
+    for info in members:
+        name = info.filename.replace("\\", "/")
+        target = os.path.join(root, *name.rstrip("/").split("/"))
+        if info.is_dir():
+            os.makedirs(target, exist_ok=True)
+        else:
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            with archive.open(info) as src, open(target, "xb") as dst:
+                shutil.copyfileobj(src, dst)
+
+
+def _copy_candidate_staging_file(source, target, lock_file) -> None:
+    """Never overwrite a different candidate bundle from another Cloud shard."""
+    source, target = os.fspath(source), os.fspath(target)
+    with FileLock(os.fspath(lock_file), timeout=10):
+        if os.path.lexists(target):
+            if os.path.islink(target) or not os.path.isfile(target):
+                raise ValueError(f"Unsafe staging target collision: {target}")
+            def digest(path):
+                sha = hashlib.sha256()
+                with open(path, "rb") as stream:
+                    for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                        sha.update(chunk)
+                return sha.digest()
+            if digest(source) != digest(target):
+                raise ValueError(f"Candidate staging collision: {target}")
+            return
+        os.makedirs(os.path.dirname(os.path.abspath(target)), exist_ok=True)
+        temp_target = f"{target}.{uuid.uuid4().hex}.tmp"
+        try:
+            shutil.copy2(source, temp_target)
+            os.replace(temp_target, target)
+        finally:
+            if os.path.exists(temp_target):
+                os.remove(temp_target)
+
 
 def download_and_promote(job_id: str) -> str:
     """
-    Tải artifact ZIP từ Hub về, giải nén, tự động copy
-    các file model Champion (.json/.ubj) vào models_champion/.
+    Tải artifact ZIP từ Hub về, giải nén, phục hồi genetic memory,
+    bóc tách candidate vào models_staging/ an toàn (AC-13).
+    Bảo vệ bằng FileLock liên tiến trình và chỉ ghi processed_jobs sau khi thành công.
     """
-    if _is_job_already_processed(job_id):
-        logger.info(f"Job {job_id} đã xử lý rồi, bỏ qua.")
-        return ""
-    _record_processed_job(job_id)
+    champ_hash = _cloud_audit_run_id(job_id)
+    claim_lock_file = os.path.join("cache", f"claim_job_{job_id}.lock")
+    os.makedirs("cache", exist_ok=True)
+    claim_lock = FileLock(claim_lock_file, timeout=5.0)
 
-    headers = {"Authorization": f"Bearer {API_KEY}"}
-    url = f"{HUB_URL}/api/v1/jobs/{job_id}/download-artifact"
+    with claim_lock:
+        if _is_job_already_processed(job_id):
+            logger.info(f"Job {job_id} đã xử lý rồi, bỏ qua.")
+            with open(CLOUD_STATE_FILE, "r", encoding="utf-8") as f:
+                outcome = json.load(f).get("processed_outcomes", {}).get(job_id, "AUDIT_QUEUED")
+            return os.path.join(ARTIFACT_DIR, job_id) if outcome == "AUDIT_QUEUED" else ""
 
-    logger.info(f"📥 Đang tải Artifact cho job {job_id}...")
-    try:
-        resp = requests.get(url, headers=headers, timeout=120, stream=True)
-        resp.raise_for_status()
-    except requests.exceptions.RequestException as e:
-        detail = e.response.text if hasattr(e, 'response') and e.response else str(e)
-        logger.error(f"❌ Lỗi tải Artifact từ Hub: {detail}")
-        _unrecord_processed_job(job_id) # Cho phép thử lại
-        raise
+        headers = {"Authorization": f"Bearer {API_KEY}"}
+        url = f"{HUB_URL}/api/v1/jobs/{job_id}/download-artifact"
 
-    # Lưu và giải nén ZIP
-    artifact_job_dir = os.path.join(ARTIFACT_DIR, job_id)
-    os.makedirs(artifact_job_dir, exist_ok=True)
-    zip_path = os.path.join(artifact_job_dir, "artifact.zip")
-    with open(zip_path, 'wb') as f:
-        for chunk in resp.iter_content(chunk_size=8192):
-            f.write(chunk)
+        logger.info(f"📥 Đang tải Artifact cho job {job_id}...")
+        artifact_job_dir = os.path.join(ARTIFACT_DIR, job_id)
+        os.makedirs(artifact_job_dir, exist_ok=True)
+        zip_path = os.path.join(artifact_job_dir, f"artifact_{uuid.uuid4().hex}.zip")
+        artifact_extract_dir = os.path.join(
+            artifact_job_dir, f"unpacked_{uuid.uuid4().hex}"
+        )
 
-    logger.info("📂 Đang giải nén artifact...")
-    with zipfile.ZipFile(zip_path, 'r') as zf:
-        zf.extractall(artifact_job_dir)
-
-    # Phục hồi Genetic Memory (Optuna DB và Cemetery)
-    models_dir = "models"
-    cache_dir = "cache"
-    os.makedirs(models_dir, exist_ok=True)
-    os.makedirs(cache_dir, exist_ok=True)
-    
-    job_optuna_dbs = []
-    for root, _, files in os.walk(artifact_job_dir):
-        for fname in files:
-            src = os.path.join(root, fname)
-            
-            # 1. Phục hồi DB Optuna
-            if fname.startswith("optuna_") and fname.endswith(".db"):
-                dst = os.path.join(models_dir, fname)
-                shutil.copy2(src, dst)
-                job_optuna_dbs.append(fname)
-                logger.info(f"🧬 Đã phục hồi Genetic Memory (Optuna DB): {fname}")
-                
-            # 2. Phục hồi Cemetery (Gene tử hình)
-            elif fname == "evolution_cemetery.jsonl":
-                dst = os.path.join(cache_dir, fname)
-                # Đọc append nếu có thể, hoặc copy đè
-                if os.path.exists(dst):
-                    with open(src, "r", encoding="utf-8") as fs, open(dst, "a", encoding="utf-8") as fd:
-                        fd.write(fs.read())
-                else:
-                    shutil.copy2(src, dst)
-                logger.info(f"⚰️ Đã phục hồi Nghĩa trang Gene: {fname}")
-
-    # Tự động gọi CandidateHarvester để bóc tách Top trials từ Optuna DBs sang models_staging/
-    try:
-        from src.mlops.candidate_harvester import CandidateHarvester
-        harvester = CandidateHarvester(staging_dir="models_staging")
-        if job_optuna_dbs:
-            harvested = harvester.harvest_from_job_dbs(job_optuna_dbs, models_dir=models_dir, top_n=3)
-        else:
-            harvested = harvester.harvest_from_all_dbs(models_dir=models_dir, top_n=3)
-        logger.info(f"🌾 [CandidateHarvester] Đã bóc tách tự động {len(harvested)} candidates vào models_staging/ (job scope)")
-    except Exception as e:
-        logger.warning(f"Lỗi khi chạy CandidateHarvester: {e}")
-
-    # Promote / Staging: Copy Candidate models vào models_staging/ và models_champion/
-    from src.quality_gate import evaluate_champion_candidate
-    
-    staging_dir = "models_staging"
-    champion_dir = "models_champion"
-    os.makedirs(staging_dir, exist_ok=True)
-    os.makedirs(champion_dir, exist_ok=True)
-    promoted_count = 0
-    staged_count = 0
-    
-    # Đọc cấu hình auto_promote_green
-    auto_promote = True
-    try:
-        if os.path.exists("autotrain_config.json"):
-            with open("autotrain_config.json", "r", encoding="utf-8") as acf:
-                ac_data = json.load(acf)
-                auto_promote = ac_data.get("cloud_train", {}).get("auto_promote_green", True)
-    except Exception:
-        auto_promote = True
-    
-    # Gom nhóm theo prefix — nhận diện tất cả model candidates trong artifact ZIP
-    prefixes = {}
-    for root, _, files in os.walk(artifact_job_dir):
-        for fname in files:
-            if "artifact" in fname.lower() or fname.endswith(('.db', '.sqlite', '.log', '.txt')):
-                continue
-            # Chấp nhận các file model hoặc gene config hợp lệ
-            if fname.endswith(('.json', '.ubj', '.pkl', '.joblib', '.jsonl', '.png')):
-                base = fname
-                for suffix in ['_macro_only.json', '_encode_maps.json', '_threshold.json', '_oos_audit.jsonl', '_calibration.json', '_equity_curve.json', '_xai_importance.json', '_equity_curve.png', '_xai_importance.png', '.pkl', '.json', '.ubj', '.joblib']:
-                    if base.endswith(suffix):
-                        base = base[:-len(suffix)]
-                        break
-                if base not in prefixes:
-                    prefixes[base] = []
-                prefixes[base].append(os.path.join(root, fname))
-                
-    for base, file_paths in prefixes.items():
-        # Tìm file model chính để chạy Quality Gate
-        main_model = None
-        for p in file_paths:
-            if p.endswith('.pkl'):
-                main_model = p
-                break
-        
-        if not main_model:
-            for p in file_paths:
-                if p.endswith(('.json', '.ubj', '.joblib')) and not p.endswith(('_macro_only.json', '_encode_maps.json', '_threshold.json', '_calibration.json')):
-                    main_model = p
-                    break
-                    
-        if not main_model:
-            logger.warning(f"⚠️ Không tìm thấy file model chính cho {base}")
-            continue
-            
-        # 1. Luôn lưu toàn bộ bundle vào models_staging/ để lưu trữ & thẩm định
-        for src in file_paths:
-            s_dst = os.path.join(staging_dir, os.path.basename(src))
-            shutil.copy2(src, s_dst)
-        staged_count += 1
-        logger.info(f"📥 [STAGING] Đã lưu candidate {base} vào models_staging/ ({len(file_paths)} files)")
-
-        # 2. Đánh giá Quality Gate
-        verdict = evaluate_champion_candidate(main_model, champion_dir=champion_dir)
-        if not verdict.passed:
-            logger.warning(f"🚫 Model {base} từ job {job_id} KHÔNG qua Quality Gate: {verdict.reason}")
-            continue
-            
-        # 3. Nếu auto_promote bật -> Thăng hạng vào models_champion/
-        if auto_promote:
-            for src in file_paths:
-                dst = os.path.join(champion_dir, os.path.basename(src))
-                shutil.copy2(src, dst)
-            # GHI CHÚ: KHÔNG xóa file trong models_staging/ sau khi promote.
-            # Staging = hồ sơ kiểm định lịch sử của candidate.
-            # Champion = trạng thái production đang chạy.
-            # Hai thư mục phục vụ mục đích KHÁC NHAU — staging là source of audit truth.
-            promoted_count += 1
-            logger.info(f"🏆 Promoted (đã qua Quality Gate): {verdict.summary} ({base} + {len(file_paths)} files) — staging record preserved.")
-
-            # Kích hoạt post-promote pipeline trong background thread
-            try:
-                from src.mlops.post_promote_hook import run_post_promote_hook
-                from src.mlops.pipeline_state import extract_champion_hash
-                champ_hash = extract_champion_hash(main_model)
-                import threading
-                threading.Thread(target=run_post_promote_hook, args=(champ_hash,), daemon=True, name=f"post-promote-{champ_hash[:8]}").start()
-                logger.info(f"🔄 Đã kích hoạt post-promote hook (background) cho {champ_hash}")
-            except Exception as _hook_err:
-                logger.warning(f"Không thể kích hoạt post-promote hook: {_hook_err}")
-        else:
-            logger.info(f"⏸️ [HUMAN-IN-THE-LOOP] Model {base} đã qua Quality Gate nhưng auto_promote_green=False. Đang chờ phê duyệt trên UI.")
-
-    if staged_count > 0:
-        logger.info(f"🎉 Đã tiếp nhận {staged_count} model(s) từ Cloud vào models_staging/ (Promoted: {promoted_count})")
-    else:
-        logger.warning("⚠️ Không tìm thấy model nào trong artifact ZIP.")
-
-    # --- SPRINT 50: Tự động cập nhật kho Swarm Sub-Champions từ các DBs mới kéo về ---
-    try:
-        from src.strategy.swarm_subchampion_extractor import SwarmSubchampionExtractor
-        logger.info("🧬 [SWARM SUB-CHAMPIONS] Đang cập nhật registry 500 Elite Agents...")
-        extractor = SwarmSubchampionExtractor()
-        swarm_summary = extractor.extract_and_save()
-        logger.info(f"✅ [SWARM SUB-CHAMPIONS] Đã trích xuất {swarm_summary.get('total_agents', 0)} Sub-Champions vào registry.")
-    except Exception as e:
-        logger.warning(f"⚠️ Không thể trích xuất Swarm Sub-Champions tự động: {e}")
-
-    # --- CLOSED-LOOP MLOPS (GAP 1 FIX): Tự động kích hoạt Autonomous Pipeline (Stage 3-8) ---
-    # Thẩm định Reality Gap Sandbox 90d -> Kiểm toán 8 chỉ số -> Tổng hợp Booster Weights -> Promote
-    if auto_promote:
         try:
-            import re
-            import threading
-            from src.mlops.autonomous_pipeline import autonomous_orchestrator
-            clean_job_tag = re.sub(r'[^a-zA-Z0-9_]', '_', job_id)[:16]
-            threading.Thread(
-                target=autonomous_orchestrator.run_autonomous_cycle,
-                kwargs={"mode": "auto", "champion_hash": f"cloud_{clean_job_tag}"},
-                daemon=True,
-                name=f"auto-pipe-{clean_job_tag}"
-            ).start()
-            logger.info(f"🚀 [CLOSED-LOOP] Đã kích hoạt Autonomous Pipeline (background) cho job {job_id}")
-        except Exception as _pipe_err:
-            logger.warning(f"Không thể kích hoạt Autonomous Pipeline tự động: {_pipe_err}")
+            resp = requests.get(url, headers=headers, timeout=120, stream=True)
+            resp.raise_for_status()
 
-    return artifact_job_dir
+            # Lưu stream vào ZIP
+            with open(zip_path, 'wb') as f:
+                for chunk in resp.iter_content(chunk_size=8192):
+                    f.write(chunk)
+
+            logger.info("📂 Đang giải nén artifact...")
+            with zipfile.ZipFile(zip_path, 'r') as zf:
+                _extract_verified_artifact(zf, artifact_extract_dir)
+        except Exception as dl_err:
+            detail = dl_err.response.text if hasattr(dl_err, 'response') and dl_err.response else str(dl_err)
+            logger.error(f"❌ Lỗi tải/giải nén Artifact cho job {job_id}: {detail}")
+            _unrecord_processed_job(job_id)
+            # Keep partial evidence for reconciliation; retries use unique paths.
+            raise
+
+        try:
+            # Phục hồi Genetic Memory (Optuna DB và Cemetery)
+            models_dir = os.path.join("models", "cloud_jobs", job_id)
+            cache_dir = os.path.join("cache", "cloud_jobs", job_id)
+            os.makedirs(models_dir, exist_ok=True)
+            os.makedirs(cache_dir, exist_ok=True)
+            
+            job_optuna_dbs = []
+            for root, _, files in os.walk(artifact_extract_dir):
+                for fname in files:
+                    src = os.path.join(root, fname)
+
+                    # 1. Phục hồi DB Optuna
+                    if fname.startswith("optuna_") and fname.endswith(".db"):
+                        dst = os.path.join(models_dir, fname)
+                        _copy_candidate_staging_file(
+                            src, dst, os.path.join("cache", "cloud_candidate_staging.lock")
+                        )
+                        job_optuna_dbs.append(fname)
+                        logger.info(f"🧬 Đã phục hồi Genetic Memory (Optuna DB): {fname}")
+
+                    # 2. Phục hồi Cemetery (Gene tử hình)
+                    elif fname == "evolution_cemetery.jsonl":
+                        dst = os.path.join(cache_dir, fname)
+                        # Preserve job-scoped memory; never append twice on retry.
+                        _copy_candidate_staging_file(
+                            src, dst, os.path.join("cache", "cloud_candidate_staging.lock")
+                        )
+                        logger.info(f"⚰️ Đã phục hồi Nghĩa trang Gene: {fname}")
+
+            # Tự động gọi CandidateHarvester để bóc tách Top trials từ Optuna DBs sang models_staging/
+            try:
+                from src.mlops.candidate_harvester import CandidateHarvester
+                job_staging_dir = os.path.join(
+                    artifact_job_dir, f"harvest_{uuid.uuid4().hex}"
+                )
+                harvester = CandidateHarvester(
+                    staging_dir=job_staging_dir,
+                    weight_source_dir=artifact_extract_dir,
+                )
+                if job_optuna_dbs:
+                    harvested = harvester.harvest_from_job_dbs(job_optuna_dbs, models_dir=models_dir, top_n=3)
+                else:
+                    harvested = []
+                    logger.info("Artifact has no job Optuna DB; skip global DB harvest")
+                logger.info(f"🌾 [CandidateHarvester] Đã bóc tách tự động {len(harvested)} candidates vào models_staging/ (job scope)")
+            except Exception as e:
+                logger.exception("CandidateHarvester failed for job %s; keep job retryable", job_id)
+                raise
+
+            # Promote / Staging: Copy Candidate models vào models_staging/ và models_champion/
+            from src.quality_gate import evaluate_champion_candidate
+
+            staging_dir = "models_staging"
+            champion_dir = "models_champion"
+            os.makedirs(staging_dir, exist_ok=True)
+            os.makedirs(champion_dir, exist_ok=True)
+            promoted_count = 0
+            staged_count = 0
+
+            # Policy đã snapshot từ Frontend/Scheduler cho đúng job trước khi submit Hub.
+            pipe_mode = _resolve_cloud_job_mode(job_id)
+            auto_promote = (pipe_mode == "auto")
+
+            # Gom nhóm theo prefix — nhận diện tất cả model candidates trong artifact ZIP
+            prefixes = {}
+            for root, _, files in list(os.walk(artifact_extract_dir)) + list(os.walk(job_staging_dir)):
+                for fname in files:
+                    if "artifact" in fname.lower() or fname.endswith(('.db', '.sqlite', '.log', '.txt')):
+                        continue
+                    # Chấp nhận các file model hoặc gene config hợp lệ
+                    if fname.endswith(('.json', '.ubj', '.pkl', '.joblib', '.jsonl', '.png')):
+                        base = fname
+                        for suffix in ['_macro_only.json', '_encode_maps.json', '_threshold.json', '_oos_audit.jsonl', '_calibration.json', '_equity_curve.json', '_xai_importance.json', '_equity_curve.png', '_xai_importance.png', '.pkl', '.json', '.ubj', '.joblib']:
+                            if base.endswith(suffix):
+                                base = base[:-len(suffix)]
+                                break
+                        if base not in prefixes:
+                            prefixes[base] = []
+                        prefixes[base].append(os.path.join(root, fname))
+
+            staged_candidate_bases = []
+            for base, file_paths in prefixes.items():
+                # Tìm file model chính để chạy Quality Gate
+                main_model = None
+                for p in file_paths:
+                    if p.endswith('.pkl'):
+                        main_model = p
+                        break
+
+                if not main_model:
+                    for p in file_paths:
+                        if p.endswith(('.json', '.ubj', '.joblib')) and not p.endswith(('_macro_only.json', '_encode_maps.json', '_threshold.json', '_calibration.json')):
+                            main_model = p
+                            break
+
+                if not main_model:
+                    logger.warning(f"⚠️ Không tìm thấy file model chính cho {base}")
+                    continue
+
+                # 1. Luôn lưu toàn bộ bundle vào models_staging/ để lưu trữ & thẩm định
+                for src in file_paths:
+                    s_dst = os.path.join(staging_dir, os.path.basename(src))
+                    _copy_candidate_staging_file(
+                        src, s_dst, os.path.join("cache", "cloud_candidate_staging.lock")
+                    )
+                staged_count += 1
+                staged_candidate_bases.append(base)
+                logger.info(f"📥 [STAGING] Đã lưu candidate {base} vào models_staging/ ({len(file_paths)} files)")
+
+                # 2. Đánh giá Quality Gate ban đầu cho việc đưa vào Staging
+                verdict = evaluate_champion_candidate(main_model, champion_dir=champion_dir)
+                if not verdict.passed:
+                    logger.warning(f"🚫 Model {base} từ job {job_id} KHÔNG qua Quality Gate: {verdict.reason}")
+                    continue
+
+                # T2.3 / F9 / AC-05 FIX: KHÔNG copy vào models_champion/ và KHÔNG chạy hook tại đây.
+                # Toàn bộ candidate phải trải qua Stage 3 (Reality Gap 90d) & Stage 4 (Kiểm toán 8 chỉ số)
+                # trước khi được PromotionService xem xét thăng hạng.
+                logger.info(
+                    f"📥 [STAGING-READY] Candidate {base} đã nạp vào Staging an toàn. "
+                    f"Chờ kiểm định Reality Gap 90d & Financial Audit (auto_promote={auto_promote})."
+                )
+
+            if staged_count > 0:
+                logger.info(f"🎉 Đã tiếp nhận {staged_count} model(s) từ Cloud vào models_staging/ an toàn.")
+            else:
+                logger.warning("⚠️ Không tìm thấy model nào trong artifact ZIP.")
+
+            # --- SPRINT 50: Tự động cập nhật kho Swarm Sub-Champions từ các DBs mới kéo về ---
+            try:
+                from src.strategy.swarm_subchampion_extractor import SwarmSubchampionExtractor
+                logger.info("🧬 [SWARM SUB-CHAMPIONS] Đang cập nhật registry 500 Elite Agents...")
+                extractor = SwarmSubchampionExtractor()
+                swarm_summary = extractor.extract_and_save()
+                logger.info(f"✅ [SWARM SUB-CHAMPIONS] Đã trích xuất {swarm_summary.get('total_agents', 0)} Sub-Champions vào registry.")
+            except Exception as e:
+                logger.warning(f"⚠️ Không thể trích xuất Swarm Sub-Champions tự động: {e}")
+
+            # --- CLOSED-LOOP MLOPS (GAP 1 / T2.3 FIX): Kích hoạt Autonomous Pipeline thẩm định chính quy (Stage 3-8) ---
+            # mode='auto' nếu auto_promote=True (thăng hạng sau khi PASS 8 chặng),
+            # mode='review' nếu auto_promote=False (chỉ thẩm định & chờ duyệt trên UI)
+            if staged_count > 0:
+                try:
+                    import threading
+                    from src.mlops.autonomous_pipeline import autonomous_orchestrator
+                    from src.mlops.autonomous_queue import enqueue_autonomous_job
+                    clean_job_tag = re.sub(r'[^a-zA-Z0-9_]', '_', job_id)[:16]
+
+                    # Enqueue vào Persistent FIFO Queue (AC-13 / Gap 1) chống mất lượt giữa 5 shards (kèm candidate_ids)
+                    enqueue_autonomous_job(
+                        job_id=job_id,
+                        mode=pipe_mode,
+                        champion_hash=champ_hash,
+                        candidate_ids=staged_candidate_bases
+                    )
+                except Exception:
+                    logger.exception("Không thể persist audit queue cho Cloud job %s", job_id)
+                    raise
+                try:
+                    threading.Thread(
+                        target=autonomous_orchestrator.run_autonomous_cycle,
+                        kwargs={
+                            "mode": pipe_mode,
+                            "champion_hash": champ_hash,
+                            "job_id": job_id,
+                            "candidate_ids": staged_candidate_bases
+                        },
+                        daemon=True,
+                        name=f"auto-pipe-{clean_job_tag}"
+                    ).start()
+                    logger.info(f"🚀 [CLOSED-LOOP] Đã đưa vào hàng đợi và kích hoạt Autonomous Pipeline ({pipe_mode}) cho job {job_id} (candidates={staged_candidate_bases})")
+                except Exception as th_err:
+                    logger.warning(f"Audit job đã ở queue; worker định kỳ sẽ xử lý: {th_err}")
+
+            # CHỈ ĐÁNH DẤU PROCESSED KHI TẤT CẢ GIAI ĐOẠN TẢI, GIẢI NÉN VÀ STAGING ĐÃ THÀNH CÔNG (AC-13)
+            _record_processed_job(job_id, "AUDIT_QUEUED" if staged_count else "NO_CANDIDATE")
+            return artifact_job_dir if staged_count else ""
+
+        except Exception as stage_err:
+            logger.error(f"❌ Lỗi xử lý/staging Artifact cho job {job_id}: {stage_err}")
+            _unrecord_processed_job(job_id)
+            raise
 
 
 # Backward compat & Architecture contract
