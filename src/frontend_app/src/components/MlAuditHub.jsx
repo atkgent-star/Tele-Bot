@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from 'react';
+import { getAuditStatus } from '../utils/auditStatus';
 import { 
   Scale, ShieldAlert, CheckCircle2, AlertTriangle, XCircle, RefreshCw, Play, 
   FileText, Activity, Zap, CheckSquare, Layers, HelpCircle, ArrowRight, Eye, Trash2, Send,
   Sliders, Database, Info, X
 } from 'lucide-react';
-import { 
-  getMlopsPipelineStatus, triggerRunAudit, getStagingCandidates, promoteCandidate, 
-  rejectCandidate, triggerEvaluateRealityGap, triggerAutonomousCycle, triggerInstantHarvest 
+import {
+  getMlopsPipelineStatus, triggerRunAudit, getStagingCandidates, promoteCandidate,
+  rejectCandidate, triggerEvaluateRealityGap, triggerAutonomousCycle, triggerInstantHarvest,
+  getAutoTrainConfig, getTop2SniperDriftReport, getPortfolioAuditReport, getPortfolioSensitivity
 } from '../services/api';
 
 const formatVND = (val, showSign = false) => {
@@ -36,14 +38,32 @@ export default function MlAuditHub() {
   const [loading, setLoading] = useState(false);
   const [actionStatus, setActionStatus] = useState('');
   const [selectedCandidate, setSelectedCandidate] = useState(null);
-  const [cycleMode, setCycleMode] = useState('auto');
+  const [cycleMode, setCycleMode] = useState(null);
+  const [driftReport, setDriftReport] = useState(null);
+  const [selectedPortfolio, setSelectedPortfolio] = useState('PF_MB_x7');
+  const [portfolioAudit, setPortfolioAudit] = useState(null);
+  const [portfolioSens, setPortfolioSens] = useState(null);
+
+  const fetchPortfolioData = async (pid) => {
+    try {
+      const [auditRes, sensRes] = await Promise.all([
+        getPortfolioAuditReport(pid).catch(() => ({ data: null })),
+        getPortfolioSensitivity(pid).catch(() => ({ data: null }))
+      ]);
+      if (auditRes?.data) setPortfolioAudit(auditRes.data);
+      if (sensRes?.data?.sensitivity) setPortfolioSens(sensRes.data.sensitivity);
+    } catch (e) {
+      console.warn("Lỗi nạp portfolio audit data:", e);
+    }
+  };
 
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [pipeRes, candRes] = await Promise.all([
+      const [pipeRes, candRes, driftRes] = await Promise.all([
         getMlopsPipelineStatus().catch(() => ({ data: {} })),
-        getStagingCandidates().catch(() => ({ data: { candidates: [] } }))
+        getStagingCandidates().catch(() => ({ data: { candidates: [] } })),
+        getTop2SniperDriftReport().catch(() => ({ data: null }))
       ]);
 
       if (pipeRes.data) {
@@ -53,6 +73,8 @@ export default function MlAuditHub() {
         }
       }
       if (candRes.data && candRes.data.candidates) setCandidates(candRes.data.candidates);
+      if (driftRes?.data) setDriftReport(driftRes.data);
+      fetchPortfolioData(selectedPortfolio);
     } catch (err) {
       console.error("Lỗi nạp dữ liệu MlAuditHub:", err);
     } finally {
@@ -62,6 +84,17 @@ export default function MlAuditHub() {
 
   useEffect(() => {
     fetchData();
+    getAutoTrainConfig().then(res => {
+      const autoGreen = res.data?.cloud_train?.auto_promote_green;
+      if (autoGreen !== undefined) {
+        // Chỉ set cycleMode khi fetch thành công và có giá trị xác định
+        setCycleMode(autoGreen ? 'auto' : 'review');
+      }
+      // Nếu autoGreen === undefined: giữ cycleMode = null (“Chưa tải”), KHÔNG fallback sang 'auto'
+    }).catch(err => {
+      console.warn("Không lấy được config auto_promote_green:", err);
+      // fetch lỗi: giữ cycleMode = null, user phải chọn thủ công
+    });
     const interval = setInterval(fetchData, 8000);
     return () => clearInterval(interval);
   }, []);
@@ -158,6 +191,11 @@ export default function MlAuditHub() {
   };
 
   const handleRunAutonomousCycle = async () => {
+    // Khi cycleMode còn null (chưa load policy): ngăn user chạy cycle
+    if (!cycleMode) {
+      setActionStatus('⚠️ Chuộc sách policy chưa tải. Hãy chờ hoặc chọn chế độ thủ công.');
+      return;
+    }
     setActionStatus(`🚀 Đang kích hoạt chu trình 8 chặng khép kín (Mode: ${cycleMode.toUpperCase()})...`);
     try {
       const res = await triggerAutonomousCycle(cycleMode);
@@ -236,20 +274,30 @@ export default function MlAuditHub() {
           </div>
           <div className="flex items-center gap-3">
             <select
-              value={cycleMode}
+              value={cycleMode ?? ''}
               onChange={e => setCycleMode(e.target.value)}
               className="bg-[#15151a] border border-[#2e2e36] text-xs text-gray-200 rounded-lg px-2.5 py-1.5 font-medium"
             >
+              {/* Tuỳ chọn placeholder khi policy chưa tải được */}
+              {cycleMode === null && (
+                <option value="" disabled>⏳ Đang tải policy...</option>
+              )}
               <option value="auto">Chế độ: AUTO (Tự động Duyệt Green)</option>
               <option value="review">Chế độ: REVIEW (Dừng chờ Human duyệt)</option>
             </select>
             <button
               id="btn-run-autonomous-cycle"
               onClick={handleRunAutonomousCycle}
-              className="flex items-center gap-2 px-4 py-1.5 bg-gradient-to-r from-emerald-600 to-blue-600 hover:from-emerald-500 hover:to-blue-500 text-white rounded-lg text-xs font-bold transition-all shadow-lg shadow-emerald-600/20"
+              disabled={cycleMode === null}
+              title={cycleMode === null ? 'Đang tải policy — vui lòng chờ hoặc chọn chế độ thủ công' : undefined}
+              className={`flex items-center gap-2 px-4 py-1.5 text-white rounded-lg text-xs font-bold transition-all shadow-lg ${
+                cycleMode === null
+                  ? 'bg-gray-600 cursor-not-allowed opacity-50'
+                  : 'bg-gradient-to-r from-emerald-600 to-blue-600 hover:from-emerald-500 hover:to-blue-500 shadow-emerald-600/20'
+              }`}
             >
               <Play size={13} fill="currentColor" />
-              Run Full Autonomous Loop
+              {cycleMode === null ? 'Chờ policy...' : 'Run Full Autonomous Loop'}
             </button>
           </div>
         </div>
@@ -269,6 +317,7 @@ export default function MlAuditHub() {
             const isDone = st.status === 'done';
             const isRun = st.status === 'running';
             const isFail = st.status === 'failed';
+            const isWait = st.status === 'waiting_approval' || st.status === 'blocked' || st.status === 'skipped_low_ram' || st.status === 'blocked_ghost' || st.status === 'no_eligible' || st.status === 'pending_verification' || st.status === 'skipped' || st.status === 'reconciliation';
             return (
               <div 
                 key={i} 
@@ -276,16 +325,292 @@ export default function MlAuditHub() {
                   isDone ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300' :
                   isRun ? 'bg-blue-500/10 border-blue-500/40 text-blue-300 animate-pulse' :
                   isFail ? 'bg-red-500/10 border-red-500/30 text-red-400' :
+                  isWait ? 'bg-amber-500/10 border-amber-500/30 text-amber-300' :
                   'bg-[#15151a] border-[#25252e] text-gray-500'
                 }`}
               >
                 <div className="text-base mb-1">{st.icon}</div>
                 <span className="text-[10px] font-bold uppercase tracking-wider">{st.step}. {st.name}</span>
-                <span className="text-[9px] text-gray-400 truncate w-full">{st.desc}</span>
+                <span className="text-[9px] truncate w-full">
+                  {st.status === 'waiting_approval' ? '⏳ Chờ duyệt' :
+                   st.status === 'pending_verification' ? '⏳ Chờ xác minh' :
+                   st.status === 'skipped' ? '⏭️ Bỏ qua' :
+                   st.status === 'reconciliation' ? '⚠️ Cần đối soát' :
+                   st.status === 'skipped_low_ram' ? '⚠️ Thiếu RAM' :
+                   st.status === 'blocked_ghost' ? '🚫 Thiếu Weights' :
+                   st.status === 'no_eligible' ? '⚪ Chưa đạt' :
+                   st.desc}
+                </span>
               </div>
             );
           })}
         </div>
+      </div>
+
+      {/* ========================================================================= */}
+      {/* 🎯 SPRINT 58: TOP2 SNIPER DRIFT SENTINEL MONITOR */}
+      {/* ========================================================================= */}
+      {driftReport && (
+        <div className="bg-[#1a1a1f] p-5 rounded-2xl border border-[#2e2e36]" id="top2-sniper-drift-monitor">
+          <div className="flex items-center justify-between mb-4 border-b border-[#2e2e36] pb-3">
+            <div className="flex items-center gap-2">
+              <Activity className="text-red-400" size={18} />
+              <h3 className="text-sm font-bold text-white uppercase tracking-wider">
+                Top2 Sniper Drift Sentinel (Sprint 58)
+              </h3>
+              <span className={`text-[11px] font-mono px-2.5 py-0.5 rounded-full font-bold border ${
+                driftReport.drift_status === 'STABLE' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' :
+                driftReport.drift_status === 'WARNING' ? 'bg-yellow-500/20 text-yellow-300 border-yellow-500/40' :
+                driftReport.drift_status === 'AUTO_PAUSED' ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' :
+                'bg-red-500/20 text-red-300 border-red-500/40'
+              }`}>
+                {driftReport.drift_status}
+              </span>
+              <span className="bg-purple-500/20 text-purple-300 text-[11px] font-mono px-2 py-0.5 rounded-full font-bold border border-purple-500/30">
+                Mode: {driftReport.mode || 'SHADOW'}
+              </span>
+            </div>
+            <div className="text-[11px] text-gray-400 font-mono">
+              Model: <span className="text-gray-200 font-bold">{driftReport.model}</span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            <div className="bg-[#15151a] p-3 rounded-xl border border-[#2e2e36]/60">
+              <div className="text-[10px] text-gray-400 uppercase font-semibold">Tỷ lệ Hit thực tế</div>
+              <div className="text-base font-bold text-gray-100 mt-1">
+                {(driftReport.hitrate_observed * 100).toFixed(2)}%
+              </div>
+              <div className="text-[10px] text-gray-500 mt-0.5">Mục tiêu: {(driftReport.hitrate_oos_baseline * 100).toFixed(2)}%</div>
+            </div>
+
+            <div className="bg-[#15151a] p-3 rounded-xl border border-[#2e2e36]/60">
+              <div className="text-[10px] text-gray-400 uppercase font-semibold">Ngưỡng hòa vốn</div>
+              <div className="text-base font-bold text-amber-400 mt-1">
+                {(driftReport.breakeven_hitrate * 100).toFixed(2)}%
+              </div>
+              <div className="text-[10px] text-gray-500 mt-0.5">Top2 (1 ăn 70)</div>
+            </div>
+
+            <div className="bg-[#15151a] p-3 rounded-xl border border-[#2e2e36]/60">
+              <div className="text-[10px] text-gray-400 uppercase font-semibold">SPRT LLR</div>
+              <div className={`text-base font-bold mt-1 ${driftReport.sprt_llr >= 1.5 ? 'text-red-400' : 'text-emerald-400'}`}>
+                {driftReport.sprt_llr}
+              </div>
+              <div className="text-[10px] text-gray-500 mt-0.5">Ngưỡng: 1.5</div>
+            </div>
+
+            <div className="bg-[#15151a] p-3 rounded-xl border border-[#2e2e36]/60">
+              <div className="text-[10px] text-gray-400 uppercase font-semibold">Binomial p-value</div>
+              <div className={`text-base font-bold mt-1 ${driftReport.binom_p_value < 0.10 ? 'text-red-400' : 'text-emerald-400'}`}>
+                {driftReport.binom_p_value}
+              </div>
+              <div className="text-[10px] text-gray-500 mt-0.5">Pause: &lt; 0.10</div>
+            </div>
+
+            <div className="bg-[#15151a] p-3 rounded-xl border border-[#2e2e36]/60">
+              <div className="text-[10px] text-gray-400 uppercase font-semibold">PSI Proba (30d)</div>
+              <div className="text-base font-bold text-cyan-400 mt-1">
+                {driftReport.psi_proba_30d}
+              </div>
+              <div className="text-[10px] text-gray-500 mt-0.5">Trôi dạt: &gt; 0.25</div>
+            </div>
+
+            <div className="bg-[#15151a] p-3 rounded-xl border border-[#2e2e36]/60">
+              <div className="text-[10px] text-gray-400 uppercase font-semibold">Cooldown Retrain</div>
+              <div className="text-base font-bold text-gray-200 mt-1">
+                {driftReport.cooldown_days_remaining} ngày
+              </div>
+              <div className="text-[10px] text-gray-500 mt-0.5">
+                {driftReport.retrain_triggered ? '🚨 Kích hoạt Retrain' : 'Bình thường'}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* 🛡️ SPRINT 59: PORTFOLIO REALITY GAP DUAL-WINDOW & SENSITIVITY HEATMAP */}
+      {/* ========================================================================= */}
+      <div className="bg-[#1a1a1f] p-5 rounded-2xl border border-[#2e2e36] space-y-4" id="portfolio-audit-section">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#2e2e36] pb-3">
+          <div className="flex items-center gap-2">
+            <Scale className="text-amber-400" size={18} />
+            <h3 className="text-sm font-bold text-white uppercase tracking-wider">
+              Portfolio Reality Gap Dual-Window Audit & Sensitivity Grid (Sprint 59)
+            </h3>
+            <span className="bg-amber-500/20 text-amber-300 text-[11px] font-mono px-2 py-0.5 rounded-full font-bold">
+              8 Chặng Audit Hub
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {['PF_MB_x7', 'PF_MB_x2', 'PF_MB_pa3'].map(pid => (
+              <button
+                key={pid}
+                onClick={() => {
+                  setSelectedPortfolio(pid);
+                  fetchPortfolioData(pid);
+                }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold font-mono transition-all ${
+                  selectedPortfolio === pid
+                    ? 'bg-amber-500 text-black shadow-md shadow-amber-500/20'
+                    : 'bg-[#25252e] text-gray-300 hover:bg-[#2d2d38]'
+                }`}
+              >
+                {pid}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {portfolioAudit ? (
+          <div className="space-y-4">
+            {/* 1. Dual-Window Comparison (AC-5) */}
+            <div className="p-4 rounded-xl bg-[#141419] border border-[#262633] space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-gray-200 uppercase tracking-wide">
+                  1. Reality Gap Dual-Window Audit (OOS 90d vs Forward Window)
+                </span>
+                <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold font-mono ${
+                  portfolioAudit.production_safe 
+                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' 
+                    : 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                }`}>
+                  {portfolioAudit.verdict || (portfolioAudit.production_safe ? 'PROMOTED' : 'REJECTED')}
+                </span>
+              </div>
+
+              {/* Dual window charts rendered container */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3" id="dual-window-charts-container">
+                {/* OOS 90d Window */}
+                <div className="p-3.5 rounded-lg bg-[#181822] border border-[#2a2a3a]">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-xs font-bold text-blue-300">Cửa Sổ OOS 90d Cuối (2026-06-11 → 2026-09-08)</span>
+                    <span className="text-[10px] text-gray-400 font-mono">90 Ngày</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    <div>
+                      <span className="text-[10px] text-gray-500">Net PnL:</span>
+                      <p className="font-mono font-bold text-emerald-400">{formatVND(portfolioAudit.oos_metrics?.net_pnl || 0)}</p>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-gray-500">True ROI:</span>
+                      <p className="font-mono font-bold text-amber-300">{portfolioAudit.oos_metrics?.true_roi || 0}%</p>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-gray-500">Max Drawdown:</span>
+                      <p className="font-mono font-semibold text-rose-400">{formatVND(portfolioAudit.oos_metrics?.max_dd || 0)}</p>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-gray-500">Sharpe Ratio:</span>
+                      <p className="font-mono font-semibold text-purple-300">{portfolioAudit.oos_metrics?.sharpe || 0}</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Forward Window */}
+                <div className="p-3.5 rounded-lg bg-[#181822] border border-[#2a2a3a]">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-xs font-bold text-purple-300">Cửa Sổ Forward (train_end → Hiện Tại)</span>
+                    <span className="text-[10px] text-gray-400 font-mono">Real-world Signals</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    <div>
+                      <span className="text-[10px] text-gray-500">Net PnL:</span>
+                      <p className="font-mono font-bold text-emerald-400">{formatVND(portfolioAudit.forward_metrics?.net_pnl || 0)}</p>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-gray-500">Số Ngày Quan Sát:</span>
+                      <p className="font-mono font-bold text-gray-200">{portfolioAudit.forward_metrics?.active_days || 0} ngày</p>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-gray-500">Max Drawdown:</span>
+                      <p className="font-mono font-semibold text-rose-400">{formatVND(portfolioAudit.forward_metrics?.max_dd || 0)}</p>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-gray-500">Trạng Thái Khảo Thí:</span>
+                      <p className="font-mono font-semibold text-emerald-400">Đang Giám Sát</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* 2. Sensitivity Grid Heatmap (AC-6) */}
+            <div className="p-4 rounded-xl bg-[#141419] border border-[#262633] space-y-3" id="sensitivity-heatmap-container">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold text-gray-200 uppercase tracking-wide">
+                    2. Sensitivity Grid 3×3×3 Heatmap (Kiểm Định Độ Nhạy Tham Số)
+                  </span>
+                  <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-blue-500/10 text-blue-300 border border-blue-500/30">
+                    27 Ô Thử Nghiệm
+                  </span>
+                </div>
+                {portfolioSens && (
+                  <span className={`text-xs font-mono font-bold ${portfolioSens.pass ? 'text-emerald-400' : 'text-rose-400'}`}>
+                    Pass: {portfolioSens.positive_cells}/27 ({(portfolioSens.pass_ratio * 100).toFixed(1)}% ≥ 70%)
+                  </span>
+                )}
+              </div>
+
+              {portfolioSens ? (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                    <div className="p-2.5 rounded bg-[#191924] border border-[#282838]">
+                      <span className="text-[10px] text-gray-500 block">Số ô có Net PnL &gt; 0</span>
+                      <span className="font-mono font-bold text-emerald-400 text-sm">
+                        {portfolioSens.positive_cells} / {portfolioSens.total_cells}
+                      </span>
+                    </div>
+                    <div className="p-2.5 rounded bg-[#191924] border border-[#282838]">
+                      <span className="text-[10px] text-gray-500 block">Median Lưới Tham Số</span>
+                      <span className="font-mono font-bold text-amber-300 text-sm">
+                        {formatVND(portfolioSens.median_pnl)}
+                      </span>
+                    </div>
+                    <div className="p-2.5 rounded bg-[#191924] border border-[#282838]">
+                      <span className="text-[10px] text-gray-500 block">PnL Cấu Hình Chọn / Ngưỡng ≤ 2× Median</span>
+                      <span className="font-mono font-bold text-blue-300 text-sm">
+                        {formatVND(portfolioSens.candidate_pnl)}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Grid visualization 27 ô */}
+                  <div className="p-3 rounded-lg bg-[#101016] border border-[#222230]">
+                    <span className="text-[10px] text-gray-400 mb-2 block font-mono">
+                      Lưới Phân Bố (K_m2: [3,4,5] × Multiplier: [2,3,4] × Top2 Stake: [0, 5K, 10K]):
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {Array.from({ length: portfolioSens.total_cells || 27 }).map((_, idx) => {
+                        const isPos = idx < (portfolioSens.positive_cells || 27);
+                        return (
+                          <div
+                            key={idx}
+                            className={`w-7 h-7 rounded flex items-center justify-center font-mono text-[10px] font-bold border transition-transform hover:scale-110 cursor-pointer ${
+                              isPos
+                                ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
+                                : 'bg-rose-500/20 border-rose-500/40 text-rose-300'
+                            }`}
+                            title={`Ô #${idx + 1}: ${isPos ? 'Net PnL > 0 (PASS)' : 'Net PnL <= 0'}`}
+                          >
+                            {idx + 1}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="p-4 text-center text-gray-500 text-xs">Đang tải dữ liệu Sensitivity Grid...</div>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="p-6 text-center text-gray-500 text-xs">Đang nạp báo cáo kiểm toán {selectedPortfolio}...</div>
+        )}
       </div>
 
       {/* ========================================================================= */}
@@ -549,7 +874,7 @@ export default function MlAuditHub() {
           <div className="flex items-center gap-2">
             <Scale className="text-emerald-400" size={17} />
             <h4 className="font-bold text-gray-100 text-sm">
-              Bảng Kiểm Toán 8 Chỉ Số Tài Chính ({auditReports.length} Champions Đã Kiểm Định)
+              Bảng Kiểm Toán 8 Chỉ Số Tài Chính ({auditReports.length} Champions)
             </h4>
           </div>
         </div>
@@ -588,8 +913,7 @@ export default function MlAuditHub() {
                   const roi = m.roi_pct ?? item.sandbox_simulated?.turnover_roi_pct;
                   const roe = m.roe_pct ?? item.sandbox_simulated?.capital_roe_pct;
                   const capital = m.actual_capital_vnd ?? item.sandbox_simulated?.required_capital;
-                  const isFail = item.verdict === 'FAIL' || item.status === 'FAIL';
-                  const isWarn = item.verdict === 'WARN' || item.status === 'WARN';
+                  const auditBadge = getAuditStatus(item);
                   const auditDate = item.audit_date ? new Date(item.audit_date).toLocaleString('vi-VN') : '—';
                   const tooltipPnl = [
                     capital != null ? `Vốn thực bỏ: ${formatVND(capital)}` : null,
@@ -602,7 +926,7 @@ export default function MlAuditHub() {
                       {/* Model Name — giống Staging */}
                       <td className="py-3 px-3 font-semibold text-gray-200">
                         <div className="flex items-center gap-2">
-                          <span className={`w-2 h-2 rounded-full flex-shrink-0 ${isFail ? 'bg-red-400' : isWarn ? 'bg-amber-400' : 'bg-emerald-400'}`} />
+                          <span className={`w-2 h-2 rounded-full flex-shrink-0 ${auditBadge.dotClass}`} />
                           <span className="group-hover:text-blue-300 transition-colors font-mono text-[11px]">{item.model_name}</span>
                         </div>
                       </td>
@@ -626,12 +950,8 @@ export default function MlAuditHub() {
                       </td>
                       {/* Audit Status — giống Staging */}
                       <td className="py-3 px-3">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold border ${
-                          isFail ? 'bg-red-500/20 text-red-400 border-red-500/30' :
-                          isWarn ? 'bg-amber-500/20 text-amber-300 border-amber-500/30' :
-                          'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
-                        }`}>
-                          {item.verdict || item.status || 'PASS'}
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold border ${auditBadge.badgeClass}`}>
+                          {auditBadge.label}
                         </span>
                       </td>
                       {/* P_abs — giống Staging */}

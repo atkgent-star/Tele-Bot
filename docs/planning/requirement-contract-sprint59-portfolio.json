@@ -1,0 +1,215 @@
+{
+  "sprint": "Sprint 59 — Portfolio Champion: PA X7 / PA X2 / PA3",
+  "version": "1.1",
+  "created_at": "2026-10-07",
+  "revised_at": "2026-10-07",
+  "revision_note": "Contract for Portfolio Champion composed architecture (Sprint 59)",
+  "components": {
+    "m1_combo2": "MB_m1_combo2_win_0_0012_m1_combo2",
+    "m2_combo2": "MB_m2_combo2_win_1410_0318_m2_combo2",
+    "m3_combo2": "MB_m3_combo2_win_0_0037_m3_combo2",
+    "m4_top2": "MB_m4_top2_win_0_3cd1899"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-0",
+      "title": "Component Integrity Gate & Mode Enforcement",
+      "description": "Component có stake > 0 bắt buộc production_safe=True; component mode=SHADOW chỉ được tham gia với stake = 0",
+      "priority": "P0",
+      "evidence": {
+        "backend": {
+          "file": "src/strategy/portfolio/portfolio_spec.py",
+          "assertion": "component_modes_enforced AND (m4_stake == 0 if m4_mode == 'SHADOW' else m4_stake > 0)"
+        },
+        "api": {
+          "endpoint": "GET /api/portfolio/status",
+          "assertion": "components.m4_top2.mode == 'SHADOW' AND components.m4_top2.effective_stake == 0"
+        },
+        "frontend": {
+          "component": "Leaderboard.jsx",
+          "assertion": "M4 badge indicates SHADOW status with 0 real stake"
+        }
+      }
+    },
+    {
+      "id": "AC-1",
+      "title": "Daily Component Snapshot Engine",
+      "description": "Mỗi ngày ghi lại danh sách số đã rank kèm proba, candidate_id, bundle_hash vào cache/portfolio/snapshots/{date}.json",
+      "priority": "P0",
+      "evidence": {
+        "backend": {
+          "file": "src/strategy/portfolio/component_snapshot.py",
+          "assertion": "ComponentSnapshotWriter.save_snapshot() writes valid JSON with 4 components, number + proba lists"
+        },
+        "api": {
+          "endpoint": "GET /api/portfolio/snapshots/{date}",
+          "assertion": "Returns 200 with dictionary of 4 components"
+        },
+        "frontend": {
+          "component": "N/A (data layer)",
+          "assertion": "N/A"
+        }
+      }
+    },
+    {
+      "id": "AC-2",
+      "title": "Pure Functional Portfolio Spec Engine (100% Parity)",
+      "description": "Module portfolio_spec.py thuần hàm, không I/O; kết quả simulate_pa trùng 100% với build_live_product_html.py trên 2024-08-24 -> 2026-09-08",
+      "priority": "P0",
+      "evidence": {
+        "backend": {
+          "file": "src/strategy/portfolio/portfolio_spec.py",
+          "assertion": "test_portfolio_parity_with_baseline() PASS with diff == 0 for PA X7, PA X2, PA3"
+        },
+        "api": {
+          "endpoint": "N/A",
+          "assertion": "N/A"
+        },
+        "frontend": {
+          "component": "N/A",
+          "assertion": "N/A"
+        }
+      }
+    },
+    {
+      "id": "AC-3",
+      "title": "Portfolio Bundle Manifest & Typed Contract",
+      "description": "Bổ sung PortfolioBundleManifest và ReasonCode (COMPONENT_NOT_PRODUCTION_SAFE, COMPONENT_HASH_DRIFT, COMPONENT_SHADOW_ONLY, BENCHMARK_UNDERPERFORM, PARAM_SENSITIVITY_FAIL) vào pipeline_contracts.py",
+      "priority": "P0",
+      "evidence": {
+        "backend": {
+          "file": "src/mlops/pipeline_contracts.py",
+          "assertion": "'class PortfolioBundleManifest' in src AND 'COMPONENT_HASH_DRIFT' in ReasonCode.__dict__"
+        },
+        "api": {
+          "endpoint": "N/A",
+          "assertion": "N/A"
+        },
+        "frontend": {
+          "component": "N/A",
+          "assertion": "N/A"
+        }
+      }
+    },
+    {
+      "id": "AC-4",
+      "title": "Portfolio Order Schema & Grading Settlement Parity",
+      "description": "Payload predicted_numbers lưu JSON cấu trúc multi-target; grading_engine.py hạch toán đúng tỷ lệ Match2 (23K ăn 80K/nháy), Top2 (1 ăn 70), Combo2 (1 ăn 10) sai lệch 0đ so với simulate_pa",
+      "priority": "P0",
+      "evidence": {
+        "backend": {
+          "file": "src/strategy/grading_engine.py",
+          "assertion": "settle_portfolio_signals() matches simulate_pa daily pnl exactly"
+        },
+        "api": {
+          "endpoint": "GET /api/champion/PF_MB_x7",
+          "assertion": "Returns portfolio signal structure with targets"
+        },
+        "frontend": {
+          "component": "Leaderboard.jsx",
+          "assertion": "Shows multi-target portfolio breakdown"
+        }
+      }
+    },
+    {
+      "id": "AC-5",
+      "title": "Reality Gap Multi-Window Audit",
+      "description": "Kiểm toán 8 chỉ số trên 2 cửa sổ độc lập: OOS 90d cuối (2026-06-11 -> 2026-09-08) và Forward Window (từ train_end đến hiện tại). Cả 2 cửa sổ đều phải có Net PnL > 0",
+      "priority": "P1",
+      "evidence": {
+        "backend": {
+          "file": "src/strategy/portfolio/portfolio_auditor.py",
+          "assertion": "oos_pnl > 0 AND forward_pnl > 0"
+        },
+        "api": {
+          "endpoint": "GET /api/portfolio/audit-report",
+          "assertion": "Returns JSON with oos_metrics and forward_metrics"
+        },
+        "frontend": {
+          "component": "MlAuditHub.jsx",
+          "assertion": "Dual window charts rendered"
+        }
+      }
+    },
+    {
+      "id": "AC-6",
+      "title": "Deflated DSR & Sensitivity Grid Gate",
+      "description": "DSR deflated cho n_trials = 8 đạt >= 0.95; lưới tham số 3x3x3 đạt >= 70% ô PnL > 0 và PnL cấu hình chọn <= 2x median lưới",
+      "priority": "P1",
+      "evidence": {
+        "backend": {
+          "file": "src/strategy/portfolio/portfolio_auditor.py",
+          "assertion": "evaluated_dsr >= 0.95 AND sensitivity_pass_ratio >= 0.70"
+        },
+        "api": {
+          "endpoint": "GET /api/portfolio/sensitivity",
+          "assertion": "Returns 3x3x3 grid results"
+        },
+        "frontend": {
+          "component": "MlAuditHub.jsx",
+          "assertion": "Sensitivity heatmap container rendered"
+        }
+      }
+    },
+    {
+      "id": "AC-7",
+      "title": "Benchmark Gate vs Baseline PA3",
+      "description": "Portfolio ứng viên (X7, X2) bắt buộc True ROI >= PA3 và MaxDD <= 1.2x PA3 trên cùng cửa sổ đánh giá",
+      "priority": "P1",
+      "evidence": {
+        "backend": {
+          "file": "src/strategy/portfolio/portfolio_auditor.py",
+          "assertion": "cand_roi >= pa3_roi AND cand_max_dd <= 1.2 * pa3_max_dd"
+        },
+        "api": {
+          "endpoint": "GET /api/portfolio/benchmark",
+          "assertion": "Returns comparison table vs PA3"
+        },
+        "frontend": {
+          "component": "Leaderboard.jsx",
+          "assertion": "Benchmark delta column rendered"
+        }
+      }
+    },
+    {
+      "id": "AC-8",
+      "title": "Atomic Rollback to NO_TRADE",
+      "description": "Khi xảy ra sự cố suy giảm hoặc lỗi hash, Portfolio tự động kích hoạt kill-switch về trạng thái NO_TRADE mà không làm gián đoạn các component độc lập",
+      "priority": "P0",
+      "evidence": {
+        "backend": {
+          "file": "src/strategy/portfolio/portfolio_executor.py",
+          "assertion": "rollback_state == 'NO_TRADE' AND components_active_intact == True"
+        },
+        "api": {
+          "endpoint": "POST /api/portfolio/kill-switch",
+          "assertion": "Returns status NO_TRADE"
+        },
+        "frontend": {
+          "component": "Leaderboard.jsx",
+          "assertion": "Shield NO_TRADE badge displayed"
+        }
+      }
+    },
+    {
+      "id": "AC-9",
+      "title": "Dashboard & Leaderboard Multi-Asset Presentation",
+      "description": "Giao diện hiển thị minh bạch 3 nhánh tài sản của Portfolio (Match2, Top2, Combo2), trạng thái từng component và tỷ lệ phân bổ vốn an toàn",
+      "priority": "P2",
+      "evidence": {
+        "backend": {
+          "file": "src/dinhso_engine.py",
+          "assertion": "endpoint /api/portfolio/summary registered"
+        },
+        "api": {
+          "endpoint": "GET /api/portfolio/summary",
+          "assertion": "Returns targets breakdown and allocation weights"
+        },
+        "frontend": {
+          "component": "Leaderboard.jsx",
+          "assertion": "Multi-asset portfolio cards rendered with breakdown"
+        }
+      }
+    }
+  ]
+}

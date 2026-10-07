@@ -45,7 +45,7 @@ class CompatibleJSONResponse(JSONResponse):
         return body[key]
 
 JSONResponse = CompatibleJSONResponse
-from typing import List, Optional
+from typing import List, Optional, Literal
 from src.telegram_bot import setup_telegram_module, start_telegram_workers, InMemoryCacheBackend
 from src.telegram_handler import DinhSoBotLogic
 from aiogram import Bot
@@ -88,28 +88,29 @@ TRAINER_SCRIPT_MAP = {
     "m1_match3": "src/strategy/trainers/trainer_match3.py",
     "m1_top2":   "src/strategy/trainers/trainer_top2.py",
     "m1_top3":   "src/strategy/trainers/trainer_top3.py",
-    "m1_combo2": "src/strategy/trainers/trainer_combo2.py",
-    "m1_combo3": "src/strategy/trainers/trainer_combo3.py",
+    "m1_combo2": "src/strategy/trainers/trainer_combo_meta.py",
+    "m1_combo3": "src/strategy/trainers/trainer_combo_meta.py",
     
     # === MODULE 2 — VLTK Cá Nhân Hóa ===
     "m2_match2": "src/strategy/trainers/trainer_match2.py",
     "m2_match3": "src/strategy/trainers/trainer_match3.py",
     "m2_top2":   "src/strategy/trainers/trainer_top2.py",
     "m2_top3":   "src/strategy/trainers/trainer_top3.py",
-    "m2_combo2": "src/strategy/trainers/trainer_combo2.py",
-    "m2_combo3": "src/strategy/trainers/trainer_combo3.py",
+    "m2_combo2": "src/strategy/trainers/trainer_combo_meta.py",
+    "m2_combo3": "src/strategy/trainers/trainer_combo_meta.py",
     
     # === MODULE 3 — Autoregressive (dùng m3_ features) ===
     "m3_match2": "src/strategy/trainers/trainer_match2.py",
     "m3_match3": "src/strategy/trainers/trainer_match3.py",
     "m3_top2":   "src/strategy/trainers/trainer_top2.py",
     "m3_top3":   "src/strategy/trainers/trainer_top3.py",
-    "m3_combo2": "src/strategy/trainers/trainer_combo2.py",
-    "m3_combo3": "src/strategy/trainers/trainer_combo3.py",
+    "m3_combo2": "src/strategy/trainers/trainer_combo_meta.py",
+    "m3_combo3": "src/strategy/trainers/trainer_combo_meta.py",
     
     # === MODULE 4 & 8 — META & CONSENSUS ===
     "a_allocator": "src/strategy/trainers/trainer_a_allocator.py",
     "m4_meta_evolution": "src/strategy/trainers/trainer_a_allocator.py",
+    "m4_top2": "src/strategy/trainers/trainer_top2_sniper.py",
     "m8_consensus": "src/strategy/trainers/trainer_m8_consensus.py",
 
     # === CENTER 3 DIGIT TRAINERS ===
@@ -227,20 +228,21 @@ TIME_PER_MODEL_MINUTES = 45
 RR_STOP_EVT = None
 LAST_INFERENCE_DATE = None
 LAST_CLOUD_TRAIN_DATE = None
+CLOUD_DISPATCH_IN_PROGRESS = False
 
 def _check_cloud_train_schedule(config: dict):
-    """Kiểm tra và tự động dispatch Cloud Train nếu đến giờ hẹn trong config."""
-    global LAST_CLOUD_TRAIN_DATE
-    today_str = datetime.now().strftime("%Y-%m-%d")
-
+    """Đặt intent bền vững trước khi gửi Cloud; scheduler và API dùng chung coordinator."""
+    global LAST_CLOUD_TRAIN_DATE, CLOUD_DISPATCH_IN_PROGRESS
     ct_cfg = config.get("cloud_train", {})
     if not ct_cfg.get("enabled", False):
         return
-
-    state = _load_cloud_state()
+    from src.mlops.cloud_dispatch import CloudDispatchCoordinator, CloudDispatchConflictError
+    coord = CloudDispatchCoordinator(state_file=CLOUD_STATE_FILE)
+    state = coord.load_state()
+    today_str = datetime.now().strftime("%Y-%m-%d")
     persisted_dispatched_date = state.get("last_dispatched_date")
-
-    # Nếu đã dispatch hôm nay (cả trong RAM lẫn persistent state) -> bỏ qua
+    if CLOUD_DISPATCH_IN_PROGRESS:
+        return
     if LAST_CLOUD_TRAIN_DATE == today_str or persisted_dispatched_date == today_str:
         LAST_CLOUD_TRAIN_DATE = today_str
         return
@@ -252,73 +254,62 @@ def _check_cloud_train_schedule(config: dict):
         sh, sm = 23, 0
 
     now = datetime.now()
-    # Cho phép dispatch nếu: đã đến/qua giờ hẹn trong ngày (>= sh:sm) HOẶC sáng sớm catch-up (00:00 - 05:00)
     is_scheduled_time = (now.hour > sh or (now.hour == sh and now.minute >= sm))
     is_early_morning_catchup = (now.hour < 5 and persisted_dispatched_date != today_str)
+    if not (is_scheduled_time or is_early_morning_catchup):
+        return
 
-    if is_scheduled_time or is_early_morning_catchup:
-        shards_map = state.get("shards", {})
-        has_active = any(st not in TERMINAL_STATES for st in shards_map.values()) if shards_map else (
-            state.get("status") not in TERMINAL_STATES and state.get("last_job_id") is not None
+    try:
+        n_trials_raw = ct_cfg.get("n_trials")
+        n_trials = int(n_trials_raw) if n_trials_raw not in (None, "") else None
+        max_hours = float(ct_cfg.get("max_hours") or 10.5)
+        if (n_trials is not None and n_trials <= 0) or max_hours <= 0:
+            raise ValueError("n_trials và max_hours phải dương")
+    except (ValueError, TypeError) as exc:
+        logger.error(f"[Cloud Scheduler] Cấu hình Cloud Train không hợp lệ: {exc}")
+        return
+
+    slot_key = f"scheduled_{today_str}_{sched_time_str}"
+    promotion_mode = "auto" if ct_cfg.get("auto_promote_green") is True else "review"
+    try:
+        intent = coord.reserve_intent(
+            slot_key, slot_key, payload={**ct_cfg, "promotion_mode": promotion_mode}
         )
-        if has_active:
-            import time
-            state_mtime = os.path.getmtime(CLOUD_STATE_FILE) if os.path.exists(CLOUD_STATE_FILE) else time.time()
-            if (time.time() - state_mtime) > 12 * 3600:
-                logger.warning("⚠️ [Cloud AutoTrain Scheduler] Phát hiện job Cloud kẹt > 12h (STALE_TIMEOUT). Reset trạng thái để chống deadlock.")
-                state["status"] = "FAILED"
-                state["error"] = "STALE_TIMEOUT: Job kẹt quá 12h"
-                if shards_map:
-                    for sid in shards_map:
-                        if shards_map[sid] not in TERMINAL_STATES:
-                            shards_map[sid] = "FAILED"
-                    state["shards"] = shards_map
-                _save_cloud_state(state)
-                has_active = False
-            else:
-                logger.info(f"⏰ [Cloud AutoTrain Scheduler] Đến giờ {sched_time_str} nhưng có job đang chạy -> bỏ qua.")
-                LAST_CLOUD_TRAIN_DATE = today_str
-                return
+    except CloudDispatchConflictError as exc:
+        logger.info(f"[Cloud Scheduler] Đang có dispatch khác: {exc}")
+        return
+    # Reservation cùng key có thể được trả lại sau timeout/crash: tuyệt đối không submit lại.
+    if coord.load_state().get("dispatch_status") != "RESERVED":
+        return
+    CLOUD_DISPATCH_IN_PROGRESS = True
 
-        logger.info(f"⏰ [Cloud AutoTrain Scheduler] Kích hoạt Cloud Train tự động cho ngày {today_str} lúc {sched_time_str}...")
-        LAST_CLOUD_TRAIN_DATE = today_str
-
-        def _async_dispatch():
+    def _async_dispatch():
+        global LAST_CLOUD_TRAIN_DATE, CLOUD_DISPATCH_IN_PROGRESS
+        try:
             from src.mlops.hub_client import submit_ml_job
-            try:
-                n_trials = ct_cfg.get("n_trials", None)
-                if n_trials is not None:
-                    try:
-                        n_trials = int(n_trials)
-                    except (ValueError, TypeError):
-                        n_trials = None
-                max_hours = ct_cfg.get("max_hours", 10.5)
-                try:
-                    max_hours = float(max_hours) if max_hours is not None else 10.5
-                except (ValueError, TypeError):
-                    max_hours = 10.5
-                timeout_sec = int(max_hours * 3600) if max_hours else None
-                selected = ct_cfg.get("selected_models", None)
+            timeout_sec = int(max_hours * 3600)
+            coord.submit_dispatched_job(
+                intent.intent_id,
+                lambda: submit_ml_job(
+                    n_trials=n_trials,
+                    timeout_seconds=timeout_sec,
+                    selected_models=ct_cfg.get("selected_models"),
+                ),
+            )
+            LAST_CLOUD_TRAIN_DATE = today_str
+        except CloudDispatchConflictError:
+            logger.info("[Cloud Scheduler] Intent đã được worker khác claim; bỏ qua gửi trùng.")
+        except Exception as exc:
+            logger.error(f"[Cloud Scheduler] Dispatch thất bại, state đã lưu để reconcile: {exc}")
+        finally:
+            CLOUD_DISPATCH_IN_PROGRESS = False
 
-                res = submit_ml_job(n_trials=n_trials, timeout_seconds=timeout_sec, selected_models=selected)
-                shards = res.get("shards", [res.get("job_id")])
-                master_id = res.get("master_job_id", res.get("job_id"))
-                first_shard = res.get("job_id")
-
-                _save_cloud_state({
-                    "last_job_id": first_shard,
-                    "master_job_id": master_id,
-                    "shards": {sid: "PENDING" for sid in shards},
-                    "status": "PENDING",
-                    "error": None,
-                    "last_dispatched_date": today_str,
-                    "last_dispatched_at": datetime.now().isoformat()
-                })
-                logger.info(f"✅ [Cloud AutoTrain Scheduler] Dispatch thành công master: {master_id} ({len(shards)} shards) | n_trials={n_trials} | max_hours={max_hours}h")
-            except Exception as e:
-                logger.error(f"❌ [Cloud AutoTrain Scheduler] Dispatch thất bại: {e}")
-
+    try:
         _threading.Thread(target=_async_dispatch, daemon=True).start()
+    except Exception:
+        CLOUD_DISPATCH_IN_PROGRESS = False
+        coord._mark_failed(intent.intent_id, "Không khởi tạo được dispatch worker")
+        raise
 
 def master_dispatcher_job():
     """Round-Robin Dispatcher: Chạy lần lượt từng model theo thứ tự cố định.
@@ -685,41 +676,21 @@ TERMINAL_STATES = {
     "CANCELLED", "CANCELED", "TIMEOUT", "ERROR", "NOT_FOUND",
     # Trạng thái chuẩn hóa mới (phân biệt có/không có Champion mới)
     "COMPLETED_NEW_CHAMP", "COMPLETED_NO_CHAMP", "PARTIAL_COMPLETED",
+    "AUDIT_QUEUED",
 }
 
 def _load_cloud_state():
-    with _cloud_state_lock:
-        if os.path.exists(CLOUD_STATE_FILE):
-            try:
-                with open(CLOUD_STATE_FILE, "r", encoding="utf-8") as f:
-                    return json.load(f)
-            except Exception as e:
-                logger.warning(f"Lỗi đọc {CLOUD_STATE_FILE}: {e}")
-        return {"last_job_id": None, "status": None, "error": None}
+    from src.mlops.cloud_dispatch import CloudDispatchCoordinator
+    return CloudDispatchCoordinator(state_file=CLOUD_STATE_FILE).load_state()
 
 def _save_cloud_state(state: dict):
-    with _cloud_state_lock:
-        if os.path.exists(CLOUD_STATE_FILE) and "processed_jobs" not in state:
-            try:
-                with open(CLOUD_STATE_FILE, "r", encoding="utf-8") as f:
-                    old_state = json.load(f)
-                    if "processed_jobs" in old_state:
-                        state["processed_jobs"] = old_state["processed_jobs"]
-            except Exception:
-                pass
+    from src.mlops.cloud_dispatch import CloudDispatchCoordinator
+    CloudDispatchCoordinator(state_file=CLOUD_STATE_FILE).save_state(state)
 
-        tmp_file = f"{CLOUD_STATE_FILE}.tmp"
-        try:
-            with open(tmp_file, "w", encoding="utf-8") as f:
-                json.dump(state, f, indent=2, ensure_ascii=False)
-            os.replace(tmp_file, CLOUD_STATE_FILE)
-        except Exception as e:
-            logger.error(f"Lỗi ghi atomic {CLOUD_STATE_FILE}: {e}")
-            if os.path.exists(tmp_file):
-                try:
-                    os.remove(tmp_file)
-                except Exception:
-                    pass
+
+def _update_cloud_state(mutate):
+    from src.mlops.cloud_dispatch import CloudDispatchCoordinator
+    return CloudDispatchCoordinator(state_file=CLOUD_STATE_FILE).update_state(mutate)
 
 
 def _normalize_shard_status(status: str) -> str:
@@ -739,6 +710,12 @@ def _compute_aggregate_cloud_status(shards_map: dict) -> str:
     if not shards_map:
         return "UNKNOWN"
     statuses = list(shards_map.values())
+    if "LEGACY_UNVERIFIED" in statuses:
+        return "NEEDS_RECONCILIATION"
+    if any(st in ("ARTIFACT_PENDING", "ARTIFACT_RETRY") for st in statuses):
+        return "ARTIFACT_PENDING"
+    if any(st == "AUDIT_QUEUED" for st in statuses):
+        return "AUDIT_PENDING"
     remaining_active = [st for st in statuses if st not in TERMINAL_STATES]
     if remaining_active:
         return "RUNNING"
@@ -778,14 +755,18 @@ def cloud_polling_job():
         return  # Tất cả đã xong, không cần poll
 
     try:
-        from src.mlops.hub_client import HUB_URL, API_KEY, download_and_promote
+        from src.mlops.hub_client import HUB_URL, API_KEY
         import requests as _req
         import threading
         headers = {"Authorization": f"Bearer {API_KEY}"}
-        changed = False
+        observed = {}
+        to_process = []
 
         for shard_id, current_status in active_shards.items():
             try:
+                if current_status in ("ARTIFACT_PENDING", "ARTIFACT_RETRY"):
+                    to_process.append(shard_id)
+                    continue
                 resp = _req.get(f"{HUB_URL}/api/v1/jobs/{shard_id}/status", headers=headers, timeout=8)
                 if resp.status_code == 404:
                     logger.warning(f"[POLL] Shard {shard_id} không tìm thấy trên Hub (404). Bỏ qua.")
@@ -793,26 +774,80 @@ def cloud_polling_job():
                 resp.raise_for_status()
                 hub_status = resp.json().get("status", "UNKNOWN")
 
-                if hub_status != current_status:
+                next_status = "ARTIFACT_PENDING" if hub_status in ("COMPLETED", "DONE", "REJECTED") else hub_status
+                if next_status != current_status:
                     logger.info(f"[POLL] Shard {shard_id}: {current_status} → {hub_status}")
-                    shards_map[shard_id] = _normalize_shard_status(hub_status)
-                    changed = True
-
-                    if hub_status in ("COMPLETED", "REJECTED"):
-                        logger.info(f"[POLL] 🚀 Shard {shard_id} trạng thái {hub_status} — trigger download_and_promote ngay!")
-                        threading.Thread(target=download_and_promote, args=(shard_id,), daemon=True).start()
+                    observed[shard_id] = (hub_status, next_status)
+                    if next_status == "ARTIFACT_PENDING":
+                        to_process.append(shard_id)
 
             except Exception as poll_err:
                 logger.warning(f"[POLL] Lỗi khi poll shard {shard_id}: {poll_err}")
 
-        if changed:
-            aggregate = _compute_aggregate_cloud_status(shards_map)
-            state["shards"] = shards_map
-            state["status"] = aggregate
-            _save_cloud_state(state)
+        if observed:
+            def merge_observations(current):
+                changed = False
+                latest_shards = current.get("shards", {})
+                for sid, (hub_status, next_status) in observed.items():
+                    if latest_shards.get(sid) in TERMINAL_STATES | {"ARTIFACT_PENDING", "ARTIFACT_RETRY"}:
+                        continue
+                    latest_shards[sid] = next_status
+                    current.setdefault("hub_status", {})[sid] = hub_status
+                    if next_status == "ARTIFACT_PENDING":
+                        current.setdefault("artifact_status", {})[sid] = "PENDING"
+                    changed = True
+                if not changed:
+                    return False
+                current["status"] = _compute_aggregate_cloud_status(latest_shards)
+                current["dispatch_status"] = "DOWNLOADING" if any(
+                    st in ("ARTIFACT_PENDING", "ARTIFACT_RETRY") for st in latest_shards.values()
+                ) else "RUNNING"
+            _update_cloud_state(merge_observations)
+        latest = _load_cloud_state()
+        for shard_id in to_process:
+            if latest.get("shards", {}).get(shard_id) in ("ARTIFACT_PENDING", "ARTIFACT_RETRY"):
+                threading.Thread(target=_process_cloud_artifact, args=(shard_id,), daemon=True).start()
 
     except Exception as e:
         logger.warning(f"[POLL] Lỗi tổng thể trong cloud_polling_job: {e}")
+
+
+def _process_cloud_artifact(shard_id: str):
+    """Tải/stage/queue audit; lỗi giữ shard ở trạng thái retry, không công bố Champion."""
+    from src.mlops.hub_client import download_and_promote
+    try:
+        artifact_dir = download_and_promote(shard_id)
+        next_status = "AUDIT_QUEUED" if artifact_dir else "COMPLETED_NO_CHAMP"
+        error = None
+    except Exception as exc:
+        logger.warning(f"[Cloud Artifact] Shard {shard_id} sẽ retry: {exc}")
+        next_status = "ARTIFACT_RETRY"
+        error = str(exc)
+    def persist(state):
+        shards = state.get("shards", {})
+        if shard_id not in shards or shards[shard_id] in ("AUDIT_QUEUED", "COMPLETED_NO_CHAMP"):
+            return False
+        shards[shard_id] = next_status
+        state.setdefault("artifact_status", {})[shard_id] = next_status
+        state["status"] = _compute_aggregate_cloud_status(shards)
+        state["dispatch_status"] = (
+            "COMPLETE" if all(st in TERMINAL_STATES for st in shards.values())
+            else "DOWNLOADING" if any(st in ("ARTIFACT_PENDING", "ARTIFACT_RETRY")
+                                      for st in shards.values())
+            else "RUNNING"
+        )
+        state["error"] = error
+    _update_cloud_state(persist)
+
+
+def autonomous_queue_drain_job():
+    """Phục hồi và xử lý audit queue sau restart hoặc lỗi thread tức thời."""
+    from src.mlops.autonomous_queue import run_autonomous_queue_worker
+    try:
+        return run_autonomous_queue_worker()
+    except Exception as exc:
+        logger.exception("[Autonomous Queue] Drain thất bại; job còn bền vững để retry: %s", exc)
+        raise
 
 
 _harvester_running = False
@@ -943,6 +978,17 @@ def cloud_train_health_check_job():
         logger.debug(f"[Cloud Health] Lỗi health check: {e}")
 
 
+def scheduled_champion_audit_job():
+    """Periodic retry/catch-up for champions missed by the post-promote hook."""
+    from src.mlops.audit_hub_service import run_daily_champion_audit
+    result = run_daily_champion_audit()
+    if result.get("success"):
+        logger.info("[Champion Audit Schedule] Daily audit finished successfully.")
+    else:
+        logger.error(f"[Champion Audit Schedule] Daily audit failed: {result.get('error', 'unknown error')}")
+    return result
+
+
 # ===========================================================================
 # AUTO-HEAL ENGINE & HOLIDAY GUARD (Sprint Auto-Heal, Epic E-002, E-003)
 # ===========================================================================
@@ -1016,7 +1062,21 @@ async def _run_scheduled_heal_check(checkpoint: str, check_yesterday: bool = Fal
     tg_locked = False
     try:
         draw_row = db.query(DailyDraw).filter(DailyDraw.date == target_date_str).first()
-        has_draw = draw_row is not None and bool(draw_row.special_prize)
+        has_draw = False
+        if draw_row is not None and bool(draw_row.special_prize):
+            try:
+                from src.data.prize_contract import PrizeContract
+                prizes = draw_row.get_all_prizes()
+                c_res = PrizeContract.parse_draw(target_date_str, region="MB", raw_prizes=prizes)
+                has_draw = c_res.is_complete
+                if not has_draw:
+                    logger.warning(
+                        f"[AUTO-HEAL {checkpoint}] Draw {target_date_str} có trong DB "
+                        f"nhưng is_complete=False -> cào lại để lấy kết quả toàn vẹn."
+                    )
+            except Exception as _pc_err:
+                logger.warning(f"[AUTO-HEAL {checkpoint}] Lỗi kiểm tra PrizeContract: {_pc_err}")
+                has_draw = bool(draw_row.special_prize)
         existing_signals = db.query(ModelSignal).filter(
             ModelSignal.date == target_date_str,
             ModelSignal.region == "MB",
@@ -1121,6 +1181,21 @@ async def _startup_auto_heal_check():
             pass
 
 
+def top2_sniper_drift_job():
+    """Kiểm tra drift định kỳ 20:15 hàng ngày cho Top2 Sniper (Sprint 58)."""
+    try:
+        from src.strategy.top2_sniper_drift_sentinel import Top2SniperDriftSentinel
+        sentinel = Top2SniperDriftSentinel()
+        report = sentinel.check_all(recent_hits=[])
+        report_path = "cache/top2_sniper_drift_report.json"
+        os.makedirs(os.path.dirname(report_path), exist_ok=True)
+        with open(report_path, "w", encoding="utf-8") as f:
+            json.dump(report, f, indent=2, ensure_ascii=False)
+        logger.info(f"[DRIFT-SENTINEL] Đã chạy kiểm tra 20:15, trạng thái: {report.get('drift_status')}")
+    except Exception as e:
+        logger.error(f"[DRIFT-SENTINEL] Lỗi chạy drift check: {e}")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # --- ZERO-HALT TAXONOMY SHIELD (SOP v2.10.2) ---
@@ -1176,6 +1251,16 @@ async def lifespan(app: FastAPI):
         misfire_grace_time=43200,  # FIX: Cho phép chạy bù tối đa 12h nếu máy đang ngủ
         coalesce=True              # FIX: Gộp nhiều lần lỡ lịch thành 1 lần chạy duy nhất
     )
+
+    # 1c. 20:15 hàng ngày: Giám sát trôi dạt Top2 Sniper (Drift Sentinel - Sprint 58)
+    scheduler.add_job(
+        top2_sniper_drift_job,
+        CronTrigger(hour=20, minute=15),
+        id='top2_sniper_drift_check',
+        replace_existing=True,
+        misfire_grace_time=3600,
+        coalesce=True
+    )
     
 
 
@@ -1200,6 +1285,17 @@ async def lifespan(app: FastAPI):
         coalesce=True
     )
 
+    # Durable audit queue phải có consumer độc lập với thread sinh ra lúc tải artifact.
+    scheduler.add_job(
+        autonomous_queue_drain_job,
+        CronTrigger(minute='*/5'),
+        id='autonomous_queue_drain',
+        replace_existing=True,
+        misfire_grace_time=300,
+        coalesce=True,
+        max_instances=1
+    )
+
     # 5. Post-Train Auto Inference: Đã chuyển sang Dynamic Trigger bên trong master_dispatcher_job
     # (Fix bug CronTrigger bị đóng cứng khi Uvicorn khởi động)
 
@@ -1221,6 +1317,17 @@ async def lifespan(app: FastAPI):
         replace_existing=True,
         misfire_grace_time=3600,
         coalesce=True
+    )
+
+    # 7b. 12:30 — Catch up/retry champion audits missed by post-promote hook.
+    scheduler.add_job(
+        scheduled_champion_audit_job,
+        CronTrigger(hour=12, minute=30),
+        id='scheduled_champion_audit',
+        replace_existing=True,
+        misfire_grace_time=3600,
+        coalesce=True,
+        max_instances=1
     )
 
     # 8. Auto-Heal Startup Check — Chạy 60s sau khi engine online (AC-010)
@@ -1735,7 +1842,7 @@ def get_autotrain_config():
                        "end_hour": 7, "end_minute": 30, "cpu_limit_pct": 70,
                        "priority_class": "BELOW_NORMAL", "max_ram_mb": 4096},
         "background_train": {"enabled": False, "cpu_limit_pct": 20, "priority_class": "IDLE", "max_ram_mb": 2048},
-        "cloud_train": {"enabled": False, "schedule_time": "00:00", "n_trials": 300, "max_hours": 3.0, "auto_promote_green": True, "selected_models": []},
+        "cloud_train": {"enabled": False, "schedule_time": "00:00", "n_trials": 300, "max_hours": 3.0, "auto_promote_green": False, "selected_models": []},
         "models": []
     }
 
@@ -1779,53 +1886,181 @@ class CloudTrainRequest(BaseModel):
     n_trials: Optional[int] = 500
     timeout_seconds: Optional[int] = None
     selected_models: Optional[list] = None
+    idempotency_key: Optional[str] = None
+    promotion_mode: Optional[Literal["auto", "review"]] = None
 
 @app.post("/api/pipeline/train_cloud")
 def trigger_cloud_train(request: CloudTrainRequest, background_tasks: BackgroundTasks):
-    """Bắn lệnh chạy nguyên Pipeline lên Cloud GPU Hub (bao gồm sync Kaggle Dataset)"""
-    state = _load_cloud_state()
-
-    # Guard: Chặn nếu job trước chưa xong (trạng thái != terminal)
-    # Kiểm tra shards_map (shard-aware) hoặc fallback sang last_job_id
-    shards_map = state.get("shards", {})
-    has_active = any(st not in TERMINAL_STATES for st in shards_map.values()) if shards_map else (
-        state.get("status") not in TERMINAL_STATES and state.get("last_job_id") is not None
+    """Bắn lệnh chạy nguyên Pipeline lên Cloud GPU Hub (Bảo vệ bởi CloudDispatchCoordinator)."""
+    from src.mlops.cloud_dispatch import (
+        CloudDispatchCoordinator,
+        CloudDispatchConflictError,
+        CloudDispatchValidationError,
     )
-    if has_active:
-        return {"success": False, "message": "Có Job đang chạy trên Cloud, không thể gửi thêm!"}
-
     from src.mlops.hub_client import submit_ml_job
+
+    coord = CloudDispatchCoordinator(state_file=CLOUD_STATE_FILE)
+    from src.mlops.pipeline_state import resolve_auto_promote_policy
+    promotion_mode = resolve_auto_promote_policy(explicit_mode=request.promotion_mode)
+    slot_key = f"manual_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+    idem_key = request.idempotency_key or f"req_{uuid.uuid4().hex[:8]}"
+
+    try:
+        intent = coord.reserve_intent(
+            slot_key=slot_key,
+            idempotency_key=idem_key,
+            payload={**request.model_dump(), "promotion_mode": promotion_mode},
+        )
+    except CloudDispatchConflictError as ce:
+        logger.warning(f"⚠️ [CLOUD-DISPATCH-CONFLICT] {ce}")
+        return JSONResponse(
+            status_code=409,
+            content={"success": False, "message": str(ce), "error": "CONFLICT"}
+        )
+
     try:
         logger.info(f"☁️ Đang bắn lệnh Train lên Cloud GPU Hub (n_trials={request.n_trials}, timeout_seconds={request.timeout_seconds})...")
-        result      = submit_ml_job(n_trials=request.n_trials, timeout_seconds=request.timeout_seconds, selected_models=request.selected_models)
-        shards      = result.get("shards", [result.get("job_id")])
-        master_id   = result.get("master_job_id", result.get("job_id"))
-        first_shard = result.get("job_id")
-        logger.info(f"✅ Gửi Cloud thành công! Master: {master_id} | {len(shards)} shard(s)")
+        def _do_submit():
+            return submit_ml_job(
+                n_trials=request.n_trials,
+                timeout_seconds=request.timeout_seconds,
+                selected_models=request.selected_models,
+            )
 
-        # Shard-aware state: lưu toàn bộ đội hình để không bỏ sót shard nào
-        _save_cloud_state({
-            "last_job_id":  first_shard,           # backward-compat với UI cũ
-            "master_job_id": master_id,
-            "shards": {sid: "PENDING" for sid in shards},
-            "status": "PENDING",
-            "error": None
-        })
-
-        return {"success": True, "message": f"☁️ Đã bắn lệnh huấn luyện lên Cloud GPU Hub! ({len(shards)} shard)", "job_id": first_shard, "shards": shards}
+        updated_intent = coord.submit_dispatched_job(intent.intent_id, submit_fn=_do_submit)
+        shards_list = list(updated_intent.shards.keys())
+        first_shard = shards_list[0] if shards_list else None
+        return JSONResponse(
+            status_code=202,
+            content={
+                "success": True,
+                "message": f"☁️ Đã bắn lệnh huấn luyện lên Cloud GPU Hub! ({len(shards_list)} shard)",
+                "job_id": first_shard,
+                "master_job_id": updated_intent.master_job_id,
+                "shards": shards_list,
+                "intent_id": updated_intent.intent_id,
+            }
+        )
+    except CloudDispatchConflictError as ce:
+        st = coord.load_state()
+        active = st.get("active_intent") or {}
+        if active.get("intent_id") == intent.intent_id and st.get("dispatch_status") in ("PENDING", "RUNNING", "DOWNLOADING"):
+            return JSONResponse(
+                status_code=202,
+                content={
+                    "success": True,
+                    "message": "Intent đã được gửi trước đó; không submit lần hai",
+                    "intent_id": intent.intent_id,
+                    "job_id": st.get("last_job_id"),
+                    "master_job_id": st.get("master_job_id"),
+                    "shards": list(st.get("shards", {})),
+                    "dispatch_status": st.get("dispatch_status"),
+                },
+            )
+        return JSONResponse(
+            status_code=409,
+            content={"success": False, "message": str(ce), "dispatch_status": st.get("dispatch_status")},
+        )
+    except CloudDispatchValidationError as ve:
+        logger.error(f"❌ Lỗi dữ liệu Hub: {ve}")
+        return JSONResponse(status_code=400, content={"success": False, "message": str(ve)})
     except Exception as e:
         logger.error(f"❌ Lỗi khi gửi Cloud: {e}")
-        return {"success": False, "message": f"Lỗi khi gửi Cloud: {e}"}
+        st = coord.load_state()
+        disp_st = st.get("dispatch_status")
+        return JSONResponse(
+            status_code=500,
+            content={"success": False, "message": f"Lỗi khi gửi Cloud: {e}", "dispatch_status": disp_st}
+        )
 
 # cloud_polling_job() — đã di chuyển lên trước lifespan để tránh NameError khi scheduler đăng ký
 
-_cloud_status_cache = {"last_fetch": 0, "data": None}
 
+def _cloud_lifecycle_details(shards_map: dict):
+    """Read-only audit/promotion evidence cho các shard hiện hành."""
+    from src.mlops.autonomous_queue import get_job_statuses
+    from src.mlops.hub_client import _cloud_audit_run_id
+
+    queued = {sid for sid, st in shards_map.items() if st == "AUDIT_QUEUED"}
+    queue_statuses = get_job_statuses(queued) if queued else {}
+    audit_status = {}
+    promotion_status = {}
+    for sid, shard_status in shards_map.items():
+        if shard_status == "COMPLETED_NO_CHAMP":
+            audit_status[sid] = "NOT_APPLICABLE"
+            continue
+        if shard_status != "AUDIT_QUEUED":
+            audit_status[sid] = "NOT_STARTED"
+            continue
+        audit_status[sid] = queue_statuses.get(sid, "UNKNOWN")
+        try:
+            run_id = _cloud_audit_run_id(sid)
+            report_file = os.path.join("docs", "reports", f"autonomous_cycle_{run_id}.json")
+            if not os.path.isfile(report_file):
+                continue
+            with open(report_file, "r", encoding="utf-8") as stream:
+                report = json.load(stream)
+            if report.get("job_id") != sid or report.get("run_id") != run_id:
+                continue
+            verdict = report.get("details", {}).get("promotion_status")
+            if verdict == "AUTO_PROMOTED":
+                from re import fullmatch
+                candidates = report.get("details", {}).get("activated_candidates")
+                activation_verified = isinstance(candidates, list) and bool(candidates)
+                if activation_verified:
+                    for candidate in candidates:
+                        if not isinstance(candidate, dict):
+                            activation_verified = False
+                            break
+                        cid, expected_hash = candidate.get("candidate_id"), candidate.get("bundle_hash")
+                        if (not isinstance(cid, str)
+                                or not fullmatch(r"[A-Za-z0-9_-]{1,128}", cid)
+                                or not isinstance(expected_hash, str) or not expected_hash):
+                            activation_verified = False
+                            break
+                        activation_file = os.path.join("models_champion", f"{cid}_activation.json")
+                        if not os.path.isfile(activation_file) or os.path.islink(activation_file):
+                            activation_verified = False
+                            break
+                        with open(activation_file, "r", encoding="utf-8") as activation_stream:
+                            activation = json.load(activation_stream)
+                        if (activation.get("candidate_id") != cid
+                                or activation.get("bundle_hash") != expected_hash
+                                or activation.get("active") is not True
+                                or activation.get("pending_verification") is not False):
+                            activation_verified = False
+                            break
+                if (report.get("status") == "COMPLETED"
+                        and report.get("details", {}).get("live_inference") == "EXECUTED"
+                        and audit_status[sid] == "DONE"
+                        and activation_verified):
+                    promotion_status[sid] = "AUTO_PROMOTED"
+                else:
+                    promotion_status[sid] = "UNVERIFIED"
+            elif isinstance(verdict, str):
+                promotion_status[sid] = verdict
+        except Exception as exc:
+            logger.warning(f"[Cloud Status] Không đọc được audit report cho {sid}: {exc}")
+    return audit_status, promotion_status
+
+
+def _cloud_display_status(shards_map: dict, audit_status: dict, promotion_status: dict) -> str:
+    aggregate = _compute_aggregate_cloud_status(shards_map)
+    if aggregate != "AUDIT_PENDING":
+        return aggregate
+    queued = [sid for sid, st in shards_map.items() if st == "AUDIT_QUEUED"]
+    if any(audit_status.get(sid) == "FAILED" for sid in queued):
+        return "AUDIT_FAILED"
+    if queued and all(audit_status.get(sid) == "DONE" for sid in queued):
+        if any(promotion_status.get(sid) == "WAITING_APPROVAL" for sid in queued):
+            return "REVIEW_PENDING"
+        return "AUDIT_COMPLETED"
+    return aggregate
 
 
 @app.get("/api/pipeline/cloud_status")
 def get_cloud_status():
-    import time
+    """Read-only snapshot; polling/artifact processing belongs to the scheduled worker."""
     state = _load_cloud_state()
     shards_map: dict = state.get("shards", {})
 
@@ -1833,81 +2068,28 @@ def get_cloud_status():
     if not shards_map and state.get("last_job_id"):
         shards_map = {state["last_job_id"]: state.get("status", "UNKNOWN")}
 
-    if not shards_map:
-        return {"job_id": None, "status": "NOT_FOUND", "error": None, "shards": {}}
-
-    # Tổng hợp aggregate status
-    statuses = list(shards_map.values())
-    if all(s in TERMINAL_STATES for s in statuses):
-        # Tất cả terminal: trả về luôn khỏi gọi Hub
-        agg = _compute_aggregate_cloud_status(shards_map)
-        display_shards = {sid: _normalize_shard_status(st) for sid, st in shards_map.items()}
-        return {
-            "job_id": state.get("last_job_id"),
-            "master_job_id": state.get("master_job_id"),
-            "status": agg,
-            "shards": display_shards,
-            "error": state.get("error")
-        }
-
-    # NFR-P02: Cache 5 giây chống spam khi mở nhiều tab
-    now = time.time()
-    cache_key = state.get("master_job_id", state.get("last_job_id"))
-    if _cloud_status_cache["data"] and (now - _cloud_status_cache["last_fetch"] < 5):
-        if _cloud_status_cache["data"].get("master_job_id") == cache_key:
-            return _cloud_status_cache["data"]
-
-    # Real-time poll: chỉ poll các shard active (không gọi Hub cho các shard đã xong)
-    try:
-        from src.mlops.hub_client import HUB_URL, API_KEY, download_and_promote
-        import requests as _req
-        import threading
-        headers = {"Authorization": f"Bearer {API_KEY}"}
-        changed = False
-
-        for shard_id, current_status in list(shards_map.items()):
-            if current_status in TERMINAL_STATES:
-                continue
-            try:
-                resp = _req.get(f"{HUB_URL}/api/v1/jobs/{shard_id}/status", headers=headers, timeout=5)
-                if resp.status_code != 200:
-                    continue
-                hub_status = resp.json().get("status", current_status)
-                if hub_status != current_status:
-                    shards_map[shard_id] = _normalize_shard_status(hub_status)
-                    changed = True
-                    if hub_status in ("COMPLETED", "DONE", "REJECTED"):
-                        threading.Thread(target=download_and_promote, args=(shard_id,), daemon=True).start()
-            except Exception:
-                pass
-
-        if changed:
-            agg_status = _compute_aggregate_cloud_status(shards_map)
-            state["shards"] = shards_map
-            state["status"] = agg_status
-            _save_cloud_state(state)
-
-    except Exception as e:
-        logger.warning(f"⚠️ Lỗi polling Hub (cloud_status): {e}")
-
-    agg_final = _compute_aggregate_cloud_status(shards_map)
     display_shards = {sid: _normalize_shard_status(st) for sid, st in shards_map.items()}
-    result = {
+    audit_status, promotion_status = _cloud_lifecycle_details(shards_map)
+    return {
         "job_id": state.get("last_job_id"),
         "master_job_id": state.get("master_job_id"),
-        "status": agg_final,
+        "status": _cloud_display_status(shards_map, audit_status, promotion_status) if shards_map else "NOT_FOUND",
         "shards": display_shards,
-        "error": state.get("error")
+        "error": state.get("error"),
+        "dispatch_status": state.get("dispatch_status", "UNKNOWN"),
+        "intent_id": (state.get("active_intent") or {}).get("intent_id"),
+        "artifact_status": state.get("artifact_status", {}),
+        "audit_status": audit_status,
+        "promotion_status": promotion_status,
+        "reason": state.get("error"),
     }
-    _cloud_status_cache["last_fetch"] = now
-    _cloud_status_cache["data"] = result
-    return result
 
 
 @app.get("/api/pipeline/mlops-pipeline-status")
 def get_mlops_pipeline_status():
     """Lấy trạng thái State Machine 4 Stages, Kết quả Kiểm toán 8 Chỉ số Tài chính, và Danh sách Cách ly"""
     import glob
+    from src.mlops.audit_hub_service import normalize_audit_report, holdout_audit_placeholder
     # 1. State Machine files from .abi_cache/tmp/pipeline_states/
     state_dir = ".abi_cache/tmp/pipeline_states"
     pipeline_states = []
@@ -1954,7 +2136,7 @@ def get_mlops_pipeline_status():
                 roe = sandbox_sim.get("capital_roe_pct") if sandbox_sim.get("capital_roe_pct") is not None else audited.get("roi_on_required_capital_pct", 0.0)
                 n_trades = sandbox_sim.get("trades") if sandbox_sim.get("trades") is not None else audited.get("n_trades", lab_met.get("trades", 0))
 
-                data["verdict"] = data.get("status", "PASS")
+                data = normalize_audit_report(data, model_name)
                 data["audit_source"] = data.get("simulation_source", "Sandbox 90d")
                 data["financial_metrics"] = {
                     "net_pnl_vnd": pnl_vnd,
@@ -1983,26 +2165,9 @@ def get_mlops_pipeline_status():
                 if not cname or cname in seen_models:
                     continue
                 seen_models.add(cname)
-                c_pnl = float(champ.get("net_pnl", 0.0) or 0.0)
-                c_cap = float(champ.get("actual_capital_required", champ.get("out_of_pocket_capital", 0.0)) or 0.0)
-                c_roi = round((c_pnl / c_cap) * 100.0, 2) if c_cap > 0 else 0.0
-                audit_reports.append({
-                    "model_name": cname,
-                    "verdict": "PASS" if champ.get("wfo_certified", True) else "WARN",
-                    "status": "PASS" if champ.get("wfo_certified", True) else "WARN",
-                    "audit_source": "Holdout 10Y",
-                    "audit_date": champ.get("date", hdata.get("date", datetime.now().isoformat())),
-                    "financial_metrics": {
-                        "net_pnl_vnd": c_pnl,
-                        "win_rate": float(champ.get("win_rate", 0.0) or 0.0),
-                        "max_dd_vnd": float(champ.get("max_drawdown_vnd", 0.0) or 0.0),
-                        "actual_capital_vnd": c_cap,
-                        "roi_pct": c_roi,
-                        "roe_pct": c_roi,
-                        "n_trades": int(champ.get("total_trades", 0) or 0),
-                        "max_lose_streak": int(champ.get("max_lose_streak", 0) or 0)
-                    }
-                })
+                audit_reports.append(holdout_audit_placeholder(
+                    champ, audit_date=champ.get("date", hdata.get("date", datetime.now().isoformat()))
+                ))
         except Exception as _he:
             logger.warning(f"Lỗi nạp holdout_results.json cho audit_reports: {_he}")
 
@@ -2063,64 +2228,16 @@ def get_mlops_pipeline_status():
 @app.post("/api/pipeline/run-audit")
 def run_manual_audit():
     """Kích hoạt kiểm toán toàn bộ Champion ngay lập tức"""
-    import subprocess
-    try:
-        res = subprocess.run([sys.executable, "-m", "src.pipeline.daily_champion_auditor", "--daily"],
-                             capture_output=True, text=True, encoding="utf-8", errors="replace")
-        return {"success": True, "message": "Đã hoàn thành kiểm toán Daily Champion", "output": res.stdout[:500]}
-    except Exception as e:
-        return {"success": False, "error": str(e)}
+    from src.mlops.audit_hub_service import run_daily_champion_audit
+    return run_daily_champion_audit()
 
 
 @app.get("/api/pipeline/cloud-shards")
 def get_cloud_shards_detail():
-    """Lấy thông tin chi tiết từng Shard Kaggle từ cloud_job_state.json hoặc hub_state.db fallback"""
-    import time
+    """Read-only local lifecycle snapshot; Hub DB không phải nguồn PromotionGate."""
     state = _load_cloud_state()
-    state_file = CLOUD_STATE_FILE
-    state_age = (time.time() - os.path.getmtime(state_file)) if os.path.exists(state_file) else 999999
-    
-    # Fallback trực tiếp DB nếu file state stale > 1 giờ (bỏ qua khi chạy unit test)
-    if state_age > 3600 and not os.environ.get("PYTEST_CURRENT_TEST"):
-        hub_db = "E:/GrowMindset/Cloud GPU Hub/hub_state.db"
-        if os.path.exists(hub_db):
-            try:
-                import sqlite3
-                conn = sqlite3.connect(hub_db)
-                conn.row_factory = sqlite3.Row
-                c = conn.cursor()
-                rows = c.execute("SELECT * FROM hub_jobs WHERE project_name='Dinh_SO' ORDER BY created_at DESC LIMIT 5").fetchall()
-                conn.close()
-                if rows:
-                    shards_list = []
-                    for r in rows:
-                        r_dict = dict(r)
-                        r_status = _normalize_shard_status(r_dict.get("status", "UNKNOWN"))
-                        shards_list.append({
-                            "shard_id": r_dict.get("job_id", ""),
-                            "status": r_status,
-                            "master_job_id": r_dict.get("parent_job_id") or r_dict.get("master_job_id") or r_dict.get("job_id", ""),
-                            "progress_pct": 100 if r_status in ("COMPLETED", "COMPLETED_NO_CHAMP", "COMPLETED_NEW_CHAMP", "DONE") else 45 if r_status == "RUNNING" else 0,
-                            "error": r_dict.get("error")
-                        })
-                    first_row = dict(rows[0])
-                    master_id = first_row.get("parent_job_id") or first_row.get("master_job_id") or first_row.get("job_id", "")
-                    return {
-                        "success": True,
-                        "master_job_id": master_id,
-                        "overall_status": _normalize_shard_status(first_row.get("status")),
-                        "shards": shards_list,
-                        "total_shards": len(shards_list),
-                        "completed_shards": sum(1 for s in shards_list if s["status"] in ("COMPLETED", "COMPLETED_NO_CHAMP", "COMPLETED_NEW_CHAMP", "DONE")),
-                        "running_shards": sum(1 for s in shards_list if s["status"] == "RUNNING"),
-                        "failed_shards": sum(1 for s in shards_list if s["status"] == "FAILED"),
-                        "source": "hub_db_live",
-                        "updated_at": datetime.now().isoformat()
-                    }
-            except Exception as _dbe:
-                logger.warning(f"Lỗi đọc hub_state.db fallback: {_dbe}")
-
     shards_map = state.get("shards", {})
+    audit_status, promotion_status = _cloud_lifecycle_details(shards_map)
     shards_list = []
 
     for sid, sstatus in shards_map.items():
@@ -2129,21 +2246,30 @@ def get_cloud_shards_detail():
             "shard_id": sid,
             "status": norm_status,
             "master_job_id": state.get("master_job_id"),
+            "hub_status": state.get("hub_status", {}).get(sid),
+            "artifact_status": state.get("artifact_status", {}).get(sid),
+            "audit_status": audit_status.get(sid),
+            "promotion_status": promotion_status.get(sid),
             "progress_pct": 100 if norm_status in ("COMPLETED", "COMPLETED_NO_CHAMP", "COMPLETED_NEW_CHAMP", "DONE") else 45 if norm_status == "RUNNING" else 0,
             "error": state.get("error") if norm_status == "FAILED" else None
         })
 
-    overall_status = _compute_aggregate_cloud_status(shards_map) if shards_map else state.get("status", "NOT_FOUND")
+    overall_status = (
+        _cloud_display_status(shards_map, audit_status, promotion_status)
+        if shards_map else state.get("status", "NOT_FOUND")
+    )
     return {
         "success": True,
         "master_job_id": state.get("master_job_id"),
         "overall_status": overall_status,
+        "dispatch_status": state.get("dispatch_status", "UNKNOWN"),
         "shards": shards_list,
         "total_shards": len(shards_list),
         "completed_shards": sum(1 for s in shards_list if s["status"] in ("COMPLETED", "COMPLETED_NO_CHAMP", "COMPLETED_NEW_CHAMP", "DONE")),
         "running_shards": sum(1 for s in shards_list if s["status"] == "RUNNING"),
         "failed_shards": sum(1 for s in shards_list if s["status"] == "FAILED"),
-        "updated_at": state.get("updated_at")
+        "updated_at": state.get("updated_at"),
+        "source": "cloud_job_state",
     }
 
 
@@ -2335,249 +2461,144 @@ class CandidateActionRequest(BaseModel):
 
 @app.post("/api/pipeline/promote-candidate")
 def promote_candidate_endpoint(req: CandidateActionRequest):
-    """Phê duyệt thủ công ứng viên từ models_staging/ thăng hạng vào models_champion/ (Có chốt chặn an toàn)"""
-    import shutil, glob
-    staging_dir = "models_staging"
-    champion_dir = "models_champion"
-    os.makedirs(champion_dir, exist_ok=True)
+    """Phê duyệt thủ công ứng viên từ models_staging/ thăng hạng vào models_champion/ (Qua PromotionService & PromotionGate)."""
+    if not req.candidate_id or ".." in req.candidate_id or "/" in req.candidate_id or "\\" in req.candidate_id:
+        return JSONResponse(
+            status_code=400,
+            content={"success": False, "message": f"Candidate ID không hợp lệ: {req.candidate_id}"}
+        )
 
-    matching_files = glob.glob(os.path.join(staging_dir, f"{req.candidate_id}*"))
-    if not matching_files:
+    from src.mlops.promotion_service import PromotionService
+    from src.mlops.pipeline_contracts import PromotionState, ReasonCode
+    from src.mlops.promotion_gate import resolve_candidate_bundle, CandidateResolutionError
+
+    promo_service = PromotionService()
+
+    try:
+        manifest = resolve_candidate_bundle(promo_service.staging_dir, req.candidate_id)
+    except FileNotFoundError:
         return JSONResponse(
             status_code=404,
             content={"success": False, "message": f"Không tìm thấy candidate {req.candidate_id} trong staging"}
         )
+    except CandidateResolutionError as ce:
+        if "Không tìm thấy" in str(ce) or "not found" in str(ce).lower():
+            return JSONResponse(
+                status_code=404,
+                content={"success": False, "message": f"Không tìm thấy candidate {req.candidate_id} trong staging: {ce}"}
+            )
+        return JSONResponse(
+            status_code=400,
+            content={"success": False, "message": f"Lỗi cấu trúc bundle candidate: {ce}"}
+        )
 
-    # Chốt chặn kiểm tra Quarantined models (C3 fix)
-    try:
-        with open("config/trade_champions.json", "r", encoding="utf-8") as _f:
-            _tc = json.load(_f)
-            _cfg_quarantine = {
-                q["model"] if isinstance(q, dict) and "model" in q else q
-                for q in _tc.get("quarantined", [])
-                if isinstance(q, (dict, str))
+    op = promo_service.promote_candidate(req.candidate_id, execute_inference=True)
+
+    def _fmt_reasons(rc_list):
+        return [r.value if hasattr(r, "value") else str(r) for r in rc_list]
+
+    if op.state == PromotionState.COMPLETE:
+        return JSONResponse(
+            status_code=202,
+            content={
+                "success": True,
+                "operation_id": op.operation_id,
+                "status": "COMPLETE",
+                "message": f"Đã thăng hạng thành công candidate {req.candidate_id} ({len(manifest.files)} files)",
+                "reason_codes": _fmt_reasons(op.reason_codes),
             }
-            if req.candidate_id in _cfg_quarantine:
-                return JSONResponse(
-                    status_code=400,
-                    content={
-                        "success": False,
-                        "message": f"Ứng viên {req.candidate_id} đang nằm trong danh sách CÁCH LY (QUARANTINED) do rủi ro tài chính cao. Không thể thăng hạng!"
-                    }
-                )
-    except Exception:
-        pass
-
-    # Chốt chặn bắt buộc phải có file weights cho ML models
-    is_allocator = "allocator" in req.candidate_id.lower()
-    weights_files = [
-        f for f in matching_files
-        if f.endswith(('.json', '.joblib', '.pkl', '.ubj'))
-        and not f.endswith(('_threshold.json', '_audit.json', '_encode_maps.json', '_calibration.json', '_macro_only.json', '_equity_curve.json', '_xai_importance.json'))
-    ]
-
-    # Đọc flag already_promoted từ threshold.json
-    thr_file_check = os.path.join(staging_dir, f"{req.candidate_id}_threshold.json")
-    already_promoted = False
-    if os.path.exists(thr_file_check):
-        try:
-            with open(thr_file_check, "r", encoding="utf-8") as _tf:
-                _td = json.load(_tf)
-            already_promoted = _td.get("already_promoted", False)
-            if not already_promoted:
-                already_promoted = os.path.exists(os.path.join(champion_dir, f"{req.candidate_id}_threshold.json"))
-        except Exception:
-            pass
-
-    # Nếu không có weights trong staging, thử tìm trong models_champion/ (candidate đã promoted)
-    if not weights_files and not is_allocator:
-        if already_promoted:
-            champ_weights = [
-                f for f in glob.glob(os.path.join(champion_dir, f"{req.candidate_id}*"))
-                if f.endswith(('.json', '.joblib', '.pkl', '.ubj'))
-                and not f.endswith(('_threshold.json', '_audit.json', '_encode_maps.json',
-                                    '_calibration.json', '_macro_only.json', '_equity_curve.json',
-                                    '_xai_importance.json', '_oos_audit.jsonl'))
-            ]
-            if champ_weights:
-                # Copy weights từ champion → staging để promote có thể tiếp tục
-                import shutil as _shutil
-                for _wf in champ_weights:
-                    _dst = os.path.join(staging_dir, os.path.basename(_wf))
-                    if not os.path.exists(_dst):
-                        _shutil.copy2(_wf, _dst)
-                        matching_files.append(_dst)
-                weights_files = champ_weights
-                logger.info(f"[PROMOTE] Đã copy {len(champ_weights)} weights files từ champion → staging cho {req.candidate_id}")
-        if not weights_files:
+        )
+    elif op.state == PromotionState.BLOCKED:
+        reason_str = ", ".join(_fmt_reasons(op.reason_codes))
+        if ReasonCode.OPERATION_CONFLICT in op.reason_codes:
+            return JSONResponse(
+                status_code=409,
+                content={
+                    "success": False,
+                    "error": "DUPLICATE_GENE",
+                    "operation_id": op.operation_id,
+                    "message": f"Candidate {req.candidate_id} đã tồn tại trong champion nhưng khác bundle_hash!",
+                    "reason_codes": _fmt_reasons(op.reason_codes),
+                }
+            )
+        if ReasonCode.QUARANTINED in op.reason_codes:
             return JSONResponse(
                 status_code=400,
                 content={
                     "success": False,
-                    "message": f"Ứng viên {req.candidate_id} chưa có file trọng số model weights (.json/.joblib/.pkl) nên không thể thăng hạng vào Production!"
+                    "operation_id": op.operation_id,
+                    "message": f"Ứng viên {req.candidate_id} đang nằm trong danh sách CÁCH LY (QUARANTINED) do rủi ro tài chính cao. Không thể thăng hạng!",
+                    "reason_codes": _fmt_reasons(op.reason_codes),
                 }
             )
+        if ReasonCode.MISSING_WEIGHTS in op.reason_codes:
+            return JSONResponse(
+                status_code=400,
+                content={
+                    "success": False,
+                    "operation_id": op.operation_id,
+                    "message": f"Ứng viên {req.candidate_id} chưa có file trọng số model weights (.json/.joblib/.pkl) nên không thể thăng hạng vào Production!",
+                    "reason_codes": _fmt_reasons(op.reason_codes),
+                }
+            )
+        return JSONResponse(
+            status_code=400,
+            content={
+                "success": False,
+                "operation_id": op.operation_id,
+                "message": f"Candidate {req.candidate_id} bị rớt kiểm toán an toàn tài chính (FAIL): {reason_str}",
+                "reason_codes": _fmt_reasons(op.reason_codes),
+            }
+        )
+    elif op.state == PromotionState.NEEDS_RECONCILIATION:
+        return JSONResponse(
+            status_code=500,
+            content={
+                "success": False,
+                "operation_id": op.operation_id,
+                "status": "NEEDS_RECONCILIATION",
+                "message": f"Promotion hook thất bại cho {req.candidate_id}: {op.error_message}",
+                "reason_codes": _fmt_reasons(op.reason_codes),
+            }
+        )
+    else:
+        st_val = op.state.value if hasattr(op.state, "value") else str(op.state)
+        return JSONResponse(
+            status_code=500,
+            content={
+                "success": False,
+                "operation_id": op.operation_id,
+                "status": st_val,
+                "message": op.error_message or "Lỗi không xác định trong quá trình promote",
+                "reason_codes": _fmt_reasons(op.reason_codes),
+            }
+        )
 
-    # Chốt chặn an toàn tài chính (Safety Gate) — H2 fix: đọc champion trước, fallback staging
-    audit_file_champ = os.path.join(champion_dir, f"{req.candidate_id}_audit.json")
-    audit_file_stg = os.path.join(staging_dir, f"{req.candidate_id}_audit.json")
-    audit_file = audit_file_champ if os.path.exists(audit_file_champ) else audit_file_stg
-    if os.path.exists(audit_file):
-        try:
-            with open(audit_file, "r", encoding="utf-8") as af:
-                audit_data = json.load(af)
-            inf_mode = audit_data.get("inference_mode", "")
-            if inf_mode == "MISSING_MODEL_WEIGHTS":
-                return JSONResponse(
-                    status_code=400,
-                    content={
-                        "success": False,
-                        "message": f"Ứng viên {req.candidate_id} chưa có file trọng số model weights (.json/.joblib/.pkl) nên không thể chạy Inference thực tế. Vui lòng compile/train model trước khi thăng hạng!"
-                    }
-                )
-            if not audit_data.get("production_safe", False) or audit_data.get("status") == "FAIL":
-                return JSONResponse(
-                    status_code=400,
-                    content={
-                        "success": False,
-                        "message": f"Candidate {req.candidate_id} bị rớt kiểm toán an toàn tài chính (FAIL): {audit_data.get('bug_patterns', audit_data.get('anomalies', []))}"
-                    }
-                )
-        except Exception as _ae:
-            logger.warning(f"Lỗi đọc {audit_file}: {_ae}")
 
-    # Chốt chặn khử trùng Gene (Gene Deduplication Gate)
-    candidate_threshold_file = os.path.join(staging_dir, f"{req.candidate_id}_threshold.json")
-    if os.path.exists(candidate_threshold_file) and not already_promoted:
-        try:
-            with open(candidate_threshold_file, "r", encoding="utf-8") as ctf:
-                cand_data = json.load(ctf)
-            cand_stream = cand_data.get("stream", "")
-            cand_gene = cand_data.get("gene", {})
-            cand_thr = cand_gene.get("thr_pct", cand_gene.get("threshold_pct"))
+@app.get("/api/pipeline/promotion-status/{operation_id}")
+def get_promotion_status(operation_id: str):
+    """Tra cứu trạng thái thao tác thăng hạng (T2.8)."""
+    from src.mlops.promotion_service import PromotionService
+    promo_service = PromotionService()
+    op = promo_service.get_operation_status(operation_id)
+    if not op:
+        return JSONResponse(
+            status_code=404,
+            content={"success": False, "message": f"Không tìm thấy operation_id {operation_id}"}
+        )
+    st_val = op.state.value if hasattr(op.state, "value") else str(op.state)
+    return {
+        "success": True,
+        "operation_id": op.operation_id,
+        "candidate_id": op.candidate_id,
+        "bundle_hash": op.bundle_hash,
+        "state": st_val,
+        "created_at": op.created_at,
+        "updated_at": op.updated_at,
+        "error_message": op.error_message,
+        "reason_codes": [r.value if hasattr(r, "value") else str(r) for r in op.reason_codes],
+    }
 
-            # D1 FIX: Sử dụng pnl_resolver để trích xuất Sandbox PnL thực chiến (VND)
-            # Không đọc nhầm pnl từ _threshold.json (vốn là OOS Optuna k VND hoặc 0.0)
-            from src.mlops.pnl_resolver import resolve_sandbox_pnl
-            cand_pnl_resolved = resolve_sandbox_pnl(req.candidate_id, champion_dir=staging_dir)
-            if cand_pnl_resolved is None:
-                cand_audit_f = os.path.join(staging_dir, f"{req.candidate_id}_audit.json")
-                if os.path.exists(cand_audit_f):
-                    try:
-                        with open(cand_audit_f, "r", encoding="utf-8") as _caf:
-                            _cad = json.load(_caf)
-                        cand_pnl_resolved = _cad.get("sandbox_simulated", {}).get("pnl")
-                    except Exception:
-                        pass
-            cand_pnl_val = float(cand_pnl_resolved if cand_pnl_resolved is not None else cand_data.get("pnl", 0.0))
-
-            # Quét các champion hiện tại xem có bị trùng (stream, thr_pct hoặc gene similarity)
-            if cand_stream:
-                existing_champ_files = glob.glob(os.path.join(champion_dir, "*_threshold.json"))
-                for ex_f in existing_champ_files:
-                    try:
-                        ex_base = os.path.basename(ex_f).replace("_threshold.json", "")
-                        # Bỏ qua khi so sánh với chính mình (self-comparison guard)
-                        if ex_base == req.candidate_id:
-                            continue
-
-                        with open(ex_f, "r", encoding="utf-8") as ef:
-                            ex_data = json.load(ef)
-                        ex_stream = ex_data.get("stream", "")
-                        ex_gene = ex_data.get("gene", {})
-                        ex_thr = ex_gene.get("thr_pct", ex_gene.get("threshold_pct"))
-
-                        # D3: Tính độ tương đồng Gene giữa candidate và champion
-                        is_duplicate_gene = False
-                        sim_pct = 0.0
-                        if ex_stream == cand_stream:
-                            if cand_thr is not None and ex_thr is not None and cand_thr == ex_thr:
-                                is_duplicate_gene = True
-                            elif cand_gene and ex_gene:
-                                common_keys = set(cand_gene.keys()) & set(ex_gene.keys())
-                                if common_keys:
-                                    matches = sum(
-                                        1 for k in common_keys
-                                        if isinstance(cand_gene.get(k), (int, float)) and isinstance(ex_gene.get(k), (int, float))
-                                        and round(float(cand_gene[k]), 3) == round(float(ex_gene[k]), 3)
-                                    )
-                                    sim_pct = matches / len(common_keys)
-                                    if sim_pct >= 0.85:
-                                        is_duplicate_gene = True
-
-                        if is_duplicate_gene:
-                            # D1: Lấy PnL của champion hiện tại qua pnl_resolver
-                            ex_pnl_resolved = resolve_sandbox_pnl(ex_base, champion_dir=champion_dir)
-                            ex_pnl_val = float(ex_pnl_resolved if ex_pnl_resolved is not None else ex_data.get("sandbox_pnl", ex_data.get("pnl", 0.0)))
-
-                            # D2 FIX: Retire condition dùng <= thay vì <
-                            # Nếu candidate PnL <= champion PnL -> BLOCK (không thay thế khi bằng hoặc kém hơn)
-                            if cand_pnl_val <= ex_pnl_val:
-                                return JSONResponse(
-                                    status_code=409,
-                                    content={
-                                        "success": False,
-                                        "error": "DUPLICATE_GENE",
-                                        "message": f"Từ chối trùng Gene: Champion hiện tại [{os.path.basename(ex_f)}] cùng stream '{cand_stream}' có PnL tốt hơn hoặc bằng ({ex_pnl_val:,.0f} ₫ vs {cand_pnl_val:,.0f} ₫)."
-                                    }
-                                )
-                            else:
-                                # Candidate mới THỰC SỰ tốt hơn (cand_pnl_val > ex_pnl_val) -> Tự động retire champion cũ
-                                retired_dir = os.path.join(champion_dir, "retired")
-                                os.makedirs(retired_dir, exist_ok=True)
-                                for old_match in glob.glob(os.path.join(champion_dir, f"{ex_base}*")):
-                                    shutil.move(old_match, os.path.join(retired_dir, os.path.basename(old_match)))
-                                logger.info(f"🔄 [DEDUP-GATE] Đã thay thế Champion cũ {ex_base} bằng Candidate mới {req.candidate_id} (PnL {cand_pnl_val:,.0f} ₫ > {ex_pnl_val:,.0f} ₫)")
-                    except Exception as _ex_err:
-                        logger.warning(f"Lỗi kiểm tra dedup file {ex_f}: {_ex_err}")
-        except Exception as _dedup_err:
-            logger.warning(f"Lỗi kiểm tra Deduplication Gate: {_dedup_err}")
-
-    # Copy files sang models_champion/ (Giữ nguyên staging files — Immutable Staging Pool Architecture)
-    for src in matching_files:
-        dst = os.path.join(champion_dir, os.path.basename(src))
-        shutil.copy2(src, dst)
-
-    # Đánh dấu already_promoted & staging_status vào staging threshold file
-    from datetime import datetime
-    thr_staging = os.path.join(staging_dir, f"{req.candidate_id}_threshold.json")
-    if os.path.exists(thr_staging):
-        try:
-            with open(thr_staging, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            data["already_promoted"] = True
-            data["staging_status"] = "promoted"
-            data["promoted_at"] = datetime.now().isoformat()
-            with open(thr_staging, "w", encoding="utf-8") as f:
-                json.dump(data, f, indent=2, ensure_ascii=False)
-            # Đồng bộ metadata này sang threshold trong models_champion
-            thr_champ = os.path.join(champion_dir, f"{req.candidate_id}_threshold.json")
-            if os.path.exists(thr_champ):
-                shutil.copy2(thr_staging, thr_champ)
-        except Exception as _meta_err:
-            logger.warning(f"Không thể cập nhật metadata staging {thr_staging}: {_meta_err}")
-
-    # Kích hoạt post promote hook & update holdout results
-    try:
-        from src.mlops.post_promote_hook import run_post_promote_hook
-        from src.mlops.pipeline_state import extract_champion_hash
-        main_pkl = os.path.join(champion_dir, f"{req.candidate_id}.pkl")
-        champ_hash = extract_champion_hash(main_pkl) if os.path.exists(main_pkl) else req.candidate_id
-        import threading
-        def _bg_hook():
-            try:
-                run_post_promote_hook(champ_hash)
-            except Exception as _e:
-                logger.warning(f"Post promote hook error: {_e}")
-            try:
-                subprocess.run([sys.executable, "-m", "src.scripts.report_mlops_v2_top10"], check=False)
-            except Exception:
-                pass
-        threading.Thread(target=_bg_hook, daemon=True).start()
-    except Exception as e:
-        logger.warning(f"Post promote hook dispatch error: {e}")
-
-    return {"success": True, "message": f"Đã thăng hạng thành công candidate {req.candidate_id} ({len(matching_files)} files)"}
 
 
 @app.post("/api/pipeline/harvest-now")
@@ -2599,32 +2620,52 @@ def trigger_instant_harvest():
 
 @app.post("/api/pipeline/reject-candidate")
 def reject_candidate_endpoint(req: CandidateActionRequest):
-    """Từ chối ứng viên trong staging và chuyển vào nghĩa trang cache/evolution_cemetery.jsonl"""
-    import glob
-    staging_dir = "models_staging"
-    matching_files = glob.glob(os.path.join(staging_dir, f"{req.candidate_id}*"))
-    if not matching_files:
-        return {"success": False, "message": f"Không tìm thấy candidate {req.candidate_id} trong staging"}
+    """Từ chối ứng viên trong staging và chuyển vào nghĩa trang (PromotionService.reject_candidate)."""
+    if not req.candidate_id or ".." in req.candidate_id or "/" in req.candidate_id or "\\" in req.candidate_id:
+        return JSONResponse(
+            status_code=400,
+            content={"success": False, "message": f"Candidate ID không hợp lệ: {req.candidate_id}"}
+        )
+
+    from src.mlops.promotion_service import PromotionService
+    from src.mlops.promotion_gate import CandidateResolutionError
+
+    promo_service = PromotionService()
+    try:
+        ok = promo_service.reject_candidate(req.candidate_id, reason=req.reason or "Rejected by User in Staging Hub")
+        if not ok:
+            return JSONResponse(
+                status_code=404,
+                content={"success": False, "message": f"Không tìm thấy candidate {req.candidate_id} trong staging"}
+            )
+    except CandidateResolutionError as ce:
+        return JSONResponse(
+            status_code=400,
+            content={"success": False, "message": str(ce)}
+        )
+    except Exception as e:
+        logger.error(f"Lỗi khi reject candidate {req.candidate_id}: {e}")
+        return JSONResponse(
+            status_code=500,
+            content={"success": False, "message": f"Lỗi nội bộ khi từ chối candidate: {e}"}
+        )
 
     # Ghi nhận vào cemetery
-    cemetery_file = "cache/evolution_cemetery.jsonl"
-    os.makedirs("cache", exist_ok=True)
-    cemetery_entry = {
-        "candidate_id": req.candidate_id,
-        "rejected_at": datetime.now().isoformat(),
-        "reason": req.reason or "Rejected by User in Staging Hub",
-    }
-    with open(cemetery_file, "a", encoding="utf-8") as cf:
-        cf.write(json.dumps(cemetery_entry, ensure_ascii=False) + "\n")
-
-    # Xóa khỏi staging
-    for f in matching_files:
-        try:
-            os.remove(f)
-        except Exception:
-            pass
+    try:
+        cemetery_file = "cache/evolution_cemetery.jsonl"
+        os.makedirs("cache", exist_ok=True)
+        cemetery_entry = {
+            "candidate_id": req.candidate_id,
+            "rejected_at": datetime.now().isoformat(),
+            "reason": req.reason or "Rejected by User in Staging Hub",
+        }
+        with open(cemetery_file, "a", encoding="utf-8") as cf:
+            cf.write(json.dumps(cemetery_entry, ensure_ascii=False) + "\n")
+    except Exception as _ce_err:
+        logger.warning(f"Lỗi ghi nhận cemetery log: {_ce_err}")
 
     return {"success": True, "message": f"Đã từ chối và đưa candidate {req.candidate_id} vào Nghĩa trang Gene"}
+
 
 
 @app.post("/api/pipeline/delete-champion")
@@ -2712,7 +2753,7 @@ def evaluate_reality_gap_endpoint(req: RealityGapEvalRequest):
 
 
 class AutonomousCycleRequest(BaseModel):
-    mode: Optional[str] = "auto"
+    mode: Optional[Literal["auto", "review"]] = None
     job_id: Optional[str] = None
 
 
@@ -2723,7 +2764,7 @@ def run_autonomous_cycle_endpoint(req: AutonomousCycleRequest, background_tasks:
     run_id = f"cycle_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
 
     def _run_bg():
-        autonomous_orchestrator.run_autonomous_cycle(mode=req.mode or "auto", champion_hash=run_id, job_id=req.job_id)
+        autonomous_orchestrator.run_autonomous_cycle(mode=req.mode, champion_hash=run_id, job_id=req.job_id)
 
     background_tasks.add_task(_run_bg)
     return {
@@ -2769,85 +2810,39 @@ async def training_callback(request: Request):
         data = json.loads(payload_bytes.decode('utf-8'))
         job_id = data.get("job_id")
         status = data.get("status")
-        promoted = data.get("promoted", False)  # BUG FIX: default False thay vì True
+        promoted = data.get("promoted", False)  # Hub hint, không phải local PromotionGate
         
         logger.info(f"🔔 Nhận Webhook từ Hub cho Shard {job_id}: {status} (promoted={promoted})")
 
-        state = _load_cloud_state()
-        shards_map: dict = state.get("shards", {})
-
-        # Shard-aware: cập nhật đúng shard tương ứng (không cần match last_job_id)
-        if job_id in shards_map:
-            # STATUS NORMALIZATION: Phân biệt rõ ràng có/không có Champion mới
-            # Tránh gộp REJECTED + COMPLETED thành COMPLETED gây hiểu lầm dashboard
-            if status in ("COMPLETED", "DONE"):
-                shard_status = "COMPLETED_NEW_CHAMP" if promoted else "COMPLETED_NO_CHAMP"
-            elif status == "REJECTED":
-                # REJECTED từ Cloud = Outer Gate hoạt động bình thường (không có gene nào tốt hơn champion hiện tại)
-                # Đây là hành vi an toàn, KHÔNG phải lỗi
-                shard_status = "COMPLETED_NO_CHAMP"
-            else:
-                shard_status = status  # FAILED, TIMEOUT, ERROR, DEAD_LETTER, etc.
-
+        known = [False]
+        def persist_callback(state):
+            shards_map = state.setdefault("shards", {})
+            if job_id not in shards_map:
+                if state.get("last_job_id") != job_id:
+                    return False
+                shards_map[job_id] = "UNKNOWN"
+            known[0] = True
+            if shards_map[job_id] in (
+                "AUDIT_QUEUED", "COMPLETED_NO_CHAMP", "COMPLETED_NEW_CHAMP",
+                "ARTIFACT_PENDING", "ARTIFACT_RETRY",
+            ):
+                return False  # Webhook cũ không được làm lùi artifact/audit state.
+            shard_status = "ARTIFACT_PENDING" if status in ("COMPLETED", "DONE", "REJECTED") else status
             shards_map[job_id] = shard_status
-            state["shards"] = shards_map
-
-            # Aggregate Master Status dựa trên toàn bộ trạng thái shard
+            state.setdefault("hub_status", {})[job_id] = status
+            state.setdefault("artifact_status", {})[job_id] = (
+                "PENDING" if shard_status == "ARTIFACT_PENDING" else "NOT_READY"
+            )
             state["status"] = _compute_aggregate_cloud_status(shards_map)
-        elif state.get("last_job_id") == job_id:
-            # Fallback cho state cũ (trước khi có shards_map)
-            state["status"] = status
-        else:
+            if shard_status == "ARTIFACT_PENDING":
+                state["dispatch_status"] = "DOWNLOADING"
+
+        _update_cloud_state(persist_callback)
+        if not known[0]:
             logger.warning(f"[WEBHOOK] Nhận webhook cho shard không biết: {job_id}. Bỏ qua.")
             return {"status": "ok"}
 
-        _save_cloud_state(state)
-
-        # Tự động tải artifact nếu shard này hoàn tất (dù có hay không có Champion mới)
-        # effective_status = normalized status đã lưu vào shards_map
-        effective_status = shards_map.get(job_id, status)
-        if status in ("COMPLETED", "DONE", "REJECTED"):
-            from src.mlops.hub_client import download_and_promote
-            import threading
-
-            def _background_download():
-                try:
-                    artifact_dir = download_and_promote(job_id)
-                    logger.info(f"🚀 [Cloud] Đã process artifact từ {artifact_dir}")
-                    try:
-                        from src.notifications.telegram_notifier import send_telegram_alert
-                        if effective_status == "COMPLETED_NEW_CHAMP":
-                            send_telegram_alert(
-                                f"✅ *Cloud Train — CÓ CHAMPION MỚI!*\n"
-                                f"Shard: `{job_id}`\n"
-                                f"🏆 Gene mới vượt Outer Gate & chờ ML Audit Hub phê duyệt tại `models_staging/`"
-                            )
-                        else:
-                            # COMPLETED_NO_CHAMP = Outer Gate bảo vệ an toàn (KHÔNG phải lỗi)
-                            send_telegram_alert(
-                                f"🛡️ *Cloud Train — Giữ Nguyên Champion*\n"
-                                f"Shard: `{job_id}`\n"
-                                f"Outer Gate an toàn: không Gene nào vượt Champion hiện tại.\n"
-                                f"_(Hành vi bình thường, không phải lỗi)_"
-                            )
-                    except Exception:
-                        pass
-                except Exception as e:
-                    logger.error(f"❌ [Cloud] Lỗi khi tải/promote artifact từ Hub: {e}")
-                    try:
-                        from src.notifications.telegram_notifier import send_telegram_alert
-                        send_telegram_alert(
-                            f"❌ *Lỗi đồng bộ Artifact!*\n"
-                            f"Job: `{job_id}`\n"
-                            f"Lỗi: {str(e)[:200]}"
-                        )
-                    except Exception:
-                        pass
-
-            threading.Thread(target=_background_download, daemon=True).start()
-
-
-        elif status in ("FAILED", "DEAD_LETTER"):
+        if status in ("FAILED", "DEAD_LETTER"):
             logger.error(f"❌ Hub báo Job {job_id} thất bại với status={status}")
             try:
                 from src.notifications.telegram_notifier import send_telegram_alert
@@ -3718,6 +3713,235 @@ async def stream_dashboard(request: Request):
             await asyncio.sleep(30) # 30s SSE ping
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
+
+@app.get("/api/top2-sniper/drift-report")
+def get_top2_sniper_drift_report():
+    """Báo cáo giám sát trôi dạt Top2 Sniper (Sprint 58)."""
+    report_path = "cache/top2_sniper_drift_report.json"
+    if os.path.exists(report_path):
+        try:
+            with open(report_path, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception as e:
+            logger.warning(f"Lỗi đọc {report_path}: {e}")
+
+    try:
+        from src.strategy.top2_sniper_drift_sentinel import Top2SniperDriftSentinel
+        sentinel = Top2SniperDriftSentinel()
+        return sentinel.check_all(recent_hits=[])
+    except Exception as e:
+        return {"model": "MB_m4_top2", "drift_status": "STABLE", "error": str(e)}
+
+
+@app.get("/api/champion/{model_name}")
+def get_champion_detail(model_name: str):
+    """Chi tiết trạng thái Champion & Gene Threshold hoặc Portfolio (Sprint 58 & 59)."""
+    if model_name.startswith("PF_"):
+        try:
+            from src.strategy.portfolio.portfolio_executor import PortfolioExecutor
+            executor = PortfolioExecutor()
+            status = executor.get_portfolio_status(model_name)
+            audit_file = f"models_champion/{model_name}_audit.json"
+            audit_data = {}
+            if os.path.exists(audit_file):
+                with open(audit_file, "r", encoding="utf-8") as f:
+                    audit_data = json.load(f)
+            return {
+                "model_name": model_name,
+                "is_portfolio": True,
+                "status": status.get("effective_mode", "LIVE"),
+                "kill_switch_active": status.get("kill_switch_active", False),
+                "all_components_safe": status.get("all_components_safe", True),
+                "components": status.get("components", {}),
+                "targets": status.get("stake_table", {}),
+                "audit": audit_data
+            }
+        except Exception as e:
+            logger.warning(f"Lỗi đọc portfolio detail: {e}")
+
+    import glob
+    pattern = f"models_champion/*{model_name}*_threshold.json"
+    matches = glob.glob(pattern)
+    thr_data = {}
+    if matches:
+        try:
+            with open(matches[0], "r", encoding="utf-8") as f:
+                thr_data = json.load(f)
+        except Exception as e:
+            logger.warning(f"Lỗi đọc threshold: {e}")
+
+    today_status = "WAITING"
+    cache_path = "cache/today_confidence_status.json"
+    if os.path.exists(cache_path):
+        try:
+            with open(cache_path, "r", encoding="utf-8") as f:
+                c_data = json.load(f)
+                if model_name in c_data:
+                    today_status = c_data[model_name].get("action", "WAITING")
+        except Exception:
+            pass
+
+    return {
+        "model_name": model_name,
+        "thr": thr_data.get("p_abs_threshold") or thr_data.get("threshold") or 0.50,
+        "threshold_meta": thr_data,
+        "today_status": today_status
+    }
+
+
+# ==============================================================================
+# SPRINT 59: PORTFOLIO CHAMPION API ENDPOINTS (AC-0, AC-1, AC-5, AC-6, AC-7, AC-8, AC-9)
+# ==============================================================================
+
+class PortfolioKillSwitchRequest(BaseModel):
+    portfolio_id: str = "PF_MB_x7"
+    active: bool = True
+    reason: str = "Manual operation"
+
+
+@app.get("/api/portfolio/status")
+def get_portfolio_status_endpoint(portfolio_id: str = "PF_MB_x7"):
+    """Lấy trạng thái tổng quan các component và an toàn hệ thống (AC-0)."""
+    try:
+        from src.strategy.portfolio.portfolio_executor import PortfolioExecutor
+        executor = PortfolioExecutor()
+        return executor.get_portfolio_status(portfolio_id)
+    except Exception as e:
+        logger.error(f"Lỗi get_portfolio_status: {e}")
+        return JSONResponse(status_code=500, content={"error": str(e)})
+
+
+@app.get("/api/portfolio/snapshots/{date_str}")
+def get_portfolio_snapshot_endpoint(date_str: str):
+    """Lấy ảnh chụp phân bổ của các component theo ngày (AC-1)."""
+    try:
+        from src.strategy.portfolio.component_snapshot import ComponentSnapshotStore
+        store = ComponentSnapshotStore()
+        snap = store.load(date_str)
+        if not snap:
+            raise HTTPException(status_code=404, detail=f"Snapshot for {date_str} not found")
+        return snap.model_dump()
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Lỗi get_portfolio_snapshot: {e}")
+        return JSONResponse(status_code=500, content={"error": str(e)})
+
+
+@app.get("/api/portfolio/audit-report")
+def get_portfolio_audit_report(portfolio_id: str = "PF_MB_x7"):
+    """Lấy báo cáo kiểm toán Reality Gap Dual-Window (AC-5)."""
+    audit_file = f"models_champion/{portfolio_id}_audit.json"
+    if not os.path.exists(audit_file):
+        audit_file = f"models_staging/{portfolio_id}_audit.json"
+    if not os.path.exists(audit_file):
+        raise HTTPException(status_code=404, detail=f"Audit report for {portfolio_id} not found")
+    try:
+        with open(audit_file, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return {
+            "portfolio_id": portfolio_id,
+            "verdict": data.get("verdict"),
+            "production_safe": data.get("production_safe", False),
+            "oos_metrics": data.get("metrics", {}).get("oos_90d", {}),
+            "forward_metrics": data.get("metrics", {}).get("forward", {}),
+            "stages": data.get("stages", {})
+        }
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"error": str(e)})
+
+
+@app.get("/api/portfolio/sensitivity")
+def get_portfolio_sensitivity(portfolio_id: str = "PF_MB_x7"):
+    """Lấy kết quả kiểm định độ nhạy Sensitivity Grid 3x3x3 (AC-6)."""
+    audit_file = f"models_champion/{portfolio_id}_audit.json"
+    if not os.path.exists(audit_file):
+        audit_file = f"models_staging/{portfolio_id}_audit.json"
+    if not os.path.exists(audit_file):
+        raise HTTPException(status_code=404, detail=f"Audit report for {portfolio_id} not found")
+    try:
+        with open(audit_file, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        sens = data.get("stages", {}).get("sensitivity", {})
+        return {
+            "portfolio_id": portfolio_id,
+            "sensitivity": sens
+        }
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"error": str(e)})
+
+
+@app.get("/api/portfolio/benchmark")
+def get_portfolio_benchmark(portfolio_id: str = "PF_MB_x7"):
+    """Lấy so sánh đối chuẩn Benchmark Gate vs Baseline PA3 (AC-7)."""
+    audit_file = f"models_champion/{portfolio_id}_audit.json"
+    if not os.path.exists(audit_file):
+        audit_file = f"models_staging/{portfolio_id}_audit.json"
+    if not os.path.exists(audit_file):
+        raise HTTPException(status_code=404, detail=f"Audit report for {portfolio_id} not found")
+    try:
+        with open(audit_file, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        bench = data.get("stages", {}).get("benchmark", {})
+        return {
+            "portfolio_id": portfolio_id,
+            "benchmark": bench
+        }
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"error": str(e)})
+
+
+@app.post("/api/portfolio/kill-switch")
+def toggle_portfolio_kill_switch(req: PortfolioKillSwitchRequest):
+    """Kích hoạt hoặc gỡ bỏ Kill-Switch khẩn cấp (AC-8)."""
+    try:
+        from src.strategy.portfolio.portfolio_executor import PortfolioExecutor
+        executor = PortfolioExecutor()
+        res = executor.set_kill_switch(req.portfolio_id, req.active, req.reason)
+        return res
+    except Exception as e:
+        logger.error(f"Lỗi kill switch: {e}")
+        return JSONResponse(status_code=500, content={"error": str(e)})
+
+
+@app.get("/api/portfolio/summary")
+def get_portfolio_summary():
+    """Tổng quan danh mục đầu tư đa tài sản cho Dashboard (AC-9)."""
+    try:
+        from src.strategy.portfolio.portfolio_executor import PortfolioExecutor
+        executor = PortfolioExecutor()
+        portfolios = ["PF_MB_x7", "PF_MB_x2", "PF_MB_pa3"]
+        summaries = []
+        for pid in portfolios:
+            st = executor.get_portfolio_status(pid)
+            audit_file = f"models_champion/{pid}_audit.json"
+            oos_pnl = 0
+            roi = 0.0
+            if os.path.exists(audit_file):
+                try:
+                    with open(audit_file, "r", encoding="utf-8") as f:
+                        ad = json.load(f)
+                        oos_pnl = ad.get("metrics", {}).get("oos_90d", {}).get("net_pnl", 0)
+                        roi = ad.get("metrics", {}).get("oos_90d", {}).get("true_roi", 0.0)
+                except Exception:
+                    pass
+            summaries.append({
+                "portfolio_id": pid,
+                "name": st.get("portfolio_name"),
+                "effective_mode": st.get("effective_mode"),
+                "kill_switch_active": st.get("kill_switch_active"),
+                "all_components_safe": st.get("all_components_safe"),
+                "oos_90d_pnl": oos_pnl,
+                "true_roi": roi,
+                "components": st.get("components"),
+                "stake_table": st.get("stake_table")
+            })
+        return {"success": True, "portfolios": summaries}
+    except Exception as e:
+        logger.error(f"Lỗi get_portfolio_summary: {e}")
+        return JSONResponse(status_code=500, content={"error": str(e)})
+
+
 
 # Mount Frontend (Static Files)
 app.mount("/bot-setup", StaticFiles(directory="src/frontend_app/dist", html=True), name="frontend")

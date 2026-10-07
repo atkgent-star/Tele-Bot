@@ -52,5 +52,15 @@ export const triggerEvaluateRealityGap = (candidate_id, days = 90) => api.post('
 export const triggerAutonomousCycle = (mode = 'auto') => api.post('/pipeline/run-autonomous-cycle', { mode });
 export const triggerInstantHarvest = () => api.post('/pipeline/harvest-now');
 export const deleteChampion = (candidate_id, reason) => api.post('/pipeline/delete-champion', { candidate_id, reason });
+export const getTop2SniperDriftReport = () => api.get('/top2-sniper/drift-report');
+
+// Sprint 59 Portfolio APIs
+export const getPortfolioStatus = (portfolio_id = 'PF_MB_x7') => api.get('/portfolio/status', { params: { portfolio_id } });
+export const getPortfolioSummary = () => api.get('/portfolio/summary');
+export const getPortfolioAuditReport = (portfolio_id = 'PF_MB_x7') => api.get('/portfolio/audit-report', { params: { portfolio_id } });
+export const getPortfolioSensitivity = (portfolio_id = 'PF_MB_x7') => api.get('/portfolio/sensitivity', { params: { portfolio_id } });
+export const getPortfolioBenchmark = (portfolio_id = 'PF_MB_x7') => api.get('/portfolio/benchmark', { params: { portfolio_id } });
+export const togglePortfolioKillSwitch = (portfolio_id, active, reason) => api.post('/portfolio/kill-switch', { portfolio_id, active, reason });
 
 export default api;
+

@@ -27,7 +27,7 @@ import {
   Shield,
   XCircle
 } from 'lucide-react';
-import { getLeaderboard } from '../services/api';
+import { getLeaderboard, getPortfolioSummary, togglePortfolioKillSwitch } from '../services/api';
 import Plot from 'react-plotly.js';
 import PrudexRadarChart from './PrudexRadarChart';
 import XAIReport from './XAIReport';
@@ -52,6 +52,7 @@ const getStreamBadge = (name) => {
   if (lower.includes('m2_match2')) return { label: 'M2 Match 2', color: 'bg-teal-500/20 text-teal-300 border-teal-500/40' };
   if (lower.includes('m3_match2')) return { label: 'M3 Match 2', color: 'bg-green-500/20 text-green-300 border-green-500/40' };
   if (lower.includes('match2')) return { label: 'Match 2', color: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' };
+  if (lower.includes('m4_top2') || lower.includes('sniper')) return { label: '🎯 Top 2 Sniper', color: 'bg-red-500/20 text-red-300 border-red-500/40' };
   if (lower.includes('top2')) return { label: 'Top 2', color: 'bg-amber-500/20 text-amber-300 border-amber-500/40' };
   if (lower.includes('top3')) return { label: 'Top 3', color: 'bg-rose-500/20 text-rose-300 border-rose-500/40' };
   if (lower.includes('match3')) return { label: 'Match 3', color: 'bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-500/40' };
@@ -822,9 +823,39 @@ export default function Leaderboard() {
   const [sortBy, setSortBy] = useState('NET_PNL'); // NET_PNL, PRUDEX, WIN_RATE, MIN_DD
   const [searchQuery, setSearchQuery] = useState('');
   const [showChampionSelector, setShowChampionSelector] = useState(false);
+  const [portfolios, setPortfolios] = useState([]);
+  const [portfolioLoading, setPortfolioLoading] = useState(false);
 
   // Champion visibility context
   const { setAllChampions, isVisible } = useChampions();
+
+  const fetchPortfolios = async () => {
+    try {
+      setPortfolioLoading(true);
+      const res = await getPortfolioSummary();
+      if (res.data?.portfolios) {
+        setPortfolios(res.data.portfolios);
+      }
+    } catch (err) {
+      console.warn('[Leaderboard] Lỗi nạp portfolio summary:', err);
+    } finally {
+      setPortfolioLoading(false);
+    }
+  };
+
+  const handleToggleKillSwitch = async (portfolio_id, current_active) => {
+    try {
+      const next_active = !current_active;
+      await togglePortfolioKillSwitch(
+        portfolio_id, 
+        next_active, 
+        next_active ? 'Người dùng kích hoạt dừng khẩn cấp' : 'Người dùng mở lại Live Trade'
+      );
+      fetchPortfolios();
+    } catch (err) {
+      alert('Không thể cập nhật trạng thái Kill-Switch: ' + err.message);
+    }
+  };
 
   useEffect(() => {
     const fetchLeaderboard = async (isBackground = false) => {
@@ -852,7 +883,11 @@ export default function Leaderboard() {
     };
     
     fetchLeaderboard(false);
-    const handleRefresh = () => fetchLeaderboard(true);
+    fetchPortfolios();
+    const handleRefresh = () => {
+      fetchLeaderboard(true);
+      fetchPortfolios();
+    };
     window.addEventListener('dashboard_refresh', handleRefresh);
     return () => {
       window.removeEventListener('dashboard_refresh', handleRefresh);
@@ -1062,6 +1097,7 @@ export default function Leaderboard() {
           <div className="flex flex-wrap items-center gap-1.5">
             {[
               { id: 'ALL', label: 'Tất Cả Phân Hệ' },
+              { id: 'PORTFOLIO', label: '🛡️ Portfolio Champions (PA X7 / X2 / PA3)' },
               { id: 'MATCH2', label: 'Match 2 (2D Density)' },
               { id: 'TOP2', label: 'Top 2 (Tail 2D)' },
               { id: 'COMBO2', label: 'Combo 2 (Pair Trading)' },
@@ -1143,6 +1179,120 @@ export default function Leaderboard() {
           </div>
         </div>
       </div>
+
+      {/* 2.5. SPRINT 59: Multi-Asset Portfolio Champions Section */}
+      {(selectedStream === 'PORTFOLIO' || selectedStream === 'ALL') && portfolios && portfolios.length > 0 && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Shield className="text-amber-400" size={18} />
+              <h3 className="text-base font-extrabold text-gray-100 tracking-tight">
+                Danh Mục Portfolio Champions (Composed Architecture)
+              </h3>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-amber-500/10 text-amber-300 border border-amber-500/30">
+                Sprint 59
+              </span>
+            </div>
+            <span className="text-xs text-gray-400">
+              Kiểm toán đa tài sản: Match 2 • Top 2 Sniper • Combo 2 Song Thủ
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {portfolios.map(p => {
+              const isKill = p.kill_switch_active || p.effective_mode === 'NO_TRADE';
+              const m4Comp = p.components?.m4_top2;
+              const isM4Shadow = m4Comp?.mode === 'SHADOW';
+              return (
+                <div 
+                  key={p.portfolio_id} 
+                  className={`p-4 rounded-xl border transition-all ${
+                    isKill 
+                      ? 'bg-rose-950/20 border-rose-500/40' 
+                      : 'bg-[#171720] border-[#252533] hover:border-purple-500/40'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2 mb-3">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-extrabold text-sm text-gray-100">{p.name || p.portfolio_id}</span>
+                        {isKill ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">
+                            <ShieldAlert size={12} />
+                            🛡️ NO_TRADE
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                            <CheckCircle2 size={12} />
+                            LIVE TRADE
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-[11px] font-mono text-gray-400">{p.portfolio_id}</span>
+                    </div>
+
+                    <button
+                      onClick={() => handleToggleKillSwitch(p.portfolio_id, p.kill_switch_active)}
+                      className={`px-2 py-1 rounded text-[10px] font-bold border transition-colors ${
+                        p.kill_switch_active
+                          ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/20'
+                          : 'bg-rose-500/10 text-rose-400 border-rose-500/30 hover:bg-rose-500/20'
+                      }`}
+                      title={p.kill_switch_active ? "Gỡ bỏ khóa, chuyển về LIVE" : "Kích hoạt dừng khẩn cấp về NO_TRADE"}
+                    >
+                      {p.kill_switch_active ? 'Mở Lại Live' : 'Dừng Khẩn Cấp'}
+                    </button>
+                  </div>
+
+                  {/* Hiệu suất & Đối Chuẩn */}
+                  <div className="grid grid-cols-2 gap-2 p-2.5 rounded-lg bg-[#121217] border border-[#20202a] mb-3 text-xs">
+                    <div>
+                      <span className="text-[10px] text-gray-500 uppercase block">OOS 90d Net PnL</span>
+                      <span className="font-mono font-bold text-emerald-400">{formatVND(p.oos_pnl_90d || p.oos_90d_pnl || 0)}</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-gray-500 uppercase block">True ROI / Đối Chuẩn</span>
+                      <span className="font-mono font-bold text-amber-300">
+                        {p.true_roi?.toFixed(1) || '—'}%
+                        <span className="text-[10px] text-gray-400 ml-1 font-normal">(vs PA3)</span>
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Multi-Target Breakdown */}
+                  <div className="space-y-1.5 text-[11px]">
+                    <div className="text-gray-400 font-semibold mb-1">Phân Bổ Multi-Target:</div>
+                    
+                    <div className="flex items-center justify-between p-1.5 rounded bg-[#13131a] border border-[#22222e]">
+                      <span className="text-gray-300 font-medium">🎯 Match 2 (Union VLTK):</span>
+                      <span className="text-amber-300 font-mono font-bold">23K/HĐ • Ăn 80K</span>
+                    </div>
+
+                    <div className="flex items-center justify-between p-1.5 rounded bg-[#13131a] border border-[#22222e]">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-gray-300 font-medium">🎯 Top 2 Sniper (M4):</span>
+                        {isM4Shadow && (
+                          <span className="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                            SHADOW (0₫ Stake)
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-gray-400 font-mono">
+                        {isM4Shadow ? '0 ₫' : '5,000 ₫'}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between p-1.5 rounded bg-[#13131a] border border-[#22222e]">
+                      <span className="text-gray-300 font-medium">🎯 Combo 2 Song Thủ (M1∩M2):</span>
+                      <span className="text-blue-300 font-mono font-bold">23,000 ₫ • ×10</span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* 3. Bảng Dữ Liệu Leaderboard */}
       <div className="bg-[#171720] rounded-xl border border-[#252533] overflow-hidden shadow-xl">

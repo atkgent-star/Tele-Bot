@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.13.5] - 2026-10-07
+
+### Added
+- **Portfolio Champions Architecture (Sprint 59)**:
+  - Khởi tạo 3 Portfolio Champions có định danh và hash cố định: `PF_MB_x7` (Multi-Vote >= 2), `PF_MB_x2` (Triple Brain Union), `PF_MB_pa3` (Baseline).
+  - Thuần hàm `src/strategy/portfolio/portfolio_spec.py` đạt chuẩn 100% Parity với mô phỏng baseline 738 ngày OOS (2024-08-24 -> 2026-09-08).
+  - Động cơ Daily Snapshot `src/strategy/portfolio/component_snapshot.py` lưu trữ phân bổ xác suất đã rank từng ngày.
+  - Trung tâm kiểm toán 8 chặng `src/strategy/portfolio/portfolio_auditor.py`: Harvest, Staging, Reality Gap Dual-Window (OOS 90d + Forward), Eight Metrics, Sensitivity Grid 3x3x3 (27 ô), Telegram Digest, Promotion Gate (DSR deflated n_trials=8, Benchmark Gate vs PA3), và Artifact Promotion.
+  - Động cơ thực thi Live `src/strategy/portfolio/portfolio_executor.py` kèm Atomic Kill-Switch rollback về `NO_TRADE`.
+  - 8 REST Endpoints `/api/portfolio/*` trong `src/dinhso_engine.py` và 6 API methods trong `api.js`.
+  - Giao diện Multi-Asset Portfolio cards trên `Leaderboard.jsx` và Sensitivity Grid Heatmap trên `MlAuditHub.jsx`.
+
+### Fixed
+- **Council Review Hotfixes**:
+  - `portfolio_auditor.py`: Sửa lỗi hardcode file OOS audit bằng dynamic glob `_find_latest_oos_audit(stream_suffix)` lấy file mới nhất theo `st_mtime`.
+  - `portfolio_auditor.py`: Sửa lỗi Python late-binding closure trong Sensitivity Grid 3x3x3 bằng default arguments binding.
+  - `portfolio_executor.py`: Sửa lỗi timestamp kill-switch sang ISO UTC format hiện thời.
+  - `portfolio_auditor.py`: Cho phép component ở `mode=SHADOW` (stake=0) mang mã `COMPONENT_SHADOW_ONLY` mà không block thăng hạng Portfolio.
+
+### Verified
+- **QA Pro Institutional Gate v4.0**: Vượt qua trọn vẹn 10/10 layers với 10/10 ACs 3-tier compliance (Backend + API + Frontend) và 32/32 tests hồi quy toàn hệ thống PASSED (0 regression).
+
 ## [2.13.2] - 2026-09-14
 
 ### Fixed

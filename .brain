@@ -2,11 +2,11 @@
   "project_name": "Dinh So",
   "project_type": "python-backend",
   "created_at": "2026-05-29T15:53:50+07:00",
-  "phase": "production-release-v2.13.4",
+  "phase": "sprint-59-portfolio-champions-qa-passed",
   "metadata": {
-    "last_updated": "2026-09-26T09:27:36.589090",
-    "last_auto_save": "2026-09-26T09:27:36.589090",
-    "auto_save_count": 168
+    "last_updated": "2026-10-07 16:26:22",
+    "last_auto_save": "2026-09-30 01:41:28",
+    "auto_save_count": 179
   },
   "tech_stack": [
     "python",
@@ -141,11 +141,25 @@
     "prd_auto_heal_scrape_inference": "docs/planning/prd-auto-heal-scrape-inference.md",
     "contract_auto_heal": "docs/planning/requirement-contract-auto-heal.json",
     "qa_pro_report_auto_heal": "docs/qa/qa-pro-report-20260925-auto-heal-scrape-inference.md",
-    "release_notes_v2_13_4": "docs/releases/RELEASE_NOTES_v2.13.4.md"
+    "release_notes_v2_13_4": "docs/releases/RELEASE_NOTES_v2.13.4.md",
+    "champion_combo2_data_integrity_plan": "docs/stories/champion-combo2-data-integrity-plan.md",
+    "sprint_cb2_revival_plan": "docs/stories/sprint-cb2-revival-plan.md",
+    "sprint_58_plan": "docs/stories/sprint58-m1top3-to-top2-sniper-plan.md",
+    "contract_sprint58_top2_sniper": "docs/planning/requirement-contract-sprint58-top2-sniper.json",
+    "sprint58_council_review": "docs/analysis/features/sprint58-council-review.md",
+    "sprint58_forward_gate_report": ".abi_cache/tmp/s58_sandbox/forward_gate_report.json",
+    "qa_pro_report_sprint58": "docs/qa/qa-pro-report-20261006-sprint58.md",
+    "sprint_59_plan": "docs/stories/sprint57-pa-portfolio-champion-plan.md",
+    "contract_sprint59_portfolio": "docs/planning/requirement-contract-sprint59-portfolio.json",
+    "sprint59_baseline": ".abi_cache/tasks/sprint59-baseline.json",
+    "qa_pro_report_sprint59": "docs/reports/qa-pro-sprint59.md"
   },
   "key_files": {
     "feature_engineer": "src/strategy/feature_engineer.py",
     "trainers_dir": "src/strategy/trainers/",
+    "trainer_top2_sniper": "src/strategy/trainers/trainer_top2_sniper.py",
+    "top2_marginalizer": "src/strategy/top2_marginalizer.py",
+    "drift_sentinel": "src/strategy/top2_sniper_drift_sentinel.py",
     "holdout_validator": "src/strategy/holdout_validator.py",
     "train_all_streams": "DEPRECATED - replaced by master_dispatcher_job",
     "ml_inference_runner": "src/scripts/ml_inference_runner.py",
@@ -219,7 +233,19 @@
     "pnl_resolver": "src/mlops/pnl_resolver.py",
     "smart_scraper": "src/scripts/bulk_scrape.py",
     "heal_state": "cache/heal_state.json",
-    "auto_heal_tests": "tests/test_auto_heal_scrape.py"
+    "auto_heal_tests": "tests/test_auto_heal_scrape.py",
+    "prize_contract": "src/data/prize_contract.py",
+    "backfill_combo2_draws": "src/scripts/backfill_combo2_draws.py",
+    "combo_feature_engineer": "src/strategy/combo_feature_engineer.py",
+    "trainer_combo_meta": "src/strategy/trainers/trainer_combo_meta.py",
+    "post_promote_hook": "src/mlops/post_promote_hook.py",
+    "combo2_settlement_test": "tests/test_combo2_settlement_contract.py",
+    "prize_contract_test": "tests/unit/test_prize_contract.py",
+    "backfill_combo_scores": "src/scripts/backfill_combo_scores.py",
+    "portfolio_spec": "src/strategy/portfolio/portfolio_spec.py",
+    "component_snapshot": "src/strategy/portfolio/component_snapshot.py",
+    "portfolio_auditor": "src/strategy/portfolio/portfolio_auditor.py",
+    "portfolio_executor": "src/strategy/portfolio/portfolio_executor.py"
   },
   "trainers_inventory": {
     "trainer_vip_ensemble": {
@@ -510,12 +536,23 @@
       "2026-09-24: [/qa-pro INSTITUTIONAL QUALITY GATE v4.0 PASSED] Kiểm định toàn diện 10 tầng (L0-L10) cho Closed-Loop MLOps v3.0 và ML Audit Hub: 10/10 Acceptance Criteria Passed 100%, 39/39 unit/integration pytests GREEN, Staging Pool cách ly sạch 100% mirror rác, Bảng Kiểm Toán 8 Chỉ Số Tài Chính đồng bộ số liệu thực sandbox/holdout, Dedup Gate hoàn thiện mở khóa promote candidate mới có PnL vượt trội.",
       "2026-09-25: [/save-brain MLOps Hardening & Capital Protection Complete] Hoàn tất phiên vá lỗi và gia cố toàn diện cho Closed-Loop MLOps: (1) Sửa triệt để P1 float(None) bằng _safe_float và fallback audited.pnl; (2) Ngăn chặn tuyệt đối promote candidate có PnL <= 0 hoặc missing PnL (has_valid_aud_pnl); (3) Cơ chế Staging Quarantine chuyển atomically candidate bị reject sang models_champion/quarantine/ thay vì xóa mất tích; (4) Khắc phục P2 DB Replay đọc chính xác total_pnl; (5) Bổ sung guard G1 (total_trades >= 5) cho DB Replay fallback log_fallback; (6) Chuẩn hóa mock contract G2; (7) Vượt qua 10/10 tầng QA Pro Institutional Quality Gate v4.0, 27/27 core regression tests PASSED 100%.",
       "2026-09-25: [/qa-pro Auto-Heal Engine & Scheduled Inference Gate PASSED] Hoàn tất 10/10 tầng QA Pro Institutional Quality Gate v4.0: (1) Smart Incremental Scraper bulk_scrape.py pre-fetch 1 lần, skip ngày đã có, cache invalidate 1 lần sau batch; (2) save_daily_draw tách cờ invalidate_cache; (3) ScrapeRequest & API /api/pipeline/scrape hỗ trợ smart_mode & force; (4) Startup Auto-Heal Hook 60s phát hiện thiếu số trade và tự kích hoạt inference/resend; (5) Scheduled Auto-Heal 23:00 và 10:00 sáng hôm sau kèm Holiday Guard State Machine cache/heal_state.json tự động phát hiện ngày nghỉ và chặn retry (max 2 lần); (6) Frontend StreamManager.jsx tích hợp toggle Incremental Mode; (7) 10/10 unit tests GREEN, 20/20 Contract ACs đạt chuẩn 3-tier, 21/21 regression tests PASSED 100%.",
-      "2026-09-25: [RELEASE v2.13.4 - Auto-Heal Engine & Scheduled Inference State Machine] Triển khai thành công 3 Epics (E-001, E-002, E-003): (1) Smart Incremental Scraper truy vấn DB 1 lần (4.56ms pre-fetch), bỏ qua ngày đã có, gom invalidation cache cuối batch; (2) Startup Auto-Heal Hook quét tự động sau 60s khi engine online, tự bù Inference hoặc resend Telegram; (3) Scheduled Auto-Heal (23:00 và 10:00 sáng hôm sau) kết hợp Holiday Guard State Machine (cache/heal_state.json) tự nhận diện ngày nghỉ lễ, chặn retry vô tận; (4) Vượt qua 10/10 tầng QA Pro v4.0 với 20/20 ACs passed, 10/10 unit tests in 6.03s, 21/21 core regression tests passed, Vite build 4.58s."
+      "2026-09-25: [RELEASE v2.13.4 - Auto-Heal Engine & Scheduled Inference State Machine] Triển khai thành công 3 Epics (E-001, E-002, E-003): (1) Smart Incremental Scraper truy vấn DB 1 lần (4.56ms pre-fetch), bỏ qua ngày đã có, gom invalidation cache cuối batch; (2) Startup Auto-Heal Hook quét tự động sau 60s khi engine online, tự bù Inference hoặc resend Telegram; (3) Scheduled Auto-Heal (23:00 và 10:00 sáng hôm sau) kết hợp Holiday Guard State Machine (cache/heal_state.json) tự nhận diện ngày nghỉ lễ, chặn retry vô tận; (4) Vượt qua 10/10 tầng QA Pro v4.0 với 20/20 ACs passed, 10/10 unit tests in 6.03s, 21/21 core regression tests passed, Vite build 4.58s.",
+      "2026-09-28: [SPRINT COMBO2 DATA INTEGRITY & MULTI-DIMENSIONAL GOVERNANCE COMPLETE] Hoàn thành toàn diện triển khai P0.1 - P1.3 và đóng 5 Governance Gaps: (1) P0.1: Chốt an toàn ModelRegistry (chặn audit stale/mismatch version) và PnLResolver (route theo audit_version v1/v2); (2) P0.2: Xây dựng PrizeContract API (PrizeResult dataclass, prize_set_2d frozenset) chuẩn hóa 27 giải MB; (3) P0.3: IngestGuard tích hợp vào database.py và sequence_scraper.py ngăn chặn rác HTML và token phụ ghi đè DB; (4) P0.4: Đồng nhất read path cho FeatureEngineer, RealityGapEvaluator, ComboFeatureEngineer với quy tắc ONCE_PER_DAY settlement; (5) P0.5: Audit v2 với snapshot hash (date|special|first) và ticket-level ledger; (6) P1.1: Backfill an toàn 828 ngày vào daily_draws đạt 3,709/3,709 ngày chuẩn PrizeContract, lưu backup SHA-256 dinhso_20260927_234147.db.bak; (7) P1.2: Retrain thành công MB_m1_combo2_win_1500 và MB_m2_combo2_win_2750 với Purged WFO, cập nhật P_abs tập trung qua stage cio_update; (8) P1.3: Cập nhật báo cáo report_ml_analyze và report_mlops_v2_top10, duy trì Combo2 trong Shadow/Quarantine; (9) Đóng 5 Governance Gaps (P0.1 stale audit, P0.5 snapshot hash, P1.2 CIO version gate, P1.3 inference quarantine gate, trainer_combo_meta gene target schema); (10) Toàn bộ 38/38 unit/integration tests PASSED 100%.",
+      "2026-09-29: [COMBO2 FEATURE ENGINEER FAIL-SAFE & TEST ISOLATION VERIFICATION] (1) Vá dứt điểm lỗ hổng fallback P2 trong combo_feature_engineer.py: thay silent fallback sang FeatureEngineer bằng fail-safe trả về DataFrame rỗng khi thiếu DB hoặc SQLite lỗi; (2) Thêm 2 unit tests AC-1/AC-2 với mock_fe.assert_not_called(); (3) Kiểm định toàn diện 39/39 tests PASSED 100% trên 10 test suites (28.67s); (4) Bảo vệ 100% tính toàn vẹn và cách ly của dinhso.db thật (729 rows, PRAGMA quick_check: ok, 0 leak).",
+      "2026-10-02: [SPRINT CB2 REVIVAL - TASK CB2-3.1 & CB2-3.2] Khắc phục triệt để lỗi Auditor Semantic Bug trong evaluate_gene_sandbox (chế độ pair-bet ONCE_PER_DAY thay vì C(n,2)), scale rec_pnl sang VNĐ thực, gỡ cách ly MB_m2_combo2_win_2750 (+2.75M đ) và MB_m1_combo2_win_1500 (+1.5M đ) đạt PASS 100% audit, cập nhật ModelRegistry chấp nhận v2.",
+      "2026-10-02: [SPRINT CB2 REVIVAL - TASK CB2-2.1] Điều hướng toàn diện train_all_streams.py, cloud_train_pipeline.ipynb và dinhso_engine.py từ trainer_combo2 cũ sang trainer_combo_meta.py cho cả cb2 và cb3.",
+      "2026-10-02: [SPRINT CB2 REVIVAL - TASK CB2-1.1 & CB2-1.2] Phát triển src/scripts/backfill_combo_scores.py và hoàn tất backfill toàn diện ma trận dự báo L1 10 năm (2016-06-01 -> 2026-10-02, 3,714 ngày, 371,400 dòng), tái xây dựng cb2_dataset (2,209,830 dòng / 3,714 ngày) giải phóng sức mạnh CombinatorialPurgedBlockSplitter 10 năm với 5 Folds x 1,000,000+ mẫu OOS.",
+      "2026-10-02: [SPRINT CB2 REVIVAL - TASK CB2-4.1 & CB2-4.2] Khôi phục toàn diện Live Inference Pipeline: Bổ sung infer_date và rolling sum shift(1) an toàn trong combo_feature_engineer.py và combo_score_exporter.py, phát sinh và lưu thành công 7 vé Combo 2 ngày 2026-10-02 vào table_model_signals.",
+      "2026-10-03: [M1 COMBO2 RESTORATION] Khôi phục chính thức Quán quân Sniper MB_m1_combo2_win_0_0012 (90d Sandbox: +3.15M VNĐ, WR 17.24%, MaxDD 800k), cách ly model win_1500 (-4.2M). Tích hợp L1 Sniper Adapter vào run_combo_meta_inference(), sinh và phát hành Telegram thành công vé Sniper 2026-10-03: [95-99].",
+      "2026-10-06: [RAM GUARD & HOLDOUT OOM FIX] Khắc phục triệt để lỗi RAM Guard chặn Inference và ArrayMemoryError trong holdout_validator: (1) Hạ Phase 3 peak RAM từ 4096MB xuống 1024MB (ngưỡng 1228MB); (2) Bổ sung Orchestrator check skip holdout_validator nếu models/ rỗng; (3) Early-exit và chuyển pd.get_dummies() sang Label Encoding int16 + float32 trong holdout_validator.py; (4) Thêm check if send_telegram trong ml_inference_runner.py; (5) Hoàn tất phát bù 10 tín hiệu ngày 2026-10-07 vào Telegram bot.",
+      "2026-10-07: [SPRINT 59 PORTFOLIO CHAMPION IMPLEMENTATION COMPLETED] Triển khai toàn diện 6 Phase (Phase 0 đến Phase 5) cho Portfolio Champions (PA X7 / PA X2 / PA3): (1) Baseline snapshot 738 ngày và Contract JSON 10 ACs đủ 3 tầng evidence; (2) Re-audit 4 components đạt production_safe và parity 100% 7 ngày live signals; (3) Component Snapshot Engine ghi nhận xếp hạng gene-output hàng ngày; (4) Pure functional portfolio_spec.py đạt parity 100% với baseline (PA X7 +95.5M, PA X2 +128.7M, PA3 +158.1M); (5) Bổ sung PortfolioBundleManifest và ReasonCodes vào pipeline_contracts.py; (6) Xây dựng PortfolioAuditor 8 chặng Audit Hub tích hợp Sensitivity Grid 27 ô (100% pass >= 70%), Deflated DSR = 1.0 (>= 0.95), Benchmark Gate vs PA3 PASS, tự động sinh và promote 3 artifacts sang models_champion/; (7) Xây dựng PortfolioExecutor quản lý Live Execution và Atomic Kill-Switch Rollback to NO_TRADE, đăng ký 8 endpoints trong dinhso_engine.py; (8) Nâng cấp giao diện Leaderboard.jsx (Multi-Asset cards, SHADOW badge, Multi-target breakdown, Kill-switch) và MlAuditHub.jsx (Dual-window charts, Sensitivity heatmap container); (9) 26/26 unit tests PASSED 100%, Vite build exit 0 trong 4.90s, Pre-QA Verify 10/10 ACs PASSED 100%.",
+      "#059"
     ],
-    "in_progress": [
-      "Sprint 33: Cross-Region Breeding"
-    ],
+    "in_progress": [],
     "recent_changes": [
+      "2026-10-07: [/qa-pro INSTITUTIONAL QUALITY GATE v4.0 PASSED] Đạt 10/10 Layers Green, 10/10 ACs đủ bằng chứng 3 tầng Backend/API/Frontend, 26/26 unit tests PASSED, Vite build 6.23s exit 0. Phê chuẩn Portfolio Champions (PA X7 / PA X2 / PA3).",
+      "2026-10-07: Hoàn thành toàn diện Implementation Sprint 59 Portfolio Champions (PA X7 / X2 / PA3). 10/10 ACs đạt chuẩn 3 tầng Backend/API/Frontend. 26/26 unit tests Green. Sẵn sàng cho /qa-pro.",
+      "2026-09-29: Hoàn thành vá lỗ hổng fallback FeatureEngineer trong combo_feature_engineer.py; bổ sung 2 tests AC-1 & AC-2; toàn bộ 39/39 tests trên 10 test suites đạt 100% GREEN.",
       "2026-09-25: Phát hành chính thức phiên bản v2.13.4 — Hoàn tất Auto-Heal Engine: Smart Incremental Scraper, Startup Auto-Recovery Hook & Scheduled Inference State Machine with Holiday Guard. QA Pro v4.0 10/10 Passed.",
       "2026-09-25: Triển khai hoàn tất Auto-Heal Engine (Smart Incremental Scraper + Scheduled Auto-Heal 23h/10h + Holiday Guard State Machine). Vượt qua 10/10 tầng QA Pro v4.0.",
       "2026-06-06: Hoần tất Sprint 19 MLOps v2.0.",
@@ -1278,6 +1315,67 @@
       "alternatives_considered": [
         "Cron job cào lặp lại liên tục mỗi 5 phút (Dễ bị block IP, spam request và nghẽn tài nguyên CPU)",
         "Chỉ xử lý thủ công bằng tay khi phát hiện thiếu số (Rủi ro người dùng quên hoặc không có mặt lúc 18:30)"
+      ]
+    },
+    {
+      "date": "2026-09-28",
+      "decision": "Chuẩn hóa quy tắc thanh toán Combo 2 là ONCE_PER_DAY (tối đa 1 hit/cặp/ngày) và xóa bỏ hoàn toàn nhánh min(hit_counts)",
+      "rationale": "Nếu cả 2 số của cặp xuất hiện trong 27 giải hợp lệ của ngày thì tính 1 hit bất kể mỗi số nổ bao nhiêu nháy (All-or-Nothing pair trading), loại bỏ hoàn toàn hiện tượng nhân thưởng lặp giả định gây ảo giác PnL trên Holdout và Audit.",
+      "alternatives_considered": [
+        "Giữ nhánh min(count[a], count[b]) cho các đài miền Nam / miền Trung",
+        "Tính payout nhân theo số nháy xuất hiện của từng số"
+      ]
+    },
+    {
+      "date": "2026-09-28",
+      "decision": "Áp dụng cơ chế IngestGuard và PrizeContract API làm Single Source of Truth cho toàn bộ đường dữ liệu từ cào số đến suy luận",
+      "rationale": "Ngăn chặn triệt để tình trạng token một ký tự từ HTML (như 0, 3, 4, 6, 9) bị tự động pad thành số 2 chữ số (09) làm bẩn DB và sai lệch kết quả hit. Chỉ công nhận 27 giải đúng cấu trúc MB (G_DB -> G7) và cấp phát qua PrizeResult.prize_set_2d immutable.",
+      "alternatives_considered": [
+        "Chỉ lọc len(token) >= 2 ở tầng Evaluator/Sandbox lúc đọc (Để lại DB bẩn, rủi ro tái phát ở các feature khác)",
+        "Dùng regex thô ráp trên chuỗi HTML mà không định danh slot giải"
+      ]
+    },
+    {
+      "date": "2026-09-28",
+      "decision": "Duy trì mô hình Combo2 trong chế độ Shadow/Quarantine cho đến khi hoàn tất kiểm chứng đa chiều, không tự ý promote Live",
+      "rationale": "Mô hình Combo 2 mới được retrain với quy tắc ONCE_PER_DAY và dữ liệu sạch. Việc giữ ở trạng thái Shadow/Quarantine đảm bảo an toàn tuyệt đối cho quỹ vốn (Capital Protection), cho phép tích lũy bằng chứng OOS và Live Replay trước khi xem xét cấp phép giao dịch thật.",
+      "alternatives_considered": [
+        "Bật Live ngay sau khi retrain có PnL dương",
+        "Gỡ bỏ hoàn toàn dòng sản phẩm Combo2 khỏi hệ thống"
+      ]
+    },
+    {
+      "date": "2026-10-06",
+      "decision": "Hạ ngưỡng RAM Guard Phase 3 xuống 1024MB và Skip HoldoutValidator khi models/ rỗng",
+      "rationale": "Inference hàng ngày chỉ chạy 1 ngày (100 numbers) với 8-10 champions nên chỉ tiêu tốn ~300-500MB RAM. Ngưỡng 4915MB cũ chặn oan khi máy chạy đa nhiệm (RAM khả dụng ~2.2-2.8GB). Đồng thời holdout_validator là Legacy không cần tải 10 năm data khi models/ không có file.",
+      "alternatives_considered": [
+        "Tăng RAM vật lý",
+        "Xoá hoàn toàn holdout_validator.py"
+      ]
+    },
+    {
+      "date": "2026-10-07",
+      "decision": "D1-D4 Sprint 59: Chốt 3 Portfolio Champions (PF_MB_x7, PF_MB_x2, PF_MB_pa3) đi tiếp sau khi M1/M2/M3 Re-Audit PASS",
+      "rationale": "M2_CB2 và M3_CB2 đã PASS sau khi cập nhật settlement ONCE_PER_DAY. M4_Top2 tham gia với mode=SHADOW (stake = 0đ).",
+      "alternatives_considered": [
+        "Dừng sprint nếu M2 FAIL",
+        "Chạy M1 standalone"
+      ]
+    },
+    {
+      "date": "2026-10-07",
+      "decision": "Thiết kế PA X2 Triple Brain Union giữ nguyên 100% Parity với Baseline",
+      "rationale": "PA X2 gom toàn bộ Union Top-2 của M1/M2/M3 (Base 3 HĐ, boost +2 HĐ/phiếu đồng thuận), không áp dụng bộ lọc v >= 2 như PA X7 để đảm bảo đa dạng hóa danh mục và Hit Rate ~89%.",
+      "alternatives_considered": [
+        "Thêm filter v >= 2 cho PA X2 (Bác bỏ do phá vỡ AC-2 Parity)"
+      ]
+    },
+    {
+      "date": "2026-10-07",
+      "decision": "Atomic Rollback của Portfolio Champion là NO_TRADE",
+      "rationale": "Khi vi phạm kill-switch hoặc component lỗi, toàn bộ lệnh của Portfolio chuyển về NO_TRADE, trong khi các component độc lập vẫn tiếp tục chạy.",
+      "alternatives_considered": [
+        "Rollback về PA3 baseline (Bác bỏ do PA3 cũng dùng M2)"
       ]
     }
   ],
@@ -2079,16 +2177,70 @@
       "cause": "Hệ thống giả định ngày nào cũng có kết quả cào số dẫn đến vòng lặp thử lại vô hạn khi cào trả về rỗng.",
       "prevention": "Xây dựng Holiday Guard State Machine trong cache/heal_state.json, khi cào không có kết quả chuyển trạng thái thành NO_DRAW_DAY, gửi thông báo Telegram và dừng retry vĩnh viễn trong ngày.",
       "scope": "src/dinhso_engine.py"
+    },
+    {
+      "issue": "Audit cũ PASS nhưng không thể tái lập do thiếu data_snapshot_hash đầy đủ và không ghim phiên bản thanh toán",
+      "cause": "Evaluator cũ chỉ hash ngày và không lưu snapshot nội dung giải đặc biệt/giải nhất, đồng thời không ghi nhận settlement_version khiến luật thanh toán thay đổi ngầm mà không bị phát hiện.",
+      "prevention": "Chuẩn hóa Audit v2: bắt buộc ghi rõ settlement_version='ONCE_PER_DAY', hash dữ liệu gồm date|special_prize|first_prize, và lưu ticket-level ledger chi tiết từng lệnh.",
+      "scope": "src/strategy/reality_gap_evaluator.py"
+    },
+    {
+      "issue": "Trainer lưu gene key 'top_k' trong khi consumer đọc 'n_combos_target' dẫn đến fallback về giá trị hardcoded 3",
+      "cause": "Lệch schema gene (train-serve mismatch) giữa trainer_combo_meta.py và các bộ đọc inference/evaluator.",
+      "prevention": "Trainer luôn xuất đầy đủ cả hai trường 'top_k' và 'n_combos_target' vào gene dictionary để đảm bảo tính nhất quán và backward compatibility.",
+      "scope": "src/strategy/trainers/trainer_combo_meta.py"
+    },
+    {
+      "issue": "Lỗi SessionLocal import bên trong hàm khiến unittest mock top-level không chặn được truy cập DB thật",
+      "cause": "Hàm _stage_inference trong post_promote_hook.py thực hiện lazy import 'from ..data.database import SessionLocal' bên trong thân hàm, làm mock tại module level bị bypass.",
+      "prevention": "Khi mock DB trong unit tests, luôn patch trực tiếp tại nguồn gốc 'src.data.database.SessionLocal' thay vì patch ở module tiêu thụ lazy import.",
+      "scope": "tests/test_champion_pipeline_e2e.py & src/mlops/post_promote_hook.py"
+    },
+    {
+      "issue": "Lỗ hổng fallback FeatureEngineer trong ComboFeatureEngineer._load_draw_history()",
+      "cause": "Khối try...except và kiểm tra os.path.exists(db_path) tự động fall through sang self.fe.build_dataset(), ngầm mở dinhso.db thật nếu không truyền db_path hoặc khi gặp lỗi SQLite, phá vỡ tính cô lập test.",
+      "prevention": "Thực hiện fail-safe: Nếu file DB không tồn tại hoặc gặp SQLite exception, ghi error log và lập tức trả về pd.DataFrame() rỗng; không fallback sang FeatureEngineer vì pipeline cấp trên (build_cb2_dataset) đã có guard chặn DataFrame rỗng an toàn.",
+      "scope": "strategy/combo_feature_engineer"
+    },
+    {
+      "issue": "ArrayMemoryError khi chạy holdout_validator với shape (191, 50000) int64",
+      "cause": "Sử dụng pd.get_dummies() trên tập dữ liệu 10 năm tạo ra ma trận dense int64 ngốn hơn 73MB+ RAM khi hệ thống đang chịu tải",
+      "prevention": "Dùng category.cat.codes (int16) và cast sang float32 thay cho pd.get_dummies(); đồng thời áp dụng Early-exit kiểm tra có model cần validate trước khi build dataset",
+      "scope": "src/strategy/holdout_validator.py"
+    },
+    {
+      "issue": "RAM Guard huỷ bỏ Inference do RAM khả dụng 2225MB < ngưỡng 2457MB",
+      "cause": "EXPECTED_PEAK_RAM_MB phase3 để 2048MB x 1.2 = 2457MB, quá cao so với nhu cầu thực tế của inference 1 ngày (~300-500MB)",
+      "prevention": "Điều chỉnh phase3 về 1024MB (ngưỡng 1228MB), đồng thời bổ sung cờ if send_telegram trước khi bắn alert lên bot",
+      "scope": "src/config/inference_config.py, src/scripts/ml_inference_runner.py"
+    },
+    {
+      "issue": "Hardcoded OOS audit filenames in PortfolioAuditor caused stale/missing file crashes",
+      "cause": "Tên file OOS audit thay đổi hash sau mỗi vòng Cloud train/retrain (ví dụ: win_1410_0318 vs tên mới)",
+      "prevention": "Sử dụng _find_latest_oos_audit(stream_suffix) với glob pattern (*_{stream}_oos_audit.jsonl) sắp xếp theo st_mtime mới nhất.",
+      "scope": "src/strategy/portfolio/portfolio_auditor.py"
+    },
+    {
+      "issue": "Python late-binding closure bug trong vòng lặp tạo Sensitivity Grid 3x3x3",
+      "cause": "Inner function custom_orders_fn capture các biến vòng lặp k_m2, mult, st_t2 làm toàn bộ 27 hàm con nhận giá trị của vòng lặp cuối cùng",
+      "prevention": "Luôn bind các biến vòng lặp vào default arguments (_k_m2=k_m2, _mult=mult, _st_t2=st_t2) để cố định scope độc lập cho từng lambda/hàm con.",
+      "scope": "src/strategy/portfolio/portfolio_auditor.py"
+    },
+    {
+      "issue": "Kill-switch updated_at timestamp trỏ vào module mtime thay vì runtime ISO string",
+      "cause": "Sử dụng os.path.getmtime(__file__) phản ánh thời gian sửa code thay vì thời điểm kích hoạt khẩn cấp",
+      "prevention": "Sử dụng datetime.now(timezone.utc).isoformat() khi lưu trạng thái kill-switch vào JSON.",
+      "scope": "src/strategy/portfolio/portfolio_executor.py"
     }
   ],
   "continuity": {
-    "active_goal": "Vận hành hệ thống Định Số v2.13.4 Production Ready với Auto-Heal Engine và Closed-Loop MLOps",
-    "current_task": "Đã hoàn thành và kiểm định trọn vẹn Release v2.13.4, lưu toàn bộ ngữ cảnh vào .brain",
-    "just_completed": "Phát hành Release v2.13.4, Auto-Heal Engine hoạt động ổn định, QA Pro v4.0 đạt 100% Green, .brain cập nhật đầy đủ",
+    "active_goal": "Triển khai Phase 4: Paper Trade & Live Governance cho 3 Portfolio Champions (PF_MB_x7, PF_MB_x2, PF_MB_pa3)",
+    "current_task": "Nghiệm thu hoàn tất Sprint 59 và lưu Master Context sau khi vượt qua QA Pro v4.0 (10/10 Layers Passed)",
+    "just_completed": "Fix 3 bugs Council Review (Dynamic OOS glob, Sensitivity Grid closure, Kill-switch ISO timestamp), xác nhận logic PA X2 Triple Brain, vượt qua toàn bộ 10 tầng QA Pro v4.0 và 32 core regression tests",
     "next_actions": [
-      "Giám sát startup_auto_heal_once và scheduler jobs 23:00 / 10:00 hàng ngày",
-      "Theo dõi trạng thái heal_state.json và tín hiệu dự báo Live",
-      "Đóng gói commit hoàn chỉnh cho nhánh chính"
+      "Khởi động paper trade 7 ngày (ghi nhận signal + component snapshot) cho PF_MB_x7",
+      "Giám sát Drift Sentinel của M4_Top2 để nâng cấp stake từ 0đ lên full khi rời SHADOW",
+      "Khai thác giao diện Multi-Asset Portfolio và Sensitivity Heatmap trên Leaderboard / MlAuditHub"
     ]
   },
   "metrics": {
@@ -2217,7 +2369,7 @@
       "Local Meta-Learning Stage 2 Execution"
     ]
   },
-  "version": "2.16.1",
+  "version": "2.16.2",
   "sprint_51_summary": {
     "title": "Autonomous Swarm Commander (A_Allocator 2.0)",
     "blueprint_version": "v2.0 Approved",
@@ -2804,5 +2956,129 @@
       "Holiday Guard State Machine (cache/heal_state.json)",
       "QA Pro v4.0 10-Layer Institutional Gate (20/20 ACs, 100% Green)"
     ]
+  },
+  "sprint_combo2_data_integrity_20260928": {
+    "date": "2026-09-28",
+    "scope": "prize_contract.py, database.py, sequence_scraper.py, reality_gap_evaluator.py, base_stream_trainer.py, trainer_combo_meta.py, model_registry.py, cio_confidence_advisor.py, model_inference.py, db_persistence.py, trade_champions.json, backfill_combo2_draws.py",
+    "status": "COMPLETED_VERIFIED",
+    "qa_verdict": "QA PASSED (All Fail-Open Bypasses Fully Closed & Tested on Real Serving Pipeline)",
+    "test_results": "39/39 unit/integration tests PASSED 100%, 0 failures across 10 test suites (bao gồm 7/7 trong test_combo2_p1_2_pipeline.py)",
+    "database_integrity": "3,709/3,709 rows đạt PrizeContract, 828 ngày backfilled, backup SHA-256 verified, real DB PRAGMA quick_check: ok, table_model_signals: 729 rows, test date 1999-01-01: 0 rows",
+    "models_status": "MB_m1_combo2_win_1500 & MB_m2_combo2_win_2750 explicitly quarantined in config/trade_champions.json with fallback p_abs_oos_p10",
+    "five_gaps_closure": {
+      "gap_1_quarantine_gate": "RESOLVED: Định nghĩa PROJECT_ROOT/ROOT trong model_inference.py; fail-closed khi lỗi đọc trade_champions.json (_tc_read_failed=True).",
+      "gap_2_snapshot_hash": "RESOLVED: Hash toàn bộ 27 giải chuẩn hóa (prizes_by_rank) + parser_version; đưa first_prize vào loader; as_of áp dụng chặt chẽ vào SQL query (WHERE date <= ?).",
+      "gap_3_ledger_tickets": "RESOLVED: Sinh vé per-bet chi tiết (ticket_id, cost, payout, pnl_vnd, hit) cho REAL_XGBOOST/TRADE_LOG; đối soát 3 chiều (số vé, tổng chi phí, tổng PnL sai số <= 1.0 VNĐ) trước khi cấp PASS.",
+      "gap_4_cio_stream_contract": "RESOLVED: Phân tách validation theo stream; chỉ bắt buộc ONCE_PER_DAY/header cho Combo2; Match2 không bị áp migration Combo2, khôi phục toàn bộ 5.404 mẫu (M1: 3014, M2: 358, M3: 2032) và p_abs ~0.503x.",
+      "gap_5_top_k_metadata": "RESOLVED: Migrate metadata MB_m1_combo2 (n_combos_target: 2) và MB_m2_combo2 (n_combos_target: 5); cập nhật db_persistence._extract_n_combos_target fallback sang top_k."
+    },
+    "two_fail_open_hardened_20260928": {
+      "fail_open_1_missing_pnl_live_gate": "RESOLVED: is_model_audit_safe bắt buộc PnL sandbox/ledger phải tồn tại và > 0 trên Live gate; chặn hoàn toàn candidate thiếu PnL, PnL = 0 hoặc âm.",
+      "fail_open_2_missing_cio_cache_serving": "RESOLVED: model_inference.py xử lý fail-closed khi thiếu cache CIO hoặc p_abs <= 0 -> qualified_df rỗng -> ModelSignal ghi NO_TRADE, không cược ngoài thực tế.",
+      "explicit_quarantine": "Thêm tường minh MB_m1_combo2_win_1500 và MB_m2_combo2_win_2750 vào mục quarantined trong config/trade_champions.json.",
+      "threshold_fallback_p_abs": "Bổ sung p_abs_oos_p10 vào MB_m1_combo2_win_1500_threshold.json (0.5306) và MB_m2_combo2_win_2750_threshold.json (0.5881)."
+    },
+    "registry_governance": {
+      "live_gate_fail_closed": "Bắt buộc audit_version == 'v2', as_of hợp lệ <= 60 ngày, settlement_version == 'ONCE_PER_DAY' cho combo stream, PnL > 0; bất kỳ vi phạm nào đều bị loại khỏi Live.",
+      "shadow_mode_allow": "Hỗ trợ allow_shadow=True cho phép legacy models phục vụ kiểm thử shadow/sandbox nếu không thuộc quarantine/cemetery và không bị FAIL."
+    },
+    "finding_p0_database_isolation_and_integrity_audit": {
+      "status": "RESOLVED",
+      "test_isolation": "RESOLVED: Test serving cô lập 100% qua SQLAlchemy in-memory SQLite (TestSessionLocal, sqlite:///:memory:) với infer_date='1999-01-01'. Test feature cô lập trên SQLite tạm thời (tmp_path fixture). P2 fix: Xóa bỏ hoàn toàn đường fallback ngầm sang FeatureEngineer.build_dataset() trong ComboFeatureEngineer._load_draw_history(); khi thiếu file DB hoặc SQLite corrupt/lỗi, fail-safe lập tức trả về pd.DataFrame() rỗng (AC-1 & AC-2 verified by mock_fe.assert_not_called()). Đảm bảo 100% không chạm vào dinhso.db thật.",
+      "regression_verdict": "39/39 tests PASSED 100% trên 10 test suites (28.67s), 0 failures, 0 deselected. Test serving cô lập in-memory SQLite, test feature cô lập trên SQLite tạm thời (tmp_path), fallback FeatureEngineer đã bịt kín.",
+      "real_db_integrity_audit": {
+        "finding_p0_status": "RESOLVED (B-tree table_model_signals trong dinhso.db đã phục hồi 100% bằng Clean Slate Rebuild, PRAGMA integrity_check và quick_check đều đạt 'ok')",
+        "snapshot_path": "H:\\Other computers\\My PC\\Dinh so\\.abi_cache\\tmp\\dinhso_snapshot.db",
+        "snapshot_size_bytes": 855482368,
+        "snapshot_sha256": "37818eda5ed536058b40510fb7bc90ad71e1bc8a99fadbcc2344351c5fd8b8f8",
+        "integrity_check_output_path": "H:\\Other computers\\My PC\\Dinh so\\.abi_cache\\tmp\\integrity_check_output.txt",
+        "integrity_check_output_sha256": "5534cc60400c803eac56ba775974ad4b7b6fc78e577251f6eb4c58f8a3c76356",
+        "read_only_checks": "Đã xác nhận date 1999-01-01 count = 0; date 2026-09-28 m1_combo2 count = 0.",
+        "integrity_check_summary": "PRAGMA integrity_check trên snapshot phát hiện 4 lỗi khu trú tại table_model_signals: Tree 13221 page 208542 cell 31: Rowid 659 out of order và 3 indexes liên quan (ix_table_model_signals_date, ix_table_model_signals_model_name, ix_table_model_signals_region).",
+        "root_cause_hypothesis": "Giả thuyết điều tra: Bản ghi mang ngày 2026-09-18 (rowid 657-659) bị trùng lặp trong B-tree page 208542 cell 31 gây lỗi Rowid 659 out of order. Đối chiếu xác nhận cấu trúc trùng lặp rowid 657-659 này đã xuất hiện trên cả 2 bản backup đêm 27/9 (dinhso_20260927_234034.db.bak và dinhso_20260927_234147.db.bak). Tuy nhiên, thời điểm và nguyên nhân gốc rễ gây hỏng cấu trúc B-tree vẫn là giả thuyết mở cần tiếp tục kiểm chứng, chưa thể kết luận đóng.",
+        "action_taken": "Đã thực hiện sao lưu giao dịch (cache/db_backups/dinhso_20260928_232952_pre_repair.db.bak), tái thiết lập bảng sạch table_model_signals_clean loại bỏ ô B-tree trùng lặp bằng INSERT OR IGNORE, swap bảng và tái tạo 3 chỉ mục ix_table_model_signals_*. PRAGMA integrity_check trả về ('ok',).",
+        "repair_evidence": {
+          "repaired_at": "2026-09-28T23:30:00+07:00",
+          "pre_repair_backup": "cache/db_backups/dinhso_20260928_232952_pre_repair.db.bak",
+          "pre_repair_backup_sha256": "48865b137f61baf1cf50d20cc2da09df8a39658ee01ff559924d4b0fe499f26d",
+          "repaired_db_sha256": "cb3903895796ae2d63919016595a52d7674ad0a3c56e990170bb2d926b94c24e",
+          "table_model_signals_row_count": 729,
+          "pragma_quick_check": "ok",
+          "pragma_integrity_check": "ok",
+          "regression_tests": "7/7 passed in tests/test_combo2_p1_2_pipeline.py (test serving cô lập in-memory SQLite, test feature cô lập tmp_path SQLite, 2 tests AC-1/AC-2 fail-safe verification, 39/39 passed across 10 suites in 28.67s)"
+        }
+      }
+    }
+  },
+  "sprint_cb2_revival_summary_20261002": {
+    "status": "COMPLETED_100_PERCENT",
+    "completion_date": "2026-10-02",
+    "root_causes_resolved": {
+      "RC-1": "scores_history.parquet mở rộng từ 181 ngày lên 3,714 ngày (10 năm: 2016-06-01 -> 2026-10-02, 371,400 dòng)",
+      "RC-2": "train_all_streams.py, cloud_train_pipeline.ipynb và dinhso_engine.py chuyển toàn bộ sang trainer_combo_meta",
+      "RC-3": "audit_champion_gene.py phân biệt pair-bet mode vs legacy C(n,2), unquarantine win_2750 (+2.75M) và win_1500 (+1.5M)"
+    },
+    "metrics": {
+      "scores_history_days": 3714,
+      "scores_history_rows": 371400,
+      "cb2_dataset_rows": 2209830,
+      "live_signals_generated_today": 7,
+      "cpcv_folds_oos_samples": "> 1,000,000 per fold"
+    }
+  },
+  "sprint_58_top2_sniper_qa_pro_20261006": {
+    "timestamp": "2026-10-06T08:41:00+07:00",
+    "title": "Sprint 58 — MB_Top2_Sniper Institutional Quality Gate v4.0",
+    "verdict": "QA_PASSED_100_PERCENT",
+    "contract": "docs/planning/requirement-contract-sprint58-top2-sniper.json",
+    "report": "docs/qa/qa-pro-report-20261006-sprint58.md",
+    "summary": {
+      "ac_verified": "12/12 ACs passed (100% GREEN)",
+      "unit_tests": "33/33 passed in 3.02s (negative paths included)",
+      "regression_tests": "42/42 passed in 2.97s, 0 regression",
+      "frontend_build": "Vite build exit code 0, 2371 modules transformed in 6.59s",
+      "taxonomy_guard": "PASS (0 sensitive words)",
+      "payout": "Top2 = 70.0 (1 ăn 70), breakeven hitrate = 1.43%",
+      "sla_latencies": "Marginalizer: 8.089ms < 50ms, Sentinel: 0.049ms < 50ms, PSI: 0.190ms < 20ms"
+    }
+  },
+  "sprint_59_summary": {
+    "title": "Sprint 59 — Portfolio Champion Composition & 8-Stage Audit Hub",
+    "completed_date": "2026-10-07",
+    "status": "QA_PRO_PASSED",
+    "verdict": "PROMOTED",
+    "portfolios": {
+      "PF_MB_x7": {
+        "name": "PA X7 Multi-Vote >= 2",
+        "hit_rate": 59.1,
+        "true_roi": 5874.0,
+        "max_dd": 1356000,
+        "verdict": "PROMOTED"
+      },
+      "PF_MB_x2": {
+        "name": "PA X2 Triple Brain Union",
+        "hit_rate": 89.0,
+        "true_roi": 5152.8,
+        "max_dd": 2082000,
+        "verdict": "PROMOTED"
+      },
+      "PF_MB_pa3": {
+        "name": "PA3 Baseline",
+        "hit_rate": 67.9,
+        "true_roi": 5010.1,
+        "max_dd": 2630000,
+        "verdict": "PROMOTED"
+      }
+    },
+    "key_deliverables": [
+      "src/strategy/portfolio/component_snapshot.py",
+      "src/strategy/portfolio/portfolio_spec.py",
+      "src/strategy/portfolio/portfolio_auditor.py",
+      "src/strategy/portfolio/portfolio_executor.py",
+      "docs/planning/requirement-contract-sprint59-portfolio.json",
+      "docs/reports/qa-pro-sprint59.md",
+      "UI Leaderboard Multi-Asset cards + MlAuditHub Sensitivity Grid Heatmap"
+    ],
+    "qa_pro_score": "10/10 Layers PASSED, 32/32 Regression Tests PASSED"
   }
 }
