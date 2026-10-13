@@ -1046,7 +1046,6 @@ async def _run_scheduled_heal_check(checkpoint: str, check_yesterday: bool = Fal
 
     target_day = (date.today() - timedelta(days=1)) if check_yesterday else date.today()
     target_date_str = target_day.isoformat()
-    target_signal_date = _resolve_target_date()
 
     # ---- Đọc heal_state ----
     heal_state = {"date": target_date_str, "heal_attempts": 0, "status": "PENDING"}
@@ -1069,6 +1068,8 @@ async def _run_scheduled_heal_check(checkpoint: str, check_yesterday: bool = Fal
 
     heal_state["heal_attempts"] = heal_state.get("heal_attempts", 0) + 1
     logger.info(f"[AUTO-HEAL {checkpoint}] Bắt đầu check ngày {target_date_str} (attempt #{heal_state['heal_attempts']})")
+
+    target_signal_date = _resolve_target_date()
 
     # ---- Check draw result & signals trong DB ----
     db = SessionLocal()
