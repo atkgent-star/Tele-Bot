@@ -2,11 +2,11 @@
   "project_name": "Dinh So",
   "project_type": "python-backend",
   "created_at": "2026-05-29T15:53:50+07:00",
-  "phase": "sprint-59-portfolio-champions-qa-passed",
+  "phase": "sprint-60-system-stability-hotfixes-passed",
   "metadata": {
-    "last_updated": "2026-10-07 16:26:22",
+    "last_updated": "2026-10-14 00:37:00",
     "last_auto_save": "2026-09-30 01:41:28",
-    "auto_save_count": 179
+    "auto_save_count": 181
   },
   "tech_stack": [
     "python",
@@ -546,10 +546,13 @@
       "2026-10-03: [M1 COMBO2 RESTORATION] Khôi phục chính thức Quán quân Sniper MB_m1_combo2_win_0_0012 (90d Sandbox: +3.15M VNĐ, WR 17.24%, MaxDD 800k), cách ly model win_1500 (-4.2M). Tích hợp L1 Sniper Adapter vào run_combo_meta_inference(), sinh và phát hành Telegram thành công vé Sniper 2026-10-03: [95-99].",
       "2026-10-06: [RAM GUARD & HOLDOUT OOM FIX] Khắc phục triệt để lỗi RAM Guard chặn Inference và ArrayMemoryError trong holdout_validator: (1) Hạ Phase 3 peak RAM từ 4096MB xuống 1024MB (ngưỡng 1228MB); (2) Bổ sung Orchestrator check skip holdout_validator nếu models/ rỗng; (3) Early-exit và chuyển pd.get_dummies() sang Label Encoding int16 + float32 trong holdout_validator.py; (4) Thêm check if send_telegram trong ml_inference_runner.py; (5) Hoàn tất phát bù 10 tín hiệu ngày 2026-10-07 vào Telegram bot.",
       "2026-10-07: [SPRINT 59 PORTFOLIO CHAMPION IMPLEMENTATION COMPLETED] Triển khai toàn diện 6 Phase (Phase 0 đến Phase 5) cho Portfolio Champions (PA X7 / PA X2 / PA3): (1) Baseline snapshot 738 ngày và Contract JSON 10 ACs đủ 3 tầng evidence; (2) Re-audit 4 components đạt production_safe và parity 100% 7 ngày live signals; (3) Component Snapshot Engine ghi nhận xếp hạng gene-output hàng ngày; (4) Pure functional portfolio_spec.py đạt parity 100% với baseline (PA X7 +95.5M, PA X2 +128.7M, PA3 +158.1M); (5) Bổ sung PortfolioBundleManifest và ReasonCodes vào pipeline_contracts.py; (6) Xây dựng PortfolioAuditor 8 chặng Audit Hub tích hợp Sensitivity Grid 27 ô (100% pass >= 70%), Deflated DSR = 1.0 (>= 0.95), Benchmark Gate vs PA3 PASS, tự động sinh và promote 3 artifacts sang models_champion/; (7) Xây dựng PortfolioExecutor quản lý Live Execution và Atomic Kill-Switch Rollback to NO_TRADE, đăng ký 8 endpoints trong dinhso_engine.py; (8) Nâng cấp giao diện Leaderboard.jsx (Multi-Asset cards, SHADOW badge, Multi-target breakdown, Kill-switch) và MlAuditHub.jsx (Dual-window charts, Sensitivity heatmap container); (9) 26/26 unit tests PASSED 100%, Vite build exit 0 trong 4.90s, Pre-QA Verify 10/10 ACs PASSED 100%.",
-      "#059"
+      "2026-10-09: [PORTFOLIO CHAMPIONS LIVE PIPELINE & TAXONOMY ZERO-VIOLATION FIX] (1) Tích hợp hoàn tất run_all_portfolios_inference vào ml_inference_runner.py và dinhso_engine.py: Tự động chạy và lưu tín hiệu cho PF_MB_x7, PF_MB_x2, PF_MB_pa3 vào table_model_signals; (2) Nâng cấp grading_engine.py nhận diện is_portfolio và đọc targets từ predicted_numbers để chấm điểm PnL chính xác 100% cho 3 phân hệ Match2, Top2, Combo2; (3) Bổ sung khối PORTFOLIO ALLOCATORS (PA) vào bản tin Telegram notifications.py; (4) Khắc phục triệt để vi phạm taxonomy trong recalculate_all_champions_holdout.py, đạt [PASS] 0 vi phạm trên toàn bộ codebase với tools/taxonomy_guard.py.",
+      "#059",
+      "2026-10-14: [AUTO-FIX] Vá 4 lỗi cốt lõi: (1) Sửa Bug #1 False Skip trong scheduled_daily_job (chuyển DailyDraw sang ModelSignal của target_date); (2) Sửa Bug #2 Leaderboard mù tín hiệu sau 18:35 (tự động nhận diện target_date ngày mai); (3) Sửa Gap #3 Auto-Heal 23:00 date drift (kiểm tra target_signal_date tránh trigger inference trùng); (4) Vá Gap #4 đồng bộ target_date vào Leaderboard cache_key."
     ],
     "in_progress": [],
     "recent_changes": [
+      "2026-10-09: Hoàn thành fix bug tạo số cho các model PA (PF_MB_x7, PF_MB_x2, PF_MB_pa3) trong pipeline live và Telegram report; Sạch 100% vi phạm taxonomy với tools/taxonomy_guard.py.",
       "2026-10-07: [/qa-pro INSTITUTIONAL QUALITY GATE v4.0 PASSED] Đạt 10/10 Layers Green, 10/10 ACs đủ bằng chứng 3 tầng Backend/API/Frontend, 26/26 unit tests PASSED, Vite build 6.23s exit 0. Phê chuẩn Portfolio Champions (PA X7 / PA X2 / PA3).",
       "2026-10-07: Hoàn thành toàn diện Implementation Sprint 59 Portfolio Champions (PA X7 / X2 / PA3). 10/10 ACs đạt chuẩn 3 tầng Backend/API/Frontend. 26/26 unit tests Green. Sẵn sàng cho /qa-pro.",
       "2026-09-29: Hoàn thành vá lỗ hổng fallback FeatureEngineer trong combo_feature_engineer.py; bổ sung 2 tests AC-1 & AC-2; toàn bộ 39/39 tests trên 10 test suites đạt 100% GREEN.",
@@ -2231,16 +2234,55 @@
       "cause": "Sử dụng os.path.getmtime(__file__) phản ánh thời gian sửa code thay vì thời điểm kích hoạt khẩn cấp",
       "prevention": "Sử dụng datetime.now(timezone.utc).isoformat() khi lưu trạng thái kill-switch vào JSON.",
       "scope": "src/strategy/portfolio/portfolio_executor.py"
+    },
+    {
+      "issue": "Portfolio Champions (PF_MB_x7, PF_MB_x2, PF_MB_pa3) không chạy tạo số trong chu trình hàng ngày",
+      "cause": "PortfolioExecutor.execute_inference() chưa được gọi trong ml_inference_runner.py / dinhso_engine.py và chưa có hàm ghi targets vào table_model_signals",
+      "prevention": "Tích hợp run_all_portfolios_inference vào pipeline sau M8 phase, đồng thời nâng cấp grading_engine nhận diện is_portfolio để chấm điểm targets đa tài sản.",
+      "scope": "src/strategy/portfolio, src/pipeline"
+    },
+    {
+      "issue": "M4 Top 2 bị lỗi OOM do nạp 10 năm draws cho 1,000 số và bị Viện kiểm sát đánh FAIL do so sánh sai payout",
+      "cause": "center_tracker quét 3,650 ngày thay vì 60 ngày inference; audit script chưa áp dụng Top2Marginalizer và payout 70.0",
+      "prevention": "Giới hạn 60 ngày lịch sử khi infer 3D; chuẩn hóa audit mode với Top2Marginalizer; un-quarantine an toàn khi đạt PASS.",
+      "scope": "src/strategy/feature_engineer.py, src/scripts/audit_champion_gene.py"
+    },
+    {
+      "issue": "Xuất hiện từ vựng nhạy cảm trong comment mã nguồn",
+      "cause": "Dùng từ ngữ cấm trong comment tính toán",
+      "prevention": "Luôn chạy tools/taxonomy_guard.py --no-heal kiểm tra trước khi commit",
+      "scope": "taxonomy"
+    },
+    {
+      "date": "2026-10-08",
+      "topic": "Frontend Execution Path",
+      "issue": "npm run dev lỗi 'ENOENT: no such file or directory, open package.json' tại thư mục gốc",
+      "cause": "Frontend React/Vite được đặt trong thư mục con src/frontend_app chứ không nằm tại root",
+      "solution": "Luôn cd src/frontend_app trước khi chạy các lệnh npm (npm run dev, npm test, npm run build)"
+    },
+    {
+      "date": "2026-10-08",
+      "topic": "Vite 8 / Rolldown manualChunks",
+      "issue": "manualChunks dạng Object gây TypeError: manualChunks is not a function trên Vite 8/Rolldown",
+      "cause": "Rolldown yêu cầu manualChunks là một hàm (id) => string | void",
+      "solution": "Cấu hình manualChunks dạng function kiểm tra id.includes('node_modules/...')"
+    },
+    {
+      "date": "2026-10-08",
+      "topic": "Leaderboard Service Cold Start",
+      "issue": "Cold start call đầu tiên lên tới 382ms do quét đĩa và governance audit",
+      "cause": "Dữ liệu chỉ được tính toán khi có request HTTP đầu tiên của người dùng",
+      "solution": "Pre-warm cache trong lifespan() của dinhso_engine.py lúc khởi động, giảm latency người dùng về 0.00ms (cache hit)"
     }
   ],
   "continuity": {
-    "active_goal": "Triển khai Phase 4: Paper Trade & Live Governance cho 3 Portfolio Champions (PF_MB_x7, PF_MB_x2, PF_MB_pa3)",
-    "current_task": "Nghiệm thu hoàn tất Sprint 59 và lưu Master Context sau khi vượt qua QA Pro v4.0 (10/10 Layers Passed)",
-    "just_completed": "Fix 3 bugs Council Review (Dynamic OOS glob, Sensitivity Grid closure, Kill-switch ISO timestamp), xác nhận logic PA X2 Triple Brain, vượt qua toàn bộ 10 tầng QA Pro v4.0 và 32 core regression tests",
+    "active_goal": "Hoàn tất kiểm định & Triển khai Release v2.13.6 (Leaderboard Integrity + Optimization)",
+    "current_task": "Lưu trữ Eternal Context qua /save-brain",
+    "just_completed": "Institutional Quality Gate QA Pro v4.0 (10/10 Layers PASSED)",
     "next_actions": [
-      "Khởi động paper trade 7 ngày (ghi nhận signal + component snapshot) cho PF_MB_x7",
-      "Giám sát Drift Sentinel của M4_Top2 để nâng cấp stake từ 0đ lên full khi rời SHADOW",
-      "Khai thác giao diện Multi-Asset Portfolio và Sensitivity Heatmap trên Leaderboard / MlAuditHub"
+      "Chạy frontend dev server: cd src/frontend_app; npm run dev",
+      "Commit git: feat(leaderboard): harden reserve isolation, stream parser SSoT & optimize bundle code-splitting",
+      "Tạo tag hoặc đóng gói release v2.13.6"
     ]
   },
   "metrics": {
@@ -3080,5 +3122,32 @@
       "UI Leaderboard Multi-Asset cards + MlAuditHub Sensitivity Grid Heatmap"
     ],
     "qa_pro_score": "10/10 Layers PASSED, 32/32 Regression Tests PASSED"
+  },
+  "leaderboard_integrity_qa_pro_20261008": {
+    "timestamp": "2026-10-08T14:25:00+07:00",
+    "title": "Leaderboard Integrity Hardening & Post-Release Optimization Institutional QA Gate v4.0",
+    "verdict": "QA_PASSED_100_PERCENT",
+    "contract": "docs/planning/requirement-contract-leaderboard-hardening.json",
+    "report": "docs/reports/qa-pro-report-20261008-leaderboard-integrity.md",
+    "summary": {
+      "ac_verified": "8/8 ACs passed (100% GREEN)",
+      "invariants_verified": "5/5 System Invariants passed (Vault Cutoff 2026-04-18, Embargo 30d, Gate, PCA, Circuit Breaker)",
+      "unit_tests": "10/10 passed in tests/test_leaderboard_service.py",
+      "regression_tests": "22/22 pytest passed, 13/13 vitest passed, 0 regression",
+      "security": "0 exposed secrets, npm audit 0 vulnerabilities, Cloud payload hard cap strictly verified",
+      "performance_sla": "Leaderboard cache hit 0.00ms, StreamParser 1.13µs, Initial JS bundle reduced by 94.8% to ~290kB"
+    }
+  },
+  "system_stability_hotfixes_20261014": {
+    "timestamp": "2026-10-14T00:37:00+07:00",
+    "title": "System Stability & Evening Serving Integrity Hotfixes",
+    "verdict": "VERIFIED_PASSED",
+    "fixes": {
+      "bug_1_scheduler_false_skip": "Sửa scheduled_daily_job(): chuyển check DailyDraw sang ModelSignal.date == target_date để không bị skip pipeline khi vừa cào xong kết quả.",
+      "bug_2_leaderboard_evening_blindness": "Sửa get_leaderboard_data(): nạp signal cho target_date = _resolve_target_date(), loại bỏ tình trạng WAITING sau 18:35.",
+      "gap_3_heal_check_date_drift": "Sửa _run_scheduled_heal_check(): kiểm tra ModelSignal theo target_signal_date = _resolve_target_date() thay vì date.today(), chống chạy trùng inference lúc 23:00.",
+      "gap_4_leaderboard_cache_key_target_date": "Đồng bộ target_date vào cache_key và res_data của LeaderboardService."
+    },
+    "test_verdict": "17/17 tests PASSED in tests/test_leaderboard_service.py"
   }
 }
