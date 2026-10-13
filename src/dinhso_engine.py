@@ -4,10 +4,10 @@ import sys
 # Đảm bảo thư mục root của dự án luôn nằm trong sys.path
 sys.path.insert(0, os.path.abspath('.'))
 
-# Ép hệ thống dùng UTF-8 cho stdout/stderr để không bị crash khi print Emojis
-if sys.stdout and hasattr(sys.stdout, 'reconfigure'):
+# Ép hệ thống dùng UTF-8 cho stdout/stderr để không bị crash khi print Emojis (trừ khi đang chạy trong pytest)
+if sys.stdout and hasattr(sys.stdout, 'reconfigure') and "pytest" not in sys.modules and not os.environ.get("PYTEST_CURRENT_TEST"):
     sys.stdout.reconfigure(encoding='utf-8')
-if sys.stderr and hasattr(sys.stderr, 'reconfigure'):
+if sys.stderr and hasattr(sys.stderr, 'reconfigure') and "pytest" not in sys.modules and not os.environ.get("PYTEST_CURRENT_TEST"):
     sys.stderr.reconfigure(encoding='utf-8')
 
 import asyncio
@@ -546,18 +546,22 @@ scheduler = AsyncIOScheduler(timezone="Asia/Ho_Chi_Minh")
 
 def scheduled_daily_job():
     """Chạy hàng ngày: Cào data & Inference (Không Train AI)"""
-    from src.data.database import SessionLocal, DailyDraw
-    from datetime import date
+    from src.data.database import SessionLocal, ModelSignal
+    from src.pipeline.feature_building import _resolve_target_date
     
     logger.info("⏰ BẮT ĐẦU: Lịch trình Daily Job")
     
-    # Logic chống chạy trùng (Nếu lịch 20:00 chạy, mà 18:40 đã lấy được kết quả thì Skip)
+    # Logic chống chạy trùng: Nếu đã có tín hiệu số trade của target_date thì mới Skip
     db = SessionLocal()
     try:
-        today_str = date.today().isoformat()
-        has_data = db.query(DailyDraw).filter(DailyDraw.date == today_str).first()
-        if has_data:
-            logger.info(f"✅ Dữ liệu ngày {today_str} đã có sẵn trong DB. Skip lịch dự phòng.")
+        target_date = _resolve_target_date()
+        has_signal = db.query(ModelSignal).filter(
+            ModelSignal.date == target_date,
+            ModelSignal.region == "MB",
+            ModelSignal.status.in_(["PENDING", "NO_TRADE"])
+        ).first()
+        if has_signal:
+            logger.info(f"✅ Đã có số trade ngày mục tiêu {target_date} trong DB. Skip lịch dự phòng.")
             return
     except Exception as e:
         logger.error(f"Lỗi khi check DB: {e}")
@@ -642,6 +646,14 @@ def post_train_inference_job(send_telegram: bool = True):
             run_m8_phase(df_infer, day_data_numbers, infer_date)
         except Exception as m8_err:
             logger.warning(f"[POST-TRAIN] M8 phase that bai (khong anh huong cac buoc khac): {m8_err}")
+
+        # Bước 4.5: Portfolio Champions (PF_MB_x7, PF_MB_x2, PF_MB_pa3)
+        try:
+            from src.strategy.portfolio.portfolio_executor import run_all_portfolios_inference
+            pa_signals = run_all_portfolios_inference(infer_date)
+            logger.info(f"✅ [POST-TRAIN] Đã sinh và lưu tín hiệu Portfolio Champions: {list(pa_signals.keys())}")
+        except Exception as pa_err:
+            logger.warning(f"[POST-TRAIN] Portfolio inference thất bại: {pa_err}")
 
         # Bước 5: Chấm điểm các ngày cũ còn PENDING
         try:
@@ -1030,9 +1042,11 @@ async def _run_scheduled_heal_check(checkpoint: str, check_yesterday: bool = Fal
     """Core Auto-Heal logic được dùng bởi cả 23h, 10h, và startup."""
     import threading
     from src.data.database import SessionLocal, DailyDraw, ModelSignal
+    from src.pipeline.feature_building import _resolve_target_date
 
     target_day = (date.today() - timedelta(days=1)) if check_yesterday else date.today()
     target_date_str = target_day.isoformat()
+    target_signal_date = _resolve_target_date()
 
     # ---- Đọc heal_state ----
     heal_state = {"date": target_date_str, "heal_attempts": 0, "status": "PENDING"}
@@ -1078,7 +1092,7 @@ async def _run_scheduled_heal_check(checkpoint: str, check_yesterday: bool = Fal
                 logger.warning(f"[AUTO-HEAL {checkpoint}] Lỗi kiểm tra PrizeContract: {_pc_err}")
                 has_draw = bool(draw_row.special_prize)
         existing_signals = db.query(ModelSignal).filter(
-            ModelSignal.date == target_date_str,
+            ModelSignal.date == target_signal_date,
             ModelSignal.region == "MB",
             ModelSignal.status.in_(["PENDING", "NO_TRADE"])
         ).all()
@@ -1091,7 +1105,7 @@ async def _run_scheduled_heal_check(checkpoint: str, check_yesterday: bool = Fal
     if tg_locked:
         heal_state["status"] = "INFERENCE_DONE"
         _save_heal_state(heal_state, HEAL_STATE_FILE)
-        logger.info(f"[AUTO-HEAL {checkpoint}] Số trade ngày {target_date_str} đã có và đã gửi TG. Hoàn tất.")
+        logger.info(f"[AUTO-HEAL {checkpoint}] Số trade ngày mục tiêu {target_signal_date} đã có và đã gửi TG. Hoàn tất.")
         return
 
     # ---- Chưa có draw → cào ----
@@ -1121,7 +1135,7 @@ async def _run_scheduled_heal_check(checkpoint: str, check_yesterday: bool = Fal
 
     # ---- Đã có draw, chưa có/chưa gửi signal → chạy Inference ----
     if has_draw and not tg_locked:
-        logger.info(f"[AUTO-HEAL {checkpoint}] Chạy Inference bù cho ngày {target_date_str}...")
+        logger.info(f"[AUTO-HEAL {checkpoint}] Chạy Inference bù cho ngày mục tiêu {target_signal_date}...")
         threading.Thread(
             target=post_train_inference_job,
             kwargs={"send_telegram": True},
@@ -1129,7 +1143,7 @@ async def _run_scheduled_heal_check(checkpoint: str, check_yesterday: bool = Fal
             name=f"AutoHeal_{checkpoint}"
         ).start()
         heal_state["status"] = "INFERENCE_DONE"
-        _send_heal_alert(f"🩹 [AUTO-HEAL {checkpoint}] Đã kích hoạt Inference bù ngày {target_date_str}. Chờ kết quả Telegram.")
+        _send_heal_alert(f"🩹 [AUTO-HEAL {checkpoint}] Đã kích hoạt Inference bù ngày mục tiêu {target_signal_date}. Chờ kết quả Telegram.")
 
     _save_heal_state(heal_state, HEAL_STATE_FILE)
 
@@ -1380,6 +1394,15 @@ async def lifespan(app: FastAPI):
                     start_bot_tasks(token)
     except Exception as e:
         logger.error(f"Không thể đọc cấu hình bot: {e}")
+
+    # Pre-warm Leaderboard cache để loại bỏ cold-start latency (AC-OPTIMIZE)
+    try:
+        from src.services.leaderboard_service import leaderboard_service
+        leaderboard_service.get_leaderboard_data(include_reserve=False)
+        leaderboard_service.get_leaderboard_data(include_reserve=True)
+        logger.info("[Startup] Leaderboard cache pre-warmed OK")
+    except Exception as e:
+        logger.warning(f"[Startup] Leaderboard cache pre-warm failed (non-critical): {e}")
 
     logger.info("🚀 DinhSo Engine (FastAPI + AsyncIOScheduler) ĐÃ KHỞI ĐỘNG")
     yield
@@ -3086,7 +3109,20 @@ def get_latest_predictions():
 # --- DASHBOARD GAP FILL API (Sprint 31) ---
 
 @app.get("/api/leaderboard")
-def get_leaderboard():
+def get_leaderboard(
+    include_reserve: bool = False,
+    force_refresh: bool = False,
+    payout_mode: str = "offline"
+):
+    """HARDENED SSoT: Đọc kết quả Leaderboard qua LeaderboardService"""
+    from src.services.leaderboard_service import leaderboard_service
+    return leaderboard_service.get_leaderboard_data(
+        include_reserve=include_reserve,
+        force_refresh=force_refresh,
+        payout_mode=payout_mode
+    )
+
+def _unused_legacy_leaderboard():
     """TASK 13+17: Đọc kết quả Holdout 5 năm từ cache/holdout_results.json"""
     import json as _json
     cache_file = "cache/holdout_results.json"
