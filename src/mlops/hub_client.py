@@ -644,7 +644,12 @@ def download_and_promote(job_id: str) -> str:
             prefixes = {}
             for root, _, files in list(os.walk(artifact_extract_dir)) + list(os.walk(job_staging_dir)):
                 for fname in files:
-                    if "artifact" in fname.lower() or fname.endswith(('.db', '.sqlite', '.log', '.txt')):
+                    if (
+                        "artifact" in fname.lower()
+                        or fname.endswith(('.db', '.sqlite', '.log', '.txt'))
+                        or fname in ("kernel-metadata.json", "dataset-metadata.json")
+                        or fname.endswith("-metadata.json")
+                    ):
                         continue
                     # Chấp nhận các file model hoặc gene config hợp lệ
                     if fname.endswith(('.json', '.ubj', '.pkl', '.joblib', '.jsonl', '.png')):

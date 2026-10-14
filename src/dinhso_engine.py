@@ -1150,10 +1150,34 @@ async def _run_scheduled_heal_check(checkpoint: str, check_yesterday: bool = Fal
 
 
 async def _startup_auto_heal_check():
-    """[AUTO-HEAL] Chạy 60s sau startup. Tự phục hồi số trade nếu thiếu (AC-009, AC-010)."""
+    """[AUTO-HEAL] Chạy 60s sau startup. Tự phục hồi dữ liệu cào và số trade nếu thiếu (AC-009, AC-010)."""
     try:
+        from src.data.database import SessionLocal, DailyDraw, ModelSignal
         from src.pipeline.feature_building import _resolve_target_date
-        from src.data.database import SessionLocal, ModelSignal
+        now = datetime.now()
+        today_str = date.today().isoformat()
+
+        # Nếu sau 18:35 và chưa có kết quả cào hôm nay -> Cào bù trước
+        if now.hour >= 19 or (now.hour == 18 and now.minute >= 35):
+            db = SessionLocal()
+            try:
+                draw_today = db.query(DailyDraw).filter(DailyDraw.date == today_str).first()
+                if not draw_today:
+                    logger.info(f"[AUTO-HEAL Startup] Chưa có kết quả cào ngày {today_str} -> Cào bù...")
+                    from src.services.sequence_scraper import SequenceScraper
+                    from src.data.database import save_daily_draw
+                    res = await SequenceScraper.fetch_results(date.today(), "MB")
+                    if res.get("success"):
+                        saved = save_daily_draw(today_str, res["results"], "MB", invalidate_cache=True)
+                        if saved is False:
+                            logger.warning(f"[AUTO-HEAL Startup] PrizeContract từ chối lưu draw {today_str} — kết quả chưa hoàn chỉnh (chưa quay?). Bỏ qua inference.")
+                        else:
+                            logger.info(f"[AUTO-HEAL Startup] Đã lưu draw {today_str} thành công → Tiếp tục kiểm tra inference.")
+            except Exception as e:
+                logger.warning(f"[AUTO-HEAL Startup] Lỗi cào bù kết quả hôm nay: {e}")
+            finally:
+                db.close()
+
         target_date = _resolve_target_date()
         logger.info(f"[AUTO-HEAL] Kiểm tra số trade ngày mục tiêu: {target_date}")
 
