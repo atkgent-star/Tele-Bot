@@ -136,8 +136,10 @@ def evaluate_daily_predictions(target_date: Optional[str] = None):
                 model_name = signal.model_name.lower()
                 
                 # ── Phân loại stream theo 5 flag độc lập ──────────────────────────
-                # is_allocator: A_Allocator Portfolio Commander (Đa tài sản)
-                is_allocator = any(k in model_name for k in ["a_allocator", "allocator"])
+                # is_portfolio: Portfolio Champions (PF_MB_x7, PF_MB_x2, PF_MB_pa3)
+                is_portfolio = any(model_name.startswith(p) for p in ["pf_", "pa_"]) or ("portfolio" in model_name)
+                # is_allocator: A_Allocator Portfolio Commander hoặc Portfolio Champions (Đa tài sản)
+                is_allocator = is_portfolio or any(k in model_name for k in ["a_allocator", "allocator"])
                 # is_match2 : Match2 (2 chữ số cuối, tính số nháy)
                 is_match2  = (not is_allocator) and any(k in model_name for k in ["match_2", "match2", "ensemble", "lo2", "khung3", "intraday", "m4_meta"])
                 # is_match3 : Match3 (3 chữ số cuối, tính số nháy)
@@ -209,28 +211,35 @@ def evaluate_daily_predictions(target_date: Optional[str] = None):
 
                 # Tính kết quả PnL theo loại stream
                 if is_allocator:
-                    # A_Allocator: Portfolio Đa Luồng (Top2, Top3, Match2, Combo2/3/4)
-                    alloc_cache_paths = [
-                        f"cache/a_allocator_{date_str.replace('-', '')}.json",
-                        "cache/a_allocator_latest.json"
-                    ]
-                    alloc_data = None
-                    for acp in alloc_cache_paths:
-                        if os.path.exists(acp):
-                            try:
-                                with open(acp, "r", encoding="utf-8") as acf:
-                                    candidate = json.load(acf)
-                                    if candidate.get("date") == date_str or "latest" in acp:
-                                        alloc_data = candidate
-                                        break
-                            except Exception:
-                                pass
+                    # A_Allocator hoặc Portfolio Champions (PF_MB_x7, PF_MB_x2, PF_MB_pa3)
+                    targets = None
+                    try:
+                        raw_pred = json.loads(signal.predicted_numbers)
+                        if isinstance(raw_pred, dict) and "targets" in raw_pred:
+                            targets = raw_pred.get("targets", {})
+                    except Exception:
+                        targets = None
+
+                    if not targets:
+                        alloc_cache_paths = [
+                            f"cache/a_allocator_{date_str.replace('-', '')}.json",
+                            "cache/a_allocator_latest.json"
+                        ]
+                        for acp in alloc_cache_paths:
+                            if os.path.exists(acp):
+                                try:
+                                    with open(acp, "r", encoding="utf-8") as acf:
+                                        candidate = json.load(acf)
+                                        if candidate.get("date") == date_str or "latest" in acp:
+                                            targets = candidate.get("targets", {})
+                                            break
+                                except Exception:
+                                    pass
 
                     total_cost = 0.0
                     total_reward = 0.0
 
-                    if alloc_data and "targets" in alloc_data:
-                        targets = alloc_data.get("targets", {})
+                    if targets:
                         # Top2
                         t2_orders = targets.get("top2", {}).get("orders", [])
                         for o in t2_orders:

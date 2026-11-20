@@ -188,6 +188,10 @@ class SwarmGeneticHarvester:
         """
         Lấy Grand Champion tốt nhất (PnL cao nhất) cho từng stream của một vùng (Region).
         """
+        if not hasattr(self, "_cached_active_map") or not isinstance(self._cached_active_map, dict):
+            self._cached_active_map = {}
+        if region in self._cached_active_map:
+            return self._cached_active_map[region]
         all_champs = self._load_grand_champions()
         active_map: Dict[str, Dict[str, Any]] = {}
 
@@ -198,6 +202,7 @@ class SwarmGeneticHarvester:
             if st not in active_map or champ["pnl"] > active_map[st]["pnl"]:
                 active_map[st] = champ
 
+        self._cached_active_map[region] = active_map
         return active_map
 
     @staticmethod
@@ -285,8 +290,14 @@ class SwarmConsensusMatrix:
             regime_vector: Vector 16 chiều Market Regime (tuỳ chọn)
             
         Returns:
-            Dict chứa tensor_matrix (100, N_FEATURES), feature_names, number_ranks, synergy_signals
+            Dict chứa tensor_matrix (100, N_FEATURES), feature_names, number_ranks, synergy_signals, stream_probas
         """
+        # Isolate per-stream calibrated probabilities (Cô lập xác suất theo từng luồng chuẩn)
+        empty_stream_probas: Dict[str, Optional[np.ndarray]] = {
+            "top2": None, "top3": None, "match2": None, "match3": None,
+            "cb2": None, "cb3": None, "cb4": None,
+        }
+
         if not model_predictions:
             logger.warning("[SWARM MATRIX] Không có model_predictions, trả về ma trận zeros.")
             tensor = np.zeros((100, len(self.feature_names)), dtype=np.float32)
@@ -294,7 +305,8 @@ class SwarmConsensusMatrix:
                 "tensor_matrix": tensor,
                 "feature_names": self.feature_names,
                 "number_ranks": list(range(100)),
-                "synergy_signals": {}
+                "synergy_signals": {},
+                "stream_probas": dict(empty_stream_probas),
             }
 
         # Lọc các models có tín hiệu thực tế (tổng xác suất > 0 và có ít nhất 1 phần tử > 0)
@@ -319,7 +331,8 @@ class SwarmConsensusMatrix:
                     "super_sniper_top2": [],
                     "t3_combo_synergy": [],
                     "top_consensus_numbers": []
-                }
+                },
+                "stream_probas": dict(empty_stream_probas),
             }
 
         n_models = len(valid_predictions)
@@ -446,11 +459,26 @@ class SwarmConsensusMatrix:
             "top_consensus_numbers": [int(x) for x in number_ranks[:10]]
         }
 
+        # 9. Group valid calibrated arrays by canonical stream (Gom xác suất theo luồng chuẩn, không trộn chéo)
+        stream_buckets: Dict[str, List[np.ndarray]] = {k: [] for k in empty_stream_probas}
+        _combo_alias = {"combo2": "cb2", "combo3": "cb3", "combo4": "cb4"}
+        for name, arr in valid_predictions.items():
+            raw_stream = SwarmGeneticHarvester._infer_stream(name)
+            canon_stream = _combo_alias.get(raw_stream, raw_stream)
+            if canon_stream in stream_buckets:
+                stream_buckets[canon_stream].append(arr)
+
+        stream_probas: Dict[str, Optional[np.ndarray]] = dict(empty_stream_probas)
+        for st_key, arr_list in stream_buckets.items():
+            if arr_list:
+                stream_probas[st_key] = np.mean(arr_list, axis=0).astype(np.float32)
+
         return {
             "tensor_matrix": tensor,
             "feature_names": self.feature_names,
             "number_ranks": [int(x) for x in number_ranks],
-            "synergy_signals": synergy_signals
+            "synergy_signals": synergy_signals,
+            "stream_probas": stream_probas,
         }
 
     @staticmethod

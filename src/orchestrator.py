@@ -90,6 +90,14 @@ def run_full_pipeline(mode: str = "daily", process_tracker=None):
         PIPELINE_STATUS["progress_pct"] = 40
         
         if PIPELINE_STATUS.get("current_stage") != "idle":
+            # BƯỚC 1.5: VLTK SETTLEMENT UPDATER (BUG-FIX 62-B1 & 62-B2)
+            # Đối soát tín hiệu VLTK với kết quả quay thưởng trước khi xuất Parquet
+            run_subprocess(f'"{sys.executable}" -m src.scripts.settle_vltk_signals --days 30', "settle_vltk_signals", process_tracker)
+            # BƯỚC 1.6: DAILY VLTK GENERATOR (M3 AUTOREGRESSIVE)
+            # Tự động sinh tín hiệu M3 từ Giải Đặc Biệt T-1 cho 5 Base Engines
+            run_subprocess(f'"{sys.executable}" -m src.scripts.generate_daily_vltk --days 7 --region MB', "generate_daily_vltk", process_tracker)
+            PIPELINE_STATUS["progress_pct"] = 55
+
             run_subprocess(f'"{sys.executable}" -m src.scripts.export_to_parquet', "export_to_parquet", process_tracker)
             PIPELINE_STATUS["progress_pct"] = 60
             # BƯỚC 2.5: Refresh Parquet Cache cho M3_Top (feature matrix mới nhất)
@@ -122,9 +130,16 @@ def run_full_pipeline(mode: str = "daily", process_tracker=None):
             # BƯỚC 4.7: Sinh Holdout Report 5 năm → cập nhật /api/leaderboard (Chạy hàng ngày để update HTML và Dashboard)
             run_subprocess(f'"{sys.executable}" -m src.scripts.report_mlops_v2_top10', "holdout_report", process_tracker)
             run_subprocess(f'"{sys.executable}" -m src.scripts.generate_html_report', "generate_html", process_tracker)
+            
+            # BƯỚC 4.72: Daily Champion Auditor (REC-02 / W4-05)
+            run_subprocess(f'"{sys.executable}" -m src.pipeline.daily_champion_auditor --daily', "daily_champion_auditor", process_tracker)
             PIPELINE_STATUS["progress_pct"] = 90
             
         if PIPELINE_STATUS.get("current_stage") != "idle":
+            # BƯỚC 4.75: Cập nhật Regime Stats Cache (16-D Market Regime Vectors)
+            # BUG-FIX 62-B3: Đảm bảo cache/regime_stats_12d_MB.parquet luôn có dữ liệu mới nhất
+            run_subprocess(f'"{sys.executable}" -m src.scripts.build_regime_stats_cache', "build_regime_stats_cache", process_tracker)
+
             # BƯỚC 4.8: B1 Regime Radar (Phân tích bối cảnh vĩ mô HMM)
             run_subprocess(f'"{sys.executable}" -m src.scripts.run_b1_radar', "b1_regime_radar", process_tracker)
             
@@ -161,11 +176,11 @@ def run_full_pipeline(mode: str = "daily", process_tracker=None):
             PIPELINE_STATUS["last_pnl_report"] = report
             
             # Tích hợp bắn Telegram khi Inference chạy xong
-            send_telegram_alert(f"✅ PIPELINE HOÀN TẤT ({mode.upper()})\n\n<pre>{report}</pre>")
-        
-        PIPELINE_STATUS["last_run_time"] = datetime.now().isoformat()
-        
-        logger.info("🎉 HOÀN TẤT TOÀN BỘ PIPELINE")
+            if "[RAM GUARD]" in output:
+                logger.warning(f"⚠️ [RAM GUARD] Inference bị tạm hoãn do bộ nhớ khả dụng thấp. Đã có cảnh báo tự động từ runner.")
+            else:
+                send_telegram_alert(f"✅ PIPELINE HOÀN TẤT ({mode.upper()})\n\n<pre>{report}</pre>")
+                logger.info("🎉 HOÀN TẤT TOÀN BỘ PIPELINE")
         
     except Exception as e:
         logger.error(f"Pipeline sụp đổ: {e}")

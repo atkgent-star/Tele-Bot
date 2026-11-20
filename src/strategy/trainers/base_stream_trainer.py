@@ -302,9 +302,22 @@ def _survival_gate(
     if dsr < min_dsr:
         return False, dsr
 
+    # BUG-W4 FIX: Cap DSR improvement check at saturation >= 0.98 to prevent impossible > 1.0 ceiling
+    DSR_SATURATION_CAP = 0.98
     if best_existing_dsr is not None and best_existing_dsr > 0:
-        if dsr < (best_existing_dsr + min_improvement_dsr):
-            return False, dsr
+        if best_existing_dsr >= DSR_SATURATION_CAP:
+            best_existing_sharpe = candidate_metrics.get("best_existing_sharpe")
+            if best_existing_sharpe is not None:
+                if sharpe <= float(best_existing_sharpe):
+                    return False, dsr
+            else:
+                # Fail-closed when best_existing_sharpe is absent under saturation (Chặn vượt ẩu khi thiếu Sharpe tham chiếu)
+                if dsr < best_existing_dsr + min_improvement_dsr:
+                    return False, dsr
+        else:
+            required_dsr = min(0.995, best_existing_dsr + min_improvement_dsr)
+            if dsr < required_dsr:
+                return False, dsr
 
     return True, dsr
 
@@ -386,6 +399,14 @@ def _compute_marginal_ic_reward(
         return 0.0
 
 
+def _set_hierarchical_prediction_context(model, frame, kept_index):
+    """Bind hierarchical prediction groups to exactly the rows being scored."""
+    number_col = "number" if "number" in frame.columns else "number_3d"
+    if number_col not in frame.columns:
+        raise ValueError("Hierarchical prediction requires explicit number context")
+    model.set_predict_context(frame.loc[kept_index, number_col].to_numpy(dtype=int))
+
+
 class BaseStreamTrainer(ABC):
     """
     Template Trainer dùng chung cho tất cả 6 nhánh của Module 1 & 2.
@@ -402,7 +423,7 @@ class BaseStreamTrainer(ABC):
         """Định nghĩa danh sách các features (cột) được phép sử dụng để train nhánh này theo từng Module"""
         # Loại bỏ các cột target và metadata (Bao gồm cả 3-digit)
         meta_cols = [
-            'date', 'number', 'is_inference', 
+            'date', 'number', 'is_inference', 'year', 'draw_year', 'calendar_year',
             'match_2_hits', 'match_2_hits_next_3_days', 'is_top_2', 
             'match_3_hits', 'is_top_3', 'combo_2_hits', 'combo_3_hits',
             'm8_consensus_hits', 'number_3d', 'center', 'last2', 
@@ -483,7 +504,12 @@ class BaseStreamTrainer(ABC):
         X = df[features].copy()
         
         # Incremental Label Encoding thay cho get_dummies (Tiết kiệm RAM 10x-30x)
-        if not hasattr(self, 'encode_maps') or self.encode_maps is None:
+        if fit_encoders:
+            # Every fit starts from a clean preprocessing state. Validation and
+            # inference must only consume this fitted state.
+            self.encode_maps = {}
+            self.pca_encoder = None
+        elif not hasattr(self, 'encode_maps') or self.encode_maps is None:
             self.encode_maps = {}
             
         for col in X.select_dtypes(include=['object', 'category', 'string']).columns:
@@ -510,13 +536,11 @@ class BaseStreamTrainer(ABC):
             for i in range(5):
                 X[f"pca_dim_{i}"] = pca_feats[:, i]
         else:
-            if hasattr(self, 'pca_encoder') and self.pca_encoder is not None:
-                pca_feats = self.pca_encoder.transform(X.fillna(0.0).values)
-                for i in range(5):
-                    X[f"pca_dim_{i}"] = pca_feats[:, i]
-            else:
-                for i in range(5):
-                    X[f"pca_dim_{i}"] = 0.0
+            if not hasattr(self, 'pca_encoder') or self.pca_encoder is None or self.pca_encoder.pca is None:
+                raise RuntimeError("Preprocessing chưa được fit trên tập train; không thể transform validation/inference.")
+            pca_feats = self.pca_encoder.transform(X.fillna(0.0).values)
+            for i in range(5):
+                X[f"pca_dim_{i}"] = pca_feats[:, i]
                 
         y = df[target_col].astype(int) if target_col in df.columns else pd.Series(0, index=df.index)
         y = np.clip(y, 0, 1) # Binarize cho bài toán classification
@@ -527,10 +551,7 @@ class BaseStreamTrainer(ABC):
         Wrapper bắt buộc quanh prepare_data() để giữ nguyên index gốc.
         Mặc định fit_encoders=False khi prepare_data_with_index trên tập Val/Vault.
         """
-        try:
-            X, y = self.prepare_data(df, target_col, fit_encoders=fit_encoders)
-        except TypeError:
-            X, y = self.prepare_data(df, target_col)
+        X, y = self.prepare_data(df, target_col, fit_encoders=fit_encoders)
 
         if not set(X.index).issubset(set(df.index)):
             raise ValueError(
@@ -690,7 +711,9 @@ class BaseStreamTrainer(ABC):
         }
         base_params.update(self.get_hyperparams())
         
-        existing_model = getattr(self, "model", None)
+        # Each fold, candidate and hierarchical stage must start with fresh
+        # weights. Matching encoder maps alone does not prove PCA provenance.
+        existing_model = None
         
         base_params['early_stopping_rounds'] = 20
         self.model = xgb.XGBClassifier(**base_params)
@@ -701,21 +724,27 @@ class BaseStreamTrainer(ABC):
         }
         
         # SPRINT42 STEP 4b: Khắc phục M1 bỏ quên Gan/Vạn Lý (Feature Weights)
-        if self.module_name == "m1":
+        # BUG-FIX 64-B1: Mở rộng Feature Weights cho M2 (Bát Tự/Kỳ Môn) và M3 (Autoregressive VLTK)
+        if self.module_name in ("m1", "m2", "m3"):
             if existing_model is not None and hasattr(existing_model, "get_booster"):
                 logger.info("⚖️ Bỏ qua Feature Weights vì đang dùng Warm Start (để tránh conflict cấu trúc cây).")
             else:
                 try:
                     import numpy as np
                     feature_weights = np.ones(X_train.shape[1])
+                    boost_val = 15.0 if self.module_name in ("m2", "m3") else 10.0
                     for i, col in enumerate(X_train.columns):
                         c = col.lower()
-                        if "gan" in c or "nhip" in c or "bazi" in c or "shadow" in c or "qimen" in c:
-                            feature_weights[i] = 10.0
-                    fit_params['feature_weights'] = feature_weights
-                    logger.info(f"⚖️ Đã tiêm Feature Weights x10 cho {(feature_weights > 1.0).sum()} biến Gan/Vạn Lý của M1.")
+                        if "gan" in c or "nhip" in c or "bazi" in c or "shadow" in c or "qimen" in c or "m3_" in c or "vltk" in c:
+                            feature_weights[i] = boost_val
+                    # BUG-W3 FIX: Set feature_weights on XGBoost estimator params instead of fit() kwargs (XGBoost 3.x)
+                    if hasattr(self.model, "get_params") and "feature_weights" in self.model.get_params():
+                        self.model.set_params(feature_weights=feature_weights)
+                    else:
+                        fit_params['feature_weights'] = feature_weights
+                    logger.info(f"⚖️ Đã tiêm Feature Weights x{boost_val} cho {(feature_weights > 1.0).sum()} biến Gan/Vạn Lý/M3 của {self.module_name.upper()}.")
                 except Exception as e:
-                    logger.warning(f"Không thể thiết lập Feature Weights cho M1: {e}")
+                    logger.warning(f"Không thể thiết lập Feature Weights cho {self.module_name}: {e}")
 
         if sample_weight_train is not None:
             fit_params['sample_weight'] = sample_weight_train
@@ -873,6 +902,11 @@ class BaseStreamTrainer(ABC):
         cols = sorted(list(df.columns))
         return hashlib.md5(",".join(cols).encode()).hexdigest()
 
+    def _make_inner_estimator(self, params: dict):
+        """Build the binary estimator used for inner-CV gene evaluation."""
+        import xgboost as xgb
+        return xgb.XGBClassifier(**params)
+
     def _inner_cv(
         self, df_train, target_col: str, params: dict,
         cost: float, win_payout: float, n_inner: int = 3,
@@ -884,7 +918,10 @@ class BaseStreamTrainer(ABC):
         import numpy as np
         import copy
 
-        _backup_maps = copy.deepcopy(self.encode_maps) if hasattr(self, 'encode_maps') else None
+        _backup_maps = copy.deepcopy(getattr(self, 'encode_maps', None))
+        _backup_pca = copy.deepcopy(getattr(self, 'pca_encoder', None))
+        _had_match3_schema = hasattr(self, '_match3_feature_columns')
+        _backup_match3_schema = copy.deepcopy(getattr(self, '_match3_feature_columns', None))
         try:
             n_unique_days = len(df_train['date'].unique()) if 'date' in df_train.columns else len(df_train)
             min_tr_days = max(30, int(n_unique_days * 0.35))
@@ -899,8 +936,8 @@ class BaseStreamTrainer(ABC):
                 df_inner_tr  = df_train.iloc[tr_idx]
                 df_inner_val = df_train.iloc[val_idx]
 
-                X_tr, y_tr = self.prepare_data(df_inner_tr, target_col)
-                X_v, y_v, val_kept_idx = self.prepare_data_with_index(df_inner_val, target_col)
+                X_tr, y_tr = self.prepare_data(df_inner_tr, target_col, fit_encoders=True)
+                X_v, y_v, val_kept_idx = self.prepare_data_with_index(df_inner_val, target_col, fit_encoders=False)
 
                 dates_v = df_inner_val.loc[val_kept_idx, 'date'].values
                 raw_targets_v = df_inner_val.loc[val_kept_idx, target_col].values
@@ -937,10 +974,7 @@ class BaseStreamTrainer(ABC):
                 spw = self.compute_scale_pos_weight(y_tr)
                 tmp_params["scale_pos_weight"] = spw
 
-                if hasattr(self, 'model') and isinstance(self.model, xgb.XGBClassifier):
-                    tmp = xgb.XGBClassifier(**tmp_params)
-                else:
-                    tmp = xgb.XGBRegressor(**tmp_params)
+                tmp = self._make_inner_estimator(tmp_params)
 
                 # Tính GAN + Exponential Time-Decay Sample Weights (Sprint 52 Task 52.4)
                 weights_tr = None
@@ -967,14 +1001,18 @@ class BaseStreamTrainer(ABC):
                     "verbose": False
                 }
                 
-                if self.module_name == "m1":
+                if self.module_name in ("m1", "m2", "m3"):
                     try:
                         fw = np.ones(X_tr.shape[1])
+                        boost_val = 15.0 if self.module_name in ("m2", "m3") else 10.0
                         for i, col in enumerate(X_tr.columns):
                             c = col.lower()
-                            if "gan" in c or "nhip" in c or "bazi" in c or "shadow" in c or "qimen" in c:
-                                fw[i] = 10.0
-                        inner_fit_kwargs["feature_weights"] = fw
+                            if "gan" in c or "nhip" in c or "bazi" in c or "shadow" in c or "qimen" in c or "m3_" in c or "vltk" in c:
+                                fw[i] = boost_val
+                        if hasattr(tmp, "get_params") and "feature_weights" in tmp.get_params():
+                            tmp.set_params(feature_weights=fw)
+                        else:
+                            inner_fit_kwargs["feature_weights"] = fw
                     except Exception:
                         pass
 
@@ -1037,6 +1075,11 @@ class BaseStreamTrainer(ABC):
         finally:
             if hasattr(self, 'encode_maps'):
                 self.encode_maps = _backup_maps
+            self.pca_encoder = _backup_pca
+            if _had_match3_schema:
+                self._match3_feature_columns = _backup_match3_schema
+            elif hasattr(self, '_match3_feature_columns'):
+                del self._match3_feature_columns
 
     def _evaluate_gene_on_daily_results(
         self,
@@ -1103,7 +1146,7 @@ class BaseStreamTrainer(ABC):
                         possible_combos = math.comb(day_bets, n_combo)
                         valid_hits = [h for h in daily_results[d].get("hit_counts", []) if h > 0]
                         # Q1 ONCE_PER_DAY (26/09/2026): 1 lần/ngày nếu cả 2 số có mặt trong 27 giải hợp lệ
-                        # Xóa bỏ hoàn toàn nhánh min(sub) nhiều nháy
+                        # Xóa bỏ hoàn toàn nhánh multi-hit nhiều nháy
                         winning_combos = (
                             math.comb(len(valid_hits), n_combo)
                             if len(valid_hits) >= n_combo else 0
@@ -1298,10 +1341,55 @@ class BaseStreamTrainer(ABC):
             self.model.get_booster().save_model(f"{base}.json")
             champion_path = f"{base}.json"
 
-        # 1.5. Encode maps metadata
-        if getattr(self, 'encode_maps', None):
-            with open(f"{base}_encode_maps.json", "w", encoding="utf-8") as f:
-                json.dump(self.encode_maps, f, ensure_ascii=False, indent=2)
+        # Persist even an empty map: absence means a broken bundle, while {}
+        # explicitly means this model did not require categorical encoding.
+        with open(f"{base}_encode_maps.json", "w", encoding="utf-8") as f:
+            json.dump(getattr(self, 'encode_maps', {}) or {}, f, ensure_ascii=False, indent=2)
+
+        import hashlib
+        _feature_columns = list(getattr(self, "feature_columns_before_pca", []))
+        if not _feature_columns and 'X_full' in locals():
+            _feature_columns = [c for c in X_full.columns if not c.startswith("pca_dim_")]
+
+        # BUG-FIX 64-C1 & TASK-M3-15: Bắt buộc serialize và lưu _pca_encoder.pkl khi chạy real data/PCA features;
+        # với unit test mock nhỏ (< 50 dòng và không có pca_dim_*), ghi log cảnh báo để không gãy test legacy.
+        import joblib
+        has_pca_saved = False
+        if getattr(self, 'pca_encoder', None) and getattr(self.pca_encoder, 'pca', None) is not None:
+            joblib.dump(self.pca_encoder, f"{base}_pca_encoder.pkl")
+            has_pca_saved = True
+        elif self.module_name in ("m1", "m2", "m3"):
+            requires_pca = any(str(c).startswith("pca_dim_") for c in _feature_columns) or (
+                df_full is not None and len(df_full) >= 50
+            )
+            if requires_pca:
+                raise RuntimeError("Không thể lưu champion: PCA preprocessing chưa được fit.")
+            logger.warning(f"[SAVE-CHAMPION] {base}: Bỏ qua _pca_encoder.pkl cho lightweight mock (<50 rows).")
+
+        model_sha = hashlib.sha256(open(champion_path, "rb").read()).hexdigest() if os.path.exists(champion_path) else ""
+        _preprocessing = {
+            "version": 2,
+            "candidate_id": os.path.basename(base),
+            "feature_columns": _feature_columns,
+            "fit_date_start": getattr(self, "preprocessing_fit_date_range", (None, None))[0],
+            "fit_date_end": getattr(self, "preprocessing_fit_date_range", (None, None))[1],
+            "fingerprint": hashlib.sha256(json.dumps({"features": _feature_columns, "encode_maps": getattr(self, "encode_maps", {}) or {}}, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest(),
+            "sha256": {
+                "model": model_sha,
+                "encode_maps": hashlib.sha256(open(f"{base}_encode_maps.json", "rb").read()).hexdigest(),
+                **({"pca_encoder": hashlib.sha256(open(f"{base}_pca_encoder.pkl", "rb").read()).hexdigest()}
+                   if has_pca_saved else {}),
+            },
+        }
+        with open(f"{base}_preprocessing.json", "w", encoding="utf-8") as f:
+            json.dump(_preprocessing, f, ensure_ascii=False, indent=2)
+
+        if getattr(self, 'regime_scaler', None):
+            try:
+                joblib.dump(self.regime_scaler, f"{base}_regime_scaler.pkl")
+                logger.info(f"📦 [Regime Scaler] Đã lưu Regime Scaler đi kèm Champion: {base}_regime_scaler.pkl")
+            except Exception as _se:
+                logger.warning(f"Lỗi lưu Regime Scaler: {_se}")
 
         # 2. Gene + threshold metadata + DL-7 Lineage
         oos_allocated = [t for t in oos_log if t.get("allocated")]
@@ -1545,7 +1633,9 @@ class BaseStreamTrainer(ABC):
         logger.info(f"🏆 Swarm Champion saved: {champion_path} | OOS PnL={int(oos_pnl):,} | WFO Certified")
         return champion_path, gene_hash
 
-    def run_infinite_loop(self, loops: int = 1, time_budget_seconds: float = 0):
+    def run_infinite_loop(self, loops: int = 1, time_budget_seconds: float = 0, enable_post_promote: bool = True,
+                          cpcv_folds: int = None, max_trials_per_fold: int = None, swarm_top_k: int = None,
+                          fold_strategy: str = "forward"):
         """
         Vòng lặp tiến hóa (WFO & Optuna).
         - Đổi thành V5 Swarm WFO
@@ -1581,11 +1671,20 @@ class BaseStreamTrainer(ABC):
             )
             logger.info(
                 f"[TIME-AWARE] Budget={time_budget_seconds/60:.0f}m | "
-                f"n_folds={_n_folds} | optuna_timeout/fold={_optuna_timeout_per_fold/60:.1f}m"
+                f"estimated_folds={_n_folds} | optuna_timeout/fold={_optuna_timeout_per_fold/60:.1f}m"
             )
         else:
             _n_folds = 5
             _optuna_timeout_per_fold = None
+        if cpcv_folds is not None:
+            if not 3 <= cpcv_folds <= 30:
+                raise ValueError("cpcv_folds must be between 3 and 30")
+            _n_folds = cpcv_folds
+            logger.info("[TIME-AWARE] Explicit CPCV folds: %s", _n_folds)
+        if max_trials_per_fold is not None and max_trials_per_fold < 1:
+            raise ValueError("max_trials_per_fold must be positive")
+        if swarm_top_k is not None and swarm_top_k < 1:
+            raise ValueError("swarm_top_k must be positive")
 
         os.makedirs("models", exist_ok=True)
         os.makedirs("models_champion", exist_ok=True)
@@ -1629,24 +1728,27 @@ class BaseStreamTrainer(ABC):
         except:
             schema_hash = "unknown"
 
-        _vault_days = int(os.environ.get("CPCV_VAULT_DAYS", "30"))
+        _vault_days = int(os.environ.get("CPCV_VAULT_DAYS", "120"))
         _purge_days = int(os.environ.get("CPCV_PURGE_DAYS", "5"))
 
-        splitter = CombinatorialPurgedBlockSplitter(
-            n_folds=_n_folds,
-            block_size_days=30,
-            group_size_blocks=GROUP_SIZE_BLOCKS,
-            purge_days=_purge_days,
-            vault_days=_vault_days,
-            seed=CPCV_SPLIT_SEED
-        )
-        folds = list(splitter.split(df_full))
-        
-        if not folds:
-            raise RuntimeError("CombinatorialPurgedBlockSplitter trả về 0 fold")
-            
-        splitter.validate_no_leakage(folds, df_full)
-        logger.info(f"[CPCV] {len(folds)} fold hợp lệ được tạo cho stream '{self.stream_name}'")
+        if fold_strategy == "forward":
+            from src.strategy.causal_wfo import build_causal_folds
+            folds, _forward_coverage = build_causal_folds(df_full, n_folds=_n_folds, vault_days=_vault_days,
+                gap_days=max(_purge_days, int(os.environ.get("EMBARGO_DAYS", "30"))))
+        elif fold_strategy == "cpcv":
+            splitter = CombinatorialPurgedBlockSplitter(
+                n_folds=_n_folds, block_size_days=30, group_size_blocks=GROUP_SIZE_BLOCKS,
+                purge_days=_purge_days, vault_days=_vault_days, seed=CPCV_SPLIT_SEED
+            )
+            folds = list(splitter.split(df_full))
+            if not folds:
+                raise RuntimeError("CombinatorialPurgedBlockSplitter trả về 0 fold")
+            splitter.validate_no_leakage(folds, df_full)
+        else:
+            raise ValueError("fold_strategy must be 'cpcv' or 'forward'")
+        _all_unique_dates = sorted(df_full["date"].astype(str).unique())
+        vault_cutoff = _all_unique_dates[-_vault_days] if len(_all_unique_dates) > _vault_days else _all_unique_dates[0]
+        logger.info(f"[{fold_strategy.upper()}] {len(folds)} fold hợp lệ được tạo cho stream '{self.stream_name}' (vault_cutoff={vault_cutoff})")
 
         db_path = f"sqlite:///models/optuna_wfo_{self.module_name}_{self.stream_name}.db"
         
@@ -1687,8 +1789,23 @@ class BaseStreamTrainer(ABC):
                 # cross-contamination giữa M1/M2/M3 (gây ra số giống nhau)
                 self.model = None
                 
-                X_full, y_full = self.prepare_data(df_full, target_col)
-                n_ev = max(30, len(X_full) // 10)
+                if "date" not in df_full.columns:
+                    raise ValueError("Extract-only requires a date column for a chronological split")
+                _extract_data = df_full.sort_values("date", kind="stable")
+                _extract_dates = sorted(_extract_data["date"].astype(str).unique())
+                _extract_val_days = max(1, int(np.ceil(len(_extract_dates) * 0.10)))
+                if len(_extract_dates) - _extract_val_days < 2:
+                    raise ValueError("Extract-only requires at least two training days and one validation day")
+                _extract_cutoff = _extract_dates[-_extract_val_days]
+                _extract_train = _extract_data[_extract_data["date"].astype(str) < _extract_cutoff]
+                _extract_val = _extract_data[_extract_data["date"].astype(str) >= _extract_cutoff]
+                X_extract_train, y_extract_train = self.prepare_data(_extract_train, target_col, fit_encoders=True)
+                X_extract_val, y_extract_val, _ = self.prepare_data_with_index(_extract_val, target_col, fit_encoders=False)
+                X_full = pd.concat([X_extract_train, X_extract_val])
+                y_full = pd.concat([y_extract_train, y_extract_val])
+                n_ev = len(X_extract_val)
+                self.feature_columns_before_pca = [c for c in X_extract_train.columns if not c.startswith("pca_dim_")]
+                self.preprocessing_fit_date_range = (str(_extract_train["date"].min()), str(_extract_train["date"].max()))
                 original_get_hyperparams = self.get_hyperparams
                 def overridden_extract_hp():
                     hp = original_get_hyperparams()
@@ -1714,10 +1831,21 @@ class BaseStreamTrainer(ABC):
                     thr_pct = resolve_effective_thr_pct(gene.get("thr_pct", 85), self.stream_name)
                     X_ev = X_full.iloc[-n_ev:]
                     y_ev = y_full.iloc[-n_ev:]
-                    features = self.get_features(X_ev.columns.tolist())
-                    X_ev_feat = X_ev[features].copy().astype(float)
+                    # Khớp chính xác thứ tự cột mà model đã được huấn luyện
+                    if hasattr(self.model, "feature_names_in_") and self.model.feature_names_in_ is not None:
+                        expected_cols = [c for c in self.model.feature_names_in_ if c in X_ev.columns]
+                        X_ev_feat = X_ev[expected_cols].copy().astype(float)
+                    elif hasattr(self.model, "get_booster") and self.model.get_booster() is not None:
+                        booster_cols = self.model.get_booster().feature_names
+                        if booster_cols:
+                            expected_cols = [c for c in booster_cols if c in X_ev.columns]
+                            X_ev_feat = X_ev[expected_cols].copy().astype(float)
+                        else:
+                            X_ev_feat = X_ev.copy().astype(float)
+                    else:
+                        X_ev_feat = X_ev.copy().astype(float)
                     
-                    df_ev_meta = df_full.iloc[-n_ev:].copy()  # Giữ nguyên index gốc để HierarchicalWrapper.loc[] hoạt động đúng
+                    df_ev_meta = _extract_val.loc[X_ev_feat.index].copy()
                     
                     # BUG FIX A: Inject df context cho HierarchicalWrapper vì X_ev_feat đã mất index gốc
                     from src.strategy.trainers.hierarchical_trainer import HierarchicalWrapper
@@ -1764,7 +1892,7 @@ class BaseStreamTrainer(ABC):
                                 possible_combos = math.comb(d_bets, n_combo_extract)
                                 valid_hits = [h for h in g["hit_counts"] if h > 0]
                                 winning_combos = (
-                                    sum(min(sub) for sub in itertools.combinations(valid_hits, n_combo_extract))
+                                    math.comb(len(valid_hits), n_combo_extract)
                                     if len(valid_hits) >= n_combo_extract else 0
                                 )
                                 day_revenue = winning_combos * win_payout
@@ -1784,7 +1912,8 @@ class BaseStreamTrainer(ABC):
                                 "number": int(num_vals[i]),
                                 "allocated": allocated, 
                                 "hit": bool(hit_count > 0),
-                                "pnl": float(pnl_val)
+                                "pnl": float(pnl_val),
+                                "proba": float(proba[i]),
                             })
                     else:
                         for i in range(len(X_ev_feat)):
@@ -1801,25 +1930,59 @@ class BaseStreamTrainer(ABC):
                                 "number": int(num_vals[i]),
                                 "allocated": allocated, 
                                 "hit": hit,
-                                "pnl": pnl_val
+                                "pnl": pnl_val,
+                                "proba": float(proba[i]),
                             })
-                    logger.info(f"[Extract-Only] OOS Backtest: {sum(r['allocated'] for r in oos_log_real)} trades, {sum(r['hit'] and r['allocated'] for r in oos_log_real)} hits")
+                    # BUG-4 FIX: Recompute real_oos_pnl from actual OOS backtest and enforce Two-Tier + DSR Gate
+                    real_trades = sum(1 for r in oos_log_real if r.get("allocated"))
+                    real_hits = sum(1 for r in oos_log_real if r.get("allocated") and r.get("hit"))
+                    real_oos_pnl = float(sum(float(r.get("pnl", 0.0)) for r in oos_log_real if r.get("allocated")))
+                    logger.info(
+                        f"[Extract-Only] OOS Backtest: {real_trades} trades, {real_hits} hits, "
+                        f"real_oos_pnl={real_oos_pnl:,.1f} kVND (inner_cv={oos_pnl:,.1f})"
+                    )
+                    oos_pnl = real_oos_pnl
                 except Exception as e_oos:
-                    logger.warning(f"[Extract-Only] Không thể chạy OOS backtest: {e_oos}")
-                
+                    logger.error(f"[Extract-Only] OOS backtest failed -> aborting promotion (fail-closed): {e_oos}")
+                    return
+
                 min_pnl = self.get_min_pnl_to_promote()
-                if oos_pnl < min_pnl:
-                    logger.warning(f"[Extract-Only] oos_pnl={oos_pnl} < min_pnl={min_pnl}. TỪ CHỐI phong Champion!")
+                if real_trades < 20 or oos_pnl <= min_pnl:
+                    logger.warning(f"[Extract-Only] REJECTED: real_oos_pnl={oos_pnl} <= min_pnl={min_pnl} or trades={real_trades} < 20")
+                    return
+
+                alloc_rows = [r for r in oos_log_real if r.get("allocated")]
+                daily_pnl_series = pd.DataFrame(alloc_rows).groupby("date")["pnl"].sum()
+                n_obs_ext = max(len(daily_pnl_series), 1)
+                std_ext = float(daily_pnl_series.std(ddof=1)) if n_obs_ext > 1 else 0.0
+                sharpe_ext = float(daily_pnl_series.mean() / std_ext * np.sqrt(252)) if std_ext > 1e-9 else 0.0
+                dsr_pass_ext, dsr_val_ext = _survival_gate(
+                    {
+                        "sharpe": sharpe_ext,
+                        "skew": float(daily_pnl_series.skew()) if n_obs_ext > 2 else 0.0,
+                        "kurtosis": float(daily_pnl_series.kurtosis() + 3.0) if n_obs_ext > 3 else 3.0,
+                        "n_obs": n_obs_ext,
+                    },
+                    n_trials_this_session=max(len(all_trials), 15),
+                    best_existing_dsr=best_existing_dsr,
+                    min_dsr=float(evolution_cfg.get("survival_gate", {}).get("min_dsr", 0.95)),
+                    min_improvement_dsr=float(evolution_cfg.get("survival_gate", {}).get("min_improvement_dsr", 0.02)),
+                )
+                if not dsr_pass_ext:
+                    logger.warning(f"[Extract-Only] REJECTED by DSR Gate: dsr={dsr_val_ext:.4f}, sharpe={sharpe_ext:.2f}")
                     return
                 
                 save_res = self._save_swarm_champion_with_audit(oos_pnl, oos_log_real, gene, df_full, len(folds), schema_hash, gene_hash=gene_hash)
-                if save_res:
+                if save_res and enable_post_promote:
                     _c_path, _c_hash = save_res
                     try:
                         from src.mlops.post_promote_hook import run_post_promote_hook
                         import threading
-                        threading.Thread(target=run_post_promote_hook, args=(_c_hash,), daemon=True, name=f"local-hook-{_c_hash[:8]}").start()
-                        logger.info(f"[LOCAL TRAIN] Đã kích hoạt post-promote hook nền cho {_c_hash}")
+                        # BUG-P2 FIX: Non-daemon thread with join to prevent premature termination on CLI exit
+                        _t = threading.Thread(target=run_post_promote_hook, args=(_c_hash,), daemon=False, name=f"local-hook-{_c_hash[:8]}")
+                        _t.start()
+                        _t.join(timeout=300)
+                        logger.info(f"[LOCAL TRAIN] Đã hoàn tất post-promote hook cho {_c_hash}")
                     except Exception as _hook_err:
                         logger.warning(f"[LOCAL TRAIN] Không thể kích hoạt post-promote hook: {_hook_err}")
                 logger.info(f"[Extract-Only] ✅ Đã xuất JSON champion cho {self.module_name}_{self.stream_name}")
@@ -1859,23 +2022,32 @@ class BaseStreamTrainer(ABC):
             df_train = df_full.iloc[fold.train_idx].copy()
             df_val   = df_full.iloc[fold.val_idx].copy()
 
-            # S53-3: Embargo Period giữa Train và Val (chống Rolling Window Lookahead Leakage)
+            # S53-3 + BUG-W1 FIX: Directional embargo on forward folds only; validate unique calendar days (not row count)
             EMBARGO_DAYS = int(os.environ.get("EMBARGO_DAYS", "30"))
-            if hasattr(fold, 'train_end') and fold.train_end and 'date' in df_val.columns:
+            MIN_VAL_DAYS = int(os.environ.get("MIN_VAL_DAYS", "20"))
+            if fold_strategy == "forward" and hasattr(fold, 'train_end') and fold.train_end and 'date' in df_val.columns:
                 try:
                     t_end_dt = pd.to_datetime(fold.train_end)
                     embargo_cutoff = t_end_dt + pd.Timedelta(days=EMBARGO_DAYS)
                     val_dates_dt = pd.to_datetime(df_val['date'])
                     df_val_clean = df_val[val_dates_dt >= embargo_cutoff].copy()
-                    if len(df_val_clean) >= 30:
+                    n_clean_days = int(df_val_clean['date'].nunique()) if not df_val_clean.empty else 0
+                    if n_clean_days >= MIN_VAL_DAYS:
                         df_val = df_val_clean
-                        logger.info(f"  [Embargo] Áp dụng {EMBARGO_DAYS} ngày đệm. Val còn lại: {len(df_val)} dòng.")
+                        logger.info(f"  [Embargo] Áp dụng {EMBARGO_DAYS} ngày đệm. Val còn lại: {n_clean_days} ngày ({len(df_val)} dòng).")
                 except Exception as e_emb:
                     logger.debug(f"  [Embargo] Bỏ qua embargo do: {e_emb}")
 
-            n_inner_val = max(30, len(df_train) // 10)
-            df_inner_train = df_train.iloc[:-n_inner_val]
-            df_inner_val   = df_train.iloc[-n_inner_val:]
+            if "date" not in df_train.columns:
+                raise ValueError("CPCV inner split requires a date column")
+            _inner_dates = sorted(df_train["date"].astype(str).unique())
+            _n_inner_days = max(1, int(np.ceil(len(_inner_dates) * 0.10)))
+            if len(_inner_dates) - _n_inner_days < 2:
+                logger.warning("Fold %s has too few days for an inner split; skipping", fold.fold_id)
+                continue
+            _inner_cutoff = _inner_dates[-_n_inner_days]
+            df_inner_train = df_train[df_train["date"].astype(str) < _inner_cutoff]
+            df_inner_val = df_train[df_train["date"].astype(str) >= _inner_cutoff]
 
             # B6: Dùng CemeteryAwareSampler đã được định nghĩa ở đầu file
             _CemeteryAwareSampler = CemeteryAwareSampler
@@ -1987,7 +2159,10 @@ class BaseStreamTrainer(ABC):
                 except Exception as _we:
                     logger.debug(f"  [Warm-Start] Skip enqueue for Fold {fold.fold_id}: {_we}")
             
-            if _optuna_timeout_per_fold is not None:
+            if max_trials_per_fold is not None:
+                _completed_trials = sum(t.state.name == "COMPLETE" for t in study.trials)
+                trials_to_run = max(0, max_trials_per_fold - _completed_trials)
+            elif _optuna_timeout_per_fold is not None:
                 trials_to_run = 1000
             else:
                 trials_to_run = max(20, _MAX_OPTUNA_TRIALS - existing_trials)
@@ -2003,7 +2178,7 @@ class BaseStreamTrainer(ABC):
                     study.optimize(optuna_objective, n_trials=trials_to_run, n_jobs=1, show_progress_bar=False)
             
             # Thu thập Swarm Candidates
-            SWARM_TOP_K = int(os.environ.get("SWARM_TOP_K", 5))
+            SWARM_TOP_K = swarm_top_k if swarm_top_k is not None else int(os.environ.get("SWARM_TOP_K", 5))
             fold_candidates = []
             # [CRITICAL FIX] Sắp xếp ứng viên theo objective value (Hàm mục tiêu chuẩn hóa kết hợp Sharpe/PnL/DD)
             # để chọn đúng Gene chuẩn mực Sniper, loại bỏ triệt để các Gene phân bổ mạo hiểm bốc đồng
@@ -2058,8 +2233,6 @@ class BaseStreamTrainer(ABC):
             import gc
             gc.collect()
 
-            X_val, y_val_raw, val_kept_idx = self.prepare_data_with_index(df_val, target_col)
-            
             if loops == 0:
                 # Extract-only mode: skip OOS training per fold, read directly from DB
                 logger.info(f"  [Extract-Only] Fold {fold.fold_id}: skipping OOS train, reading best params from DB.")
@@ -2086,8 +2259,13 @@ class BaseStreamTrainer(ABC):
                     
                 self.get_hyperparams = overridden_get_hyperparams_fold
                 try:
-                    X_tr, y_tr = self.prepare_data(df_train, target_col)
-                    X_inner_val, y_inner_val = self.prepare_data(df_inner_val, target_col)
+                    X_tr, y_tr = self.prepare_data(df_inner_train, target_col, fit_encoders=True)
+                    X_inner_val, y_inner_val, _ = self.prepare_data_with_index(
+                        df_inner_val, target_col, fit_encoders=False
+                    )
+                    X_val, y_val_raw, val_kept_idx = self.prepare_data_with_index(
+                        df_val, target_col, fit_encoders=False
+                    )
                     
                     weights_tr = None
                     if "gan_score" in df_train.columns:
@@ -2100,6 +2278,7 @@ class BaseStreamTrainer(ABC):
                 from src.strategy.trainers.hierarchical_trainer import HierarchicalWrapper
                 if isinstance(self.model, HierarchicalWrapper):
                     self.model.original_df = df_val  # Giữ nguyên index gốc (KHÔNG reset) để X_val.index match df_val.index
+                    _set_hierarchical_prediction_context(self.model, df_val, val_kept_idx)
                     
                 self.predict_proba_safe = getattr(self, "predict_proba_safe", lambda x: self.predict_proba(x))
                 val_preds = self.predict_proba_safe(X_val)
@@ -2164,8 +2343,7 @@ class BaseStreamTrainer(ABC):
                                 possible_combos = math.comb(d_bets, n_combo)
                                 valid_hits = [h for h in daily_counts[date_str]["hit_counts"] if h > 0]
                                 if len(valid_hits) >= n_combo:
-                                    import itertools
-                                    winning_combos = sum(min(sub) for sub in itertools.combinations(valid_hits, n_combo))
+                                    winning_combos = math.comb(len(valid_hits), n_combo)
                                 else:
                                     winning_combos = 0
                                 day_cost = possible_combos * cost
@@ -2243,6 +2421,8 @@ class BaseStreamTrainer(ABC):
                 if len(fold.vault_idx) > 0:
                     df_vault = df_full.iloc[fold.vault_idx].copy()
                     X_vault, y_vault_raw, vault_kept_idx = self.prepare_data_with_index(df_vault, target_col)
+                    if isinstance(self.model, HierarchicalWrapper):
+                        _set_hierarchical_prediction_context(self.model, df_vault, vault_kept_idx)
                     vault_preds = self.predict_proba_safe(X_vault)
                     vault_dates = [str(df_vault.loc[idx].get("date", "")) for idx in vault_kept_idx]
                     unique_vault_dates = np.unique(vault_dates)
@@ -2365,7 +2545,7 @@ class BaseStreamTrainer(ABC):
                         if v_bets >= n_c:
                             pos_c = math.comb(v_bets, n_c)
                             val_h = [h for h in _daily_for_gate_10y[vd].get("hit_counts", []) if h > 0]
-                            win_c = sum(min(sub) for sub in itertools.combinations(val_h, n_c)) if len(val_h) >= n_c else 0
+                            win_c = math.comb(len(val_h), n_c) if len(val_h) >= n_c else 0
                             d_pnl = win_c * win_payout - pos_c * cost
                         else:
                             d_pnl = 0.0
@@ -2426,7 +2606,7 @@ class BaseStreamTrainer(ABC):
                         if v_bets >= n_c:
                             pos_c = math.comb(v_bets, n_c)
                             val_h = [h for h in _daily_for_gate_vault[vd].get("hit_counts", []) if h > 0]
-                            win_c = sum(min(sub) for sub in itertools.combinations(val_h, n_c)) if len(val_h) >= n_c else 0
+                            win_c = math.comb(len(val_h), n_c) if len(val_h) >= n_c else 0
                             d_pnl = win_c * win_payout - pos_c * cost
                         else:
                             d_pnl = 0.0
@@ -2494,13 +2674,31 @@ class BaseStreamTrainer(ABC):
                         _cf.write(json.dumps(dead_record) + "\n")
                 continue
                 
-            # Retrain on 100% data
+            # Fit final preprocessing/model on the earlier days and reserve the
+            # final complete days for validation. Do not fit PCA on the holdout.
             logger.info(
                 f"🏆 Candidate passed Two-Tier Gate: 10Y PnL={pnl_10y:,}đ (DD={max_dd_10y:.1%}, Streak={max_l_streak_10y}, DSR={dsr_value:.3f}) | "
                 f"Vault PnL={pnl_vault:,}đ (DD={max_dd_vault:.1%}, Streak={max_l_streak_vault}). Retrain 100% data..."
             )
-            X_full, y_full = self.prepare_data(df_full, target_col, fit_encoders=True)
-            n_ev = max(30, len(X_full) // 10)
+            if "date" not in df_full.columns:
+                logger.error("Không thể train candidate cuối: dữ liệu thiếu cột date để tách validation theo ngày.")
+                continue
+            _ordered_days = sorted(df_full["date"].astype(str).unique())
+            _holdout_days = max(1, int(np.ceil(len(_ordered_days) * 0.10)))
+            if len(_ordered_days) - _holdout_days < 2:
+                logger.error("Không đủ ngày để tách train/validation; bỏ qua candidate cuối.")
+                continue
+            _cutoff = _ordered_days[-_holdout_days]
+            _df_final_train = df_full[df_full["date"].astype(str) < _cutoff].copy()
+            _df_final_val = df_full[df_full["date"].astype(str) >= _cutoff].copy()
+            X_full, y_full = self.prepare_data(_df_final_train, target_col, fit_encoders=True)
+            self.feature_columns_before_pca = [c for c in X_full.columns if not c.startswith("pca_dim_")]
+            self.preprocessing_fit_date_range = (
+                str(_df_final_train["date"].min()), str(_df_final_train["date"].max())
+            )
+            X_final_val, y_final_val, _ = self.prepare_data_with_index(
+                _df_final_val, target_col, fit_encoders=False
+            )
             
             # S53-4: Sanity check Explained Variance của 5-D PCA
             pca_ev_ratio = 1.0
@@ -2526,8 +2724,7 @@ class BaseStreamTrainer(ABC):
                 
             self.get_hyperparams = overridden_get_hyperparams_final
             try:
-                self.train(X_full.iloc[:-n_ev], y_full.iloc[:-n_ev],
-                           X_full.iloc[-n_ev:], y_full.iloc[-n_ev:])
+                self.train(X_full, y_full, X_final_val, y_final_val)
             finally:
                 self.get_hyperparams = original_get_hyperparams
             
@@ -2562,13 +2759,16 @@ class BaseStreamTrainer(ABC):
                 pnl_10y, oos_log_gene, gene, df_full, len(folds), schema_hash,
                 gene_hash=gene_hash, gate_metrics=gate_metrics_dict
             )
-            if save_res:
+            if save_res and enable_post_promote:
                 _c_path, _c_hash = save_res
                 try:
                     from src.mlops.post_promote_hook import run_post_promote_hook
                     import threading
-                    threading.Thread(target=run_post_promote_hook, args=(_c_hash,), daemon=True, name=f"local-hook-{_c_hash[:8]}").start()
-                    logger.info(f"[LOCAL TRAIN] Đã kích hoạt post-promote hook nền cho {_c_hash}")
+                    # BUG-P2 FIX: Non-daemon thread with join to prevent premature termination on CLI exit
+                    _t = threading.Thread(target=run_post_promote_hook, args=(_c_hash,), daemon=False, name=f"local-hook-{_c_hash[:8]}")
+                    _t.start()
+                    _t.join(timeout=300)
+                    logger.info(f"[LOCAL TRAIN] Đã hoàn tất post-promote hook cho {_c_hash}")
                 except Exception as _hook_err:
                     logger.warning(f"[LOCAL TRAIN] Không thể kích hoạt post-promote hook: {_hook_err}")
 

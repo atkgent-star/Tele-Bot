@@ -10,7 +10,7 @@ const api = axios.create({
 
 export const getBotConfig = () => api.get('/bot/config');
 export const saveBotConfig = (data) => api.post('/bot/config', data);
-export const testBotConnection = () => api.post('/bot/test');
+export const testBotConnection = (target = 'ALL') => api.post('/bot/test', { target });
 export const saveCronSchedule = (data) => api.post('/settings/cron', data);
 export const getScheduleSettings = () => api.get('/settings/schedule');
 export const saveScheduleSettings = (data) => api.post('/settings/schedule', data);
@@ -34,7 +34,8 @@ export const getGradingHistory = () => api.get('/grading/history');
 export const triggerGrading = (date) => api.post('/grading/run', { date });
 export const getLatestPredictions = () => api.get('/predictions/latest');
 
-export const getLeaderboard = () => api.get('/leaderboard');
+export const getLeaderboard = (includeReserve = false, payoutMode = 'offline', forceRefresh = false) => 
+  api.get('/leaderboard', { params: { include_reserve: includeReserve, payout_mode: payoutMode, force_refresh: forceRefresh } });
 export const getSystemDefenses = () => api.get('/system/defenses');
 export const resetB3Defense = () => api.post('/defenses/b3/reset');
 export const getSystemStats = () => api.get('/system/stats');

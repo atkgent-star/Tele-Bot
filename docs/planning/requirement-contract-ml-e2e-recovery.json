@@ -1,0 +1,577 @@
+{
+  "sprint_id": "ml-e2e-recovery-v1",
+  "generated_at": "2026-11-19T18:22:30+07:00",
+  "plan_source": "docs/stories/ml-e2e-recovery-master-plan.md",
+  "features": [
+    {
+      "feature_id": "WAVE-1-AUDIT",
+      "name": "Audit Engine Integrity, Sandbox Truth & Quarantine Cleanup",
+      "epic": "E-REC-01",
+      "priority": "P0",
+      "spec_file": "docs/stories/ml-recovery-wave1-audit-engine.md",
+      "acceptance_criteria": [
+        {
+          "ac_id": "REC-01",
+          "description": "audit_champion_gene detects pair-bet vs single-number mode from actual OOS row structure and model metadata instead of defaulting is_pair_bet_mode=True via ONCE_PER_DAY.",
+          "backend_evidence": {
+            "source_file": "src/scripts/audit_champion_gene.py",
+            "config_key": "",
+            "grep_pattern": "_detect_pair_bet_mode"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "REC-02",
+          "description": "RealityGapEvaluator recognizes cb2/cb3 streams as combo, guards against missing pair features (>25% zero-fill or constant proba), and fails closed instead of running Match2 with cb2 payout.",
+          "backend_evidence": {
+            "source_file": "src/strategy/reality_gap_evaluator.py",
+            "config_key": "",
+            "grep_pattern": "SCHEMA_DRIFT_MISSING_"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "REC-03",
+          "description": "parse_model_name resolves module-less champion names like MB_match2_win_* without empty stream, and get_payout fails closed (raises ValueError) instead of falling back to top2 1:70 payout.",
+          "backend_evidence": {
+            "source_file": "src/scripts/audit_champion_gene.py",
+            "config_key": "",
+            "grep_pattern": "refusing top2 fallback"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "REC-04",
+          "description": "Recorded monetary metrics in audit_champion_gene are normalized using explicit unit metadata and turnover-ratio inference instead of the broken < 1000 heuristic.",
+          "backend_evidence": {
+            "source_file": "src/scripts/audit_champion_gene.py",
+            "config_key": "",
+            "grep_pattern": "_normalize_recorded_vnd"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "REC-05",
+          "description": "RealityGapEvaluator loads the candidate's own sibling _pca_encoder.pkl without cross-model globbing and reports window parity metadata alongside 90d live-risk caps.",
+          "backend_evidence": {
+            "source_file": "src/strategy/reality_gap_evaluator.py",
+            "config_key": "",
+            "grep_pattern": "MISSING_MODEL_PCA_ENCODER"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "REC-06",
+          "description": "daily_champion_auditor periodically re-audits stale active champions (as_of >= 14d), quarantines tiny/corrupt artifacts (<64B), and audit_champion_gene uses ONCE_PER_DAY binary combo settlement.",
+          "backend_evidence": {
+            "source_file": "src/pipeline/daily_champion_auditor.py",
+            "config_key": "",
+            "grep_pattern": "_is_audit_stale"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "REC-07",
+          "description": "RealityGapEvaluator.evaluate_candidate supports dry_run=True to prevent mutating production _audit.json files during read-only inspection.",
+          "backend_evidence": {
+            "source_file": "src/strategy/reality_gap_evaluator.py",
+            "config_key": "",
+            "grep_pattern": "dry_run: bool = False"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "REC-32",
+          "description": "RealityGapEvaluator stamps PromotionGate-compliant v2 metadata (audit_version='v2', settlement_version='ONCE_PER_DAY', units='VND', candidate_id, and bundle_hash computed after all sidecars are finalized).",
+          "backend_evidence": {
+            "source_file": "src/strategy/reality_gap_evaluator.py",
+            "config_key": "",
+            "grep_pattern": "\"audit_version\": \"v2\""
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "WAVE-2-TRAIN-WFO",
+      "name": "ML Training Core, Hierarchical Scoring & Causal WFO",
+      "epic": "E-REC-02",
+      "priority": "P0",
+      "spec_file": "docs/stories/ml-recovery-wave2-train-wfo.md",
+      "acceptance_criteria": [
+        {
+          "ac_id": "REC-08",
+          "description": "HierarchicalWrapper.predict_proba uses strictly monotonic log-odds pooling across all (p_macro, p_micro), eliminating the >= 0.55 rank-inversion cliff.",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/hierarchical_trainer.py",
+            "config_key": "",
+            "grep_pattern": "pooled_logit"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "REC-09",
+          "description": "Embargo filtering applies only to forward folds and validates minimum unique calendar days (n_clean_days >= MIN_VAL_DAYS) instead of row count >= 30.",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/base_stream_trainer.py",
+            "config_key": "",
+            "grep_pattern": "n_clean_days"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "REC-10",
+          "description": "BaseStreamTrainer defaults to fold_strategy='forward' (causal chronological WFO) and CPCV_VAULT_DAYS='120' to prevent future-to-past leakage.",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/base_stream_trainer.py",
+            "config_key": "",
+            "grep_pattern": "fold_strategy: str = \"forward\""
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "REC-11",
+          "description": "Extract-Only mode (loops == 0) recomputes real OOS PnL and enforces min_pnl + DSR Survival Gate before promoting any candidate.",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/base_stream_trainer.py",
+            "config_key": "",
+            "grep_pattern": "real_oos_pnl"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "REC-12",
+          "description": "ComboMetaTrainer stages candidates in models_staging/ with v2 _preprocessing.json, _encode_maps.json, p_abs_oos_p10, metrics_unit, and architecture='ComboMeta'.",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/trainer_combo_meta.py",
+            "config_key": "",
+            "grep_pattern": "models_staging"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "REC-13",
+          "description": "Temporal leak column 'year' is excluded in get_features() and FeatureEngineer, and all 4 legacy multi-hit min(sub) combo blocks are replaced with ONCE_PER_DAY math.comb().",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/base_stream_trainer.py",
+            "config_key": "",
+            "grep_pattern": "'draw_year'"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "REC-14",
+          "description": "XGBoost 3.x feature_weights deprecation warning flood is eliminated during Optuna trial loops.",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/base_stream_trainer.py",
+            "config_key": "",
+            "grep_pattern": "feature_weights"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "REC-15",
+          "description": "vault_cutoff is explicitly defined before Diversity Gate precomputation, _survival_gate caps DSR saturation at 0.98 with Sharpe tie-breaker, and overflow Optuna DBs are archived.",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/base_stream_trainer.py",
+            "config_key": "",
+            "grep_pattern": "DSR_SATURATION_CAP"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "REC-33",
+          "description": "ComboScoreExporter resolves L1 champions via ModelRegistry (including .joblib), excludes _preprocessing.json/_activation.json, applies sibling _pca_encoder.pkl, and checks score std >= 0.005.",
+          "backend_evidence": {
+            "source_file": "src/strategy/combo_score_exporter.py",
+            "config_key": "",
+            "grep_pattern": "COMBO-SCORE-COLLAPSE"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "WAVE-3-CLOUD-PROMOTE",
+      "name": "Cloud Dispatch, Notebook Sync & Champion Promotion Pipeline",
+      "epic": "E-REC-03",
+      "priority": "P0",
+      "spec_file": "docs/stories/ml-recovery-wave3-cloud-promote.md",
+      "acceptance_criteria": [
+        {
+          "ac_id": "REC-16",
+          "description": "CloudDispatchCoordinator recognizes DEAD_LETTER/PARTIAL_COMPLETED/EXPIRED as terminal and recovers stale RUNNING/PENDING states past max_hours TTL.",
+          "backend_evidence": {
+            "source_file": "src/mlops/cloud_dispatch.py",
+            "config_key": "",
+            "grep_pattern": "PARTIAL_COMPLETED"
+          },
+          "api_evidence": {
+            "endpoint": "GET /api/pipeline/cloud_status"
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "REC-17",
+          "description": "Both cloud_train_pipeline.ipynb and CGH xgboost_optuna_wfo_v1.ipynb map m4_top2 to trainer_top2_sniper and execute via subprocess.run checking returncode.",
+          "backend_evidence": {
+            "source_file": "cloud_train_pipeline.ipynb",
+            "config_key": "",
+            "grep_pattern": "trainer_top2_sniper"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "REC-18",
+          "description": "Both notebooks stay synchronized on ComboMeta trainer dispatch and emit latest_champion_marker.json in Cell 6 (even for NO_CANDIDATE runs).",
+          "backend_evidence": {
+            "source_file": "cloud_train_pipeline.ipynb",
+            "config_key": "",
+            "grep_pattern": "latest_champion_marker.json"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "REC-19",
+          "description": "CEMETERY_DISTANCE_THRESHOLD and CPCV_VAULT_DAYS env vars are set before training Cell 4, and submit_sharded_job aligns max_hours with autotrain_config.json.",
+          "backend_evidence": {
+            "source_file": "cloud_train_pipeline.ipynb",
+            "config_key": "autotrain_config.json#cloud_train.max_hours",
+            "grep_pattern": "CEMETERY_DISTANCE_THRESHOLD"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "REC-20",
+          "description": "hub_client.download_and_promote groups v2 bundle sidecars (_preprocessing.json, _pca_encoder.pkl, _regime_scaler.pkl, _activation.json) under one prefix, selects primary weight file (never _pca_encoder.pkl), and preserves the 50MB Cloud Payload Guard.",
+          "backend_evidence": {
+            "source_file": "src/mlops/hub_client.py",
+            "config_key": "",
+            "grep_pattern": "BUNDLE_SIDECAR_SUFFIXES"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "REC-21",
+          "description": "Local promotion runs non-daemon post_promote_hook including an activation_verify stage that stamps provenance and writes _activation.json only after verified inference.",
+          "backend_evidence": {
+            "source_file": "src/mlops/post_promote_hook.py",
+            "config_key": "",
+            "grep_pattern": "_stage_activation_verify"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "REC-22",
+          "description": "AutonomousPipeline.check_performance_decay_and_trigger queries status in ['WIN', 'LOSE', 'LOSS'] so true 14d win rate is computed accurately.",
+          "backend_evidence": {
+            "source_file": "src/mlops/autonomous_pipeline.py",
+            "config_key": "",
+            "grep_pattern": "\"LOSE\""
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "REC-23",
+          "description": "AutonomousPipeline Stage 1 harvests Optuna DBs from models/cloud_jobs/{job_id}/*.db in addition to models/*{job_id}*.db.",
+          "backend_evidence": {
+            "source_file": "src/mlops/autonomous_pipeline.py",
+            "config_key": "",
+            "grep_pattern": "models/cloud_jobs/"
+          },
+          "api_evidence": {
+            "endpoint": "POST /api/pipeline/run-autonomous-cycle"
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "REC-34",
+          "description": "CandidateHarvester excludes _preprocessing.json/_activation.json/_pca_encoder.pkl from _find_weights_file and copies all sibling v2 sidecars into models_staging/.",
+          "backend_evidence": {
+            "source_file": "src/mlops/candidate_harvester.py",
+            "config_key": "",
+            "grep_pattern": "_preprocessing.json"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "WAVE-4-INFERENCE-ALLOCATOR",
+      "name": "Live Inference, Calibration, A_Allocator & Data Freshness",
+      "epic": "E-REC-04",
+      "priority": "P0",
+      "spec_file": "docs/stories/ml-recovery-wave4-inference-allocator.md",
+      "acceptance_criteria": [
+        {
+          "ac_id": "REC-24",
+          "description": "model_inference resolves sibling _pca_encoder.pkl via Path.stem (including .joblib) and deletes the cross-model PCA glob fallback.",
+          "backend_evidence": {
+            "source_file": "src/pipeline/model_inference.py",
+            "config_key": "",
+            "grep_pattern": "PCA-GUARD"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "REC-25",
+          "description": "Pre-inference freshness_guard ensures table_vltk_signals, table_user_vltk_signals (settled hit_count), and cache/regime_stats_12d_MB.parquet are up-to-date before inference.",
+          "backend_evidence": {
+            "source_file": "src/pipeline/freshness_guard.py",
+            "config_key": "",
+            "grep_pattern": "ensure_pre_inference_freshness"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "REC-26",
+          "description": "orchestrator.py executes daily_champion_auditor --daily so active champions never stall past the 60-day as_of expiry window.",
+          "backend_evidence": {
+            "source_file": "src/orchestrator.py",
+            "config_key": "",
+            "grep_pattern": "daily_champion_auditor"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "REC-27",
+          "description": "A_Allocator enforces conservative fail-closed cap/NO_TRADE when MB_a_allocator_v2_threshold.json is missing instead of spending 800k VND/day blindly.",
+          "backend_evidence": {
+            "source_file": "src/strategy/a_allocator.py",
+            "config_key": "",
+            "grep_pattern": "MISSING_ALLOCATOR_V2_POLICY"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "REC-28",
+          "description": "B2_Calibrator unweights match2/combo2 to true prior scale, run_allocator consumes _calibrated_probas (never _raw_probas), SwarmConsensusMatrix isolates stream_probas per target, and CombinatorialPortfolioEngine enforces exact EV = p*payout - cost > 0.",
+          "backend_evidence": {
+            "source_file": "src/strategy/combinatorial_portfolio_engine.py",
+            "config_key": "",
+            "grep_pattern": "NO_CALIBRATED_TOP2_MODEL"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "REC-29",
+          "description": "db_persistence._get_active_champion_threshold resolves active champion strictly from ModelRegistry.get_best_model_path() and rejects stale/mismatched CIO threshold overrides.",
+          "backend_evidence": {
+            "source_file": "src/pipeline/db_persistence.py",
+            "config_key": "",
+            "grep_pattern": "THRESHOLD-SSoT"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "REC-30",
+          "description": "Combo inference enforces consistent p_abs and n_combos_target, ml_inference_runner computes combo_written dynamically from emitted streams, and portfolio_executor replaces hardcoded 0.95 confidence with weighted component confidence.",
+          "backend_evidence": {
+            "source_file": "src/scripts/ml_inference_runner.py",
+            "config_key": "",
+            "grep_pattern": "isinstance(combo_results, dict)"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "REC-35",
+          "description": "model_inference.resolve_p_abs resolves _threshold.json via Path.stem (supporting .joblib), uses ModelRegistry SSoT when best_champion_file is None, and enforces CIO provenance/freshness/floor guard.",
+          "backend_evidence": {
+            "source_file": "src/pipeline/model_inference.py",
+            "config_key": "",
+            "grep_pattern": "def resolve_p_abs"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "WAVE-5-ALPHA-CERT",
+      "name": "Clean Forward WFO Retrain, Alpha Certification & /qa-pro Gate",
+      "epic": "E-REC-05",
+      "priority": "P0",
+      "spec_file": "docs/stories/ml-recovery-wave5-retrain-alpha-gate.md",
+      "acceptance_criteria": [
+        {
+          "ac_id": "REC-31",
+          "description": "Post-fix clean forward-WFO retrain produces a verified certification report documenting Outcome A (Alpha Certified: AP > base_rate, LogLoss < baseline, 90d OOS PnL > 0, DSR >= 0.95) or Outcome B (Fail-Closed NO_TRADE).",
+          "backend_evidence": {
+            "source_file": "docs/reports/ml-e2e-recovery-certification.md",
+            "config_key": "",
+            "grep_pattern": "Alpha Certification"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    }
+  ]
+}

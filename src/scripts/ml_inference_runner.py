@@ -117,14 +117,19 @@ def load_verification_model(cand_name: str, champion_dir: str = "models_champion
                 with open(cand_file, "rb") as pf:
                     loaded_model = pickle.load(pf)
         elif cand_file.endswith(".json"):
-            # Nếu là file json, kiểm tra xem có phải dict thuần không
-            try:
-                with open(cand_file, "r", encoding="utf-8") as jf:
-                    jdata = json.load(jf)
-                if isinstance(jdata, dict):
-                    loaded_model = None  # Raw dict không được coi là valid predict model!
-            except Exception:
+            # BUG-FIX 63-B3: XGBoost JSON model format lưu dưới dạng JSON dict.
+            # Bỏ qua nếu là file metadata thuần (_threshold, _audit, _encode_maps)
+            metadata_suffixes = ["_threshold.json", "_audit.json", "_encode_maps.json", "_activation.json", "_oos_audit.json", "_pnl_report.json"]
+            if any(cand_file.endswith(sfx) for sfx in metadata_suffixes):
                 loaded_model = None
+            else:
+                try:
+                    import xgboost as xgb
+                    booster = xgb.Booster()
+                    booster.load_model(cand_file)
+                    loaded_model = booster
+                except Exception:
+                    loaded_model = None
     except Exception:
         loaded_model = None
 
@@ -418,6 +423,8 @@ def main(send_telegram: bool = True, force: bool = False):
             return
 
     # RAM_PREFLIGHT_GUARD (C1 & Council fix: ngưỡng ràng buộc với Peak RAM ước tính theo Phase)
+    import gc
+    gc.collect()
     import psutil
     from src.config.inference_config import (
         EXPECTED_PEAK_RAM_MB,
@@ -429,29 +436,35 @@ def main(send_telegram: bool = True, force: bool = False):
     _current_phase = os.environ.get("SPRINT56_PHASE", DEFAULT_SPRINT56_PHASE)
     _RAM_MIN_MB = get_ram_min_mb(_current_phase)
     _peak_ram = get_expected_peak_ram_mb(_current_phase)
+    _force_run = force or os.environ.get("INFERENCE_FORCE", "").strip() in ("1", "true", "yes")
 
     _free_mb = psutil.virtual_memory().available / (1024 * 1024)
     if _free_mb < _RAM_MIN_MB:
-        _msg = (
-            f"⚠️ [RAM GUARD] Huỷ Inference: RAM khả dụng {_free_mb:.0f}MB < "
-            f"ngưỡng {_RAM_MIN_MB}MB (Phase={_current_phase}, Peak ước tính={_peak_ram}MB).\n"
-            f"Trainer đang chạy? Inference sẽ retry ở scheduling cycle tiếp theo."
-        )
-        print(_msg)
-        try:
-            if send_telegram:
-                from src.notifications.telegram_notifier import send_telegram_alert
-                send_telegram_alert(_msg)
-        except Exception:
-            pass
-        return  # Abort ngay, không crash
+        if _force_run:
+            print(
+                f"⚠️ [RAM GUARD] RAM khả dụng {_free_mb:.0f}MB < ngưỡng {_RAM_MIN_MB}MB, "
+                f"nhưng phát hiện cờ --force -> Tiếp tục thực thi Inference!"
+            )
+        else:
+            _msg = (
+                f"⚠️ [RAM GUARD] Huỷ Inference: RAM khả dụng {_free_mb:.0f}MB < "
+                f"ngưỡng {_RAM_MIN_MB}MB (Phase={_current_phase}, Peak ước tính={_peak_ram}MB).\n"
+                f"Trainer đang chạy? Inference sẽ retry ở scheduling cycle tiếp theo."
+            )
+            print(_msg)
+            try:
+                if send_telegram:
+                    from src.notifications.telegram_notifier import send_telegram_alert
+                    send_telegram_alert(_msg)
+            except Exception:
+                pass
+            return  # Abort ngay, không crash
 
     # IDEMPOTENCY GUARD — OPTION B (telegram_sent_at-aware)
     # Phân biệt 3 trạng thái:
     #   1. Chưa có signal                        → chạy bình thường
     #   2. Có signal, telegram_sent_at IS NULL   → chưa gửi TG → chạy lại nếu có champion mới (--force)
     #   3. Có signal, telegram_sent_at IS NOT NULL → LOCK cứng, chỉ --force mới qua được
-    _force_run = force or os.environ.get("INFERENCE_FORCE", "").strip() in ("1", "true", "yes")
     try:
         from src.pipeline.feature_building import _resolve_target_date
         from src.data.database import SessionLocal, ModelSignal
@@ -525,6 +538,8 @@ def main(send_telegram: bool = True, force: bool = False):
         b3 = B3_CircuitBreaker()
         if b3.state.get("status") == "TRIPPED":
             print("⚠️ [B3 CIRCUIT BREAKER ACTIVE] Cầu dao tổng đang ngắt để bảo vệ an toàn danh mục.")
+            print("   → Pipeline dừng hoàn toàn. Không phát tín hiệu khi đang trong trạng thái TRIPPED.")
+            return {}  # B3 TRIPPED: Block signals when breaker active
     except Exception:
         pass
 
@@ -542,41 +557,78 @@ def main(send_telegram: bool = True, force: bool = False):
         
     proba_dict = run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_3d, day_data_numbers_3d)
             
+    # REC-30 / W4-05: Pre-Inference Freshness Guard
     try:
-        # PHASE 4.4: B2 Calibrator (Nắn chỉnh xác suất)
+        from src.pipeline.freshness_guard import ensure_pre_inference_freshness
+        ensure_pre_inference_freshness(check_only=False, latest_draw_date=infer_date)
+    except Exception as _fe:
+        logger.debug(f"[FRESHNESS-CHECK] Error: {_fe}")
+
+    # PHASE 4.4: B2 Calibrator (Nắn chỉnh xác suất) — REC-27: Bayesian unweighting for A_Allocator
+    try:
         from src.strategy.b2_calibrator import B2_Calibrator
         b2 = B2_Calibrator()
         b2.fit()
+        raw_p = proba_dict.get("_raw_probas", proba_dict)
         proba_dict = b2.calibrate(proba_dict)
-        
-        # PHASE 4.5: A Allocator 2.0 (Autonomous Swarm Commander)
+        if hasattr(b2, "calibrate_full_for_allocator"):
+            proba_dict["_calibrated_probas"] = b2.calibrate_full_for_allocator(raw_p)
+    except Exception as e:
+        import traceback
+        print("EXCEPTION IN B2 CALIBRATOR:", e)
+        traceback.print_exc()
+
+    # PHASE 4.5: A Allocator 2.0 (Autonomous Swarm Commander)
+    try:
         proba_dict = run_allocator(proba_dict, infer_date=infer_date)
     except Exception as e:
         import traceback
-        print("EXCEPTION IN B2 OR ALLOCATOR:", e)
+        print("EXCEPTION IN ALLOCATOR 2.0:", e)
         traceback.print_exc()
 
     # PHASE 4: Đẩy vào Module1Allocator để tính Kelly dựa trên xác suất đã hiệu chuẩn B2 & Allocator
     kelly_allocations, drawdown_warnings = run_kelly_allocation(proba_dict)
 
     
-    # PHASE 4.6: Combo Meta-Learner (Layer 2)
+    # PHASE 4.6: Combo Meta-Learner (Layer 2) — REC-29: Dynamic combo_written
     combo_written = set()
     try:
         combo_results = run_combo_meta_inference(infer_date)
-        if combo_results:
-            combo_written = {"m1_combo2", "m2_combo2", "m3_combo2"}
+        if isinstance(combo_results, dict):
+            combo_written = {k for k, v in combo_results.items() if v}
+        elif combo_results:
+            combo_written = {f"{r.get('module')}_{r.get('stream')}" for r in combo_results if r.get('module') and r.get('stream')}
     except Exception as e:
         print(f"Lỗi Combo Meta Inference: {e}")
-        combo_results = []
+        combo_results = {}
 
     # PHASE 5: Lưu vào DB (Lưu M1/M2/M3, skip các combo2 đã được Meta-Learner xử lý)
     save_all_signals_to_db(proba_dict, m3_allocation, infer_date, skip_models=combo_written, force=_force_run)
 
     # PHASE 4.8: M8 Top-K Consensus
     m8_results = run_m8_phase(df_infer, day_data_numbers, infer_date)
-    
-    # PHASE 6: Gửi Telegram (Gửi sau khi đã chạy xong toàn bộ M8/Combo để hiển thị đủ)
+
+    # PHASE 5.05: Lưu Daily Component Snapshot cho Portfolio Allocator (SIP-007 / G-02)
+    try:
+        from src.strategy.portfolio.component_snapshot import save_daily_component_snapshot
+        snap_path = save_daily_component_snapshot(
+            infer_date=infer_date,
+            proba_dict=proba_dict,
+            db_path="dinhso.db"
+        )
+        print(f"📸 Đã lưu Daily Component Snapshot: {snap_path}")
+    except Exception as snap_err:
+        print(f"⚠️ Lỗi lưu Component Snapshot (sẽ dùng SQL fallback): {snap_err}")
+
+    # PHASE 5.1: Portfolio Allocator Champions (PF_MB_x7, PF_MB_x2, PF_MB_pa3)
+    try:
+        from src.strategy.portfolio.portfolio_executor import run_all_portfolios_inference
+        pa_signals = run_all_portfolios_inference(infer_date, force=_force_run)
+        print(f"✅ Đã chạy và lưu tín hiệu Portfolio Champions: {list(pa_signals.keys())}")
+    except Exception as pa_err:
+        print(f"⚠️ Lỗi chạy Portfolio inference: {pa_err}")
+
+    # PHASE 6: Gửi Telegram (Gửi sau khi đã chạy xong toàn bộ M8/Combo/Portfolio để hiển thị đủ)
     if send_telegram:
         send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_allocations, drawdown_warnings, force=_force_run)
         

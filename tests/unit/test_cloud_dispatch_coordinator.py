@@ -319,3 +319,46 @@ def test_atomic_update_preserves_two_shards(coordinator_env):
     with ThreadPoolExecutor(max_workers=2) as pool:
         list(pool.map(complete, ("a", "b")))
     assert coord.load_state()["shards"] == {"a": "AUDIT_QUEUED", "b": "AUDIT_QUEUED"}
+
+
+def test_try_recover_stale_submit_unknown_state(coordinator_env):
+    """Self-Healing: Kiểm tra tự giải phóng stale intent bị kẹt ở SUBMIT_UNKNOWN."""
+    from datetime import datetime, timedelta
+    coord, _, _ = coordinator_env
+    old_time = (datetime.now() - timedelta(hours=3)).isoformat()
+    state = coord.load_state()
+    state["dispatch_status"] = CloudDispatchStatus.SUBMIT_UNKNOWN.value
+    state["status"] = "SUBMIT_UNKNOWN"
+    state["active_intent"] = {
+        "intent_id": "stale_intent_123",
+        "created_at": old_time,
+        "updated_at": old_time,
+        "master_job_id": None,
+        "shards": {},
+    }
+    coord.save_state(state)
+
+    # Chạy recovery
+    recovered = coord.try_recover_stale_state()
+    assert recovered is True
+
+    new_state = coord.load_state()
+    assert new_state["dispatch_status"] == CloudDispatchStatus.COMPLETE.value
+    assert new_state["active_intent"] is None
+
+
+def test_force_reset_lock(coordinator_env):
+    """Manual Unlock: Kiểm tra mở khóa cưỡng bức Cloud Train lock."""
+    coord, _, _ = coordinator_env
+    state = coord.load_state()
+    state["dispatch_status"] = CloudDispatchStatus.SUBMIT_UNKNOWN.value
+    state["active_intent"] = {"intent_id": "locked_intent"}
+    coord.save_state(state)
+
+    result = coord.force_reset_lock(reason="Test Reset")
+    assert result["previous_status"] == CloudDispatchStatus.SUBMIT_UNKNOWN.value
+    assert result["current_status"] == CloudDispatchStatus.COMPLETE.value
+
+    new_state = coord.load_state()
+    assert new_state["dispatch_status"] == CloudDispatchStatus.COMPLETE.value
+    assert new_state["active_intent"] is None

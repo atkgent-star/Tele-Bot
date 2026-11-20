@@ -51,16 +51,17 @@ class AutoTrainerL2:
         # 0% - 80%: Train (Dùng để dạy Model)
         # 80% - 100%: Test/Val (OOS - Dùng để kiểm định Optuna)
         
+        # BUG-FIX 64-A2: Tách biệt hoàn toàn X_val khỏi X_test (Time-Series Split 70-15-15)
         total_len = len(X)
-        split_1 = int(total_len * 0.8)
-        
-        X_train, y_train = X.iloc[:split_1], y.iloc[:split_1]
-        X_test, y_test = X.iloc[split_1:], y.iloc[split_1:]
-        X_val, y_val = X_test, y_test # Dùng chung Val và Test cho quá trình sinh model nhanh
-        
-        # Cần giữ lại match_2_hits thực tế để tính Tiền cho chuẩn
-        hits_val = df_safe['match_2_hits'].iloc[split_1:].values
-        hits_test = hits_val
+        split_train = int(total_len * 0.70)
+        split_val = int(total_len * 0.85)
+
+        X_train, y_train = X.iloc[:split_train], y.iloc[:split_train]
+        X_val, y_val = X.iloc[split_train:split_val], y.iloc[split_train:split_val]
+        X_test, y_test = X.iloc[split_val:], y.iloc[split_val:]
+
+        hits_val = df_safe['match_2_hits'].iloc[split_train:split_val].values
+        hits_test = df_safe['match_2_hits'].iloc[split_val:].values
         
         print(f"📦 Dữ liệu đã chia (Zero-Leakage Đảm Bảo):")
         print(f"   - Tập Train (Học thuật): {len(X_train)} mẫu")

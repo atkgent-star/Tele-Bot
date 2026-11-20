@@ -1,11 +1,12 @@
 import json
+import math
 import os
 import shutil
 import logging
+import joblib
 from datetime import datetime
 from pathlib import Path
-from typing import Optional, Dict, Any
-import joblib
+from typing import Optional, Dict, Any, Set
 
 from src.mlops.pnl_resolver import resolve_sandbox_pnl
 
@@ -14,6 +15,8 @@ logger = logging.getLogger(__name__)
 CACHE_DIR = Path("cache/models")
 REGISTRY_PATH = CACHE_DIR / "model_registry.json"
 CHAMPION_DIR = "models_champion"
+# Preserve the legacy registry threshold removed during the MLOps merge.
+MIN_AUC_TO_PROMOTE = 0.501
 
 
 def is_model_governance_valid(model_path: str, **kwargs) -> bool:
@@ -44,10 +47,18 @@ def is_model_audit_safe(
         logger.warning(f"[ModelRegistry-GOVERNANCE] Model {os.path.basename(model_path)} thuộc vùng cách ly (quarantine/cemetery) -> Loại khỏi danh sách Live.")
         return False
 
-    basename = os.path.basename(model_path).replace(".json", "").replace(".pkl", "")
+    if not allow_shadow:
+        from src.mlops.preprocessing_bundle import validate_live_preprocessing
+        bundle_ok, bundle_reason = validate_live_preprocessing(model_path)
+        if not bundle_ok:
+            logger.warning("[ModelRegistry-GOVERNANCE] %s: %s", model_path, bundle_reason)
+            return False
+
+    basename = os.path.splitext(os.path.basename(model_path))[0]
+    candidate_id = os.path.splitext(os.path.basename(model_path))[0]
+    is_new_bundle = os.path.exists(os.path.splitext(model_path)[0] + "_preprocessing.json")
     activation_hash = None
     if not allow_shadow:
-        candidate_id = os.path.splitext(os.path.basename(model_path))[0]
         activation_file = os.path.join(
             os.path.dirname(model_path), f"{candidate_id}_activation.json"
         )
@@ -71,6 +82,19 @@ def is_model_audit_safe(
             except (OSError, ValueError, TypeError) as exc:
                 logger.warning("Không đọc được activation của %s: %s", candidate_id, exc)
                 return False
+        elif is_new_bundle:
+            logger.warning("[ModelRegistry-GOVERNANCE] %s missing activation; live denied", candidate_id)
+            return False
+        if is_new_bundle:
+            try:
+                from src.mlops.promotion_gate import resolve_candidate_bundle
+                resolved = resolve_candidate_bundle(os.path.dirname(model_path), candidate_id)
+                if resolved.bundle_hash != activation_hash:
+                    logger.warning("[ModelRegistry-GOVERNANCE] %s current bundle hash mismatch", candidate_id)
+                    return False
+            except Exception as exc:
+                logger.warning("[ModelRegistry-GOVERNANCE] %s cannot resolve bundle: %s", candidate_id, exc)
+                return False
     if quarantined_models:
         for qm in quarantined_models:
             if qm and (basename.startswith(qm) or qm.startswith(basename)):
@@ -86,6 +110,9 @@ def is_model_audit_safe(
         with open(audit_file, "r", encoding="utf-8") as af:
             audit_data = json.load(af)
         if activation_hash is not None:
+            if is_new_bundle and (audit_data.get("candidate_id") != candidate_id or audit_data.get("bundle_hash") != activation_hash):
+                logger.warning("[ModelRegistry-GOVERNANCE] %s missing or mismatched audit provenance", candidate_id)
+                return False
             has_explicit_provenance = bool(audit_data.get("candidate_id") or "bundle_hash" in audit_data)
             if has_explicit_provenance:
                 if (
@@ -181,7 +208,7 @@ def is_model_audit_safe(
         else:
             try:
                 s_pnl_val = float(s_pnl)
-                if s_pnl_val <= 0:
+                if not math.isfinite(s_pnl_val) or s_pnl_val <= 0:
                     logger.warning(
                         f"[ModelRegistry-GOVERNANCE] Model {os.path.basename(model_path)} có PnL <= 0 ({s_pnl_val}) "
                         f"-> Loại khỏi danh sách Live."
@@ -236,6 +263,14 @@ class ModelRegistry:
         Nếu AUC >= MIN_AUC_TO_PROMOTE, sao chép đè lên file 'latest' và ghi danh vào Registry.
         Trả về True nếu được Promote, False nếu chỉ lưu nháp.
         """
+        # Reject malformed or non-finite gate inputs before writing model files.
+        try:
+            if auc_score is None or not all(math.isfinite(float(v)) for v in (auc_score, holdout_pnl, max_drawdown) if v is not None):
+                logger.warning("[%s_%s] NOT PROMOTED: non-finite quality metric", module, stream)
+                return False
+        except (ValueError, TypeError):
+            logger.warning("[%s_%s] NOT PROMOTED: invalid quality metric", module, stream)
+            return False
         # --- TASK 11: Quality Gate ---
         if holdout_pnl is not None and holdout_pnl <= 0:
             logger.warning(f"[{module}_{stream}] NOT PROMOTED: Holdout PnL = {holdout_pnl:,}₫ (âm)")
@@ -312,83 +347,176 @@ class ModelRegistry:
 
     get_model = load_latest_model
 
-    def _load_champion_model_safe(self, module: str, stream: str, allow_shadow: bool = False):
+    def select_champion_path(self, module: str, stream: str, allow_shadow: bool = False, quarantined_models: Optional[Set[str]] = None) -> Optional[str]:
+        """
+        Tìm và trả về đường dẫn file champion an toàn nhất (SSoT) cho module + stream.
+        Dùng chung cho cả Inference Engine và LeaderboardService để đảm bảo chân lý duy nhất.
+        Không thực hiện load XGBoost Booster vào RAM (thuần metadata/resolution).
+        """
         import glob as _glob
-        import xgboost as _xgb
 
-        # 1. Tìm champion mới nhất theo module + stream (hỗ trợ cả .json native và .pkl Hierarchical)
+        if quarantined_models is None:
+            quarantined_models = set()
+            try:
+                tc_path = "config/trade_champions.json"
+                if os.path.exists(tc_path):
+                    with open(tc_path, "r", encoding="utf-8") as tcf:
+                        tc_data = json.load(tcf)
+                    for q in tc_data.get("quarantined", []):
+                        if isinstance(q, dict):
+                            quarantined_models.add(q.get("model", ""))
+                        elif isinstance(q, str):
+                            quarantined_models.add(q)
+            except Exception as e:
+                logger.warning(f"[ModelRegistry] Không đọc được trade_champions.json: {e}")
+
+        # 1. Tìm champion mới nhất theo module + stream (hỗ trợ .joblib, .json, .ubj và .pkl Hierarchical)
         patterns = [
+            f"{CHAMPION_DIR}/*_{module}_{stream}_win_*.joblib",
+            f"{CHAMPION_DIR}/*{module}*{stream}*win*.joblib",
             f"{CHAMPION_DIR}/*_{module}_{stream}_win_*.json",
             f"{CHAMPION_DIR}/*{module}*{stream}*win*.json",
+            f"{CHAMPION_DIR}/*_{module}_{stream}_win_*.ubj",
             f"{CHAMPION_DIR}/*_{module}_{stream}_win_*.pkl",
             f"{CHAMPION_DIR}/*{module}*{stream}*win*.pkl",
         ]
         champion_files = []
         for pattern in patterns:
             champion_files.extend(_glob.glob(pattern))
+        champion_files = list(dict.fromkeys(champion_files))
 
-        if champion_files:
-            # Loại bỏ metadata files, macro_only, cemetery và quarantine
-            non_model_suffixes = [
-                "_threshold.json",
-                "_audit.json",
-                "_xai_importance.json",
-                "_calibration.json",
-                "_encode_maps.json",
-                "_equity_curve.json",
-                "_golden.json",
-                "_strategy.json",
-                "_pnl_report.json",
-                "_oos_audit.jsonl",
-                "_pca_encoder.pkl",
-            ]
-            champion_files = [
-                f for f in champion_files 
-                if not any(f.endswith(sfx) or sfx in f for sfx in non_model_suffixes) 
-                and "macro_only" not in f
-                and "cemetery" not in f.replace("\\", "/")
-                and "quarantine" not in f.replace("\\", "/")
-            ]
-            
-        if champion_files:
-            # ---------------------------------------------------------------
-            # SANDBOX-FIRST SCORING (Audit-First Resolution over holdout_map)
-            # Ưu tiên 1: SSoT resolve_sandbox_pnl (90d Sandbox XGBoost thực tế từ _audit.json/_threshold.json)
-            # Ưu tiên 2: holdout_results.json (10Y Holdout)
-            # Fallback: Lab score cắt từ tên file (giữ lại để không crash)
-            # ---------------------------------------------------------------
-            holdout_map = self._load_holdout_pnl_map()
-            score_func = lambda f: self._sandbox_pnl_score(f, holdout_map=holdout_map)
+        if not champion_files:
+            return None
 
-            safe_files = [f for f in champion_files if is_model_audit_safe(f, stream=stream, allow_shadow=allow_shadow)]
-            if not safe_files:
-                logger.warning(f"[ModelRegistry-GOVERNANCE] CẢNH BÁO: Tất cả candidate của {module}_{stream} đều tạch Audit hoặc bị Quarantine! (NO_SAFE_MODEL) -> Dừng, không load trọng số live.")
-                return None
+        # Loại bỏ metadata files, macro_only, cemetery và quarantine
+        non_model_suffixes = [
+            "_threshold.json",
+            "_audit.json",
+            "_xai_importance.json",
+            "_calibration.json",
+            "_encode_maps.json",
+            "_equity_curve.json",
+            "_golden.json",
+            "_strategy.json",
+            "_pnl_report.json",
+            "_oos_audit.jsonl",
+            "_pca_encoder.pkl",
+            "_preprocessing.json",
+            "_activation.json",
+        ]
+        champion_files = [
+            f for f in champion_files
+            if not any(f.endswith(sfx) or sfx in f for sfx in non_model_suffixes)
+            and "macro_only" not in f
+            and "cemetery" not in f.replace("\\", "/")
+            and "quarantine" not in f.replace("\\", "/")
+        ]
 
-            sorted_files = sorted(safe_files, key=score_func, reverse=True)
-            top3_info = ", ".join(
-                f"{os.path.basename(f)}={score_func(f):,.0f}"
-                for f in sorted_files[:3]
+        if not champion_files:
+            return None
+
+        # ---------------------------------------------------------------
+        # SANDBOX-FIRST SCORING (Audit-First Resolution over holdout_map)
+        # ---------------------------------------------------------------
+        holdout_map = self._load_holdout_pnl_map()
+        score_func = lambda f: self._sandbox_pnl_score(f, holdout_map=holdout_map)
+
+        safe_files = [
+            f for f in champion_files
+            if is_model_audit_safe(f, stream=stream, allow_shadow=allow_shadow, quarantined_models=quarantined_models)
+        ]
+        if not safe_files:
+            logger.warning(f"[ModelRegistry-GOVERNANCE] CẢNH BÁO: Tất cả candidate của {module}_{stream} đều tạch Audit hoặc bị Quarantine! (NO_SAFE_MODEL) -> Dừng, không load trọng số live.")
+            return None
+
+        sorted_files = sorted(safe_files, key=score_func, reverse=True)
+        top3_info = ", ".join(
+            f"{os.path.basename(f)}={score_func(f):,.0f}"
+            for f in sorted_files[:3]
+        )
+        logger.info(f"[ModelRegistry] Xep hang Sandbox PnL cho {module}_{stream}: {top3_info}")
+        return sorted_files[0] if sorted_files else None
+
+    def get_active_champion(self, stream_key: str, allow_shadow: bool = False) -> str | None:
+        """SSoT query: tra ve duong dan Champion an toan nhat duoc chon cho mot stream."""
+        sk = stream_key.lower().strip()
+        parts = sk.split("_", 1)
+        if len(parts) == 2 and parts[0] in ("m1", "m2", "m3", "m4", "m8", "a"):
+            mod, st = parts[0], parts[1]
+        elif "allocator" in sk:
+            mod, st = "a", "allocator"
+        elif "consensus" in sk:
+            mod, st = "m8", "consensus"
+        else:
+            mod, st = "m1", sk
+        return self.select_champion_path(mod, st, allow_shadow=allow_shadow)
+
+    def get_best_model_path(
+        self,
+        module_or_stream_key: str,
+        stream: Optional[str] = None,
+        allow_shadow: bool = False,
+        quarantined_models: Optional[Set[str]] = None,
+    ) -> Optional[str]:
+        """SSoT resolver supporting both (module, stream) and single stream_key (e.g. 'MB_m1_combo2', 'm1_match2').
+        (Bộ tìm đường dẫn champion SSoT hỗ trợ cả 2 tham số module/stream lẫn 1 khóa stream_key)
+        """
+        if stream is not None:
+            return self.select_champion_path(
+                module=module_or_stream_key,
+                stream=stream,
+                allow_shadow=allow_shadow,
+                quarantined_models=quarantined_models,
             )
-            logger.info(f"[ModelRegistry] Xep hang Sandbox PnL cho {module}_{stream}: {top3_info}")
-            for best_file in sorted_files:
-                try:
-                    if best_file.endswith(".pkl"):
-                        from src.strategy.trainers.hierarchical_trainer import HierarchicalWrapper
-                        model = HierarchicalWrapper.load_bundle(best_file)
-                        logger.info(f"[ModelRegistry] Loaded champion PKL bundle: {os.path.basename(best_file)}")
-                    else:
-                        model = _xgb.Booster()
-                        model.load_model(best_file)
-                        logger.info(f"[ModelRegistry] Loaded champion JSON: {os.path.basename(best_file)}")
-                    model.champion_path = best_file
-                    model.champion_name = os.path.basename(best_file)
-                    return model
-                except Exception as e:
-                    logger.warning(f"[ModelRegistry] Cannot load champion ({best_file}): {e}")
+        sk = str(module_or_stream_key or "").strip()
+        for region_prefix in ("MB_", "MT_", "MN_", "mb_", "mt_", "mn_"):
+            if sk.startswith(region_prefix):
+                sk = sk[len(region_prefix):]
+                break
+        sk_lower = sk.lower()
+        parts = sk_lower.split("_", 1)
+        if len(parts) == 2 and parts[0] in ("m1", "m2", "m3", "m4", "m8", "a"):
+            mod, st = parts[0], parts[1]
+        elif "allocator" in sk_lower:
+            mod, st = "a", "allocator"
+        elif "consensus" in sk_lower:
+            mod, st = "m8", "consensus"
+        else:
+            mod, st = "m1", sk_lower
+        return self.select_champion_path(
+            module=mod,
+            stream=st,
+            allow_shadow=allow_shadow,
+            quarantined_models=quarantined_models,
+        )
 
-        logger.warning(f"❌ [ModelRegistry] Không tìm thấy model an toàn (NO_SAFE_MODEL) cho {module}_{stream}")
-        return None
+    def _load_champion_model_safe(self, module: str, stream: str, allow_shadow: bool = False):
+        import xgboost as _xgb
+
+        best_file = self.select_champion_path(module, stream, allow_shadow=allow_shadow)
+        if not best_file:
+            logger.warning(f"❌ [ModelRegistry] Không tìm thấy model an toàn (NO_SAFE_MODEL) cho {module}_{stream}")
+            return None
+
+        try:
+            if best_file.endswith(".pkl"):
+                from src.strategy.trainers.hierarchical_trainer import HierarchicalWrapper
+                model = HierarchicalWrapper.load_bundle(best_file)
+                logger.info(f"[ModelRegistry] Loaded champion PKL bundle: {os.path.basename(best_file)}")
+            elif best_file.endswith(".joblib"):
+                import joblib as _joblib
+                model = _joblib.load(best_file)
+                logger.info(f"[ModelRegistry] Loaded champion JOBLIB: {os.path.basename(best_file)}")
+            else:
+                model = _xgb.Booster()
+                model.load_model(best_file)
+                logger.info(f"[ModelRegistry] Loaded champion JSON: {os.path.basename(best_file)}")
+            model.champion_path = best_file
+            model.champion_name = os.path.basename(best_file)
+            return model
+        except Exception as e:
+            logger.warning(f"[ModelRegistry] Cannot load champion ({best_file}): {e}")
+            return None
 
     def _load_holdout_pnl_map(self) -> dict:
         """Đọc cache/holdout_results.json và trả về {model_name: sandbox_pnl}.

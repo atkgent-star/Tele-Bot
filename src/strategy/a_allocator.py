@@ -27,6 +27,14 @@ logger = logging.getLogger(__name__)
 A_VERSION = "v2.0.0"
 
 
+class AllocationResult(dict):
+    """Kết quả phân bổ vốn, hỗ trợ cả unpack tuple (orders, meta) lẫn dict access chuẩn (REC-28)."""
+    def __iter__(self):
+        orders = self.get("orders", [])
+        meta = self.get("metadata", self)
+        return iter([orders, meta])
+
+
 class _NumpyEncoder(json.JSONEncoder):
     """JSON encoder an toàn cho mọi numpy scalar và array (bắt cả np.bool_)."""
     def default(self, obj):
@@ -104,6 +112,7 @@ class A_Allocator:
         
         # S53 GAP2 FIX: Nạp PolicyGene động từ Champion
         self.champion_gene = self._load_champion_gene()
+        self.using_default_policy = not bool(self.champion_gene)
         base_kelly = float(self.champion_gene.get("base_kelly_fraction", _DEFAULT_ALLOCATOR_POLICY["base_kelly_fraction"]))
         self._divergence_gate = float(self.champion_gene.get("divergence_gate", _DEFAULT_ALLOCATOR_POLICY["divergence_gate"]))
         self._regime_gate = float(self.champion_gene.get("regime_gate", _DEFAULT_ALLOCATOR_POLICY["regime_gate"]))
@@ -119,13 +128,15 @@ class A_Allocator:
 
     def allocate(
         self,
-        model_predictions: Dict[str, np.ndarray],
+        model_predictions: Any = None,
         date: Optional[str] = None,
         bankroll_vnd: Optional[float] = None,
         divergence_score: float = 0.15,
         anti_sniper_penalty: float = 1.0,
         regime_score: float = 0.75,
-        regime_vector: Optional[np.ndarray] = None
+        regime_vector: Optional[np.ndarray] = None,
+        bankroll: Optional[float] = None,
+        **kwargs
     ) -> Dict[str, Any]:
         """
         Phán quyết phân bổ vốn toàn diện cho cả 6 Targets.
@@ -142,7 +153,31 @@ class A_Allocator:
         Returns:
             Dict chứa master portfolio, target orders, stance và summary.
         """
+        if bankroll is not None and bankroll_vnd is None:
+            bankroll_vnd = bankroll
         bankroll = float(bankroll_vnd or self.bankroll_vnd)
+
+        if model_predictions is None:
+            model_predictions = kwargs.get("signals", {})
+
+        # REC-28 Guard: Khi dùng default policy và < 2 active audited streams -> Fail-closed NO_TRADE
+        if self.using_default_policy:
+            active_streams = [k for k in (model_predictions.keys() if isinstance(model_predictions, dict) else []) if not k.startswith("_")]
+            if len(active_streams) < 2:
+                logger.warning(f"🛑 [A_ALLOCATOR] Default Policy + Active streams < 2 ({len(active_streams)}) -> Fail-closed NO_TRADE.")
+                meta = {"reason": "MISSING_ALLOCATOR_V2_POLICY", "is_no_trade": True}
+                return AllocationResult({
+                    "orders": [],
+                    "targets": {},
+                    "metadata": meta,
+                    "stance": {"mode": "NO_TRADE", "reason": "MISSING_ALLOCATOR_V2_POLICY"},
+                    "is_no_trade": True,
+                    "reason": "MISSING_ALLOCATOR_V2_POLICY"
+                })
+            # Conservative budget cap when running without audited v2 policy artifact (Giới hạn vốn bảo thủ khi thiếu policy v2)
+            conservative_cap = min(bankroll * 0.02, 100_000.0)
+            bankroll = min(bankroll, conservative_cap)
+            logger.warning(f"⚠️ [A_ALLOCATOR] Thiếu policy v2 -> áp dụng conservative budget cap: {bankroll:,.0f} VND")
 
         # 1. Tính toán ma trận đồng thuận bầy đàn 100 số
         tensor_res = self.matrix_engine.compute_number_tensor(
@@ -275,7 +310,7 @@ class A_Allocator:
                 pass
             raise
 
-        return scaled_portfolio
+        return AllocationResult(scaled_portfolio)
 
     def format_telegram_report(self, allocation_result: Dict[str, Any]) -> str:
         """
@@ -401,3 +436,4 @@ if __name__ == "__main__":
     allocator = A_Allocator()
     print(f"✅ Đã khởi tạo A_Allocator {A_VERSION}")
 
+AAllocator = A_Allocator

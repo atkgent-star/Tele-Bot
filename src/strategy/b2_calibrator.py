@@ -84,7 +84,7 @@ class B2_Calibrator:
             return self.calibrators[model_key].predict(proba_array)
             
         if "match2" in model_key:
-            w = 1.0
+            w = 3.17
         elif "top2" in model_key:
             w = 99.0
         elif "top3" in model_key:
@@ -92,7 +92,7 @@ class B2_Calibrator:
         elif "match3" in model_key:
             w = 36.0
         elif "combo2" in model_key:
-            w = 1.0
+            w = 15.0
         else:
             w = 999.0 if "3" in model_key else 99.0
         v_unweight = np.vectorize(lambda p: self._unweight_probability(p, w))
@@ -107,9 +107,13 @@ class B2_Calibrator:
         calibrated_dict = {}
         
         for model_key, preds in proba_dict.items():
+            # Pass-through internal metadata keys (Giữ nguyên các key metadata như _raw_probas, _calibrated_probas)
+            if str(model_key).startswith("_"):
+                calibrated_dict[model_key] = preds
+                continue
             # Xác định trọng số chuẩn từng phân hệ
             if "match2" in model_key:
-                w = 1.0  # Match 2 giữ raw scale đồng bộ với OOS p_abs ~0.55-0.58
+                w = 3.17  # Match 2 Bayesian prior unweighting (base rate ~0.24)
             elif "top2" in model_key:
                 w = 99.0 # Top 2 unweighting về thang 0.01 - 0.05
             elif "top3" in model_key:
@@ -117,7 +121,7 @@ class B2_Calibrator:
             elif "match3" in model_key:
                 w = 36.0
             elif "combo2" in model_key:
-                w = 1.0
+                w = 15.0 # Combo 2 unweighting scale_pos_weight ~15.0
             else:
                 w = 999.0 if "3" in model_key else 99.0
             
@@ -130,6 +134,9 @@ class B2_Calibrator:
                 items = [(str(0).zfill(2), float(preds))]
 
             for num, p in items:
+                if not isinstance(p, (int, float)):
+                    calibrated_preds[num] = p
+                    continue
                 if "top" in model_key or "match" in model_key:
                     # Nắn chỉnh xác suất
                     if p <= 1.0:
@@ -147,15 +154,74 @@ class B2_Calibrator:
             
             calibrated_dict[model_key] = calibrated_preds
             
-            # Tính toán thông số để debug
-            if len(preds) > 0:
-                raw_max = max(preds.values())
-                calib_max = max(calibrated_preds.values())
+            # Tính toán thông số để debug (chỉ lọc các giá trị số thực)
+            numeric_raw = [v for v in (preds.values() if isinstance(preds, dict) else [x[1] for x in items]) if isinstance(v, (int, float))]
+            numeric_calib = [v for v in calibrated_preds.values() if isinstance(v, (int, float))]
+            if numeric_raw:
+                raw_max = max(numeric_raw)
+                calib_max = max(numeric_calib) if numeric_calib else raw_max
                 # In vài trường hợp điển hình
                 if raw_max > 0.01:
                     print(f"  - {model_key}: Max Raw = {raw_max*100:.1f}% -> Calibrated = {calib_max*100:.1f}%")
         
         self._save_to_cache()
+        return calibrated_dict
+
+
+    def calibrate_full_for_allocator(self, raw_proba_dict: Dict[str, Any]) -> Dict[str, np.ndarray]:
+        """
+        Nắn chỉnh mảng xác suất 100 số cho từng model trước khi đưa vào A_Allocator.
+        Áp dụng Bayesian unweighting với prior weights:
+        - match2: w = 3.17 (base rate ~0.24)
+        - combo2: w = 15.0
+        - top2: w = 99.0
+        - top3: w = 999.0
+        - match3: w = 36.0
+        """
+        calibrated_dict = {}
+        for model_key, preds in raw_proba_dict.items():
+            if model_key.startswith("_"):
+                continue
+            if isinstance(preds, dict):
+                arr = np.zeros(100, dtype=float)
+                for k, v in preds.items():
+                    try:
+                        idx = int(k)
+                        if 0 <= idx < 100:
+                            arr[idx] = float(v)
+                    except Exception:
+                        pass
+            elif isinstance(preds, (list, tuple, np.ndarray)):
+                arr = np.asarray(preds, dtype=float)
+                if len(arr) != 100:
+                    new_arr = np.zeros(100, dtype=float)
+                    limit = min(len(arr), 100)
+                    new_arr[:limit] = arr[:limit]
+                    arr = new_arr
+            else:
+                arr = np.full(100, float(preds), dtype=float)
+
+            if "match2" in model_key:
+                w = 3.17
+            elif "combo2" in model_key:
+                w = 15.0
+            elif "top2" in model_key:
+                w = 99.0
+            elif "top3" in model_key:
+                w = 999.0
+            elif "match3" in model_key:
+                w = 36.0
+            else:
+                w = 999.0 if "3" in model_key else 99.0
+
+            if model_key in self.calibrators:
+                calib_arr = self.calibrators[model_key].predict(arr)
+            else:
+                v_unweight = np.vectorize(lambda p: self._unweight_probability(p, w))
+                calib_arr = v_unweight(arr)
+
+            calibrated_dict[model_key] = calib_arr
+
         return calibrated_dict
 
     def _save_to_cache(self):
@@ -182,3 +248,5 @@ class B2_Calibrator:
         
         with open(self.cache_path, "w", encoding="utf-8") as f:
             json.dump(state_data, f, indent=4, ensure_ascii=False)
+
+B2Calibrator = B2_Calibrator

@@ -3,12 +3,9 @@
   "selected_models": [
     "m1_match2",
     "m1_combo2",
-    "m2_match2",
-    "m2_combo2",
     "m3_match2",
     "m3_combo2",
-    "a_allocator",
-    "m4_top2"
+    "a_allocator"
   ],
   "default_untick_losing_champions": true,
   "quarantined": [
@@ -34,9 +31,165 @@
       "model": "MB_m4_top2_win_0_3cd1899",
       "quarantined_at": "2026-10-07T12:30:03.987360",
       "reason": "daily_audit_fail"
+    },
+    {
+      "model": "MB_m3_match2_win_3840_4a664062a3b8",
+      "quarantined_at": "2026-11-08T12:30:09.968616",
+      "reason": "daily_audit_fail"
+    },
+    {
+      "model": "MB_m1_match2_e2e_champion",
+      "quarantined_at": "2026-11-19T19:20:00.917094",
+      "reason": "corrupt_e2e_test_artifact"
+    },
+    {
+      "model": "MB_m1_combo2_win_0_0012_m1_combo2",
+      "quarantined_at": "2026-11-19T19:20:00.917094",
+      "reason": "audit_fail (status=FAIL, safe=False)"
+    },
+    {
+      "model": "MB_m1_match2_win_337_0392_m1_match2",
+      "quarantined_at": "2026-11-19T19:20:00.917094",
+      "reason": "audit_fail (status=FAIL, safe=False)"
+    },
+    {
+      "model": "MB_m1_match2_win_538_0202_m1_match2",
+      "quarantined_at": "2026-11-19T19:20:00.917094",
+      "reason": "audit_fail (status=FAIL, safe=False)"
+    },
+    {
+      "model": "MB_m1_match2_win_588_0196_m1_match2",
+      "quarantined_at": "2026-11-19T19:20:00.917094",
+      "reason": "audit_fail (status=FAIL, safe=False)"
+    },
+    {
+      "model": "MB_m1_match2_win_7_0270_m1_match2",
+      "quarantined_at": "2026-11-19T19:20:00.917094",
+      "reason": "audit_fail (status=FAIL, safe=False)"
+    },
+    {
+      "model": "MB_m2_combo2_win_1410_0318_m2_combo2",
+      "quarantined_at": "2026-11-19T19:20:00.917094",
+      "reason": "audit_fail (status=FAIL, safe=False)"
+    },
+    {
+      "model": "MB_m2_combo2_win_2750",
+      "quarantined_at": "2026-11-19T19:20:00.917094",
+      "reason": "audit_fail (status=FAIL, safe=False)"
+    },
+    {
+      "model": "MB_m2_match2_win_15_0129_m2_match2",
+      "quarantined_at": "2026-11-19T19:20:00.917094",
+      "reason": "audit_fail (status=FAIL, safe=False)"
+    },
+    {
+      "model": "MB_m3_combo2_win_0_0037_m3_combo2",
+      "quarantined_at": "2026-11-19T19:20:00.917094",
+      "reason": "audit_fail (status=FAIL, safe=False)"
+    },
+    {
+      "model": "MB_m3_combo2_win_300",
+      "quarantined_at": "2026-11-19T19:20:00.917094",
+      "reason": "audit_fail (status=FAIL, safe=False)"
+    },
+    {
+      "model": "MB_m3_match2_win_104_0338_m3_match2",
+      "quarantined_at": "2026-11-19T19:20:00.917094",
+      "reason": "audit_fail (status=FAIL, safe=False)"
+    },
+    {
+      "model": "MB_m3_match2_win_207_0421_m3_match2",
+      "quarantined_at": "2026-11-19T19:20:00.917094",
+      "reason": "audit_fail (status=FAIL, safe=False)"
+    },
+    {
+      "model": "MB_m3_match2_win_264_0283_m3_match2",
+      "quarantined_at": "2026-11-19T19:20:00.917094",
+      "reason": "audit_fail (status=FAIL, safe=False)"
+    },
+    {
+      "model": "MB_m3_match2_win_300_0344_m3_match2",
+      "quarantined_at": "2026-11-19T19:20:00.917094",
+      "reason": "audit_fail (status=FAIL, safe=False)"
+    },
+    {
+      "model": "MB_m3_match2_win_51_0225_m3_match2",
+      "quarantined_at": "2026-11-19T19:20:00.917094",
+      "reason": "audit_fail (status=FAIL, safe=False)"
+    },
+    {
+      "model": "MB_m3_match2_win_575_0336_m3_match2",
+      "quarantined_at": "2026-11-19T19:20:00.917094",
+      "reason": "audit_fail (status=FAIL, safe=False)"
+    },
+    {
+      "model": "MB_m3_match2_win_855_0439_m3_match2",
+      "quarantined_at": "2026-11-19T19:20:00.917094",
+      "reason": "audit_fail (status=FAIL, safe=False)"
+    },
+    {
+      "model": "MB_m3_match2_win_98_0012_m3_match2",
+      "quarantined_at": "2026-11-19T19:20:00.917094",
+      "reason": "audit_fail (status=FAIL, safe=False)"
+    },
+    {
+      "model": "MB_m3_match2_win_220_0273_m3_match2",
+      "quarantined_at": "2026-11-19T20:31:49.859892",
+      "reason": "daily_audit_fail"
+    },
+    {
+      "model": "MB_m3_match2_win_337_0474_m3_match2",
+      "quarantined_at": "2026-11-19T20:31:51.993377",
+      "reason": "daily_audit_fail"
+    },
+    {
+      "model": "MB_m3_match2_win_215_0120_m3_match2",
+      "quarantined_at": "2026-11-19T20:31:54.180569",
+      "reason": "daily_audit_fail"
+    },
+    {
+      "model": "MB_m3_match2_win_113_0341_m3_match2",
+      "quarantined_at": "2026-11-19T20:31:56.326081",
+      "reason": "daily_audit_fail"
+    },
+    {
+      "model": "MB_m1_match2_win_86_0051_m1_match2",
+      "quarantined_at": "2026-11-19T20:31:58.441824",
+      "reason": "daily_audit_fail"
+    },
+    {
+      "model": "MB_m1_match2_win_588_0673_m1_match2",
+      "quarantined_at": "2026-11-19T20:32:00.598441",
+      "reason": "daily_audit_fail"
+    },
+    {
+      "model": "MB_m1_match2_win_572_0205_m1_match2",
+      "quarantined_at": "2026-11-19T20:32:02.768959",
+      "reason": "daily_audit_fail"
+    },
+    {
+      "model": "MB_m1_match2_win_42_0097_m1_match2",
+      "quarantined_at": "2026-11-19T20:32:04.908885",
+      "reason": "daily_audit_fail"
+    },
+    {
+      "model": "MB_m1_match2_win_164_0064_m1_match2",
+      "quarantined_at": "2026-11-19T20:32:07.069911",
+      "reason": "daily_audit_fail"
+    },
+    {
+      "model": "MB_m1_match2_win_1917_0538_m1_match2",
+      "quarantined_at": "2026-11-19T20:32:09.078856",
+      "reason": "daily_audit_fail"
     }
   ],
   "_stream_selection_policy": "SANDBOX_PNL_FIRST: ModelRegistry.load_latest_model() tra cuu holdout_results.json -> audit.json -> filename fallback theo thu tu uu tien.",
-  "_last_updated": "2026-10-03T16:12:00.000000",
-  "_update_reason": "Quarantined MB_m1_combo2_win_1500 due to -4.2M 90d sandbox loss. Restored MB_m1_combo2_win_0_0012 as active champion (+3.15M 90d sandbox profit, 17.24% win rate)."
+  "_last_updated": "2026-11-19T19:20:00.917094",
+  "_update_reason": "BUG-FIX 62-A2: Disabled m4_top2 pending Noisy-OR fix and retrain.",
+  "_disabled_models": {
+    "m4_top2": {
+      "disabled_at": "2026-11-07",
+      "reason": "BUG-FIX 62-A2: M4 Top2 thua 28/28 ngày (WinRate 0%) do Noisy-OR formula inflates proba lên 99.95%. Tạm dừng cho đến khi fix Sprint 65."
+    }
+  }
 }

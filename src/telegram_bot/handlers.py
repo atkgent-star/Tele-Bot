@@ -2,7 +2,7 @@
 Handlers - Nơi tiếp nhận và xử lý trực tiếp các tương tác từ Telegram.
 """
 from aiogram import Router
-from aiogram.filters import CommandStart, CommandObject
+from aiogram.filters import CommandStart, CommandObject, Command
 from aiogram.types import Message
 import logging
 
@@ -10,10 +10,23 @@ from .interface import HostAppInterface
 from .cache import CacheBackend
 from .schemas import UnifiedDTO, MessageType
 from .services.streaming import StreamingBuffer
+from src.services.pnl_calculator_service import PnLCalculatorService
 
 logger = logging.getLogger(__name__)
 
 bot_router = Router()
+
+@bot_router.message(Command("ds_pnl", "dspnl", "pnl", "ds-pnl"))
+async def ds_pnl_command_handler(
+    message: Message,
+    command: CommandObject
+):
+    """
+    Xử lý trực tiếp lệnh /ds-pnl, /ds_pnl, /dspnl, /pnl trên Telegram
+    """
+    raw_query = f"/ds-pnl {command.args}" if command.args else "/ds-pnl"
+    report = PnLCalculatorService.process_pnl_command(raw_query)
+    await message.answer(report, parse_mode="HTML")
 
 @bot_router.message(CommandStart(deep_link=True))
 async def start_command_handler(

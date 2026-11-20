@@ -1,5 +1,5 @@
 """
-Broadcast Service - Quản lý việc gửi tin nhắn hàng loạt (Queue + Rate Limit).
+Broadcast Service - Quản lý việc gửi tin nhắn hàng loạt (Queue + Rate Limit + Zero-Trust Masking).
 """
 import asyncio
 import logging
@@ -8,8 +8,11 @@ from aiogram.exceptions import TelegramRetryAfter, TelegramBadRequest
 
 from ..schemas import BroadcastPayload, MessageType
 from ..registry import BotRegistry
+from src.utils.security_masking import mask_chat_id, mask_token, redact_sensitive_text, SensitiveDataLogFilter
 
 logger = logging.getLogger(__name__)
+if not any(isinstance(f, SensitiveDataLogFilter) for f in logger.filters):
+    logger.addFilter(SensitiveDataLogFilter())
 
 from typing import Union, List, Optional
 
@@ -36,25 +39,55 @@ class BroadcastService:
         self.rate_limit_per_second = rate_limit_per_second
         self.sleep_interval = 1.0 / rate_limit_per_second
 
-    def _get_configured_chat_ids(self) -> list:
+    def _get_configured_chat_ids(self, purpose: str = "ALL") -> list:
+        """Đọc và giải mã danh sách chat_id theo mục đích từ bot_config.json"""
         import os
         import json
+        from src.utils.crypto_utils import decrypt_value
+
+        target_ids = []
         if os.path.exists("bot_config.json"):
             try:
                 with open("bot_config.json", "r", encoding="utf-8") as f:
                     config = json.load(f)
-                    return config.get("TELEGRAM_CHAT_IDS", [])
+                    
+                    groups = config.get("TELEGRAM_CHAT_GROUPS", [])
+                    p_upper = purpose.upper()
+                    for g in groups:
+                        g_purpose = str(g.get("purpose", "ALL")).upper()
+                        cid_raw = g.get("chat_id")
+                        if not cid_raw:
+                            continue
+                        dec_cid = str(decrypt_value(cid_raw)).strip()
+                        if p_upper == "ALL" or g_purpose == "ALL" or g_purpose == p_upper:
+                            if dec_cid and dec_cid not in target_ids:
+                                target_ids.append(dec_cid)
+
+                    # Fallback sang TELEGRAM_CHAT_IDS
+                    if not target_ids:
+                        chat_ids = config.get("TELEGRAM_CHAT_IDS", [])
+                        if isinstance(chat_ids, list):
+                            for cid in chat_ids:
+                                dec = str(decrypt_value(cid)).strip()
+                                if dec and dec not in target_ids:
+                                    target_ids.append(dec)
             except Exception as e:
-                logger.error(f"Lỗi đọc bot_config.json trong BroadcastService: {e}")
-        return []
+                logger.error(f"Lỗi đọc bot_config.json trong BroadcastService: {redact_sensitive_text(str(e))}")
+        return target_ids
 
     async def enqueue(self, payload: BroadcastPayload):
         """Đẩy tin nhắn vào hàng đợi từ Webhook/API"""
         targets = []
+        t_str = str(payload.target).upper() if isinstance(payload.target, str) else ""
+
         if isinstance(payload.target, list):
             targets = payload.target
-        elif payload.target == "all" or payload.target == "Tất cả":
-            targets = self._get_configured_chat_ids()
+        elif t_str in ("TRADE", "TRADE_SIGNALS"):
+            targets = self._get_configured_chat_ids("TRADE")
+        elif t_str in ("SYS_LOG", "SYSTEM_LOG", "SYSTEM"):
+            targets = self._get_configured_chat_ids("SYS_LOG")
+        elif t_str in ("ALL", "TẤT CẢ"):
+            targets = self._get_configured_chat_ids("ALL")
         else:
             targets = [payload.target]
 
@@ -66,7 +99,7 @@ class BroadcastService:
                 message_type=MessageType.TEXT
             )
             await self.queue.put(internal_payload)
-            logger.debug(f"Đã đưa tin nhắn gửi đến chat {chat_id} vào Queue.")
+            logger.debug(f"Đã đưa tin nhắn gửi đến chat {mask_chat_id(chat_id)} vào Queue.")
 
     async def enqueue_message(self, target: str, message: str, bot_token: Optional[str] = None):
         """Phương thức hỗ trợ gửi tin nhắn trực tiếp từ DinhSo Engine"""
@@ -77,11 +110,14 @@ class BroadcastService:
             else:
                 import os
                 import json
+                from src.utils.crypto_utils import decrypt_value
                 if os.path.exists("bot_config.json"):
                     try:
                         with open("bot_config.json", "r", encoding="utf-8") as f:
                             config = json.load(f)
-                            bot_token = config.get("TELEGRAM_BOT_TOKENS")
+                            raw_token = config.get("TELEGRAM_BOT_TOKENS")
+                            if raw_token:
+                                bot_token = decrypt_value(raw_token)
                     except Exception:
                         pass
         
@@ -90,8 +126,14 @@ class BroadcastService:
             return
 
         targets = []
-        if target == "all" or target == "Tất cả":
-            targets = self._get_configured_chat_ids()
+        t_upper = target.upper() if isinstance(target, str) else ""
+
+        if t_upper in ("TRADE", "TRADE_SIGNALS"):
+            targets = self._get_configured_chat_ids("TRADE")
+        elif t_upper in ("SYS_LOG", "SYSTEM_LOG", "SYSTEM"):
+            targets = self._get_configured_chat_ids("SYS_LOG")
+        elif t_upper in ("ALL", "TẤT CẢ"):
+            targets = self._get_configured_chat_ids("ALL")
         else:
             targets = [target]
 
@@ -103,14 +145,14 @@ class BroadcastService:
                 message_type=MessageType.TEXT
             )
             await self.queue.put(internal_payload)
-            logger.info(f"Đã hàng đợi tin nhắn gửi đến chat {chat_id}: {message[:30]}...")
+            logger.info(f"Đã hàng đợi tin nhắn gửi đến chat {mask_chat_id(chat_id)}: {message[:30]}...")
 
     async def start_worker(self):
         """Vòng lặp ngầm: Rút tin từ Queue và gửi đi"""
         logger.info("Khởi động Broadcast Worker...")
         while True:
             try:
-                payload: BroadcastPayload = await self.queue.get()
+                payload: InternalBroadcastPayload = await self.queue.get()
                 
                 # Cố gắng gửi tin, nếu dính rate limit thì retry
                 await self._process_with_retry(payload)
@@ -124,15 +166,16 @@ class BroadcastService:
                 logger.info("Broadcast Worker đã bị hủy.")
                 break
             except Exception as e:
-                logger.error(f"Lỗi không xác định trong Broadcast Worker: {e}")
+                logger.error(f"Lỗi không xác định trong Broadcast Worker: {redact_sensitive_text(str(e))}")
                 
-    async def _process_with_retry(self, payload: BroadcastPayload, max_retries: int = 3):
+    async def _process_with_retry(self, payload: InternalBroadcastPayload, max_retries: int = 3):
         """Thực thi gửi và xử lý Backoff khi bị Telegram chặn 429."""
         bot = self.bot_registry.get_bot(payload.bot_token)
         if not bot:
-            logger.error(f"Không tìm thấy Bot với token: {payload.bot_token[:10]}...")
+            logger.error(f"Không tìm thấy Bot với token: {mask_token(payload.bot_token)}")
             return
 
+        masked_cid = mask_chat_id(payload.chat_id)
         for attempt in range(max_retries):
             try:
                 if payload.message_type == MessageType.TEXT:
@@ -159,11 +202,11 @@ class BroadcastService:
                 await asyncio.sleep(wait_time)
                 
             except TelegramBadRequest as e:
-                logger.error(f"Lỗi BadRequest khi gửi tin đến {payload.chat_id}: {e}")
+                logger.error(f"Lỗi BadRequest khi gửi tin đến {masked_cid}: {redact_sensitive_text(str(e))}")
                 break # Lỗi cú pháp/ID sai, không cần retry
                 
             except Exception as e:
-                logger.error(f"Lỗi khi broadcast đến {payload.chat_id}: {e}")
+                logger.error(f"Lỗi khi broadcast đến {masked_cid}: {redact_sensitive_text(str(e))}")
                 await asyncio.sleep(1) # Lỗi mạng, đợi 1s rồi thử lại
                 
-        logger.error(f"Thất bại gửi tin đến {payload.chat_id} sau {max_retries} lần thử.")
+        logger.error(f"Thất bại gửi tin đến {masked_cid} sau {max_retries} lần thử.")

@@ -16,16 +16,32 @@ logger = logging.getLogger(__name__)
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 STATE_DIR = os.environ.get("PIPELINE_STATE_DIR", str(ROOT / ".abi_cache" / "tmp" / "pipeline_states"))
-STAGES = ["holdout_refresh", "audit", "onnx_export", "cio_update", "quarantine_check"]
+STAGES = ["holdout_refresh", "audit", "onnx_export", "cio_update", "quarantine_check", "activation_verify"]
 
 
 def _atomic_write(path: str, data: dict):
-    """Ghi file an toàn: ghi ra .tmp rồi os.replace() — atomic trên cùng filesystem."""
+    """Ghi file an toàn: ghi ra .tmp rồi os.replace() — atomic trên cùng filesystem (có retry chống WinError 5 trên NTFS)."""
+    import threading
+    import time
+
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    tmp = f"{path}.tmp"
+    tmp = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
-    os.replace(tmp, path)  # Atomic trên Windows + Linux cùng filesystem
+    last_err = None
+    for attempt in range(6):
+        try:
+            os.replace(tmp, path)  # Atomic trên Windows + Linux cùng filesystem
+            return
+        except PermissionError as exc:
+            last_err = exc
+            time.sleep(0.02 * (attempt + 1))
+    try:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+    except OSError:
+        pass
+    raise last_err
 
 
 def extract_champion_hash(file_path: str) -> str:

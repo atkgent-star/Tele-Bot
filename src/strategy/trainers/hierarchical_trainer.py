@@ -30,6 +30,24 @@ class HierarchicalWrapper:
         # WARNING: Do NOT use this for saving champions! Use save_bundle() instead.
         return self.macro_model.get_booster()
 
+    @property
+    def feature_names_in_(self):
+        if hasattr(self.macro_model, 'feature_names_in_'):
+            return self.macro_model.feature_names_in_
+        if hasattr(self.macro_model, 'get_booster'):
+            booster = self.macro_model.get_booster()
+            if booster and booster.feature_names:
+                return np.array(booster.feature_names)
+        return None
+
+    @property
+    def feature_names(self):
+        if hasattr(self.macro_model, 'get_booster'):
+            booster = self.macro_model.get_booster()
+            if booster and booster.feature_names:
+                return booster.feature_names
+        return None
+
     def save_bundle(self, path: str):
         """Serialize toàn bộ HierarchicalWrapper (Macro + tất cả Micro) vào file pkl.
         
@@ -140,26 +158,31 @@ class HierarchicalWrapper:
             logger.info("[HierarchicalWrapper] Dùng positional modulo 100 cho number lookup.")
             numbers = np.array([i % 100 for i in range(len(X))], dtype=int)
         
-        # 3. Tính P(Micro|Macro) cho từng row
+        # 3. Tính P(Micro|Macro) vector hóa
         try:
-            for i in range(len(X)):
-                num = numbers[i]
-                group = self._get_macro_group(num)
-                
-                p_macro = macro_probas[i, 1]  # P(Macro Group có hit)
-                
-                p_micro = 0.5  # Default nếu group không có micro model
-                if group in self.micro_models:
-                    row_X = X.iloc[[i]]
-                    p_micro = self.micro_models[group].predict_proba(row_X)[0, 1]
-                
-                # Nếu macro không tự tin (< 0.55), ưu tiên micro signal trực tiếp
-                if p_macro < 0.55:
-                    probas[i, 1] = p_micro
-                else:
-                    probas[i, 1] = p_macro * p_micro
-                    
-                probas[i, 0] = 1 - probas[i, 1]
+            p_macro = macro_probas[:, 1]
+            p_micro = np.full(len(X), 0.5)
+            groups = np.array([self._get_macro_group(n) for n in numbers])
+            
+            for group, micro_model in self.micro_models.items():
+                mask = (groups == group)
+                if np.any(mask):
+                    if isinstance(X, pd.DataFrame):
+                        sub_X = X.iloc[mask]
+                    else:
+                        sub_X = X[mask]
+                    p_micro[mask] = micro_model.predict_proba(sub_X)[:, 1]
+            
+            # Monotonic log-odds pooling (Trộn tuyến tính không gian logit, xóa bỏ nghịch lý nhân >= 0.55)
+            w_macro = float(getattr(self, "macro_weight", 0.35))
+            w_macro = min(max(w_macro, 0.0), 1.0)
+            p_macro_clip = np.clip(p_macro, 1e-6, 1.0 - 1e-6)
+            p_micro_clip = np.clip(p_micro, 1e-6, 1.0 - 1e-6)
+            logit_macro = np.log(p_macro_clip / (1.0 - p_macro_clip))
+            logit_micro = np.log(p_micro_clip / (1.0 - p_micro_clip))
+            pooled_logit = w_macro * logit_macro + (1.0 - w_macro) * logit_micro
+            probas[:, 1] = 1.0 / (1.0 + np.exp(-pooled_logit))
+            probas[:, 0] = 1.0 - probas[:, 1]
         except Exception as e:
             logger.error(f"[HierarchicalWrapper] Micro inference error: {e}. Fallback macro.")
             return macro_probas

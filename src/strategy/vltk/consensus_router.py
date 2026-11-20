@@ -30,18 +30,28 @@ class ConsensusRouter:
         active_engines = set()
         
         # 1. Kéo tín hiệu chung (Layer 1B)
-        base_signals = db.query(VLTKSignal).filter(VLTKSignal.date == date_str).all()
+        query = db.query(VLTKSignal).filter(VLTKSignal.date == date_str)
+        if hasattr(VLTKSignal, 'region') and region:
+            query = query.filter((VLTKSignal.region == region) | (VLTKSignal.region == None))
+        base_signals = query.all()
         for record in base_signals:
             active_engines.add(record.engine)
             weight = cls.ENGINE_WEIGHTS.get(record.engine, 1.0)
             try:
-                sig_list = json.loads(record.signal_list)
+                raw_sig = json.loads(record.signal_list)
+                if isinstance(raw_sig, dict):
+                    sig_list = list(raw_sig.keys())
+                elif isinstance(raw_sig, list):
+                    sig_list = raw_sig
+                else:
+                    sig_list = []
                 for num in sig_list:
+                    num_str = str(num).zfill(2)
                     # Tránh một engine cộng dồn nhiều lần cho cùng 1 số (nếu có trùng lặp nội bộ)
-                    if record.engine not in number_votes[num]:
-                        number_scores[num] += weight
-                        number_votes[num].append(record.engine)
-            except:
+                    if record.engine not in number_votes[num_str]:
+                        number_scores[num_str] += weight
+                        number_votes[num_str].append(record.engine)
+            except Exception:
                 continue
 
         # 2. Kéo tín hiệu cá nhân (Layer 1A)
@@ -55,12 +65,19 @@ class ConsensusRouter:
             active_engines.add(record.engine)
             weight = cls.ENGINE_WEIGHTS.get(record.engine, 1.2)
             try:
-                sig_list = json.loads(record.signal_list)
+                raw_sig = json.loads(record.signal_list)
+                if isinstance(raw_sig, dict):
+                    sig_list = list(raw_sig.keys())
+                elif isinstance(raw_sig, list):
+                    sig_list = raw_sig
+                else:
+                    sig_list = []
                 for num in sig_list:
-                    if record.engine not in number_votes[num]:
-                        number_scores[num] += weight
-                        number_votes[num].append(record.engine)
-            except:
+                    num_str = str(num).zfill(2)
+                    if record.engine not in number_votes[num_str]:
+                        number_scores[num_str] += weight
+                        number_votes[num_str].append(record.engine)
+            except Exception:
                 continue
 
         # Nếu không có bất kỳ engine nào hoạt động

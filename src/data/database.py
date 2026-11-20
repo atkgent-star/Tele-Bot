@@ -179,6 +179,7 @@ class VLTKSignal(Base):
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     date = Column(String(10), index=True) # YYYY-MM-DD
+    region = Column(String(10), default='MB', index=True) # MB, MT, MN
     engine = Column(String(15), index=True) # 'NUM', 'WX', 'MH', 'IC', 'LS'
     variant = Column(String(15)) # 'TiênThiên', 'HậuThiên', '5digit'
     
@@ -190,7 +191,7 @@ class VLTKSignal(Base):
     # Ràng buộc Unique
     from sqlalchemy import UniqueConstraint
     __table_args__ = (
-        UniqueConstraint('date', 'engine', 'variant', name='_date_engine_variant_uc'),
+        UniqueConstraint('date', 'region', 'engine', 'variant', name='_date_region_engine_variant_uc'),
     )
 
 class UserVLTKSignal(Base):
@@ -373,9 +374,14 @@ def init_db():
             _conn.execute("ALTER TABLE table_model_signals ADD COLUMN telegram_sent_at TEXT")
             _conn.commit()
             logger.info("✅ [Migration] Đã thêm column telegram_sent_at vào table_model_signals.")
+        _vltk_cols = [row[1] for row in _conn.execute("PRAGMA table_info(table_vltk_signals)").fetchall()]
+        if "region" not in _vltk_cols:
+            _conn.execute("ALTER TABLE table_vltk_signals ADD COLUMN region VARCHAR(10) DEFAULT 'MB'")
+            _conn.commit()
+            logger.info("✅ [Migration] Đã thêm column region vào table_vltk_signals.")
         _conn.close()
     except Exception as _mig_err:
-        logger.warning(f"⚠️ [Migration] Không thể thêm telegram_sent_at: {_mig_err} — bỏ qua.")
+        logger.warning(f"⚠️ [Migration] Không thể chạy auto-migration: {_mig_err} — bỏ qua.")
     logger.info("🗄️ Database SQLite (dinhso.db) initialized successfully.")
 
 def write_audit_event(event_type: str, stream: str = None, detail: dict = None):

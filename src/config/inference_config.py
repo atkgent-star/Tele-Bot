@@ -10,7 +10,7 @@ import os
 EXPECTED_PEAK_RAM_MB = {
     "phase1": 12 * 1024,   # ~12GB (float32 + GC, chưa có Polars)
     "phase2": 8  * 1024,   # ~8GB (có Polars lazy streaming)
-    "phase3": 1024,        # ~1GB (XGBoost predict 1 ngày thực tế chỉ cần ~300-600MB)
+    "phase3": 512,         # ~512MB (XGBoost predict 1 ngày thực tế chỉ cần ~250-400MB)
 }
 
 DEFAULT_SPRINT56_PHASE = "phase3"

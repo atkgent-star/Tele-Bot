@@ -482,14 +482,16 @@ class CandidateHarvester:
                     ) and not fname.endswith((
                         "_threshold.json", "_audit.json", "_encode_maps.json",
                         "_calibration.json", "_macro_only.json", "_equity_curve.json",
-                        "_xai_importance.json",
+                        "_xai_importance.json", "_preprocessing.json", "_activation.json",
+                        "_pca_encoder.pkl", "_regime_scaler.pkl", "_oos_audit.jsonl"
                     )):
                         return os.path.join(root, fname)
             return None
         # Kiểm tra trước trong chính staging_dir xem đã có weights chưa
         meta_suffixes = (
             '_threshold.json', '_audit.json', '_encode_maps.json', 
-            '_calibration.json', '_macro_only.json', '_equity_curve.json', '_xai_importance.json'
+            '_calibration.json', '_macro_only.json', '_equity_curve.json', '_xai_importance.json',
+            '_preprocessing.json', '_activation.json', '_pca_encoder.pkl', '_regime_scaler.pkl', '_oos_audit.jsonl'
         )
         for ext in ['.json', '.joblib', '.pkl', '.ubj']:
             p_staging = os.path.join(self.staging_dir, f"{candidate_id}{ext}")
@@ -593,8 +595,20 @@ class CandidateHarvester:
                 try:
                     shutil.copy2(weights_file, target_weights)
                     logger.info(f"📦 [WEIGHTS-COPIED] Đã copy model weights từ {weights_file} sang {target_weights}")
+                    # BUG-P5 FIX: Copy all existing sibling sidecars to preserve complete v2 bundle in staging
+                    src_dir = os.path.dirname(os.path.abspath(weights_file))
+                    weights_stem = os.path.splitext(os.path.basename(weights_file))[0]
+                    for sidecar_suf in (
+                        "_preprocessing.json", "_encode_maps.json", "_pca_encoder.pkl",
+                        "_regime_scaler.pkl", "_macro_only.json", "_calibration.json",
+                        "_equity_curve.json", "_xai_importance.json", "_threshold.json"
+                    ):
+                        src_sidecar = os.path.join(src_dir, f"{weights_stem}{sidecar_suf}")
+                        if os.path.exists(src_sidecar):
+                            dst_sidecar = os.path.join(self.staging_dir, f"{candidate_id}{sidecar_suf}")
+                            shutil.copy2(src_sidecar, dst_sidecar)
                 except Exception as _ce:
-                    logger.warning(f"Không thể copy weights: {_ce}")
+                    logger.warning(f"Không thể copy weights/sidecars: {_ce}")
 
             path = self._write_candidate_file(stream, trial, region=region, already_promoted=already_promoted)
             if path is not None:

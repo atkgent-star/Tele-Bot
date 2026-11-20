@@ -88,7 +88,8 @@ def pa_x7(get_top_fn: Callable[[str, int], List[str]], component_modes: Optional
 
     # Top2 Sniper nhánh
     t1_t3 = get_top_fn('m4_top2', 1) or get_top_fn('m1_top3', 1)
-    is_m4_shadow = (component_modes or {}).get('m4_top2') == 'SHADOW'
+    m4_mode = (component_modes or {}).get('m4_top2', 'LIVE')
+    is_m4_shadow = m4_mode in ('SHADOW', 'DISABLED', 'PAUSED', 'SUSPENDED')
     t2_stake = 0.0 if is_m4_shadow else 5000.0
     t2_orders = {t1_t3[0]: t2_stake} if t1_t3 else {}
 
@@ -123,7 +124,8 @@ def pa_x2(get_top_fn: Callable[[str, int], List[str]], component_modes: Optional
         m2_orders[n] = 3 + (v - 1) * 2
 
     t1_t3 = get_top_fn('m4_top2', 1) or get_top_fn('m1_top3', 1)
-    is_m4_shadow = (component_modes or {}).get('m4_top2') == 'SHADOW'
+    m4_mode = (component_modes or {}).get('m4_top2', 'LIVE')
+    is_m4_shadow = m4_mode in ('SHADOW', 'DISABLED', 'PAUSED', 'SUSPENDED')
     t2_stake = 0.0 if is_m4_shadow else 10000.0
     t2_orders = {t1_t3[0]: t2_stake} if t1_t3 else {}
 
@@ -142,31 +144,36 @@ def pa_x2(get_top_fn: Callable[[str, int], List[str]], component_modes: Optional
 
 def pa_current(get_top_fn: Callable[[str, int], List[str]], component_modes: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
     """
-    PA3: Baseline Benchmark (PA Current)
-    - Match2: M1_CB2 Top-3 x 5 HĐ, +5 HĐ nếu giao thoa M2_CB2 Top-3
-    - Top2: M4_Top2 Top-3 x 10,000đ, +20,000đ nếu giao thoa M2_CB2 Top-3 (stake=0 nếu SHADOW)
-    - Combo2: M1 Top-1 + M2 Top-1 x 50,000đ
+    PA3: Baseline Benchmark (PA Current — BUG-FIX 63-C1 Hardened)
+    - Match2: Lấy số thực tế từ M1 (k tối đa theo Gene), chỉ boost nếu M2 thực sự có số giao thoa độc lập.
+    - Top2: M4_Top2 (stake=0 khi SHADOW hoặc disabled).
+    - Combo2: M1 Top-1 + M2 Top-1 x 50,000đ (chỉ Allocate khi cả 2 module đều active và khác số).
     """
     m2_orders = {}
-    for n in get_top_fn('m1_combo2', 3):
+    cb1_nums = get_top_fn('m1_combo2', 3) or get_top_fn('m1_match2', 3)
+    for n in cb1_nums:
         m2_orders[n] = 5
-    t3_cb1 = set(get_top_fn('m1_combo2', 3))
-    t3_cb2 = set(get_top_fn('m2_combo2', 3))
-    for n in t3_cb1.intersection(t3_cb2):
-        m2_orders[n] = m2_orders.get(n, 0) + 5
 
-    t3_t3 = get_top_fn('m4_top2', 3) or get_top_fn('m1_top3', 3)
-    is_m4_shadow = (component_modes or {}).get('m4_top2') == 'SHADOW'
+    cb2_nums = get_top_fn('m2_combo2', 3) or get_top_fn('m2_match2', 3)
+    if cb1_nums and cb2_nums:
+        for n in set(cb1_nums).intersection(set(cb2_nums)):
+            m2_orders[n] = m2_orders.get(n, 0) + 5
+
+    # Top2 Sniper nhánh (stake = 0 nếu SHADOW hoặc disabled)
+    m4_mode = (component_modes or {}).get('m4_top2', 'LIVE')
+    is_m4_shadow = m4_mode in ('SHADOW', 'DISABLED', 'PAUSED', 'SUSPENDED')
     base_t2_stake = 0.0 if is_m4_shadow else 10000.0
     boost_t2_stake = 0.0 if is_m4_shadow else 20000.0
 
+    t3_t3 = [] if is_m4_shadow else (get_top_fn('m4_top2', 3) or get_top_fn('m1_top3', 3))
     t2_orders = {}
     for n in t3_t3:
         t2_orders[n] = base_t2_stake
-    t3_t3_set = set(t3_t3)
-    for n in t3_cb2.intersection(t3_t3_set):
-        t2_orders[n] = t2_orders.get(n, 0.0) + boost_t2_stake
+    if cb2_nums and t3_t3:
+        for n in set(cb2_nums).intersection(set(t3_t3)):
+            t2_orders[n] = t2_orders.get(n, 0.0) + boost_t2_stake
 
+    # Combo2: Chỉ ghép khi cả 2 module đều active và có số khác nhau
     t1_cb1 = get_top_fn('m1_combo2', 1)
     t1_cb2 = get_top_fn('m2_combo2', 1)
     cb2_orders = []
@@ -174,8 +181,8 @@ def pa_current(get_top_fn: Callable[[str, int], List[str]], component_modes: Opt
         cb2_orders.append((t1_cb1[0], t1_cb2[0], 50000.0))
 
     return {
-        'Top-3 M1_CB2 + Boost M2 -> Match2': {'match2': m2_orders, 'loai': 'Match 2'},
-        'Top-3 M4 + Boost M2 -> Top2': {'top2': t2_orders, 'loai': 'Top ĐB'},
+        'M1 Components + Giao Thoa M2 -> Match2': {'match2': m2_orders, 'loai': 'Match 2'},
+        'Top-3 M4 -> Top2': {'top2': t2_orders, 'loai': 'Top ĐB'},
         'Song Thủ [M1+M2] 50K -> Combo2': {'combo2': cb2_orders, 'loai': 'Combo 2'}
     }
 

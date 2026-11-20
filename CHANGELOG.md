@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.17.0] - 2026-11-20
+
+### Added
+- **ML End-to-End Recovery (Waves 1–5) & Alpha Certification**:
+  - `src/pipeline/freshness_guard.py`: Pre-inference freshness guard verifying and auto-refreshing `table_vltk_signals`, `table_user_vltk_signals` (`hit_count` settled via `INNER JOIN daily_draws`), and `cache/regime_stats_12d_MB.parquet`.
+  - `src/mlops/model_registry.py`: Added SSoT `ModelRegistry.get_best_model_path()` supporting both `(module, stream)` and single `stream_key` calls, plus `.joblib`/`.ubj` model loading and resolution.
+  - `src/mlops/preprocessing_bundle.py`, `src/strategy/causal_wfo.py`, `src/scripts/train_m1_isolated.py`, `src/scripts/audit_m1_wfo_isolated.py`, `src/scripts/quarantine_failed_champions.py`, `src/scripts/cleanup_overflow_optuna_dbs.py`.
+  - `src/utils/security_masking.py` & Telegram Zero-Trust hardening + M3 Revival & Forensic Hardening (Sprints 60–65).
+  - Certification & QA reports: `docs/reports/ml-e2e-recovery-certification.md` (Outcome B — Fail-Closed `NO_TRADE`) and `docs/qa/qa-pro-report-20261120-ml-e2e-recovery.md`.
+
+### Fixed
+- **Wave 1 (Audit Engine — `BUG-A1..A8`)**: Fixed pair-bet vs single-number detection (`_detect_pair_bet_mode`), monetary normalization (`_normalize_recorded_vnd`), module-less name parsing & fail-closed `get_payout()`, `cb2/cb3` schema drift guards, model-specific sibling PCA loading, `dry_run=True`, v2 `bundle_hash` provenance, and periodic stale active re-audit (`_is_audit_stale`).
+- **Wave 2 (Training & Causal WFO — `BUG-3..6`, `BUG-W1..W4`, `BUG-13`)**: Replaced `p_macro >= 0.55` rank-inversion cliff with monotonic `pooled_logit` pooling; defaulted `fold_strategy="forward"`, `CPCV_VAULT_DAYS=120`, day-based `EMBARGO_DAYS=30`; hardened Extract-Only (`loops==0`) with real OOS PnL & DSR Gate; upgraded `ComboMetaTrainer` to v2 staging bundles; excluded `year`/`draw_year` leak; unified `ONCE_PER_DAY` combo math; capped DSR saturation at `0.98`; fixed `ComboScoreExporter` variance collapse (`std >= 0.005`).
+- **Wave 3 (Cloud Dispatch & Promotion — `BUG-D1..D4`, `BUG-P1..P5`)**: Added `DEAD_LETTER`/`PARTIAL_COMPLETED`/`EXPIRED` terminal recovery in `cloud_dispatch.py`; synced `cloud_train_pipeline.ipynb` with CGH `xgboost_optuna_wfo_v1.ipynb` (`m4_top2` → `trainer_top2_sniper`, `subprocess.run`, `latest_champion_marker.json`); preserved v2 bundle sidecars & 50MB Payload Guard in `hub_client.py` and `candidate_harvester.py`; added `_stage_activation_verify`, Windows NTFS `_atomic_write` retry in `pipeline_state.py`, and `"LOSE"` status counting in `autonomous_pipeline.py`.
+- **Wave 4 (Live Inference & `A_Allocator` — `BUG-1..2`, `BUG-8..12`)**: Eliminated cross-model PCA glob fallback (`PCA-GUARD`), unified `resolve_p_abs()` & `_get_active_champion_threshold()` via `ModelRegistry` SSoT, applied Bayesian prior unweighting in `B2_Calibrator`, isolated `stream_probas` in `SwarmConsensusMatrix`, enforced `PROBABILITY_CEILING` & exact `EV = p*payout - cost > 0` in `CombinatorialPortfolioEngine`, and blocked uncalibrated `+3,557%/+4,572%` ROI allocations via Fail-Closed `MISSING_ALLOCATOR_V2_POLICY`.
+
+### Verified
+- **QA Pro Institutional Gate v4.0**: 10/10 Layers PASSED (`414 passed, 1 skipped, 0 failed` backend pytests; `13/13` frontend Vitests; `35/35` Contract ACs; `vite build` 2,375 modules exit 0; `0` secrets & `0` Taxonomy violations).
+
 ## [2.13.5] - 2026-10-07
 
 ### Added

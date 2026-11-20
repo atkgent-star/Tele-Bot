@@ -18,9 +18,9 @@ class TestVectorCosinePortfolio(unittest.TestCase):
         # Giả lập tensor 100 số x 33 chiều
         np.random.seed(42)
         tensor_mat = np.random.randn(100, 33)
-        # Thiết lập số 23 và 47 có xác suất cao và vector cực kỳ đồng nhất
-        tensor_mat[23, 0] = 0.85
-        tensor_mat[47, 0] = 0.80
+        # Thiết lập số 23 và 47 có xác suất hiệu chuẩn cao (joint_p <= 0.45, EV > 0) và vector đồng nhất
+        tensor_mat[23, 0] = 0.60
+        tensor_mat[47, 0] = 0.55
         tensor_mat[47, 1:] = tensor_mat[23, 1:] + np.random.normal(0, 0.01, 32)
         
         tensor_result = {

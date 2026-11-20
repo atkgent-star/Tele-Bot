@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import { 
   Brain, Clock, Cpu, Save, RefreshCw, CheckSquare, Square, Play, StopCircle, CloudLightning,
   Activity, CheckCircle2, AlertTriangle, XCircle, Zap, Layers, Lock, Server, Timer, Shield, Scale
@@ -7,7 +7,15 @@ import {
   getAutoTrainConfig, saveAutoTrainConfig, triggerTrain, triggerCloudTrain, stopPipeline, getCloudStatus,
   getCloudShardsDetail
 } from '../services/api';
-import MlAuditHub from './MlAuditHub';
+
+const MlAuditHub = React.lazy(() => import('./MlAuditHub'));
+
+const AuditFallback = () => (
+  <div className="flex flex-col items-center justify-center p-12 text-gray-400 gap-3 bg-[#181820] rounded-2xl border border-[#2e2e36]">
+    <div className="animate-spin w-8 h-8 border-2 border-purple-500 border-t-transparent rounded-full" />
+    <span className="text-sm font-medium">Đang tải ML Audit & Backtest Hub...</span>
+  </div>
+);
 
 // Danh sách toàn bộ models có thể train (Sprint 34 — Lean Ops v3.0)
 const ALL_MODELS = [
@@ -417,7 +425,9 @@ export default function AutoTrainManager() {
       </div>
 
       {activeSubTab === 'audit' ? (
-        <MlAuditHub />
+        <Suspense fallback={<AuditFallback />}>
+          <MlAuditHub />
+        </Suspense>
       ) : (
         <>
           {/* ========================================================================= */}

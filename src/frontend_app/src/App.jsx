@@ -1,18 +1,26 @@
-import { useState, useEffect } from 'react';
-import { LayoutDashboard, Settings, Activity, Trophy, Target, Sparkles, ShieldAlert, Ghost, Bot, PieChart, SlidersHorizontal, Scale } from 'lucide-react';
+import React, { useState, useEffect, Suspense } from 'react';
+import { LayoutDashboard, Settings, Activity, Trophy, Target, Sparkles, ShieldAlert, Ghost, Bot, PieChart, SlidersHorizontal } from 'lucide-react';
 import Overview from './components/Overview';
-import StreamManager from './components/StreamManager';
-import Leaderboard from './components/Leaderboard';
-import ConfigManager from './components/ConfigManager';
-import Grading from './components/Grading';
-import AllocatorWidget from './components/AllocatorWidget';
-import VltkDashboard from './components/VltkDashboard';
-import DefensiveGuards from './components/DefensiveGuards';
-import SwarmGraveyard from './components/SwarmGraveyard';
-import AutoTrainManager from './components/AutoTrainManager';
-import MlAuditHub from './components/MlAuditHub';
-import ChampionSelector from './components/ChampionSelector';
 import { ChampionProvider } from './contexts/ChampionContext';
+
+// Code-splitting via React.lazy() cho các tab không phải landing screen
+const StreamManager    = React.lazy(() => import('./components/StreamManager'));
+const Leaderboard      = React.lazy(() => import('./components/Leaderboard'));
+const ConfigManager    = React.lazy(() => import('./components/ConfigManager'));
+const Grading          = React.lazy(() => import('./components/Grading'));
+const AllocatorWidget  = React.lazy(() => import('./components/AllocatorWidget'));
+const VltkDashboard    = React.lazy(() => import('./components/VltkDashboard'));
+const DefensiveGuards  = React.lazy(() => import('./components/DefensiveGuards'));
+const SwarmGraveyard   = React.lazy(() => import('./components/SwarmGraveyard'));
+const AutoTrainManager = React.lazy(() => import('./components/AutoTrainManager'));
+const ChampionSelector = React.lazy(() => import('./components/ChampionSelector'));
+
+const TabFallback = () => (
+  <div className="flex flex-col items-center justify-center h-64 text-gray-400 gap-3">
+    <div className="animate-spin w-8 h-8 border-2 border-purple-500 border-t-transparent rounded-full" />
+    <span className="text-sm font-medium">Đang tải module...</span>
+  </div>
+);
 
 function App() {
   const [activeTab, setActiveTab] = useState('overview');
@@ -73,7 +81,6 @@ function App() {
       case 'allocator':   return <AllocatorWidget />;
       case 'leaderboard': return <Leaderboard />;
       case 'autotrain':   return <AutoTrainManager />;
-      case 'audit_hub':   return <MlAuditHub />;
       case 'graveyard':   return <SwarmGraveyard />;
       case 'oracle':      return <VltkDashboard />;
       case 'guards':      return <DefensiveGuards />;
@@ -142,14 +149,18 @@ function App() {
           
           <div className="flex-1 overflow-auto p-8 bg-[#121214]">
             <div className="max-w-6xl mx-auto w-full">
-              {renderContent()}
+              <Suspense fallback={<TabFallback />}>
+                {renderContent()}
+              </Suspense>
             </div>
           </div>
         </main>
 
         {/* Champion Selector Overlay */}
         {showChampionSelector && (
-          <ChampionSelector onClose={() => setShowChampionSelector(false)} />
+          <Suspense fallback={null}>
+            <ChampionSelector onClose={() => setShowChampionSelector(false)} />
+          </Suspense>
         )}
       </div>
     </ChampionProvider>

@@ -25,13 +25,19 @@ class TestAAllocatorFacade(unittest.TestCase):
         
         np.random.seed(42)
         self.mock_predictions = {
-            "MB_m1_top3": np.random.uniform(0.1, 0.9, 100),
-            "MB_m2_combo2": np.random.uniform(0.1, 0.9, 100),
-            "MB_m2_top2": np.random.uniform(0.1, 0.9, 100),
+            "MB_m1_match2": np.random.uniform(0.10, 0.24, 100),
+            "MB_m2_combo2": np.random.uniform(0.10, 0.24, 100),
+            "MB_m2_top2": np.random.uniform(0.005, 0.012, 100),
+            "MB_m1_top3": np.random.uniform(0.0005, 0.0015, 100),
         }
-        self.mock_predictions["MB_m1_top3"][89] = 0.99
-        self.mock_predictions["MB_m2_combo2"][89] = 0.98
-        self.mock_predictions["MB_m2_top2"][89] = 0.97
+        top_nums = [89, 54, 39, 40, 34, 78]
+        for idx, val in zip(top_nums, [0.50, 0.48, 0.46, 0.44, 0.42, 0.40]):
+            self.mock_predictions["MB_m1_match2"][idx] = val
+            self.mock_predictions["MB_m2_combo2"][idx] = val
+        for idx, val in zip(top_nums[:3], [0.08, 0.06, 0.05]):
+            self.mock_predictions["MB_m2_top2"][idx] = val
+        for idx, val in zip(top_nums[:3], [0.015, 0.012, 0.010]):
+            self.mock_predictions["MB_m1_top3"][idx] = val
 
     def test_version_is_v2(self):
         """Xác nhận version của A_Allocator là 2.0.0."""

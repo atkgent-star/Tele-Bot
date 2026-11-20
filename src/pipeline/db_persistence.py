@@ -116,17 +116,41 @@ def _get_active_champion_threshold(model_name: str) -> tuple:
             th.get("n_combos_target")
         )
 
-    files = _glob.glob(f"models_champion/*{model_name}*_threshold.json")
+    from pathlib import Path
+    from src.mlops.model_registry import ModelRegistry
+
+    module_name = "m3" if "m3_" in model_name else ("m2" if "m2_" in model_name else ("m4" if "m4_" in model_name else "m1"))
+    stream_name = model_name.replace(f"{module_name}_", "")
+    try:
+        reg = ModelRegistry()
+        active_model_path = reg.get_best_model_path(module_name, stream_name)
+    except Exception:
+        active_model_path = None
+
+    if active_model_path:
+        logger.debug(f"[THRESHOLD-SSoT] Resolved active champion for '{model_name}': {active_model_path}")
+        m_path = Path(active_model_path)
+        best_file = str(m_path.with_name(f"{m_path.stem}_threshold.json"))
+        files = [best_file] if os.path.exists(best_file) else []
+    else:
+        files = []
 
     if not files:
-        # Fallback tìm kiếm linh hoạt hơn
-        module_name = "m3" if "m3_" in model_name else ("m2" if "m2_" in model_name else "m1")
-        stream_name = model_name.replace(f"{module_name}_", "")
+        files = _glob.glob(f"models_champion/*{model_name}*_threshold.json")
+
+    if not files:
         files = _glob.glob(f"models_champion/*{module_name}*{stream_name}*win*_threshold.json")
 
     if not files:
-        print(f"  [WARN][threshold] Không tìm thấy _threshold.json cho '{model_name}', dùng fallback (thr=97, p_abs=0.0, kelly=0.01, n_combos=None)")
-        return (97, 0.0, 0.01, None)
+        # Fallback fail-safe: vẫn tôn trọng CIO_P_ABS_* env override nếu có (REC-29 / GeneSniper)
+        try:
+            from src.pipeline.model_inference import resolve_p_abs
+            fb_p, _ = resolve_p_abs(model_name)
+            fb_p_val = float(fb_p) if (0.0 < float(fb_p) <= 1.0) else 0.0
+        except Exception:
+            fb_p_val = 0.0
+        print(f"  [WARN][threshold] [THRESHOLD-SSoT] Không tìm thấy _threshold.json cho '{model_name}', dùng fallback (p_abs={fb_p_val:.4f})")
+        return (97, fb_p_val, 0.01, None)
 
     # Tra cứu Sandbox PnL từ holdout_results.json
     holdout_map = {}
@@ -196,7 +220,14 @@ def _get_active_champion_threshold(model_name: str) -> tuple:
     try:
         with open(best_file, "r", encoding="utf-8") as f:
             th_data = json.load(f)
-        raw_thr_pct = th_data.get("threshold_pct", th_data.get("thr_pct", th_data.get("best_gene", {}).get("thr_pct", 97)))
+        # BUG-FIX 62-C1: Ưu tiên đúng thứ tự — best_gene.thr_pct (Champion) PHẢI thắng root-level threshold_pct (default)
+        _gene = th_data.get("best_gene", {}) or {}
+        raw_thr_pct = (
+            _gene.get("thr_pct")           # 1st priority: Champion gene thr_pct
+            or th_data.get("thr_pct")      # 2nd priority: root thr_pct
+            or th_data.get("threshold_pct")# 3rd priority: legacy root key
+            or 97                          # Fallback default
+        )
         from src.strategy.trainers.base_stream_trainer import resolve_effective_thr_pct
         thr_pct = int(round(resolve_effective_thr_pct(raw_thr_pct, model_name)))
         
@@ -212,6 +243,7 @@ def _get_active_champion_threshold(model_name: str) -> tuple:
             thr_pct = 95
         raw_p_abs = float(th_data.get("p_abs_oos_p10", th_data.get("p_abs_threshold", th_data.get("p_abs", 0.0))))
         p_abs = raw_p_abs if (0.0 < raw_p_abs <= 1.0) else 0.0
+        pnl_val = float(th_data.get("holdout_pnl", th_data.get("pnl", th_data.get("oos_pnl", 0.0))))
         kelly = float(th_data.get("best_gene", {}).get("kelly_fraction", th_data.get("kelly_fraction", 0.01)))
         
         # Sử dụng resolve_p_abs để đồng bộ ưu tiên 4 tầng (CIO Advisor Cache luôn ưu tiên cao nhất)
@@ -222,13 +254,14 @@ def _get_active_champion_threshold(model_name: str) -> tuple:
 
         n_combos_target = _extract_n_combos_target(th_data, model_name)
 
+        metric_out = pnl_val if ("holdout_pnl" in th_data) else kelly
         print(
-            f"  [GENE_THRESHOLD] {model_name}: thr_pct={thr_pct}% "
-            f"| p_abs={p_abs:.4f} | kelly={kelly:.5f} "
+            f"  [GENE_THRESHOLD] [THRESHOLD-SSoT] {model_name}: thr_pct={thr_pct}% "
+            f"| p_abs={p_abs:.4f} | pnl={pnl_val:.1f} | kelly={kelly:.4f} "
             f"| n_combos_target={n_combos_target} "
             f"| file={os.path.basename(best_file)}"
         )
-        return (thr_pct, p_abs, kelly, n_combos_target)
+        return (thr_pct, p_abs, metric_out, n_combos_target)
     except Exception as e:
         print(f"  [WARN][threshold] Lỗi đọc {best_file}: {e}, dùng fallback (thr=97, p_abs=0.0, kelly=0.01, n_combos=None)")
         return (97, 0.0, 0.01, None)
@@ -278,6 +311,8 @@ def build_signal_rows(proba_dict=None, m3_allocation=None, infer_date=None, skip
         infer_date = datetime.now().strftime("%Y-%m-%d")
 
     for model_name, probas in proba_dict.items():
+        if model_name.startswith("_") or model_name in {"is_no_trade", "reason", "orders", "targets", "stance"}:
+            continue
         if skip_models and model_name in skip_models:
             continue
 
@@ -422,14 +457,12 @@ def build_signal_rows(proba_dict=None, m3_allocation=None, infer_date=None, skip
             effective_threshold = max(threshold_val, valid_p_abs) if valid_p_abs > 0 else threshold_val
             top_nums = [(n, p) for n, p in probas_items.items() if p >= effective_threshold]
 
-            gene_min_k = 1 if thr_pct >= 99 else 2
-            min_k = max(1, gene_min_k)
-            if not top_nums or len(top_nums) < min_k:
-                qualified = [(n, p) for n, p in probas_items.items() if (valid_p_abs <= 0 or p >= valid_p_abs)]
-                if len(qualified) >= min_k:
-                    top_nums = sorted(qualified, key=lambda x: x[1], reverse=True)[:min_k]
-                else:
-                    top_nums = []
+            # BUG-FIX 62-C2: Xóa hardcode min_k=2. M1/M2 là Match2 (Adaptive Dynamic), không phải Sniper.
+            # Champion Gene tự quyết k=0 (NO_TRADE), k=1, k=2, k=3... KHÔNG được ép tối thiểu.
+            # min_k=0: Nếu không số nào vượt qua effective_threshold -> NO_TRADE hoàn toàn hợp lệ.
+            min_k = 0
+            if not top_nums:
+                pass
 
 
             if not top_nums:
@@ -452,7 +485,7 @@ def build_signal_rows(proba_dict=None, m3_allocation=None, infer_date=None, skip
             else:
                 thr_pct_int = int(round(float(thr_pct)))
                 target_k = max(1, 100 - thr_pct_int)
-                max_k = max(gene_min_k, min(5, target_k))
+                max_k = max(1, min(5, target_k))
             top_nums = top_nums[:max_k]
 
         if "top3" in model_name or "match3" in model_name:
@@ -472,6 +505,7 @@ def build_signal_rows(proba_dict=None, m3_allocation=None, infer_date=None, skip
         })
 
     # Save M3
+    m3_written_streams = set()
     if m3_allocation:
         m3_list = m3_allocation.get("allocations", []) if isinstance(m3_allocation, dict) else m3_allocation
         from collections import defaultdict
@@ -480,7 +514,7 @@ def build_signal_rows(proba_dict=None, m3_allocation=None, infer_date=None, skip
         for alloc in m3_list:
             stream = alloc.get("stream", "top2")
             nums = alloc.get("numbers", [])
-            proba = alloc.get("confidence", 0.0)
+            proba = alloc.get("confidence") or alloc.get("conf") or alloc.get("proba") or 0.0
             stream = (stream
                 .replace("top_2", "top2")
                 .replace("match_2", "match2")
@@ -499,6 +533,13 @@ def build_signal_rows(proba_dict=None, m3_allocation=None, infer_date=None, skip
             nums = grp["numbers"]
             if not nums:
                 continue
+            model_name = f"m3_{stream}"
+            if skip_models and model_name in skip_models:
+                continue
+            # Chống ghi đè/duplicate nếu stream này đã được xử lý chuẩn từ proba_dict
+            if any(r["model_name"] == model_name for r in rows):
+                continue
+
             s_lower = stream.lower()
             is_3d = any(k in s_lower for k in ["top3", "match3", "top_3", "match_3", "3cang", "center_top3", "center_match3"])
             if is_3d:
@@ -506,8 +547,14 @@ def build_signal_rows(proba_dict=None, m3_allocation=None, infer_date=None, skip
             else:
                 formatted_nums = [str(n).zfill(2) for n in nums]
 
-            model_name = f"m3_{stream}"
             mean_conf = sum(grp["confidences"]) / len(grp["confidences"]) if grp["confidences"] else 0.0
+            if mean_conf == 0.0 and proba_dict and model_name in proba_dict:
+                p_items = proba_dict[model_name]
+                if isinstance(p_items, dict) and p_items:
+                    mean_conf = float(max(p_items.values()))
+                elif isinstance(p_items, (list, np.ndarray)) and len(p_items) > 0:
+                    mean_conf = float(max(p_items))
+
             pred_json = json.dumps([{"stream": stream, "numbers": formatted_nums}])
 
             rows.append({
@@ -519,6 +566,44 @@ def build_signal_rows(proba_dict=None, m3_allocation=None, infer_date=None, skip
                 "status": "PENDING",
                 "tag": "",
             })
+            m3_written_streams.add(stream)
+
+    # G-01: Ghi M3 NO_TRADE Sentinel Rows nếu MetaOptimizer PASS hoặc stream không có signal
+    existing_model_names = {r["model_name"] for r in rows}
+    M3_INFERENCE_STREAMS = ["top2", "match2", "combo2"]
+    for stream_suffix in M3_INFERENCE_STREAMS:
+        m3_model_name = f"m3_{stream_suffix}"
+        if skip_models and m3_model_name in skip_models:
+            continue
+        if m3_model_name not in existing_model_names:
+            conf_fallback = 0.0
+            if proba_dict and m3_model_name in proba_dict:
+                p_items = proba_dict[m3_model_name]
+                if isinstance(p_items, dict) and p_items:
+                    conf_fallback = float(max(p_items.values()))
+                elif isinstance(p_items, (list, np.ndarray)) and len(p_items) > 0:
+                    conf_fallback = float(max(p_items))
+            if conf_fallback == 0.0:
+                try:
+                    status_cache = "cache/today_confidence_status.json"
+                    if os.path.exists(status_cache):
+                        with open(status_cache, "r", encoding="utf-8") as _sf:
+                            s_data = json.load(_sf)
+                            if m3_model_name in s_data:
+                                conf_fallback = float(s_data[m3_model_name].get("p_max", 0.0))
+                except Exception:
+                    pass
+
+            rows.append({
+                "date": infer_date,
+                "region": "MB",
+                "model_name": m3_model_name,
+                "predicted_numbers": json.dumps([]),
+                "confidence_score": conf_fallback,
+                "status": "NO_TRADE",
+                "tag": "[M3 — MetaOptimizer PASS]",
+            })
+            existing_model_names.add(m3_model_name)
 
     return rows
 

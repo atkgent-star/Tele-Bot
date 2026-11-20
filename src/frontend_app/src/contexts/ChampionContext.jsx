@@ -99,7 +99,7 @@ export function ChampionProvider({ children }) {
   // Tự động fetch danh sách Champion khi khởi động App để sẵn sàng cho mọi tab (Overview, Grading, Leaderboard)
   useEffect(() => {
     let isMounted = true;
-    getLeaderboard()
+    getLeaderboard(true)
       .then(res => {
         if (isMounted && res.data && res.data.champions && res.data.champions.length > 0) {
           setAllChampions(res.data.champions);

@@ -1,0 +1,231 @@
+{
+  "sprint_id": "sprint-m3-revival-hardening",
+  "generated_at": "2026-11-08T01:18:30+07:00",
+  "plan_source": "docs/planning/prd-m3-revival-and-hardening.md",
+  "total_features": 5,
+  "features": [
+    {
+      "feature_id": "FEAT-M3-DATA",
+      "name": "Data Engine & Schema Multi-Region Hardening",
+      "epic": "E-M3-01",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-M3-01",
+          "description": "settle_table() parses both Dictionary and List signal formats without coercing hits to 0",
+          "backend_evidence": {
+            "source_file": "src/scripts/settle_vltk_signals.py",
+            "config_key": "",
+            "grep_pattern": "isinstance(signals, dict)"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-M3-02",
+          "description": "VLTKSignal schema has region column and table_vltk_signals supports MB, MT, MN",
+          "backend_evidence": {
+            "source_file": "src/data/database.py",
+            "config_key": "",
+            "grep_pattern": "region = Column(String"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-M3-03",
+          "description": "Daily automated VLTK generator service is wired to orchestrator after bulk_scrape",
+          "backend_evidence": {
+            "source_file": "src/orchestrator.py",
+            "config_key": "",
+            "grep_pattern": "generate_daily_vltk"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-M3-04",
+          "description": "table_vltk_signals has records up to current date with > 18,700 total rows",
+          "backend_evidence": {
+            "source_file": "src/scripts/backfill_vltk_gap.py",
+            "config_key": "",
+            "grep_pattern": "backfill_vltk_gap"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-M3-FEAT",
+      "name": "Feature Engineering & Consensus Signal Recovery",
+      "epic": "E-M3-02",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-M3-05",
+          "description": "FeatureEngineer.build_dataset extracts target day T signal m3_*_current alongside lags",
+          "backend_evidence": {
+            "source_file": "src/strategy/feature_engineer.py",
+            "config_key": "",
+            "grep_pattern": "m3_current"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-M3-06",
+          "description": "ConsensusRouter incorporates active votes from 5 base engines for current date and region",
+          "backend_evidence": {
+            "source_file": "src/strategy/vltk/consensus_router.py",
+            "config_key": "",
+            "grep_pattern": "VLTKSignal.region == region"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-M3-07",
+          "description": "scores_history.parquet has recovered standard deviation std > 0.035 for score_m3_match2",
+          "backend_evidence": {
+            "source_file": "src/strategy/combo_score_exporter.py",
+            "config_key": "",
+            "grep_pattern": "scores_history.parquet"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-M3-ARCH",
+      "name": "Architectural Unification & Safe Persistence",
+      "epic": "E-M3-03",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-M3-08",
+          "description": "run_m3_on_the_fly is deprecated/removed and all M3 runs exclusively via ModelRegistry",
+          "backend_evidence": {
+            "source_file": "src/pipeline/model_inference.py",
+            "config_key": "",
+            "grep_pattern": "load_m1_m2_models"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-M3-09",
+          "description": "db_persistence records true confidence probability for m3_match2 and m3_top2 (> 0.0000)",
+          "backend_evidence": {
+            "source_file": "src/pipeline/db_persistence.py",
+            "config_key": "",
+            "grep_pattern": "confidence_score"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-M3-10",
+          "description": "Windows console print statements are Unicode-safe without emoji charmap exceptions",
+          "backend_evidence": {
+            "source_file": "src/strategy/inference_m3_top.py",
+            "config_key": "",
+            "grep_pattern": "M3_TOP:"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-M3-MLOPS",
+      "name": "MLOps Feature Weights & PCA Artifact Packaging",
+      "epic": "E-M3-04",
+      "priority": "P1",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-M3-11",
+          "description": "BaseStreamTrainer applies feature_weights = 15.0 to m3_ features for m3 streams",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/base_stream_trainer.py",
+            "config_key": "",
+            "grep_pattern": "self.module_name in (\"m1\", \"m2\", \"m3\")"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-M3-12",
+          "description": "Saving M3 Champion produces both .json model and _pca_encoder.pkl artifact",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/base_stream_trainer.py",
+            "config_key": "",
+            "grep_pattern": "_pca_encoder.pkl"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-M3-13",
+          "description": "New m3_match2 Champion decision trees utilize >= 5 M3/VLTK feature splits",
+          "backend_evidence": {
+            "source_file": "models_champion/",
+            "config_key": "",
+            "grep_pattern": "m3_match2"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-M3-14",
+          "description": "portfolio_optimizer uses payout_config.json instead of hardcoded 23,000 VND and 2.478 odds",
+          "backend_evidence": {
+            "source_file": "src/strategy/vltk/portfolio_optimizer.py",
+            "config_key": "",
+            "grep_pattern": "get_payout_config"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-M3-GATE",
+      "name": "CIO Confidence Gate Recalibration",
+      "epic": "E-M3-05",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-M3-15",
+          "description": "m3_combo2 p_abs threshold in cio_confidence_thresholds.json is recalibrated <= 0.535",
+          "backend_evidence": {
+            "source_file": "cache/cio_confidence_thresholds.json",
+            "config_key": "cache/cio_confidence_thresholds.json#m3_combo2.p_abs",
+            "grep_pattern": ""
+          },
+          "api_evidence": {
+            "endpoint": "GET /api/confidence-status"
+          },
+          "frontend_evidence": {
+            "component": "Overview.jsx",
+            "jsx_pattern": "confidence-status",
+            "element_id": "confidence-status-badge",
+            "api_import_required": "getConfidenceStatus"
+          }
+        },
+        {
+          "ac_id": "AC-M3-16",
+          "description": "Full end-to-end regression test suite test_m3_revival_qa_pro.py passes 100%",
+          "backend_evidence": {
+            "source_file": "tests/test_m3_revival_qa_pro.py",
+            "config_key": "",
+            "grep_pattern": "def test_m3"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        }
+      ]
+    }
+  ]
+}

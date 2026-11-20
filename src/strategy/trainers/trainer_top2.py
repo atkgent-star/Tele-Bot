@@ -6,8 +6,8 @@ class Top2Trainer(HierarchicalStreamTrainer):
     def __init__(self, module_name: str = "m1"):
         super().__init__(stream_name="top2", module_name=module_name)
         
-    def prepare_data(self, df: pd.DataFrame, target_col: str = "is_top_2") -> Tuple[pd.DataFrame, pd.Series]:
-        return super().prepare_data(df, target_col)
+    def prepare_data(self, df: pd.DataFrame, target_col: str = "is_top_2", fit_encoders: bool = True) -> Tuple[pd.DataFrame, pd.Series]:
+        return super().prepare_data(df, target_col, fit_encoders=fit_encoders)
 
 if __name__ == "__main__":
     import argparse

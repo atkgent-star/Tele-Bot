@@ -22,8 +22,8 @@ class TrainerCenterTop3(BaseStreamTrainer):
     def get_target_col(self) -> str:
         return "is_top3_center"
         
-    def prepare_data(self, df: pd.DataFrame, target_col: str = "is_top3_center") -> Tuple[pd.DataFrame, pd.Series]:
-        return super().prepare_data(df, target_col)
+    def prepare_data(self, df: pd.DataFrame, target_col: str = "is_top3_center", fit_encoders: bool = True) -> Tuple[pd.DataFrame, pd.Series]:
+        return super().prepare_data(df, target_col, fit_encoders=fit_encoders)
 
     def get_min_pnl_to_promote(self) -> float:
         """

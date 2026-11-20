@@ -9,8 +9,16 @@ class DinhSoBotLogic(HostAppInterface):
     """
     async def on_message(self, dto: UnifiedDTO) -> AsyncGenerator[str, None]:
         user_name = dto.first_name or "bạn"
-        user_msg = dto.text
+        user_msg = (dto.text or "").strip()
         
+        # Kiểm tra nếu là câu hỏi hoặc lệnh tính PnL
+        lower_msg = user_msg.lower()
+        if any(lower_msg.startswith(p) for p in ("/ds-pnl", "/ds_pnl", "/dspnl", "/pnl", "ds-pnl", "ds_pnl", "dspnl", "pnl")):
+            from src.services.pnl_calculator_service import PnLCalculatorService
+            report = PnLCalculatorService.process_pnl_command(user_msg)
+            yield report
+            return
+
         # Generator giúp tạo hiệu ứng "typing..." trên Telegram
         yield f"Chào <b>{user_name}</b>, Định Số đã nhận được tin nhắn!\n"
         await asyncio.sleep(0.5)
@@ -18,7 +26,7 @@ class DinhSoBotLogic(HostAppInterface):
         yield f"Nội dung bạn vừa gửi: <i>{user_msg}</i>\n"
         await asyncio.sleep(0.5)
         
-        yield "Hệ thống Định Lượng AI (DestinyQuant) đang sẵn sàng phân tích... 🚀"
+        yield "Hệ thống Định Lượng AI (DestinyQuant) đang sẵn sàng phân tích... 🚀\n💡 Gõ <code>/ds-pnl</code> để tính toán PnL danh mục tức thì."
 
     async def on_account_link(self, telegram_id: int, uuid_payload: str) -> LinkResult:
         """

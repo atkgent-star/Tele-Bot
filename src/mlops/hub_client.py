@@ -528,6 +528,84 @@ def _copy_candidate_staging_file(source, target, lock_file) -> None:
                 os.remove(temp_target)
 
 
+BUNDLE_SIDECAR_SUFFIXES = (
+    "_macro_only.json",
+    "_encode_maps.json",
+    "_threshold.json",
+    "_preprocessing.json",
+    "_activation.json",
+    "_audit.json",
+    "_oos_audit.jsonl",
+    "_calibration.json",
+    "_equity_curve.json",
+    "_xai_importance.json",
+    "_equity_curve.png",
+    "_xai_importance.png",
+    "_pca_encoder.pkl",
+    "_regime_scaler.pkl",
+)
+MODEL_WEIGHT_EXTS = (".joblib", ".ubj", ".json", ".pkl")
+
+
+def collect_candidate_prefixes(directory: str) -> dict:
+    prefixes = {}
+    NON_CANDIDATE_NAMES = {
+        "swarm_correlation_matrix.json", "antisniper_state.json", "cache_registry.json",
+        "cio_confidence_thresholds.json", "dataset-metadata.json", "holdout_results.json",
+        "kaggle.json", "kernel-metadata.json", "model_registry.json", "odds.json",
+        "onnx_export_status.json", "package-lock.json", "partition_manifest.json",
+        "system_state.json", "today_confidence_status.json", "access_token",
+        "build_version.json", "dinhso.json", "dinhso_core.json", "dinhso_runtime.json",
+        "latest_champion_marker.json"
+    }
+    for root, _, files in os.walk(directory):
+        for fname in files:
+            if (
+                "artifact" in fname.lower()
+                or fname.endswith(('.db', '.sqlite', '.log', '.txt'))
+                or fname in ("kernel-metadata.json", "dataset-metadata.json")
+                or fname.endswith("-metadata.json")
+                or fname in NON_CANDIDATE_NAMES
+                or fname.startswith(("benchmark_", "baseline_audit_", "post_fix_audit_", "a_allocator_1", "a_allocator_20"))
+            ):
+                continue
+            if fname.endswith(('.json', '.ubj', '.pkl', '.joblib', '.jsonl', '.png')):
+                base = fname
+                matched_sidecar = False
+                for suffix in BUNDLE_SIDECAR_SUFFIXES:
+                    if base.endswith(suffix):
+                        base = base[:-len(suffix)]
+                        matched_sidecar = True
+                        break
+                if not matched_sidecar:
+                    for ext in MODEL_WEIGHT_EXTS:
+                        if base.endswith(ext):
+                            base = base[:-len(ext)]
+                            break
+                prefixes.setdefault(base, []).append(os.path.join(root, fname))
+    return prefixes
+
+
+def select_primary_weight_file(base: str, file_paths: list) -> str:
+    # BUG-P1 FIX: Prefer primary weight files (.joblib -> .ubj -> .json -> non-sidecar .pkl)
+    for ext in (".joblib", ".ubj", ".json", ".pkl"):
+        for p in file_paths:
+            if os.path.basename(p) == f"{base}{ext}":
+                return p
+    return None
+
+
+class CloudGpuHubClient:
+    """Client for Cloud GPU Hub operations."""
+    @staticmethod
+    def _collect_candidate_prefixes(directory: str) -> dict:
+        return collect_candidate_prefixes(directory)
+
+    @staticmethod
+    def _select_primary_weight_file(base: str, file_paths: list) -> str:
+        return select_primary_weight_file(base, file_paths)
+
+
 def download_and_promote(job_id: str) -> str:
     """
     Tải artifact ZIP từ Hub về, giải nén, phục hồi genetic memory,
@@ -573,7 +651,7 @@ def download_and_promote(job_id: str) -> str:
             detail = dl_err.response.text if hasattr(dl_err, 'response') and dl_err.response else str(dl_err)
             logger.error(f"❌ Lỗi tải/giải nén Artifact cho job {job_id}: {detail}")
             _unrecord_processed_job(job_id)
-            # Keep partial evidence for reconciliation; retries use unique paths.
+            shutil.rmtree(artifact_job_dir, ignore_errors=True)
             raise
 
         try:
@@ -642,41 +720,15 @@ def download_and_promote(job_id: str) -> str:
 
             # Gom nhóm theo prefix — nhận diện tất cả model candidates trong artifact ZIP
             prefixes = {}
-            for root, _, files in list(os.walk(artifact_extract_dir)) + list(os.walk(job_staging_dir)):
-                for fname in files:
-                    if (
-                        "artifact" in fname.lower()
-                        or fname.endswith(('.db', '.sqlite', '.log', '.txt'))
-                        or fname in ("kernel-metadata.json", "dataset-metadata.json")
-                        or fname.endswith("-metadata.json")
-                    ):
-                        continue
-                    # Chấp nhận các file model hoặc gene config hợp lệ
-                    if fname.endswith(('.json', '.ubj', '.pkl', '.joblib', '.jsonl', '.png')):
-                        base = fname
-                        for suffix in ['_macro_only.json', '_encode_maps.json', '_threshold.json', '_oos_audit.jsonl', '_calibration.json', '_equity_curve.json', '_xai_importance.json', '_equity_curve.png', '_xai_importance.png', '.pkl', '.json', '.ubj', '.joblib']:
-                            if base.endswith(suffix):
-                                base = base[:-len(suffix)]
-                                break
-                        if base not in prefixes:
-                            prefixes[base] = []
-                        prefixes[base].append(os.path.join(root, fname))
+            for d in (artifact_extract_dir, job_staging_dir):
+                if os.path.exists(d):
+                    for base_k, paths in collect_candidate_prefixes(d).items():
+                        prefixes.setdefault(base_k, []).extend(paths)
 
             staged_candidate_bases = []
             for base, file_paths in prefixes.items():
                 # Tìm file model chính để chạy Quality Gate
-                main_model = None
-                for p in file_paths:
-                    if p.endswith('.pkl'):
-                        main_model = p
-                        break
-
-                if not main_model:
-                    for p in file_paths:
-                        if p.endswith(('.json', '.ubj', '.joblib')) and not p.endswith(('_macro_only.json', '_encode_maps.json', '_threshold.json', '_calibration.json')):
-                            main_model = p
-                            break
-
+                main_model = select_primary_weight_file(base, file_paths)
                 if not main_model:
                     logger.warning(f"⚠️ Không tìm thấy file model chính cho {base}")
                     continue

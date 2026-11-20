@@ -41,8 +41,10 @@ class Top2Marginalizer:
             # P(A or B) = 1 - (1 - P(A))*(1 - P(B))
             prod_complement = np.prod(1.0 - arr)
             return float(1.0 - prod_complement)
+        elif method in ("sum", "sum_normalized"):
+            return float(np.sum(arr))
         else:
-            raise ValueError(f"Unknown marginalization method: {method}. Use 'noisy_or' or 'max'.")
+            raise ValueError(f"Unknown marginalization method: {method}. Use 'sum_normalized', 'sum', 'noisy_or', or 'max'.")
 
     def marginalize(
         self,
@@ -68,18 +70,43 @@ class Top2Marginalizer:
             return []
 
         results = {}
-        for num2, group in df.groupby(last2_col):
-            # Format số thành 2 chữ số chuẩn '00'..'99'
-            num2_str = f"{int(num2):02d}"
-            probs = group[proba_col].values
-            comb_prob = self.combine_probabilities(probs, method=method)
-            results[num2_str] = comb_prob
+        if method in ("sum_normalized", "softmax_sum", "sum"):
+            raw_sums = {}
+            for num2, group in df.groupby(last2_col):
+                num2_str = f"{int(num2):02d}"
+                probs = group[proba_col].values
+                raw_sums[num2_str] = float(np.sum(np.nan_to_num(probs, nan=0.0)))
 
-        # Đảm bảo đủ 100 số (nếu có số nào thiếu trong df thì gán 0.0)
-        for i in range(100):
-            s = f"{i:02d}"
-            if s not in results:
-                results[s] = 0.0
+            for i in range(100):
+                s = f"{i:02d}"
+                if s not in raw_sums:
+                    raw_sums[s] = 0.0
+
+            if method == "softmax_sum":
+                keys = list(raw_sums.keys())
+                vals = np.array([raw_sums[k] for k in keys], dtype=float)
+                exp_vals = np.exp(vals - np.max(vals))
+                probs_sm = exp_vals / np.sum(exp_vals)
+                results = {k: float(p) for k, p in zip(keys, probs_sm)}
+            else: # sum_normalized or sum
+                total_sum = sum(raw_sums.values())
+                if total_sum > 0:
+                    results = {k: v / total_sum for k, v in raw_sums.items()}
+                else:
+                    results = {k: 0.01 for k in raw_sums.keys()}
+        else:
+            for num2, group in df.groupby(last2_col):
+                # Format số thành 2 chữ số chuẩn '00'..'99'
+                num2_str = f"{int(num2):02d}"
+                probs = group[proba_col].values
+                comb_prob = self.combine_probabilities(probs, method=method)
+                results[num2_str] = comb_prob
+
+            # Đảm bảo đủ 100 số (nếu có số nào thiếu trong df thì gán 0.0)
+            for i in range(100):
+                s = f"{i:02d}"
+                if s not in results:
+                    results[s] = 0.0
 
         sorted_results = sorted(results.items(), key=lambda x: x[1], reverse=True)
         return sorted_results

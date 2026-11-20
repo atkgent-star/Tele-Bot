@@ -3,6 +3,7 @@ import glob
 import joblib
 import pandas as pd
 import json
+import numpy as np
 from typing import List
 
 import logging
@@ -18,15 +19,42 @@ class ComboScoreExporter:
         self.fe = FeatureEngineer()
         
     def _find_base_models(self) -> List[str]:
-        """Tìm tất cả các file champion models của Layer 1 trong models_champion."""
-        files = glob.glob("models_champion/*_win_*.json") + glob.glob("models_champion/*_win_*.pkl")
+        """Tìm tất cả các file champion models của Layer 1 dùng ModelRegistry SSoT hoặc fallback quét thư mục."""
+        base_models = []
+        try:
+            from src.mlops.model_registry import ModelRegistry
+            registry = ModelRegistry()
+            modules = ["m1", "m2", "m3", "m4"]
+            streams = ["match2", "top2", "match3", "top3"]
+            import itertools
+            for mod, st in itertools.product(modules, streams):
+                path = registry.get_best_model_path(mod, st)
+                if path and os.path.exists(path):
+                    if not any(path.endswith(ext) for ext in [
+                        ".jsonl", ".db", "_preprocessing.json", "_activation.json",
+                        "_oos_audit.jsonl", "_pca_encoder.pkl", "_encode_maps.json", "_threshold.json"
+                    ]):
+                        if path not in base_models:
+                            base_models.append(path)
+        except Exception as e:
+            logger.warning(f"ModelRegistry query failed: {e}")
+
+        if base_models:
+            return base_models
+
+        # Fallback quét thư mục models_champion
+        files = []
+        for ext in ["*.json", "*.joblib", "*.ubj", "*.pkl"]:
+            files.extend(glob.glob(os.path.join("models_champion", f"*_win_{ext}")))
+            files.extend(glob.glob(os.path.join("models_champion", f"*{ext}")))
         
         # Lọc bỏ các file metadata và fallback macro_only
         exclude_exts = [
             "_threshold.json", "_encode_maps.json", "_golden.json", "_strategy.json", "_pnl_report.json",
-            "_audit.json", "_xai_importance.json", "_calibration.json", "_equity_curve.json", "_pca_encoder.pkl", "_oos_audit.jsonl"
+            "_audit.json", "_xai_importance.json", "_calibration.json", "_equity_curve.json", "_pca_encoder.pkl",
+            "_oos_audit.jsonl", "_preprocessing.json", "_activation.json"
         ]
-        files = [f for f in files if not any(f.endswith(ext) or ext in f for ext in exclude_exts) and "macro_only" not in f]
+        files = [f for f in set(files) if not any(f.endswith(ext) or ext in f for ext in exclude_exts) and "macro_only" not in f]
         
         valid_streams = ["match2", "top2", "match3", "top3"]
         best_models = {}
@@ -41,7 +69,7 @@ class ComboScoreExporter:
                         parts = filename.split('_win_')
                         col_name = parts[0].replace("MB_", "").replace("MN_", "").replace("MT_", "")
                         # Extract PnL
-                        pnl = int(parts[1].split(".")[0].split("_")[0])
+                        pnl = int(parts[1].split(".")[0].split("_")[0]) if len(parts) > 1 else 0
                         
                         if col_name not in best_models or pnl > best_models[col_name][1]:
                             best_models[col_name] = (f, pnl)
@@ -122,7 +150,8 @@ class ComboScoreExporter:
                 X_model_infer = X_infer.copy()
 
                 # Áp dụng encode_maps nếu có file tương ứng (Apply model-specific label encodings)
-                encode_map_path = model_path.replace(".json", "_encode_maps.json")
+                base_model_no_ext = os.path.splitext(model_path)[0]
+                encode_map_path = f"{base_model_no_ext}_encode_maps.json"
                 if os.path.exists(encode_map_path):
                     try:
                         with open(encode_map_path, "r", encoding="utf-8") as _f:
@@ -135,8 +164,25 @@ class ComboScoreExporter:
 
                 # Chuyển đổi các cột object/category còn lại sang float numeric, fillna(0.0)
                 for _col in X_model_infer.columns:
-                    if X_model_infer[_col].dtype == object or str(X_model_infer[_col].dtype) == 'category':
+                    if not pd.api.types.is_numeric_dtype(X_model_infer[_col]):
                         X_model_infer[_col] = pd.to_numeric(X_model_infer[_col], errors='coerce').fillna(0.0)
+
+                # Sibling PCA Encoder loading (REC-33 / BUG-13)
+                pca_path = f"{base_model_no_ext}_pca_encoder.pkl"
+                if os.path.exists(pca_path):
+                    try:
+                        pca = joblib.load(pca_path)
+                        if hasattr(pca, "transform"):
+                            num_cols = [c for c in X_model_infer.columns if pd.api.types.is_numeric_dtype(X_model_infer[c])]
+                            X_num = X_model_infer[num_cols].values
+                            pca_feats = pca.transform(X_num)
+                            if hasattr(pca_feats, "shape"):
+                                n_dims = pca_feats.shape[1] if len(pca_feats.shape) > 1 else 1
+                                for dim_idx in range(n_dims):
+                                    col_dim = f"pca_dim_{dim_idx}"
+                                    X_model_infer[col_dim] = pca_feats[:, dim_idx] if len(pca_feats.shape) > 1 else pca_feats
+                    except Exception as _pca_err:
+                        logger.warning(f"Không thể nạp sibling PCA encoder cho {col_name}: {_pca_err}")
 
                 if model_path.endswith(".json"):
                     import xgboost as xgb
@@ -157,7 +203,7 @@ class ComboScoreExporter:
                     preds = model.predict(dmatrix)
                     print(f"    -> [DEBUG] DONE Predicting for {col_name}!")
                 else:
-                    # Nếu là file .pkl, khả năng cao là HierarchicalWrapper (chứa bundle dict)
+                    # Nếu là file .pkl hoặc .joblib
                     try:
                         from src.strategy.trainers.hierarchical_trainer import HierarchicalWrapper
                         model = HierarchicalWrapper.load_bundle(model_path)
@@ -175,10 +221,22 @@ class ComboScoreExporter:
                     if hasattr(model, 'set_predict_context') and 'number' in df_full.columns:
                         model.set_predict_context(df_full['number'].values.astype(int))
                         
-                    print(f"    -> [DEBUG] Predicting with PKL model for {col_name}...")
-                    preds = model.predict_proba(X_input)[:, 1]
+                    print(f"    -> [DEBUG] Predicting with PKL/joblib model for {col_name}...")
+                    if hasattr(model, "predict_proba"):
+                        preds = model.predict_proba(X_input)
+                        if getattr(preds, "ndim", 1) > 1 and preds.shape[1] > 1:
+                            preds = preds[:, 1]
+                    else:
+                        preds = model.predict(X_input)
                     print(f"    -> [DEBUG] DONE Predicting for {col_name}!")
                     
+                preds = np.asarray(preds, dtype=float).ravel()
+                pred_std = float(np.std(preds))
+                if pred_std < 0.005:
+                    logger.warning(
+                        f"[COMBO-SCORE-COLLAPSE] Variance of predictions for {col_name} collapsed: std={pred_std:.4f} < 0.005"
+                    )
+
                 score_df[f"score_{col_name}"] = preds
             except Exception as e:
                 logger.error(f"Lỗi scoring model {model_path}: {e}")

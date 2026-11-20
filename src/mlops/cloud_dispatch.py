@@ -14,6 +14,7 @@ import os
 import json
 import uuid
 import logging
+import threading
 import requests
 from datetime import datetime
 from typing import Dict, List, Optional, Callable, Any
@@ -42,6 +43,10 @@ TERMINAL_DISPATCH_STATUSES = {
     CloudDispatchStatus.RETRYABLE_FAILED.value,
     "FAILED",
     "COMPLETED",
+    "PARTIAL_COMPLETED",
+    "DEAD_LETTER",
+    "EXPIRED",
+    "CANCELLED",
     "REJECTED",
     "DONE",
     "AUDIT_QUEUED",
@@ -64,6 +69,10 @@ class CloudDispatchCoordinator:
     Điều phối viên điều phối Cloud Train duy nhất (SSoT cho Cloud Dispatch).
     """
 
+    # Fallback in-process lock khi FileLock không khả dụng (Google Drive path)
+    _THREADING_LOCK_FALLBACK = threading.Lock()
+    _USING_FALLBACK_LOCK = False
+
     def __init__(
         self,
         state_file: Optional[str] = None,
@@ -75,7 +84,208 @@ class CloudDispatchCoordinator:
         self.lock_timeout = lock_timeout
 
         os.makedirs(os.path.dirname(os.path.abspath(self.lock_file)), exist_ok=True)
-        self.lock = FileLock(self.lock_file, timeout=self.lock_timeout)
+        self.lock = self._create_lock()
+
+    def _create_lock(self):
+        """Tạo FileLock, fallback sang threading.Lock nếu path không support file locking (Google Drive/WinError 87)."""
+        try:
+            fl = FileLock(self.lock_file, timeout=self.lock_timeout)
+            # Test ngay khi khởi tạo để phát hiện lỗi sớm
+            fl.acquire(timeout=0.5)
+            fl.release()
+            return fl
+        except OSError as e:
+            if getattr(e, 'winerror', None) == 87 or 'WinError 87' in str(e):
+                logger.warning(
+                    f"[CloudDispatch] FileLock không khả dụng trên path '{self.lock_file}' "
+                    f"(WinError 87 — Google Drive không hỗ trợ file locking). "
+                    f"Fallback sang threading.Lock (in-process only)."
+                )
+                CloudDispatchCoordinator._USING_FALLBACK_LOCK = True
+                return CloudDispatchCoordinator._THREADING_LOCK_FALLBACK
+            raise
+        except Exception:
+            fl = FileLock(self.lock_file, timeout=self.lock_timeout)
+            return fl
+
+    def try_recover_stale_state(self) -> bool:
+        """
+        [SELF-HEALING GUARD] Tự động phát hiện và giải phóng các trạng thái kẹt:
+        1. Kẹt DOWNLOADING/ARTIFACT_PENDING quá 1 ngày khi CGH offline -> Reset về COMPLETE.
+        2. Kẹt SUBMIT_UNKNOWN / SUBMITTING / RESERVED quá hạn (> 2 giờ hoặc khác ngày):
+           - Nếu không có master_job_id (chưa từng tạo được job trên Hub) -> Auto-reset về COMPLETE.
+           - Nếu có master_job_id: query Hub. Nếu Hub offline > 6h hoặc Hub trả về 404/không tồn tại -> Auto-reset về COMPLETE.
+        Trả về True nếu đã phục hồi.
+        """
+        try:
+            with self.lock:
+                if not os.path.exists(self.state_file):
+                    return False
+                with open(self.state_file, "r", encoding="utf-8") as f:
+                    state = json.load(f)
+
+                dispatch_status = state.get("dispatch_status", "")
+                hub_url = os.environ.get("CGH_HUB_URL", "http://127.0.0.1:8090")
+
+                # Case 1: Kẹt DOWNLOADING / ARTIFACT_PENDING
+                if dispatch_status in ("DOWNLOADING", "ARTIFACT_PENDING"):
+                    try:
+                        import urllib.request
+                        urllib.request.urlopen(f"{hub_url}/health", timeout=2)
+                        logger.info("[CloudDispatch] CGH online — giữ trạng thái DOWNLOADING.")
+                        return False
+                    except Exception:
+                        pass  # CGH offline → cần kiểm tra age
+
+                    last_at_str = state.get("last_dispatched_at", "")
+                    try:
+                        last_at = datetime.fromisoformat(last_at_str)
+                        age_days = (datetime.now() - last_at).days
+                    except Exception:
+                        age_days = 99
+
+                    if age_days < 1:
+                        logger.warning("[CloudDispatch] State DOWNLOADING nhưng job mới < 1 ngày và CGH offline — giữ nguyên để tránh mất data.")
+                        return False
+
+                    logger.warning(
+                        f"[CloudDispatch] ⚠️ State kẹt DOWNLOADING {age_days} ngày + CGH offline "
+                        f"→ Auto-reset về COMPLETE (ARTIFACT_SKIP_CGH_OFFLINE)."
+                    )
+
+                    shards = state.get("shards", {})
+                    artifact_status = state.get("artifact_status", {})
+                    for shard_id in shards:
+                        shards[shard_id] = "DONE"
+                        artifact_status[shard_id] = "ARTIFACT_SKIP_CGH_OFFLINE"
+
+                    processed_jobs = set(state.get("processed_jobs", []))
+                    processed_jobs.update(shards.keys())
+
+                    state["shards"] = shards
+                    state["artifact_status"] = artifact_status
+                    state["status"] = "COMPLETED_NO_CHAMP"
+                    state["dispatch_status"] = "COMPLETE"
+                    state["error"] = None
+                    state["active_intent"] = None
+                    state["processed_jobs"] = sorted(processed_jobs)
+
+                    tmp_p = f"{self.state_file}.tmp"
+                    with open(tmp_p, "w", encoding="utf-8") as f:
+                        json.dump(state, f, indent=2, ensure_ascii=False)
+                    os.replace(tmp_p, self.state_file)
+
+                    logger.info("[CloudDispatch] ✅ Đã reset state DOWNLOADING → COMPLETE thành công.")
+                    return True
+
+                # Case 2: Kẹt SUBMIT_UNKNOWN / SUBMITTING / RESERVED (Self-Healing)
+                if dispatch_status in ("SUBMIT_UNKNOWN", "SUBMITTING", "RESERVED"):
+                    active_intent = state.get("active_intent") or {}
+                    ts_str = active_intent.get("updated_at") or active_intent.get("created_at") or state.get("last_dispatched_at") or ""
+                    try:
+                        dt = datetime.fromisoformat(ts_str)
+                        age_seconds = (datetime.now() - dt).total_seconds()
+                    except Exception:
+                        age_seconds = 86400 * 7
+
+                    # Nếu mới < 30 phút, để nguyên cho submission/retry tự nhiên
+                    if age_seconds < 1800:
+                        return False
+
+                    master_id = active_intent.get("master_job_id") or state.get("master_job_id")
+                    intent_shards = active_intent.get("shards") or {}
+
+                    # Nếu không có master_job_id và không có shards (chưa gửi thành công tới Hub)
+                    # hoặc tuổi > 2 giờ -> Đây chắc chắn là stale intent cần giải phóng
+                    is_stale = False
+                    if not master_id or not intent_shards:
+                        is_stale = True
+                    elif age_seconds > 7200:
+                        is_stale = True
+
+                    if is_stale:
+                        logger.warning(
+                            f"[CloudDispatch] ⚠️ Phát hiện Intent kẹt {dispatch_status} "
+                            f"(age={age_seconds/3600:.1f}h, master={master_id}) → Tự động mở khóa (Self-Healing)."
+                        )
+                        state["dispatch_status"] = "COMPLETE"
+                        if state.get("status") in ("SUBMIT_UNKNOWN", "SUBMITTING", "RESERVED"):
+                            state["status"] = "COMPLETED_NO_CHAMP"
+                        state["active_intent"] = None
+                        state["error"] = None
+
+                        tmp_p = f"{self.state_file}.tmp"
+                        with open(tmp_p, "w", encoding="utf-8") as f:
+                            json.dump(state, f, indent=2, ensure_ascii=False)
+                        os.replace(tmp_p, self.state_file)
+
+                        logger.info(f"[CloudDispatch] ✅ Đã tự động giải phóng stale intent {dispatch_status} → COMPLETE.")
+                        return True
+
+                # Case 3 (BUG-D1 FIX): Kẹt RUNNING / PENDING quá max_hours + 2h hoặc Hub báo terminal
+                if dispatch_status in ("RUNNING", "PENDING"):
+                    last_at_str = state.get("last_dispatched_at", "")
+                    max_hours = float(state.get("max_hours", 9.0) or 9.0)
+                    stale_ttl_hours = max(max_hours + 2.0, 12.0)
+                    try:
+                        age_hours = (datetime.now() - datetime.fromisoformat(last_at_str)).total_seconds() / 3600.0
+                    except Exception:
+                        age_hours = stale_ttl_hours + 1.0
+
+                    # Check whether all shards in state are already terminal
+                    shards_map = state.get("shards", {}) or {}
+                    all_shards_terminal = bool(shards_map) and all(
+                        str(v).upper() in TERMINAL_DISPATCH_STATUSES for v in shards_map.values()
+                    )
+                    if all_shards_terminal or age_hours >= stale_ttl_hours:
+                        reason = "ALL_SHARDS_TERMINAL" if all_shards_terminal else f"STALE_RUNNING_{age_hours:.1f}H"
+                        logger.warning(f"[CloudDispatch] Recovering stuck {dispatch_status} job ({reason}) -> COMPLETE")
+                        state["status"] = "PARTIAL_COMPLETED" if all_shards_terminal else "EXPIRED"
+                        state["dispatch_status"] = "COMPLETE"
+                        state["active_intent"] = None
+                        state["recovered_reason"] = reason
+                        tmp_p = f"{self.state_file}.tmp"
+                        with open(tmp_p, "w", encoding="utf-8") as f:
+                            json.dump(state, f, indent=2, ensure_ascii=False)
+                        os.replace(tmp_p, self.state_file)
+                        return True
+
+                return False
+        except Exception as e:
+            logger.error(f"[CloudDispatch] Lỗi try_recover_stale_state: {e}")
+            return False
+
+    def try_recover_stale_downloading(self) -> bool:
+        """Alias tương thích ngược với code cũ."""
+        return self.try_recover_stale_state()
+
+    def force_reset_lock(self, reason: str = "Manual Admin Reset") -> dict:
+        """
+        [MANUAL / API UNLOCK] Mở khóa cưỡng bức và thu dọn intent kẹt.
+        """
+        with self.lock:
+            state = self.load_state()
+            old_status = state.get("dispatch_status")
+            old_intent = (state.get("active_intent") or {}).get("intent_id")
+
+            state["dispatch_status"] = CloudDispatchStatus.COMPLETE.value
+            if state.get("status") in ACTIVE_DISPATCH_STATUSES:
+                state["status"] = "COMPLETED_NO_CHAMP"
+            state["active_intent"] = None
+            state["error"] = None
+
+            tmp_p = f"{self.state_file}.tmp"
+            with open(tmp_p, "w", encoding="utf-8") as f:
+                json.dump(state, f, indent=2, ensure_ascii=False)
+            os.replace(tmp_p, self.state_file)
+
+            logger.info(f"🔓 [CloudDispatch] force_reset_lock: {old_status} ({old_intent}) → COMPLETE ({reason})")
+            return {
+                "previous_status": old_status,
+                "previous_intent": old_intent,
+                "current_status": CloudDispatchStatus.COMPLETE.value,
+                "reason": reason,
+            }
 
     def load_state(self) -> dict:
         """Đọc state bền vững từ disk, tự động migrate schema v1 lên v2."""
@@ -444,3 +654,7 @@ class CloudDispatchCoordinator:
                 self.save_state(state)
                 logger.warning(f"⚠️ [RECONCILE-FAILED] Hub xác nhận job không tồn tại. Đã chuyển sang RETRYABLE_FAILED.")
                 return False
+
+
+# Alias for backward compatibility
+CloudDispatch = CloudDispatchCoordinator

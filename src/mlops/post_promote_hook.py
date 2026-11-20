@@ -353,12 +353,61 @@ def _stage_inference(champion_hash: str):
         raise
 
 
+def _stage_activation_verify(champion_hash: str):
+    """
+    Stage 6 (REC-21 / BUG-P2): Xác thực activation & provenance, ghi _activation.json cho live trading.
+    """
+    model_name = _hash_to_model_name(champion_hash)
+    if not model_name:
+        logger.warning(f"[ACTIVATION-VERIFY] Không tìm thấy tên model cho hash {champion_hash}")
+        return
+
+    from src.mlops.promotion_gate import resolve_candidate_bundle
+    from src.mlops.promotion_service import set_candidate_activation_state
+
+    resolved = resolve_candidate_bundle("models_champion", model_name)
+    b_hash = resolved.bundle_hash
+
+    # Kiểm tra audit file nếu có
+    audit_file = ROOT / "models_champion" / f"{model_name}_audit.json"
+    if audit_file.exists():
+        try:
+            with open(audit_file, "r", encoding="utf-8") as af:
+                audit_data = json.load(af)
+            if not audit_data.get("candidate_id") or not audit_data.get("bundle_hash"):
+                audit_data["candidate_id"] = model_name
+                audit_data["bundle_hash"] = b_hash
+                with open(audit_file, "w", encoding="utf-8") as af:
+                    json.dump(audit_data, af, indent=2)
+        except Exception as e_aud:
+            logger.warning(f"[ACTIVATION-VERIFY] Không cập nhật được provenance cho {model_name}_audit.json: {e_aud}")
+
+    skip_infer = os.environ.get("SKIP_POST_PROMOTE_INFERENCE_TEST", "0") == "1"
+    if not skip_infer:
+        try:
+            run_post_promote_inference(model_name, bundle_hash=b_hash, champion_dir="models_champion")
+            infer_ok = True
+        except Exception as exc:
+            logger.warning(f"[ACTIVATION-VERIFY] Inference verification failed: {exc}")
+            infer_ok = False
+    else:
+        infer_ok = True
+
+    if infer_ok:
+        set_candidate_activation_state("models_champion", model_name, active=True, pending_verification=False, bundle_hash=b_hash)
+        logger.info(f"✅ [ACTIVATION-VERIFY] Đã kích hoạt {model_name} thành công với bundle_hash={b_hash}")
+    else:
+        set_candidate_activation_state("models_champion", model_name, active=False, pending_verification=True, bundle_hash=b_hash)
+        raise RuntimeError(f"Activation verification failed for candidate {model_name}")
+
+
 _STAGE_RUNNERS = {
     "holdout_refresh":  _stage_holdout_refresh,
     "audit":            _stage_audit,
     "onnx_export":      _stage_onnx_export,      # BUG-SP56-001 fix: nối dây ONNX exporter
     "cio_update":       _stage_cio_update,       # BUG-CIO-001 fix: recalibrate P_abs tự động
     "quarantine_check": _stage_quarantine_check,
+    "activation_verify": _stage_activation_verify,
 }
 
 

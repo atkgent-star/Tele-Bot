@@ -16,15 +16,20 @@ from logging.handlers import RotatingFileHandler
 import subprocess
 import threading
 
+from src.utils.security_masking import SensitiveDataLogFilter, redact_sensitive_text, mask_token, mask_chat_id
+
+file_handler = RotatingFileHandler("dinhso_engine.log", maxBytes=50 * 1024 * 1024, backupCount=5, encoding="utf-8")
+file_handler.addFilter(SensitiveDataLogFilter())
+stdout_handler = logging.StreamHandler(sys.stdout)
+stdout_handler.addFilter(SensitiveDataLogFilter())
+
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-    handlers=[
-        RotatingFileHandler("dinhso_engine.log", maxBytes=50 * 1024 * 1024, backupCount=5, encoding="utf-8"),
-        logging.StreamHandler(sys.stdout)
-    ]
+    handlers=[file_handler, stdout_handler]
 )
 logger = logging.getLogger("DinhSo-API")
+logger.addFilter(SensitiveDataLogFilter())
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, BackgroundTasks, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
@@ -546,22 +551,27 @@ scheduler = AsyncIOScheduler(timezone="Asia/Ho_Chi_Minh")
 
 def scheduled_daily_job():
     """Chạy hàng ngày: Cào data & Inference (Không Train AI)"""
-    from src.data.database import SessionLocal, ModelSignal
-    from src.pipeline.feature_building import _resolve_target_date
+    from src.data.database import SessionLocal, DailyDraw, ModelSignal
+    from datetime import date, timedelta
     
     logger.info("⏰ BẮT ĐẦU: Lịch trình Daily Job")
     
-    # Logic chống chạy trùng: Nếu đã có tín hiệu số trade của target_date thì mới Skip
+    # Logic chống chạy trùng lịch dự phòng:
+    # Chỉ Skip khi CẢ HAI điều kiện đều thỏa:
+    # 1. Đã có kết quả cào (DailyDraw) của ngày hôm nay (today_str).
+    # 2. Đã có tín hiệu dự báo (ModelSignal) của ngày tiếp theo (tomorrow_str).
     db = SessionLocal()
     try:
-        target_date = _resolve_target_date()
+        today_str = date.today().isoformat()
+        tomorrow_str = (date.today() + timedelta(days=1)).isoformat()
+        has_draw = db.query(DailyDraw).filter(DailyDraw.date == today_str).first()
         has_signal = db.query(ModelSignal).filter(
-            ModelSignal.date == target_date,
+            ModelSignal.date == tomorrow_str,
             ModelSignal.region == "MB",
             ModelSignal.status.in_(["PENDING", "NO_TRADE"])
         ).first()
-        if has_signal:
-            logger.info(f"✅ Đã có số trade ngày mục tiêu {target_date} trong DB. Skip lịch dự phòng.")
+        if has_draw and has_signal:
+            logger.info(f"✅ Đã có kết quả ngày {today_str} và số trade ngày {tomorrow_str} trong DB. Skip lịch dự phòng.")
             return
     except Exception as e:
         logger.error(f"Lỗi khi check DB: {e}")
@@ -618,8 +628,17 @@ def post_train_inference_job(send_telegram: bool = True):
             logger.error("[POST-TRAIN] Không có dữ liệu inference. Abort.")
             return
 
-        # Bước 3: Chạy inference tất cả modules
+        # Bước 3: Chạy inference tất cả modules & B2 Calibration trước A_Allocator (REC-27)
         proba_dict = run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_3d, day_data_numbers_3d)
+        try:
+            from src.strategy.b2_calibrator import B2_Calibrator
+            _b2 = B2_Calibrator()
+            _b2.fit()
+            _raw_p = proba_dict.get("_raw_probas", proba_dict)
+            proba_dict = _b2.calibrate(proba_dict)
+            proba_dict["_calibrated_probas"] = _b2.calibrate_full_for_allocator(_raw_p)
+        except Exception as _b2_err:
+            logger.warning(f"[POST-TRAIN] B2 Calibrator thất bại: {_b2_err}")
         proba_dict = run_allocator(proba_dict, infer_date=infer_date)
 
         # Bước 3.5: Kelly Allocation — phải sau khi có proba_dict thật
@@ -634,8 +653,10 @@ def post_train_inference_job(send_telegram: bool = True):
         combo_written = set()
         try:
             combo_results = run_combo_meta_inference(infer_date)
-            if combo_results:
-                combo_written = {"m1_combo2", "m2_combo2", "m3_combo2"}
+            if isinstance(combo_results, dict):
+                combo_written = {k for k, v in combo_results.items() if v}
+            elif combo_results:
+                combo_written = {f"{r.get('module')}_{r.get('stream')}" for r in combo_results if r.get('module') and r.get('stream')}
         except Exception as combo_err:
             logger.warning(f"[POST-TRAIN] Combo inference that bai (khong anh huong cac buoc khac): {combo_err}")
 
@@ -755,6 +776,17 @@ def cloud_polling_job():
     Bảo vệ: bỏ qua shard đã terminal hoặc Hub không có job này.
     """
     state = _load_cloud_state()
+
+    # [SELF-HEALING GUARD] Kiểm tra và tự giải phóng nếu state bị kẹt SUBMIT_UNKNOWN / DOWNLOADING
+    if state.get("dispatch_status") in ("SUBMIT_UNKNOWN", "SUBMITTING", "DOWNLOADING", "ARTIFACT_PENDING"):
+        try:
+            from src.mlops.cloud_dispatch import CloudDispatchCoordinator
+            coord = CloudDispatchCoordinator(state_file=CLOUD_STATE_FILE)
+            if coord.try_recover_stale_state():
+                state = _load_cloud_state()
+        except Exception as _rec_err:
+            logger.warning(f"[Cloud Polling] Auto-recover stale state thất bại: {_rec_err}")
+
     shards_map: dict = state.get("shards", {})
 
     # Graceful fallback: state cũ chỉ có last_job_id
@@ -1103,7 +1135,8 @@ async def _run_scheduled_heal_check(checkpoint: str, check_yesterday: bool = Fal
         db.close()
 
     # ---- Đã có số trade đầy đủ → done ----
-    if tg_locked:
+    # ---- Đã có draw VÀ đã có số trade đầy đủ → done ----
+    if has_draw and tg_locked:
         heal_state["status"] = "INFERENCE_DONE"
         _save_heal_state(heal_state, HEAL_STATE_FILE)
         logger.info(f"[AUTO-HEAL {checkpoint}] Số trade ngày mục tiêu {target_signal_date} đã có và đã gửi TG. Hoàn tất.")
@@ -1121,6 +1154,7 @@ async def _run_scheduled_heal_check(checkpoint: str, check_yesterday: bool = Fal
                 has_draw = True
                 heal_state["status"] = "SCRAPED_OK"
                 logger.info(f"[AUTO-HEAL {checkpoint}] Đã cào thành công ngày {target_date_str}.")
+                target_signal_date = _resolve_target_date()
             else:
                 # Cào về không có dữ liệu → ngày nghỉ lễ hoặc chưa quay
                 heal_state["status"] = "NO_DRAW_DAY"
@@ -1134,8 +1168,13 @@ async def _run_scheduled_heal_check(checkpoint: str, check_yesterday: bool = Fal
             _send_heal_alert(f"❌ [AUTO-HEAL {checkpoint}] Lỗi cào ngày {target_date_str}: {e}")
             return
 
-    # ---- Đã có draw, chưa có/chưa gửi signal → chạy Inference ----
+    # ---- Đã có draw, chưa có/chưa gửi signal → kiểm tra Freshness Guard rồi chạy Inference ----
     if has_draw and not tg_locked:
+        try:
+            from src.pipeline.freshness_guard import ensure_pre_inference_freshness
+            ensure_pre_inference_freshness(check_only=False)
+        except Exception as _fg_err:
+            logger.warning(f"[AUTO-HEAL {checkpoint}] Freshness guard warning: {_fg_err}")
         logger.info(f"[AUTO-HEAL {checkpoint}] Chạy Inference bù cho ngày mục tiêu {target_signal_date}...")
         threading.Thread(
             target=post_train_inference_job,
@@ -1156,6 +1195,33 @@ async def _startup_auto_heal_check():
         from src.pipeline.feature_building import _resolve_target_date
         now = datetime.now()
         today_str = date.today().isoformat()
+
+        # 1. Tự động kiểm tra và cào bù kết quả quá khứ nếu bị ngắt quãng (dù khởi động lúc sáng hay tối)
+        expected_last_draw = date.today() if (now.hour >= 19 or (now.hour == 18 and now.minute >= 35)) else (date.today() - timedelta(days=1))
+        db = SessionLocal()
+        missing_days = 0
+        try:
+            from sqlalchemy import func
+            max_res = db.query(func.max(DailyDraw.date)).scalar()
+            if isinstance(max_res, str):
+                last_draw_d = datetime.strptime(max_res, "%Y-%m-%d").date()
+                if last_draw_d < expected_last_draw:
+                    missing_days = (date.today() - last_draw_d).days + 1
+        except Exception as e:
+            logger.warning(f"[AUTO-HEAL Startup] Lỗi kiểm tra max draw date: {e}")
+        finally:
+            db.close()
+
+        if missing_days > 0:
+            missing_days = min(missing_days, 30)
+            logger.info(f"[AUTO-HEAL Startup] Phát hiện DB thiếu kết quả {missing_days} ngày gần nhất -> Tự động cào bù...")
+            try:
+                from src.scripts.bulk_scrape import bulk_scrape
+                await bulk_scrape(days=missing_days, region="ALL", skip_existing=True)
+            except Exception as e:
+                logger.warning(f"[AUTO-HEAL Startup] Lỗi cào bù bulk: {e}")
+
+        # 2. Nếu sau 18:35 và chưa có kết quả cào hôm nay -> Cào bù hôm nay
 
         # Nếu sau 18:35 và chưa có kết quả cào hôm nay -> Cào bù trước
         if now.hour >= 19 or (now.hour == 18 and now.minute >= 35):
@@ -1235,6 +1301,21 @@ def top2_sniper_drift_job():
         logger.error(f"[DRIFT-SENTINEL] Lỗi chạy drift check: {e}")
 
 
+def m1_match2_drift_job():
+    """Kiểm tra drift định kỳ 20:20 hàng ngày cho M1 Match2 (Sprint 64 - Task 64-D2)."""
+    try:
+        from src.strategy.m1_match2_drift_sentinel import M1Match2DriftSentinel
+        sentinel = M1Match2DriftSentinel()
+        report = sentinel.check_all(recent_hits=[])
+        report_path = "cache/m1_match2_drift_report.json"
+        os.makedirs(os.path.dirname(report_path), exist_ok=True)
+        with open(report_path, "w", encoding="utf-8") as f:
+            json.dump(report, f, indent=2, ensure_ascii=False)
+        logger.info(f"[M1-DRIFT-SENTINEL] Đã chạy kiểm tra 20:20, trạng thái: {report.get('drift_status')}")
+    except Exception as e:
+        logger.error(f"[M1-DRIFT-SENTINEL] Lỗi chạy drift check: {e}")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # --- ZERO-HALT TAXONOMY SHIELD (SOP v2.10.2) ---
@@ -1269,6 +1350,18 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.warning(f"⚠️ Không thể chạy Taxonomy Guard: {e} — Backend tiếp tục bình thường.")
 
+    # --- CLOUD DISPATCH STALE RECOVERY (Zero-Halt, AC-STARTUP-GUARD) ---
+    # Nếu cloud_job_state.json bị kẹt DOWNLOADING mà CGH offline → tự reset về COMPLETE
+    # để unlock master_dispatcher_job và không block scheduler mãi mãi.
+    try:
+        from src.mlops.cloud_dispatch import CloudDispatchCoordinator
+        _coord = CloudDispatchCoordinator()
+        _recovered = _coord.try_recover_stale_downloading()
+        if _recovered:
+            logger.info("🩹 [Cloud Dispatch] Đã auto-recover state DOWNLOADING kẹt → COMPLETE.")
+    except Exception as _cdr_err:
+        logger.warning(f"⚠️ [Cloud Dispatch] Stale recovery lỗi (non-critical): {_cdr_err}")
+
     # Đăng ký các lịch trình chạy tự động
     
     # 1a. 18:40 hàng ngày: Thu thập draw_result mới và chạy dự báo
@@ -1296,6 +1389,16 @@ async def lifespan(app: FastAPI):
         top2_sniper_drift_job,
         CronTrigger(hour=20, minute=15),
         id='top2_sniper_drift_check',
+        replace_existing=True,
+        misfire_grace_time=3600,
+        coalesce=True
+    )
+
+    # 1d. 20:20 hàng ngày: Giám sát trôi dạt M1 Match2 (Drift Sentinel - Sprint 64 Task 64-D2)
+    scheduler.add_job(
+        m1_match2_drift_job,
+        CronTrigger(hour=20, minute=20),
+        id='m1_match2_drift_check',
         replace_existing=True,
         misfire_grace_time=3600,
         coalesce=True
@@ -1691,9 +1794,16 @@ def get_vltk_consensus(date: str = None, region: str = "MB", user_id_hash: str =
 def get_pipeline_status():
     return PIPELINE_STATUS
 
+class ChatGroupItem(BaseModel):
+    id: Optional[str] = None
+    name: str
+    chat_id: str
+    purpose: str = "ALL" # "TRADE", "SYS_LOG", "ALL"
+
 class BotConfigRequest(BaseModel):
     token: str
-    chat_ids: List[str] = []
+    chat_ids: Optional[List[str]] = None
+    chat_groups: Optional[List[ChatGroupItem]] = None
 
 @app.get("/api/bot/config")
 def get_bot_config():
@@ -1702,13 +1812,43 @@ def get_bot_config():
         try:
             with open("bot_config.json", "r", encoding="utf-8") as f:
                 data = json.load(f)
-                logger.info("👉 Returning encrypted bot config data.")
                 from src.utils.crypto_utils import decrypt_value
-                token = data.get("TELEGRAM_BOT_TOKENS", "")
-                chat_ids = data.get("TELEGRAM_CHAT_IDS", [])
+                from src.utils.security_masking import mask_token, mask_chat_id
+                
+                raw_token = data.get("TELEGRAM_BOT_TOKENS", "")
+                dec_token = decrypt_value(raw_token) if raw_token else ""
+                
+                raw_chat_ids = data.get("TELEGRAM_CHAT_IDS", [])
+                dec_chat_ids = [decrypt_value(cid) for cid in raw_chat_ids] if raw_chat_ids else []
+                
+                raw_groups = data.get("TELEGRAM_CHAT_GROUPS", [])
+                dec_groups = []
+                for idx, g in enumerate(raw_groups):
+                    dec_cid = decrypt_value(g.get("chat_id", ""))
+                    dec_groups.append({
+                        "id": g.get("id") or f"cg_{idx+1}",
+                        "name": g.get("name") or f"Group {idx+1}",
+                        "chat_id": dec_cid,
+                        "masked_chat_id": mask_chat_id(dec_cid),
+                        "purpose": str(g.get("purpose", "ALL")).upper()
+                    })
+                
+                # Fallback nếu chưa có groups nhưng đã có chat_ids cũ
+                if not dec_groups and dec_chat_ids:
+                    for idx, cid in enumerate(dec_chat_ids):
+                        dec_groups.append({
+                            "id": f"cg_{idx+1}",
+                            "name": f"Kênh {idx+1}",
+                            "chat_id": cid,
+                            "masked_chat_id": mask_chat_id(cid),
+                            "purpose": "ALL"
+                        })
+
                 return {
-                    "TELEGRAM_BOT_TOKENS": decrypt_value(token),
-                    "TELEGRAM_CHAT_IDS": [decrypt_value(cid) for cid in chat_ids]
+                    "TELEGRAM_BOT_TOKENS": mask_token(dec_token),
+                    "has_token": bool(dec_token),
+                    "TELEGRAM_CHAT_IDS": dec_chat_ids,
+                    "TELEGRAM_CHAT_GROUPS": dec_groups
                 }
         except Exception as e:
             logger.error(f"Error reading bot_config.json: {e}")
@@ -1718,39 +1858,114 @@ def get_bot_config():
 
 @app.post("/api/bot/config")
 async def save_bot_config(req: BotConfigRequest):
-    token = req.token
-    from src.utils.crypto_utils import encrypt_value
-    enc_token = encrypt_value(token)
-    enc_chat_ids = [encrypt_value(cid) for cid in req.chat_ids]
+    from src.utils.crypto_utils import encrypt_value, decrypt_value
     
-    # Lưu token vào config json
+    current_token_enc = ""
+    current_groups_map = {}
+    if os.path.exists("bot_config.json"):
+        try:
+            with open("bot_config.json", "r", encoding="utf-8") as f:
+                old_data = json.load(f)
+                current_token_enc = old_data.get("TELEGRAM_BOT_TOKENS", "")
+                old_groups = old_data.get("TELEGRAM_CHAT_GROUPS", [])
+                for g in old_groups:
+                    gid = g.get("id")
+                    if gid:
+                        current_groups_map[gid] = g
+        except Exception:
+            pass
+
+    # Xử lý Token: Nếu user gửi token masked (chứa ***) -> giữ nguyên token đã mã hóa cũ
+    token_str = (req.token or "").strip()
+    if "***" in token_str and current_token_enc:
+        enc_token = current_token_enc
+        actual_plain_token = decrypt_value(current_token_enc)
+    elif token_str:
+        enc_token = encrypt_value(token_str)
+        actual_plain_token = token_str
+    else:
+        enc_token = current_token_enc
+        actual_plain_token = decrypt_value(current_token_enc)
+
+    # Xử lý Chat Groups & Chat IDs
+    enc_groups = []
+    unique_cids_enc = []
+    
+    if req.chat_groups:
+        for idx, g in enumerate(req.chat_groups):
+            gid = g.id or f"cg_{idx+1}"
+            raw_cid = g.chat_id.strip()
+            
+            # Nếu chat_id bị mask (chứa ***) và group đã tồn tại -> giữ nguyên chat_id cũ
+            if "***" in raw_cid and gid in current_groups_map:
+                enc_cid = current_groups_map[gid].get("chat_id", "")
+            else:
+                enc_cid = encrypt_value(raw_cid)
+                
+            enc_groups.append({
+                "id": gid,
+                "name": g.name.strip() or f"Group {idx+1}",
+                "chat_id": enc_cid,
+                "purpose": (g.purpose or "ALL").upper()
+            })
+            if enc_cid and enc_cid not in unique_cids_enc:
+                unique_cids_enc.append(enc_cid)
+    elif req.chat_ids:
+        for idx, cid in enumerate(req.chat_ids):
+            enc_cid = encrypt_value(cid.strip())
+            enc_groups.append({
+                "id": f"cg_{idx+1}",
+                "name": f"Kênh {idx+1}",
+                "chat_id": enc_cid,
+                "purpose": "ALL"
+            })
+            if enc_cid not in unique_cids_enc:
+                unique_cids_enc.append(enc_cid)
+
+    # Lưu vào bot_config.json
     try:
         with open("bot_config.json", "w", encoding="utf-8") as f:
             json.dump({
                 "TELEGRAM_BOT_TOKENS": enc_token,
-                "TELEGRAM_CHAT_IDS": enc_chat_ids
-            }, f)
+                "TELEGRAM_CHAT_IDS": unique_cids_enc,
+                "TELEGRAM_CHAT_GROUPS": enc_groups
+            }, f, indent=2)
         
         # Dừng bot cũ và chạy lại với token mới
-        stop_bot_tasks()
-        start_bot_tasks(token)
+        if actual_plain_token:
+            stop_bot_tasks()
+            start_bot_tasks(actual_plain_token)
         
         return {"success": True, "message": "Lưu cấu hình và khởi động Telegram Bot thành công!"}
     except Exception as e:
         logger.error(f"Lỗi cấu hình bot: {e}")
         return JSONResponse(status_code=500, content={"success": False, "message": f"Lỗi khởi tạo Bot: {str(e)}"})
 
+class BotTestRequest(BaseModel):
+    target: Optional[str] = "ALL"
+
 @app.post("/api/bot/test")
-async def test_bot_connection():
+async def test_bot_connection(req: Optional[BotTestRequest] = None):
     logger.info("👉 POST /api/bot/test has been hit!")
     global bot_broadcast_engine
     if not bot_broadcast_engine:
         logger.warning("👉 Broadcaster chưa sẵn sàng!")
         return JSONResponse(status_code=400, content={"message": "Broadcaster chưa sẵn sàng"})
+    
+    target_channel = req.target if req and req.target else "ALL"
+    target_upper = target_channel.upper()
+    
+    if target_upper == "TRADE":
+        msg = "🔔 [TRADE TEST] DestinyQuant: Kênh Số Trade đã kết nối thành công và sẵn sàng nhận khuyến nghị!"
+    elif target_upper in ("SYS_LOG", "SYSTEM_LOG"):
+        msg = "🔔 [SYS_LOG TEST] DestinyQuant: Kênh Sys_log đã kết nối thành công và sẵn sàng nhận nhật ký vận hành!"
+    else:
+        msg = "🔔 [TEST TẤT CẢ] DestinyQuant: Xác nhận kết nối Telegram thành công tới toàn bộ kênh phân phối!"
+
     try:
-        await bot_broadcast_engine.enqueue_message("Tất cả", "🔔 Hệ thống DestinyQuant xác nhận kết nối Telegram thành công!")
-        logger.info("👉 Gửi tin nhắn test thành công!")
-        return {"success": True, "message": "Đã gửi tin nhắn test"}
+        await bot_broadcast_engine.enqueue_message(target_channel, msg)
+        logger.info(f"👉 Gửi tin nhắn test tới kênh {target_channel} thành công!")
+        return {"success": True, "message": f"Đã gửi tin nhắn test thành công tới kênh {target_channel}!"}
     except Exception as e:
         logger.error(f"👉 Lỗi khi gửi test: {e}")
         return JSONResponse(status_code=500, content={"message": str(e)})
@@ -1908,6 +2123,24 @@ class ScrapeRequest(BaseModel):
     smart_mode: bool = True
     force: bool = False
 
+def update_vltk_hit_counts(days: int = 30):
+    """FEAT-62B1: Cap nhat hit_count tu -1 thanh so nhay trung thuc."""
+    try:
+        cmd = f'"{sys.executable}" -m src.scripts.settle_vltk_signals --days {days}'
+        subprocess.run(cmd, shell=True, check=True)
+        logger.info(f"VLTK hit_counts updated successfully ({days} days).")
+    except Exception as e:
+        logger.error(f"Error updating VLTK hit_counts: {e}")
+
+def generate_vltk_signals_daily(days: int = 7, region: str = "MB"):
+    """M3 REVIVAL: Tu dong sinh tin hieu VLTK M3 hang ngay."""
+    try:
+        cmd = f'"{sys.executable}" -m src.scripts.generate_daily_vltk --days {days} --region {region}'
+        subprocess.run(cmd, shell=True, check=True)
+        logger.info(f"Daily VLTK generated successfully ({region}, {days} days).")
+    except Exception as e:
+        logger.error(f"Error generating daily VLTK: {e}")
+
 @app.post("/api/pipeline/scrape")
 def trigger_scrape(req: ScrapeRequest, background_tasks: BackgroundTasks):
     def run_scrape():
@@ -1919,6 +2152,10 @@ def trigger_scrape(req: ScrapeRequest, background_tasks: BackgroundTasks):
             cmd = f"python -m src.scripts.bulk_scrape --days {req.days} --region {req.region} {skip_flag}"
             subprocess.run(cmd, shell=True, check=True)
             logger.info("Cào dữ liệu hoàn tất.")
+            # BUG-FIX 62-B1: Cap nhat hit_count VLTK
+            update_vltk_hit_counts(days=req.days)
+            # M3 REVIVAL: Sinh tin hieu VLTK hang ngay
+            generate_vltk_signals_daily(days=req.days, region="MB")
         except Exception as e:
             logger.error(f"Lỗi cào dữ liệu: {e}")
 
@@ -2020,6 +2257,28 @@ def trigger_cloud_train(request: CloudTrainRequest, background_tasks: Background
             status_code=500,
             content={"success": False, "message": f"Lỗi khi gửi Cloud: {e}", "dispatch_status": disp_st}
         )
+
+
+@app.post("/api/cloud-train/reset-lock")
+def reset_cloud_train_lock():
+    """
+    [SELF-HEALING EMERGENCY API] Mở khóa cưỡng bức Cloud Train state khi bị kẹt lock.
+    """
+    try:
+        from src.mlops.cloud_dispatch import CloudDispatchCoordinator
+        coord = CloudDispatchCoordinator(state_file=CLOUD_STATE_FILE)
+        result = coord.force_reset_lock(reason="Manual API Request")
+        return JSONResponse(
+            status_code=200,
+            content={
+                "success": True,
+                "message": f"Đã mở khóa Cloud Train thành công (từ {result['previous_status']} → COMPLETE).",
+                **result,
+            }
+        )
+    except Exception as e:
+        logger.error(f"❌ [CLOUD-RESET-LOCK] Lỗi khi mở khóa: {e}")
+        return JSONResponse(status_code=500, content={"success": False, "message": str(e)})
 
 # cloud_polling_job() — đã di chuyển lên trước lifespan để tránh NameError khi scheduler đăng ký
 
@@ -2978,7 +3237,7 @@ async def websocket_logs(websocket: WebSocket):
             with open(log_file, "r", encoding="utf-8") as f:
                 lines = f.readlines()
                 for line in lines[-100:]:
-                    await websocket.send_text(line.strip())
+                    await websocket.send_text(redact_sensitive_text(line.strip()))
         
         # Mở file để đọc liên tục (tail -f logic)
         with open(log_file, "r", encoding="utf-8") as f:
@@ -2988,7 +3247,7 @@ async def websocket_logs(websocket: WebSocket):
                 if not line:
                     await asyncio.sleep(0.3)
                     continue
-                await websocket.send_text(line.strip())
+                await websocket.send_text(redact_sensitive_text(line.strip()))
     except WebSocketDisconnect:
         logger.info("WebSocket Client disconnected")
     except Exception as e:
@@ -3106,8 +3365,25 @@ def get_latest_predictions():
         target_date = latest_signal.date
         signals = db.query(ModelSignal).filter(ModelSignal.date == target_date, ModelSignal.status == "PENDING").all()
         
+        # BUG-FIX 63-B2: Chặn rò rỉ tín hiệu Reserve/Disabled (Reserve Signal Leak)
+        # Chỉ trả về các model đang nằm trong selected_models của trade_champions.json hoặc Portfolio chính thức
+        active_streams = set()
+        try:
+            with open("config/trade_champions.json", "r", encoding="utf-8") as _f:
+                _cfg = json.load(_f)
+                active_streams = set(_cfg.get("selected_models", []))
+        except Exception:
+            pass
+
         result = []
         for s in signals:
+            if active_streams:
+                is_active = (
+                    s.model_name in active_streams
+                    or any(s.model_name.startswith(p) for p in ["PF_", "m3_top", "m8_"])
+                )
+                if not is_active:
+                    continue
             # Không bỏ qua các tín hiệu có độ tự tin thấp vì XGBoost Top2 base rate = 0.01
             # if s.confidence_score is not None and s.confidence_score < 0.01:
             #     continue
@@ -4006,6 +4282,7 @@ def get_portfolio_summary():
 
 # Mount Frontend (Static Files)
 app.mount("/bot-setup", StaticFiles(directory="src/frontend_app/dist", html=True), name="frontend")
+app.mount("/", StaticFiles(directory="src/frontend_app/dist", html=True), name="root_frontend")
 
 if __name__ == "__main__":
     import uvicorn

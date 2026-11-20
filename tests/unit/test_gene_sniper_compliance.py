@@ -1,8 +1,11 @@
 import unittest
+import glob as _real_glob_mod
 import json
 import os
 import sys
+import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT))
@@ -23,7 +26,36 @@ class TestGeneSniperCompliance(unittest.TestCase):
         self.db.query(ModelSignal).filter_by(date=self.test_date).delete()
         self.db.commit()
 
+        # Isolate m2_combo2 fixture in tempdir so quarantine cleanup does not break compliance tests
+        # (Cô lập fixture m2_combo2 trong thư mục tạm, không phụ thuộc models_champion/ thật)
+        self._tmp_dir = tempfile.TemporaryDirectory()
+        self._fixture_thr = Path(self._tmp_dir.name) / "MB_m2_combo2_win_test_fixture_threshold.json"
+        self._fixture_thr.write_text(json.dumps({
+            "thr_pct": 95,
+            "p_abs_oos_p10": 0.5121,
+            "kelly_fraction": 0.05,
+            "n_combos_target": 10,
+        }), encoding="utf-8")
+        _orig_glob = _real_glob_mod.glob
+        _fixture_str = str(self._fixture_thr)
+
+        def _isolated_glob(pattern, *args, **kwargs):
+            if ("m2_combo2" in pattern or ("m2*" in pattern and "combo2" in pattern)) and "_threshold.json" in pattern:
+                return [_fixture_str]
+            return _orig_glob(pattern, *args, **kwargs)
+
+        self._glob_patcher = patch("src.pipeline.db_persistence._glob.glob", side_effect=_isolated_glob)
+        self._reg_patcher = patch("src.mlops.model_registry.ModelRegistry.get_best_model_path", return_value=None)
+        self._glob_patcher.start()
+        self._reg_patcher.start()
+
     def tearDown(self):
+        if hasattr(self, "_reg_patcher"):
+            self._reg_patcher.stop()
+        if hasattr(self, "_glob_patcher"):
+            self._glob_patcher.stop()
+        if hasattr(self, "_tmp_dir"):
+            self._tmp_dir.cleanup()
         self.db.query(ModelSignal).filter_by(date=self.test_date).delete()
         self.db.commit()
         self.db.close()

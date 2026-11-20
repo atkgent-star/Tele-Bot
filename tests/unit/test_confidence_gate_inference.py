@@ -65,7 +65,7 @@ def test_run_m1_m2_inference_confidence_gate_pass(tmp_path, monkeypatch):
     assert proba_dict["m1_match2"] == {}
 
 def test_run_m1_m2_inference_confidence_gate_active(tmp_path, monkeypatch):
-    """Test 6: Khi có số đạt P >= P_abs -> Lọc số đạt ngưỡng."""
+    """Giữ phân phối đầy đủ khi ít nhất một dự đoán vượt P_abs."""
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("CIO_P_ABS_M1_MATCH2", "0.35") # 0.4 đạt, 0.1 rớt
     
@@ -79,5 +79,7 @@ def test_run_m1_m2_inference_confidence_gate_active(tmp_path, monkeypatch):
     
     proba_dict = run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers)
     assert "02" in proba_dict["m1_match2"]
-    assert "01" not in proba_dict["m1_match2"]
+    # Confidence gate là gate toàn stream; downstream cần đủ phân phối để
+    # tự chọn percentile, nên không được loại từng số tại inference.
+    assert proba_dict["m1_match2"]["01"] == 0.1
     assert proba_dict["m1_match2"]["02"] == 0.4

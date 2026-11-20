@@ -15,6 +15,12 @@ class TrainerMatch3(BaseStreamTrainer):
     """
     STREAM_NAME = "match3"
 
+    def _make_inner_estimator(self, params: dict):
+        params = dict(params)
+        params.pop("scale_pos_weight", None)
+        params["objective"] = "count:poisson"
+        return xgb.XGBRegressor(**params)
+
     def __init__(self, module_name: str = "m1"):
         super().__init__(stream_name=self.STREAM_NAME, module_name=module_name)
 
@@ -27,7 +33,7 @@ class TrainerMatch3(BaseStreamTrainer):
         """Override: Load 1000 dòng/ngày."""
         return FeatureEngineer.build_3digit_dataset(region_code="MB", use_cache=True)
 
-    def prepare_data(self, df: pd.DataFrame, target_col: str) -> Tuple[pd.DataFrame, pd.Series]:
+    def prepare_data(self, df: pd.DataFrame, target_col: str, fit_encoders: bool = True) -> Tuple[pd.DataFrame, pd.Series]:
         """
         Override bắt buộc: Giữ nguyên Count target.
         Base class dùng np.clip(y, 0, 1) — sai hoàn toàn với Poisson.
@@ -39,6 +45,13 @@ class TrainerMatch3(BaseStreamTrainer):
             
         X = df[features].copy()
         X = pd.get_dummies(X).astype(float)
+        if fit_encoders:
+            self._match3_feature_columns = list(X.columns)
+        else:
+            fitted_columns = getattr(self, "_match3_feature_columns", None)
+            if fitted_columns is None:
+                raise RuntimeError("Match3 feature schema chưa được fit trên tập train.")
+            X = X.reindex(columns=fitted_columns, fill_value=0.0)
         y = df[target_col].astype(float)   # Count: 0, 1, 2, 3... KHÔNG clip
         return X, y
 

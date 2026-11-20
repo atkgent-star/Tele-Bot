@@ -35,9 +35,10 @@ async def main():
         while True:
             await asyncio.sleep(3600)
     else:
+        from src.utils.security_masking import mask_token
         for token in tokens:
             await registry.register_bot(token)
-            logger.info(f"Đã đăng ký Bot Token: {token[:6]}...{token[-4:]}")
+            logger.info(f"Đã đăng ký Bot Token: {mask_token(token)}")
             
         # Chạy worker broadcast ngầm
         asyncio.create_task(start_telegram_workers(broadcast_service))

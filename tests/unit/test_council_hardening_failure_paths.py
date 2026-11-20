@@ -230,7 +230,18 @@ def test_idempotent_retry_preserves_staging_hash(council_env):
         "as_of": "2026-09-30",
     }), encoding="utf-8")
 
-    with patch("src.mlops.promotion_service.run_post_promote_hook_locked", return_value={"status": "DONE"}):
+    verified_receipt = {
+        "status": "VERIFIED",
+        "candidate_id": cand_id,
+        "bundle_hash": manifest_before.bundle_hash,
+        "target_predicted": True,
+        "run_id": "test_idem",
+        "target_date": "2026-09-30",
+        "stream": "match2",
+        "signals_count": 2,
+    }
+    with patch("src.mlops.promotion_service.run_post_promote_hook_locked", return_value={"status": "DONE"}), \
+         patch("src.mlops.post_promote_hook.run_post_promote_inference", return_value=verified_receipt):
         # Lần 1: Promote thành công
         op1 = service.promote_candidate(cand_id, skip_hook=False)
         assert op1.state == PromotionState.COMPLETE

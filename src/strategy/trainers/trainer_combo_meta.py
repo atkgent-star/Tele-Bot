@@ -162,39 +162,82 @@ class ComboMetaTrainer(BaseStreamTrainer):
                 except Exception as e:
                     logger.warning(f"  Không tính được Holdout PnL: {e}")
 
-            if holdout_pnl > 0 and holdout_pnl >= best_holdout_pnl:
+            min_trades = 30 if n_total_days >= 180 else 10
+            if (
+                holdout_pnl > 0
+                and val_auc > 0.51
+                and len(best_trades) >= min_trades
+                and holdout_pnl >= best_holdout_pnl
+            ):
                 best_holdout_pnl = holdout_pnl
-                os.makedirs("models_champion", exist_ok=True)
+                staging_dir = Path("models_staging")
+                staging_dir.mkdir(parents=True, exist_ok=True)
                 
                 mapped_stream = "combo2" if self.stream_name == "cb2" else "combo3"
 
                 from datetime import datetime
+                import hashlib
                 ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-                champion_json_path = f"models_champion/MB_{self.module_name}_{mapped_stream}_win_{int(holdout_pnl)}.json"
+                candidate_id = f"MB_{self.module_name}_{mapped_stream}_win_{int(holdout_pnl)}_{ts}"
+                model_path = staging_dir / f"{candidate_id}.json"
+                encode_maps_path = staging_dir / f"{candidate_id}_encode_maps.json"
+                preproc_path = staging_dir / f"{candidate_id}_preprocessing.json"
+                strategy_path = staging_dir / f"{candidate_id}_threshold.json"
+                audit_path = staging_dir / f"{candidate_id}_oos_audit.jsonl"
+
                 try:
-                    self.model.get_booster().save_model(champion_json_path)
-                    logger.info(f"  🏆 Meta Champion saved → {champion_json_path}")
+                    self.model.get_booster().save_model(str(model_path))
+                    logger.info(f"  🏆 Candidate staged → {model_path}")
                     
-                    strategy_path = champion_json_path.replace(".json", "_threshold.json")
-                    import json
-                    with open(strategy_path, "w") as _tf:
+                    with open(encode_maps_path, "w", encoding="utf-8") as _ef:
+                        json.dump({"pair_features": features, "version": 2}, _ef, indent=2)
+
+                    def _calc_sha256(p: Path) -> str:
+                        h = hashlib.sha256()
+                        with open(p, "rb") as _bf:
+                            for chunk in iter(lambda: _bf.read(1024 * 1024), b""):
+                                h.update(chunk)
+                        return h.hexdigest()
+
+                    preproc_manifest = {
+                        "version": 2,
+                        "candidate_id": candidate_id,
+                        "architecture": "ComboMeta",
+                        "stream": mapped_stream,
+                        "module": self.module_name,
+                        "feature_columns": features,
+                        "sha256": {
+                            "model": _calc_sha256(model_path),
+                            "encode_maps": _calc_sha256(encode_maps_path),
+                        },
+                    }
+                    with open(preproc_path, "w", encoding="utf-8") as _pf:
+                        json.dump(preproc_manifest, _pf, indent=2)
+
+                    trade_probas = [float(t["proba"]) for t in best_trades if "proba" in t]
+                    p_abs_p10 = float(np.percentile(trade_probas, 10)) if trade_probas else 0.5
+
+                    with open(strategy_path, "w", encoding="utf-8") as _tf:
                         json.dump({
-                            "top_k": best_top_k,
-                            "n_combos_target": best_top_k,  # Gap-5 fix: consumer đọc field này, không fallback 3
-                            "holdout_pnl": holdout_pnl,
-                            "oos_pnl": holdout_pnl * 1000.0,
-                            "pnl": holdout_pnl * 1000.0,
+                            "architecture": "ComboMeta",
+                            "top_k": int(best_top_k),
+                            "n_combos_target": int(best_top_k),  # Gap-5 fix: consumer đọc field này, không fallback 3
+                            "holdout_pnl": float(holdout_pnl),
+                            "oos_pnl": float(holdout_pnl * 1000.0),
+                            "pnl": float(holdout_pnl * 1000.0),
                             "trades": len(best_trades),
                             "n_trades": len(best_trades),
-                            "stream": self.stream_name,
+                            "stream": mapped_stream,
                             "module": self.module_name,
-                            "win_rate": best_win_rate,
+                            "win_rate": float(best_win_rate),
                             "features": features,
-                            "settlement_version": "ONCE_PER_DAY"
+                            "is_pair_bet_mode": True,
+                            "settlement_version": "ONCE_PER_DAY",
+                            "metrics_unit": "vnd",
+                            "p_abs_oos_p10": p_abs_p10,
                         }, _tf, indent=2)
                         
                     # Ghi OOS AUDIT LOG CHI TIẾT
-                    audit_path = champion_json_path.replace(".json", "_oos_audit.jsonl")
                     with open(audit_path, "w", encoding="utf-8") as _af:
                         # Header
                         _af.write(json.dumps({
@@ -208,7 +251,7 @@ class ComboMetaTrainer(BaseStreamTrainer):
                         for trade in best_trades:
                             _af.write(json.dumps(trade) + "\n")
                 except Exception as e:
-                    logger.warning(f"  ⚠️ Không save được JSON meta champion: {e}")
+                    logger.warning(f"  ⚠️ Không stage được bundle combo meta: {e}")
 
             import gc
             gc.collect()

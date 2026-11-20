@@ -1,0 +1,359 @@
+{
+  "sprint_id": "sprint-62-65-forensic-hardening",
+  "generated_at": "2026-11-07T19:42:00+07:00",
+  "plan_source": "docs/analysis/features/m1-end-to-end-bugs-forensic-report.md",
+  "total_bugs": 36,
+  "p0_critical": 22,
+  "p1_high": 14,
+  "features": [
+    {
+      "feature_id": "FEAT-62A1",
+      "name": "B3 Circuit Breaker Return Guard",
+      "epic": "Sprint-62-A",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-62A1-01",
+          "description": "Khi b3_status == TRIPPED, hàm trả về {} ngay lập tức, không tạo tín hiệu PENDING",
+          "backend_evidence": {
+            "source_file": "src/scripts/ml_inference_runner.py",
+            "config_key": "",
+            "grep_pattern": "return {}  # B3 TRIPPED"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-62B1",
+      "name": "VLTK Hit Count Settlement Updater",
+      "epic": "Sprint-62-B",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-62B1-01",
+          "description": "Mỗi ngày sau bulk_scrape, hệ thống tự động cập nhật hit_count từ -1 thành số nháy trúng thực",
+          "backend_evidence": {
+            "source_file": "src/dinhso_engine.py",
+            "config_key": "",
+            "grep_pattern": "update_vltk_hit_counts"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-62B1-02",
+          "description": "Sau backfill: 0 dòng hit_count=-1 trong table_user_vltk_signals từ 2026-06-18 đến nay",
+          "backend_evidence": {
+            "source_file": "src/scripts/backfill_vltk_signals.py",
+            "config_key": "",
+            "grep_pattern": "backfill_vltk"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-62B3",
+      "name": "Regime Stats Parquet Daily Pipeline",
+      "epic": "Sprint-62-B",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-62B3-01",
+          "description": "orchestrator.py gọi build_regime_stats_cache.py mỗi ngày, parquet max_date = hôm nay",
+          "backend_evidence": {
+            "source_file": "src/orchestrator.py",
+            "config_key": "",
+            "grep_pattern": "build_regime_stats_cache"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-62B3-02",
+          "description": "regime_dim_0 đến regime_dim_15 không còn = 0.0 khi chạy inference hôm nay",
+          "backend_evidence": {
+            "source_file": "src/strategy/feature_engineer.py",
+            "config_key": "",
+            "grep_pattern": "regime_stats_12d"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-62C1",
+      "name": "thr_pct Gene Priority Over Root Key",
+      "epic": "Sprint-62-C",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-62C1-01",
+          "description": "db_persistence.py đọc thr_pct từ best_gene trước, không bị root key đè bẹp",
+          "backend_evidence": {
+            "source_file": "src/pipeline/db_persistence.py",
+            "config_key": "",
+            "grep_pattern": "best_gene.*thr_pct"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-62C2",
+      "name": "Adaptive Dynamic k (Remove min_k=2 Hardcode)",
+      "epic": "Sprint-62-C",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-62C2-01",
+          "description": "min_k=0 được áp dụng: Champion có thể tự quyết k=0 (NO_TRADE) khi thị trường không đủ hội tụ",
+          "backend_evidence": {
+            "source_file": "src/pipeline/db_persistence.py",
+            "config_key": "",
+            "grep_pattern": "min_k = 0"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-62C2-02",
+          "description": "Trong 10 ngày test, M1 ra ít nhất 1 ngày k≠3 (variable k behavior)",
+          "backend_evidence": {
+            "source_file": "src/pipeline/db_persistence.py",
+            "config_key": "",
+            "grep_pattern": "gene_min_k"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-63A1",
+      "name": "Remove Double-Filtering in Inference Pipeline",
+      "epic": "Sprint-63-A",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-63A1-01",
+          "description": "model_inference.py truyền đủ 100 số về db_persistence, không lọc sơ bộ theo p_abs",
+          "backend_evidence": {
+            "source_file": "src/pipeline/model_inference.py",
+            "config_key": "",
+            "grep_pattern": "proba_dict_full_100"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-63A1-02",
+          "description": "db_persistence tính percentile trên toàn bộ 100 số (len(probas_items) == 100)",
+          "backend_evidence": {
+            "source_file": "src/pipeline/db_persistence.py",
+            "config_key": "",
+            "grep_pattern": "np.percentile.*all_100"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-63B1",
+      "name": "m2_combo2 p_abs Recalibration",
+      "epic": "Sprint-63-B",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-63B1-01",
+          "description": "p_abs của m2_combo2 được recalibrate về < 0.55 (không còn 0.5881 bất khả thi)",
+          "backend_evidence": {
+            "source_file": "cache/cio_confidence_thresholds.json",
+            "config_key": "cio_confidence_thresholds.json#m2_combo2.p_abs",
+            "grep_pattern": ""
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-63C1",
+      "name": "Portfolio Rules Fix (No Hardcoded m1:3+m2:3)",
+      "epic": "Sprint-63-C",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-63C1-01",
+          "description": "portfolio_executor.py không còn hardcode 'm1:3+m2:3', chỉ gộp số khi cả 2 module pass confidence gate độc lập",
+          "backend_evidence": {
+            "source_file": "src/strategy/portfolio/portfolio_executor.py",
+            "config_key": "",
+            "grep_pattern": "independent_confidence_check"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-64A1",
+      "name": "Remove Feature year (Temporal Leakage Elimination)",
+      "epic": "Sprint-64-A",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-64A1-01",
+          "description": "feature_engineer.py không còn tạo cột tên 'year' trong feature matrix",
+          "backend_evidence": {
+            "source_file": "src/strategy/feature_engineer.py",
+            "config_key": "",
+            "grep_pattern": "YEAR_FEATURE_REMOVED"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-64A2",
+      "name": "Optuna Validation Set Separation (X_val != X_test)",
+      "epic": "Sprint-64-A",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-64A2-01",
+          "description": "auto_trainer.py sử dụng X_val tách từ X_train, X_test hoàn toàn không được Optuna thấy",
+          "backend_evidence": {
+            "source_file": "src/strategy/auto_trainer.py",
+            "config_key": "",
+            "grep_pattern": "X_val.*train_test_split"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-64B1",
+      "name": "Feature Weights M2 Fix (fw=10/15 for Bazi/Qimen in M2)",
+      "epic": "Sprint-64-B",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-64B1-01",
+          "description": "base_stream_trainer.py áp feature_weights cho cả M1 và M2 (không chỉ m1)",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/base_stream_trainer.py",
+            "config_key": "",
+            "grep_pattern": "module_name in.*m1.*m2"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-64C1",
+      "name": "PCA Encoder Mandatory Packaging",
+      "epic": "Sprint-64-C",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-64C1-01",
+          "description": "Mọi Champion M1/M2 mới được save đều có file _pca_encoder.pkl trong models_champion/",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/base_stream_trainer.py",
+            "config_key": "",
+            "grep_pattern": "pca_encoder.*save.*pkl"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-64C1-02",
+          "description": "model_registry.py từ chối promote Champion M1/M2 thiếu _pca_encoder.pkl",
+          "backend_evidence": {
+            "source_file": "src/mlops/model_registry.py",
+            "config_key": "",
+            "grep_pattern": "pca_encoder_required"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-65A1",
+      "name": "M4 Noisy-OR Fix (Softmax Normalized Marginalization)",
+      "epic": "Sprint-65-A",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-65A1-01",
+          "description": "top2_marginalizer.py: Xác suất output Top2 nằm trong [0.01, 0.10], tổng = 1.0",
+          "backend_evidence": {
+            "source_file": "src/strategy/top2_marginalizer.py",
+            "config_key": "",
+            "grep_pattern": "softmax_normalize"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-65B1",
+      "name": "A_Allocator Tensor Input Fix (Full 100-number distribution)",
+      "epic": "Sprint-65-B",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-65B1-01",
+          "description": "SwarmConsensusMatrix nhận raw proba 100 số từ mỗi base model, tensor không còn toàn 0",
+          "backend_evidence": {
+            "source_file": "src/pipeline/model_inference.py",
+            "config_key": "",
+            "grep_pattern": "raw_proba_100_for_allocator"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-65B1-02",
+          "description": "Trong 7 ngày sau retrain, A_Allocator có ít nhất 1 lệnh PENDING (không còn 100% NO_TRADE)",
+          "backend_evidence": {
+            "source_file": "src/strategy/swarm_consensus_matrix.py",
+            "config_key": "",
+            "grep_pattern": "tensor_non_zero_check"
+          },
+          "api_evidence": { "endpoint": "GET /api/leaderboard" },
+          "frontend_evidence": {
+            "component": "Leaderboard.jsx",
+            "jsx_pattern": "a_allocator.*PENDING",
+            "api_import_required": "getLeaderboardData"
+          }
+        }
+      ]
+    }
+  ],
+  "qa_pro_invariants": [
+    {"id": "INV-01", "name": "Dynamic k", "condition": "M1 k != 3 cho >= 30% ngày test"},
+    {"id": "INV-02", "name": "NO_TRADE hoạt động", "condition": ">=1 NO_TRADE trong 30 ngày test"},
+    {"id": "INV-03", "name": "Regime Vector sống", "condition": "regime_dim_0..15 != 0.0 hôm nay"},
+    {"id": "INV-04", "name": "VLTK sống", "condition": "m2_hit_rate_3d != 0.0 cho >= 70% ngày gần đây"},
+    {"id": "INV-05", "name": "B3 phanh", "condition": "TRIPPED => proba_dict={}, no PENDING"},
+    {"id": "INV-06", "name": "A_Allocator sống", "condition": ">=1 PENDING trong 7 ngày sau retrain"},
+    {"id": "INV-07", "name": "M4 xác suất thực", "condition": "max(top2_proba) in [0.01, 0.10]"},
+    {"id": "INV-08", "name": "year đã biến mất", "condition": "grep feature_engineer.py: 0 chỗ tạo cột 'year'"},
+    {"id": "INV-09", "name": "Optuna val != test", "condition": "id(X_val) != id(X_test) trong auto_trainer"},
+    {"id": "INV-10", "name": "PCA encoder bắt buộc", "condition": "Mọi Champion M1/M2 mới có _pca_encoder.pkl"}
+  ]
+}
+

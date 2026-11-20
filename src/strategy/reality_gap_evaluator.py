@@ -282,6 +282,14 @@ class RealityGapEvaluator:
             if model_path.endswith(('.joblib', '.pkl')):
                 import joblib
                 loaded = joblib.load(model_path)
+                if isinstance(loaded, dict) and "macro_model" in loaded and "micro_models" in loaded:
+                    from src.strategy.trainers.hierarchical_trainer import HierarchicalWrapper
+                    return HierarchicalWrapper(
+                        macro_model=loaded["macro_model"],
+                        micro_models=loaded["micro_models"],
+                        stream_name=loaded.get("stream_name", "match2"),
+                        original_df=None,
+                    )
                 if hasattr(loaded, "get_booster"):
                     return loaded.get_booster()
                 elif isinstance(loaded, xgb.Booster):
@@ -495,9 +503,10 @@ class RealityGapEvaluator:
         import numpy as np
         import xgboost as xgb
 
-        is_combo = "combo" in stream.lower()
-        is_top = "top" in stream.lower()
-        n_combo_legs = 2 if "combo2" in stream else 3 if "combo3" in stream else 4
+        stream_l = (stream or "").strip().lower()
+        is_combo = ("combo" in stream_l) or (stream_l in ("cb2", "cb3", "cb4")) or ("_cb2" in stream_l) or ("_cb3" in stream_l)
+        is_top = "top" in stream_l
+        n_combo_legs = 2 if ("combo2" in stream_l or "cb2" in stream_l) else (3 if ("combo3" in stream_l or "cb3" in stream_l) else 4)
 
         # Tạo lookup ngày → draw
         draw_map = {str(d["date"]): d for d in draws_data}
@@ -531,6 +540,7 @@ class RealityGapEvaluator:
         day_pnl_log = []
         trade_tickets = []
 
+        schema_drift_reason = None
         dates_in_df = sorted(df["date"].unique()) if "date" in df.columns else []
 
         for date_str in dates_in_df:
@@ -545,15 +555,37 @@ class RealityGapEvaluator:
             # Giữ lại cột number để map sau khi predict
             numbers_series = day_df.get("number", None)
 
-            # Chuẩn bị DMatrix khớp hoàn hảo với feature_names của Booster
+            # Chuẩn bị DMatrix khớp hoàn hảo với feature_names của Booster (kèm Schema Drift Guard)
             final_cols = []
-            if hasattr(booster, "feature_names") and booster.feature_names:
-                for col in booster.feature_names:
+            raw_b_feats = getattr(booster, "feature_names", None)
+            if isinstance(raw_b_feats, (list, tuple)) and len(raw_b_feats) > 0:
+                missing_cnt = 0
+                for col in raw_b_feats:
                     if col in day_df.columns:
                         col_series = pd.to_numeric(day_df[col], errors='coerce').fillna(0.0)
                         final_cols.append(col_series.astype(float))
                     else:
+                        missing_cnt += 1
                         final_cols.append(pd.Series(0.0, index=day_df.index, name=col, dtype=float))
+                missing_ratio = missing_cnt / max(len(raw_b_feats), 1)
+                if missing_ratio > 0.25:
+                    schema_drift_reason = f"SCHEMA_DRIFT_MISSING_{missing_ratio:.0%}"
+                    logger.error(f"[SCHEMA-GUARD] Aborting sandbox backtest ({schema_drift_reason}) for stream={stream}")
+                    return {
+                        "trades": 0,
+                        "hits": 0,
+                        "pnl_kvnd": 0.0,
+                        "pnl_vnd": 0.0,
+                        "win_rate": 0.0,
+                        "max_drawdown_kvnd": 0.0,
+                        "max_drawdown_vnd": 0.0,
+                        "total_wagered_kvnd": 0.0,
+                        "total_wagered_vnd": 0.0,
+                        "days_with_action": 0,
+                        "inference_mode": "SCHEMA_DRIFT_ABORTED",
+                        "schema_drift_reason": schema_drift_reason,
+                        "trade_log": [],
+                    }
                 X_day = pd.concat(final_cols, axis=1) if final_cols else pd.DataFrame(index=day_df.index)
             else:
                 X_day = day_df[feature_cols].apply(pd.to_numeric, errors='coerce').fillna(0.0).astype(float) if feature_cols else pd.DataFrame(index=day_df.index)
@@ -562,8 +594,18 @@ class RealityGapEvaluator:
                 continue
 
             try:
-                dmatrix = xgb.DMatrix(X_day)
-                raw_scores = booster.predict(dmatrix)  # shape (n_rows,) hoặc (n_rows, n_classes)
+                if hasattr(booster, "set_predict_context"):
+                    if numbers_series is not None:
+                        numbers_arr = numbers_series.reset_index(drop=True).values
+                    else:
+                        numbers_arr = day_df.index.values
+                    booster.set_predict_context(numbers_arr)
+
+                if hasattr(booster, "predict_proba"):
+                    raw_scores = booster.predict_proba(X_day)
+                else:
+                    dmatrix = xgb.DMatrix(X_day)
+                    raw_scores = booster.predict(dmatrix)  # shape (n_rows,) hoặc (n_rows, n_classes)
             except Exception as e:
                 logger.debug(f"[INFERENCE] predict lỗi ngày {date_str}: {e}")
                 continue
@@ -573,6 +615,12 @@ class RealityGapEvaluator:
                 proba = raw_scores[:, 1]
             else:
                 proba = raw_scores
+
+            # Degenerate constant probability guard (Chặn lỗi toàn bộ 100 số cùng xác suất -> chọn cả 100 số)
+            if len(proba) > 1 and float(np.std(proba)) < 1e-9:
+                schema_drift_reason = schema_drift_reason or "CONSTANT_PROBA_DEGENERATE"
+                logger.warning(f"[SCHEMA-GUARD] Degenerate constant probabilities on {date_str} for stream={stream} -> skipping day")
+                continue
 
             # BUG-R4 FIX: Kiểm tra Confidence Gate (max_p >= p_abs) nhất quán 100% với Production Confidence Gate
             if p_abs and p_abs > 0.0:
@@ -737,6 +785,7 @@ class RealityGapEvaluator:
             "total_wagered_vnd": round(total_wagered_k * _K_VND_TO_VND, 0),
             "days_with_action": days_with_action,
             "inference_mode": "REAL_XGBOOST",
+            "schema_drift_reason": schema_drift_reason,
             "trade_log": trade_tickets,
         }
 
@@ -1118,6 +1167,7 @@ class RealityGapEvaluator:
         sandbox_result = None
         inference_mode = "NONE"
         model_path = None
+        pca_missing_issue = None
 
         # KIỂM TRA ĐẶC BIỆT CHO A_ALLOCATOR (Meta-Policy Portfolio, không phải model XGBoost)
         is_allocator = "a_allocator" in stream.lower() or "allocator" in base_name.lower()
@@ -1174,6 +1224,46 @@ class RealityGapEvaluator:
 
                 if booster is not None and recent_draws:
                     df_features = self._build_feature_matrix_90d(region, recent_draws, encode_maps, stream)
+
+                    # Nạp PCA Encoder đi kèm nếu model sử dụng pca_dim_* (Model-specific PCA Guard — no cross-model glob)
+                    pca_encoder = None
+                    search_dirs = [cand_dir, self.staging_dir, "models_champion", "models"]
+                    for s_dir in search_dirs:
+                        if not s_dir:
+                            continue
+                        pca_file = os.path.join(s_dir, f"{base_name}_pca_encoder.pkl")
+                        if os.path.exists(pca_file):
+                            try:
+                                import joblib
+                                pca_encoder = joblib.load(pca_file)
+                                logger.info(f"[INFERENCE] Đã nạp PCA Encoder đi kèm: {pca_file}")
+                                break
+                            except Exception as pe_err:
+                                logger.warning(f"Lỗi nạp PCA Encoder {pca_file}: {pe_err}")
+
+                    booster_features = getattr(booster, "feature_names", None)
+                    has_pca_cols = (
+                        isinstance(booster_features, (list, tuple))
+                        and any(str(c).startswith("pca_dim_") for c in booster_features)
+                    )
+                    if has_pca_cols:
+                        if pca_encoder is not None and df_features is not None and not df_features.empty:
+                            import pandas as pd
+                            raw_feats = [c for c in booster_features if not str(c).startswith("pca_dim_")]
+                            missing_raw = [c for c in raw_feats if c not in df_features.columns]
+                            if not missing_raw:
+                                X_raw = df_features[raw_feats].apply(pd.to_numeric, errors='coerce').fillna(0.0).astype(float)
+                                pca_vals = pca_encoder.transform(X_raw.values)
+                                n_comps = pca_vals.shape[1]
+                                for i in range(n_comps):
+                                    df_features[f"pca_dim_{i}"] = pca_vals[:, i]
+                                logger.info(f"[INFERENCE] Đã biến đổi và gán {n_comps} chiều PCA vào feature matrix.")
+                            else:
+                                pca_missing_issue = f"MISSING_MODEL_PCA_ENCODER: missing raw PCA input columns ({len(missing_raw)})"
+                                logger.warning(f"[INFERENCE] {pca_missing_issue}")
+                        else:
+                            pca_missing_issue = f"MISSING_MODEL_PCA_ENCODER: {base_name} requires pca_dim_* but sibling _pca_encoder.pkl missing"
+                            logger.warning(f"[INFERENCE] {pca_missing_issue}")
 
                     if df_features is not None and not df_features.empty:
                         sandbox_result = self._run_real_inference_backtest(
@@ -1344,6 +1434,10 @@ class RealityGapEvaluator:
             live_sim_trades // max(n_days_active, 1), stream
         ) if live_sim_trades > 0 else []
         issues = list(breadth_warnings)
+        if pca_missing_issue:
+            issues.append(pca_missing_issue)
+        if isinstance(sandbox_result, dict) and sandbox_result.get("schema_drift_reason"):
+            issues.append(str(sandbox_result["schema_drift_reason"]))
 
         # Đánh giá tiêu chuẩn an toàn
         status = "PASS"
@@ -1376,8 +1470,13 @@ class RealityGapEvaluator:
                 issues.append("ROE_CAPITAL_DISTORTION: ROE bị phóng đại bất thường")
                 status = "FAIL"
 
+            if pca_missing_issue or (isinstance(sandbox_result, dict) and sandbox_result.get("schema_drift_reason")):
+                status = "FAIL"
+
             production_ready = (
                 status == "PASS"
+                and not pca_missing_issue
+                and not (isinstance(sandbox_result, dict) and sandbox_result.get("schema_drift_reason"))
                 and inference_mode in PRODUCTION_ELIGIBLE_MODES
                 and live_sim_pnl_vnd is not None
                 and live_sim_pnl_vnd > 0
@@ -1454,9 +1553,19 @@ class RealityGapEvaluator:
             "tickets": _tickets,  # P0.5: per-ticket log để tái lập snapshot
         }
 
+        bundle_hash_val = None
+        try:
+            from src.mlops.promotion_gate import resolve_candidate_bundle
+            target_bundle_dir = cand_dir if (cand_dir and os.path.isdir(cand_dir)) else self.staging_dir
+            resolved_manifest = resolve_candidate_bundle(target_bundle_dir, base_name)
+            bundle_hash_val = resolved_manifest.bundle_hash
+        except Exception as _bh_err:
+            logger.debug(f"[AUDIT] Cannot compute PromotionGate bundle_hash for {base_name}: {_bh_err}")
+
         audit_payload = {
             "candidate_id": base_name,
             "model_name": base_name,
+            "bundle_hash": bundle_hash_val,
             "audit_version": "v2",
             "settlement_version": "ONCE_PER_DAY",
             "parser_version": "v2.0.0",
@@ -1565,12 +1674,16 @@ class RealityGapEvaluator:
 
         return saved_paths
 
-    def evaluate_candidate(self, candidate_name_or_file: str, days: int = 90) -> Dict[str, Any]:
+    def evaluate_candidate(self, candidate_name_or_file: str, days: int = 90, dry_run: bool = False) -> Dict[str, Any]:
         """
         Thực hiện đánh giá Sandbox 90 ngày cho 1 Candidate cụ thể trên dữ liệu thực tế và lưu file audit.
+        Khi dry_run=True: CHỈ trả về audit payload, tuyệt đối không ghi đè _audit.json lên đĩa.
         """
         audit_payload = self.calculate_candidate_audit(candidate_name_or_file, days=days)
-        self.persist_candidate_audit(audit_payload)
+        if not dry_run:
+            self.persist_candidate_audit(audit_payload)
+        else:
+            logger.info(f"[REALITY-GAP] dry_run=True — bỏ qua ghi _audit.json cho {audit_payload.get('candidate_id')}")
         return audit_payload
 
     # ------------------------------------------------------------------

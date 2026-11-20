@@ -37,9 +37,11 @@ def build_and_save_regime_cache(region_code: str = "MB", output_path: str = "cac
     regime_df.to_parquet(output_path, index=False)
     logger.info(f"🎉 Đã lưu thành công cache Regime Vectors ({len(regime_df)} ngày, {len(regime_df.columns)} cột).")
     
-    # In một vài dòng kiểm tra
-    print("\nKiểm tra 5 dòng gần nhất:")
-    print(regime_df.tail(5)[['date', 'regime_dim_0', 'regime_dim_1', 'regime_dim_4', 'regime_dim_8', 'regime_dim_11']])
+    # Safe print verification
+    try:
+        logger.info(f"Last date: {regime_df['date'].iloc[-1]}, dims: {len(regime_df.columns)}")
+    except Exception:
+        pass
 
 if __name__ == '__main__':
     build_and_save_regime_cache()

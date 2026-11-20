@@ -176,6 +176,56 @@ def main():
             except Exception:
                 pass
 
+        is_3d_sniper = ("m4_top2" in champ_name.lower() or "top2_sniper" in champ_name.lower())
+        df_eval_3d = None
+
+        if is_3d_sniper:
+            print(f"  🎯 [M4 SNIPER] Tải 3D Feature Matrix OOS từ {dates_oos[0]}...")
+            df_oos_3d = fe.build_3digit_dataset(start_date=dates_oos[0], region_code=region, mode="train", use_cache=True)
+            if not df_oos_3d.empty:
+                meta_cols_3d = ['date', 'match_2_hits', 'match_2_hits_next_3_days', 'is_top_2', 'number', 'is_winner', 'is_inference', 'number_3d', 'center', 'last2', 'is_top_3', 'match_3_hits']
+                X_3d_df = df_oos_3d.drop(columns=[c for c in meta_cols_3d if c in df_oos_3d.columns], errors='ignore').copy()
+                if encode_maps:
+                    for col, mapping in encode_maps.items():
+                        if col in X_3d_df.columns:
+                            X_3d_df[col] = X_3d_df[col].astype(str).map(mapping).fillna(-1).astype(int)
+                unmapped_3d = X_3d_df.select_dtypes(include=['object', 'category']).columns.tolist()
+                for col in unmapped_3d:
+                    val_map = {v: i for i, v in enumerate(sorted(X_3d_df[col].astype(str).unique()))}
+                    X_3d_df[col] = X_3d_df[col].astype(str).map(val_map).fillna(-1)
+                try:
+                    X_3d_df = X_3d_df.astype(float)
+                except Exception:
+                    X_3d_df = pd.get_dummies(X_3d_df).astype(float)
+
+                try:
+                    if hasattr(model, 'feature_names') and model.feature_names:
+                        expected_3d = model.feature_names
+                        for col in expected_3d:
+                            if col not in X_3d_df.columns: X_3d_df[col] = 0.0
+                        dmat_3d = xgb.DMatrix(X_3d_df[expected_3d])
+                        preds_3d = model.predict(dmat_3d)
+                    elif hasattr(model, 'predict_proba'):
+                        feats_3d = getattr(model, "feature_names_in_", None)
+                        if feats_3d is not None:
+                            for m in feats_3d:
+                                if m not in X_3d_df.columns: X_3d_df[m] = 0.0
+                            X_in_3d = X_3d_df[list(feats_3d)]
+                        else:
+                            X_in_3d = X_3d_df
+                        probs_3d = model.predict_proba(X_in_3d)
+                        preds_3d = probs_3d[:, 1] if probs_3d.ndim == 2 else probs_3d
+                    else:
+                        dmat_3d = xgb.DMatrix(X_3d_df)
+                        preds_3d = model.predict(dmat_3d)
+                    
+                    df_eval_3d = df_oos_3d[['date', 'number_3d']].copy()
+                    df_eval_3d['proba'] = preds_3d
+                    print(f"  ✅ [M4 SNIPER] Hoàn thành 3D Inference: {len(preds_3d):,} rows.")
+                except Exception as e_3d:
+                    print(f"  ❌ Lỗi 3D inference cho {champ_name}: {e_3d}")
+                    df_eval_3d = None
+
         meta_cols = ['date', 'match_2_hits', 'match_2_hits_next_3_days', 'is_top_2', 'number', 'is_winner', 'is_inference', 'number_3d', 'center', 'last2', 'is_top3', 'match3_hits']
         X_df = df_oos.drop(columns=[c for c in meta_cols if c in df_oos.columns], errors='ignore').copy()
 
@@ -196,35 +246,38 @@ def main():
 
         numbers_list = df_oos['number'].values if 'number' in df_oos.columns else list(range(len(df_oos)))
 
-        # Predict
-        try:
-            if hasattr(model, 'predict_proba'):
-                if hasattr(model, 'set_predict_context'):
-                    model.set_predict_context(np.array(numbers_list, dtype=int))
-                feats = getattr(model, "feature_names_in_", None)
-                X_in = X_df.copy()
-                if feats is not None:
-                    for m in feats:
-                        if m not in X_in.columns: X_in[m] = 0.0
-                    X_in = X_in[list(feats)]
-                probs = model.predict_proba(X_in)
-                preds = probs[:, 1] if probs.ndim == 2 else probs
-            elif hasattr(model, 'feature_names') and model.feature_names:
-                expected = model.feature_names
-                X_in = X_df.copy()
-                for col in expected:
-                    if col not in X_in.columns: X_in[col] = 0.0
-                dmat = xgb.DMatrix(X_in[expected])
-                preds = model.predict(dmat)
-            else:
-                dmat = xgb.DMatrix(X_df)
-                preds = model.predict(dmat)
-        except Exception as e:
-            print(f"  ❌ Lỗi inference {champ_name}: {e}")
-            continue
+        # Predict cho 2D nếu không phải 3D sniper hoặc 3D gặp sự cố
+        preds = None
+        if not (is_3d_sniper and df_eval_3d is not None):
+            try:
+                if hasattr(model, 'predict_proba'):
+                    if hasattr(model, 'set_predict_context'):
+                        model.set_predict_context(np.array(numbers_list, dtype=int))
+                    feats = getattr(model, "feature_names_in_", None)
+                    X_in = X_df.copy()
+                    if feats is not None:
+                        for m in feats:
+                            if m not in X_in.columns: X_in[m] = 0.0
+                        X_in = X_in[list(feats)]
+                    probs = model.predict_proba(X_in)
+                    preds = probs[:, 1] if probs.ndim == 2 else probs
+                elif hasattr(model, 'feature_names') and model.feature_names:
+                    expected = model.feature_names
+                    X_in = X_df.copy()
+                    for col in expected:
+                        if col not in X_in.columns: X_in[col] = 0.0
+                    dmat = xgb.DMatrix(X_in[expected])
+                    preds = model.predict(dmat)
+                else:
+                    dmat = xgb.DMatrix(X_df)
+                    preds = model.predict(dmat)
+            except Exception as e:
+                print(f"  ❌ Lỗi inference {champ_name}: {e}")
+                continue
 
         df_eval = df_oos.copy()
-        df_eval['proba'] = preds
+        if preds is not None:
+            df_eval['proba'] = preds
 
         # Group by Date and Evaluate
         oos_trades_log = []
@@ -248,93 +301,54 @@ def main():
         n_combo = 2 if "combo2" in stream else (3 if "combo3" in stream else 0)
 
         for d in dates_oos:
-            day_mask = df_eval['date'] == d
-            day_df = df_eval[day_mask]
-            if day_df.empty:
-                continue
+            if is_3d_sniper and df_eval_3d is not None:
+                # --- Nhánh 3D Sniper: Gộp qua Top2Marginalizer (1000 số -> 100 số) ---
+                day_3d_mask = df_eval_3d['date'] == d
+                day_3d = df_eval_3d[day_3d_mask]
+                if day_3d.empty:
+                    continue
 
-            day_preds = day_df['proba'].values
-            thr_val = float(np.percentile(day_preds, thr_pct))
-            
-            # Chọn các số vượt ngưỡng
-            if thr_val <= 0:
-                selected_rows = day_df.sort_values(by='proba', ascending=False).head(1)
-            else:
-                selected_rows = day_df[day_df['proba'] >= thr_val]
+                from src.strategy.top2_marginalizer import Top2Marginalizer
+                _marginalizer = Top2Marginalizer()
+                _temp_df = pd.DataFrame({
+                    "last2": [f"{int(n)%100:02d}" for n in day_3d['number_3d'].values],
+                    "proba": day_3d['proba'].values
+                })
+                _preds_100 = _marginalizer.marginalize(_temp_df, proba_col="proba", last2_col="last2", method="noisy_or")
 
-            n_selected = len(selected_rows)
-            day_pnl = 0.0
-            day_bets = 0
-            day_hits = 0
+                day_preds = np.array([item[1] for item in _preds_100])
+                thr_val = float(np.percentile(day_preds, thr_pct))
 
-            if is_combo and n_combo > 0:
-                if n_selected >= n_combo:
-                    possible_combos = math.comb(n_selected, n_combo)
-                    day_bets = possible_combos
-                    total_bets += possible_combos
+                if thr_val <= 0:
+                    selected_items = [_preds_100[0]]
+                else:
+                    selected_items = [item for item in _preds_100 if item[1] >= thr_val]
 
-                    hit_counts = [int(r.get(target_col, 0)) for _, r in selected_rows.iterrows()]
-                    valid_hits = [h for h in hit_counts if h > 0]
+                # Lấy số Hit Top 2 hôm đó (2 số cuối giải ĐB) từ 2D df_oos
+                day_win_2d = df_eval[df_eval['date'] == d]
+                winners_today = set(day_win_2d[day_win_2d['is_top_2'] == 1]['number'].values) if 'is_top_2' in day_win_2d.columns else set()
 
-                    winning_combos = (
-                        sum(min(sub) for sub in itertools.combinations(valid_hits, n_combo))
-                        if len(valid_hits) >= n_combo else 0
-                    )
-                    day_hits = winning_combos
-                    total_hits += winning_combos
+                day_bets = len(selected_items)
+                day_hits = 0
+                day_pnl = 0.0
 
-                    day_cost = possible_combos * cost
-                    day_revenue = winning_combos * win_payout
-                    day_pnl = day_revenue - day_cost
-
-                    for idx, (_, r) in enumerate(selected_rows.iterrows()):
-                        num = int(r.get('number', 0))
-                        prob = float(r['proba'])
-                        hit_val = int(r.get(target_col, 0))
-                        item_pnl = int(day_pnl) if idx == 0 else 0
-                        oos_trades_log.append({
-                            "date": str(d),
-                            "number": num,
-                            "fold_id": 1,
-                            "proba": round(prob, 4),
-                            "threshold": round(thr_val, 4),
-                            "allocated": True,
-                            "hit": hit_val > 0,
-                            "pnl": item_pnl,
-                            "bankroll_before": round(bankroll, 1),
-                            "bankroll_after": round(bankroll + day_pnl, 1),
-                            "drawdown_pct": round(max_dd_seen, 4)
-                        })
-            else:
-                day_bets = n_selected
                 if day_bets > 0:
-                    for _, r in selected_rows.iterrows():
-                        num = int(r.get('number', 0))
-                        prob = float(r['proba'])
-                        
-                        if target_col in r:
-                            hit_val = int(r[target_col])
-                            hit_bool = hit_val > 0
-                            hit_count = hit_val if "match" in stream else (1 if hit_bool else 0)
-                        else:
-                            hit_bool = False
-                            hit_count = 0
-
+                    for num_str, prob in selected_items:
+                        num_int = int(num_str)
+                        hit_bool = num_int in winners_today
                         if hit_bool:
                             day_hits += 1
                             total_hits += 1
 
                         total_bets += 1
-
-                        # PnL Flat
-                        item_pnl = (win_payout * hit_count) - cost
+                        item_pnl = (win_payout * 1.0) - cost if hit_bool else -cost
                         day_pnl += item_pnl
 
                         oos_trades_log.append({
                             "date": str(d),
-                            "number": num,
+                            "number": num_int,
                             "fold_id": 1,
-                            "proba": round(prob, 4),
+                            "proba": round(float(prob), 4),
                             "threshold": round(thr_val, 4),
                             "allocated": True,
                             "hit": hit_bool,
@@ -343,6 +357,103 @@ def main():
                             "bankroll_after": round(bankroll + item_pnl, 1),
                             "drawdown_pct": round(max_dd_seen, 4)
                         })
+
+            else:
+                day_mask = df_eval['date'] == d
+                day_df = df_eval[day_mask]
+                if day_df.empty:
+                    continue
+
+                day_preds = day_df['proba'].values
+                thr_val = float(np.percentile(day_preds, thr_pct))
+                
+                # Chọn các số vượt ngưỡng
+                if thr_val <= 0:
+                    selected_rows = day_df.sort_values(by='proba', ascending=False).head(1)
+                else:
+                    selected_rows = day_df[day_df['proba'] >= thr_val]
+
+                n_selected = len(selected_rows)
+                day_pnl = 0.0
+                day_bets = 0
+                day_hits = 0
+
+                if is_combo and n_combo > 0:
+                    if n_selected >= n_combo:
+                        possible_combos = math.comb(n_selected, n_combo)
+                        day_bets = possible_combos
+                        total_bets += possible_combos
+
+                        hit_counts = [int(r.get(target_col, 0)) for _, r in selected_rows.iterrows()]
+                        valid_hits = [h for h in hit_counts if h > 0]
+
+                        winning_combos = (
+                            sum(min(sub) for sub in itertools.combinations(valid_hits, n_combo))
+                            if len(valid_hits) >= n_combo else 0
+                        )
+                        day_hits = winning_combos
+                        total_hits += winning_combos
+
+                        day_cost = possible_combos * cost
+                        day_revenue = winning_combos * win_payout
+                        day_pnl = day_revenue - day_cost
+
+                        for idx, (_, r) in enumerate(selected_rows.iterrows()):
+                            num = int(r.get('number', 0))
+                            prob = float(r['proba'])
+                            hit_val = int(r.get(target_col, 0))
+                            item_pnl = int(day_pnl) if idx == 0 else 0
+                            oos_trades_log.append({
+                                "date": str(d),
+                                "number": num,
+                                "fold_id": 1,
+                                "proba": round(prob, 4),
+                                "threshold": round(thr_val, 4),
+                                "allocated": True,
+                                "hit": hit_val > 0,
+                                "pnl": item_pnl,
+                                "bankroll_before": round(bankroll, 1),
+                                "bankroll_after": round(bankroll + day_pnl, 1),
+                                "drawdown_pct": round(max_dd_seen, 4)
+                            })
+                else:
+                    day_bets = n_selected
+                    if day_bets > 0:
+                        for _, r in selected_rows.iterrows():
+                            num = int(r.get('number', 0))
+                            prob = float(r['proba'])
+                            
+                            if target_col in r:
+                                hit_val = int(r[target_col])
+                                hit_bool = hit_val > 0
+                                hit_count = hit_val if "match" in stream else (1 if hit_bool else 0)
+                            else:
+                                hit_bool = False
+                                hit_count = 0
+
+                            if hit_bool:
+                                day_hits += 1
+                                total_hits += 1
+
+                            total_bets += 1
+
+                            # PnL Flat
+                            item_pnl = (win_payout * hit_count) - cost
+                            day_pnl += item_pnl
+
+                            oos_trades_log.append({
+                                "date": str(d),
+                                "number": num,
+                                "fold_id": 1,
+                                "proba": round(prob, 4),
+                                "threshold": round(thr_val, 4),
+                                "allocated": True,
+                                "hit": hit_bool,
+                                "pnl": int(item_pnl),
+                                "bankroll_before": round(bankroll, 1),
+                                "bankroll_after": round(bankroll + item_pnl, 1),
+                                "drawdown_pct": round(max_dd_seen, 4)
+                            })
 
             if day_bets > 0:
                 total_pnl += day_pnl

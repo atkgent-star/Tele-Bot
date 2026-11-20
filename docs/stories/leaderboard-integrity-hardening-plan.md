@@ -146,7 +146,7 @@ Khắc phục triệt để các lỗ hổng sai lệch dữ liệu (integrity g
 1. **Gọi API:** Truyền `getLeaderboard(true)` để hiển thị đầy đủ danh sách gồm cả Reserve nhưng phân tách trực quan.
 2. **Khóa hiển thị số:** 
    - Chỉ render danh sách số khi `champ.is_active_stream_champion === true` VÀ `champ.signal_fresh === true` VÀ `champ.today_status === 'TRADE'`.
-   - Nếu là Reserve (`champ.is_active_stream_champion === false` hoặc `champ.today_status === 'RESERVE'`): luôn hiển thị badge **"Dự bị (Reserve)"**, tuyệt đối không hiển thị bóng số.
+   - Nếu là Reserve (`champ.is_active_stream_champion === false` hoặc `champ.today_status === 'RESERVE'`): luôn hiển thị badge **"Dự bị (Reserve)"**, tuyệt đối không hiển thị Shadow số.
 3. **Cập nhật Vốn & Drawdown:**
    - Xóa bỏ `const baseCapital = 20000000;`.
    - Dùng trực tiếp `champ.max_drawdown_pct` từ backend. Nếu cần tính fallback: `(maxDdVal / (champ.bankroll_base_vnd || 10000000)) * 100.0`.
@@ -201,19 +201,19 @@ Khắc phục triệt để các lỗ hổng sai lệch dữ liệu (integrity g
 
 ## 🚀 6. Kế hoạch thực hiện từng bước (Step-by-Step Execution)
 
-- [ ] **Bước 1:** Tạo module `src/utils/stream_parser.py` chuẩn hóa phân giải stream.
-- [ ] **Bước 2:** Xây dựng `src/services/leaderboard_service.py` đóng gói toàn bộ nghiệp vụ leaderboard, bảo đảm an toàn audit và cô lập tín hiệu reserve.
-- [ ] **Bước 3:** Cập nhật endpoint `/api/leaderboard` trong `src/dinhso_engine.py` gọi sang service mới.
-- [ ] **Bước 4:** Cập nhật frontend `api.js`, `Leaderboard.jsx`, `ChampionContext.jsx`, `ChampionSelector.jsx`.
-- [ ] **Bước 5:** Viết bộ test suite `tests/test_leaderboard_service.py` và chạy xác nhận qua `pytest`.
-- [ ] **Bước 6:** Chạy build frontend xác nhận không có lỗi cú pháp/gói bundle.
+- [x] **Bước 1:** Tạo module `src/utils/stream_parser.py` chuẩn hóa phân giải stream.
+- [x] **Bước 2:** Xây dựng `src/services/leaderboard_service.py` đóng gói toàn bộ nghiệp vụ leaderboard, bảo đảm an toàn audit và cô lập tín hiệu reserve.
+- [x] **Bước 3:** Cập nhật endpoint `/api/leaderboard` trong `src/dinhso_engine.py` gọi sang service mới.
+- [x] **Bước 4:** Cập nhật frontend `api.js`, `Leaderboard.jsx`, `ChampionContext.jsx`, `ChampionSelector.jsx`.
+- [x] **Bước 5:** Viết bộ test suite `tests/test_leaderboard_service.py` và chạy xác nhận qua `pytest`/`unittest` (10/10 tests PASSED).
+- [x] **Bước 6:** Chạy build frontend xác nhận không có lỗi cú pháp/gói bundle (Vite build exit code 0).
 
 ---
 
 ## 🏁 7. Tiêu chí hoàn thành (Definition of Done - DoD)
 
 1. **Khớp chân lý 100%:** Champion được đánh dấu Active trên Leaderboard trùng khớp hoàn toàn với Champion được `ModelRegistry` nạp vào phục vụ Live Inference.
-2. **Triệt tiêu rò rỉ:** Reserve Champion có `numbers: []` 100% thời gian, hiển thị nhãn "Dự bị (Reserve)", không bao giờ hiển thị bóng số của Active.
+2. **Triệt tiêu rò rỉ:** Reserve Champion có `numbers: []` 100% thời gian, hiển thị nhãn "Dự bị (Reserve)", không bao giờ hiển thị Shadow số của Active.
 3. **Phân giải stream chuẩn:** Model `m4_top2` được định danh đúng stream `m4_top2`, payout multiplier = 70.
 4. **Không tín hiệu rác/cũ:** Khi đầu ngày chưa có dự báo mới, hệ thống báo `WAITING`, không hiển thị số của ngày hôm trước.
 5. **Vốn & Drawdown chính xác:** Toàn bộ công thức Drawdown hiển thị trên UI ăn khớp với vốn chuẩn 10,000,000 VNĐ. Sort `MIN_DD` không bị lỗi giá trị 0.

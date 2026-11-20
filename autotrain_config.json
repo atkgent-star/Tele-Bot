@@ -17,9 +17,9 @@
     },
     "cloud_train": {
         "enabled": true,
-        "schedule_time": "21:35",
+        "schedule_time": "09:00",
         "n_trials": null,
-        "max_hours": 10,
+        "max_hours": 9,
         "auto_promote_green": true,
         "selected_models": [
             "m1_match2",

@@ -44,10 +44,14 @@ const getStreamBadge = (name) => {
   const lower = name.toLowerCase();
   if (lower.includes('a_allocator')) return { label: 'A_Allocator', color: 'bg-yellow-500/20 text-yellow-300 border-yellow-500/40' };
   if (lower.includes('m8_consensus')) return { label: 'M8 Consensus', color: 'bg-purple-500/20 text-purple-300 border-purple-500/40' };
+  if (lower.includes('m1_combo3')) return { label: 'M1 Combo 3', color: 'bg-violet-500/20 text-violet-300 border-violet-500/40' };
+  if (lower.includes('m2_combo3')) return { label: 'M2 Combo 3', color: 'bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-500/40' };
+  if (lower.includes('m3_combo3')) return { label: 'M3 Combo 3', color: 'bg-pink-500/20 text-pink-300 border-pink-500/40' };
+  if (lower.includes('combo3') || lower.includes('cb3')) return { label: 'Combo 3', color: 'bg-purple-500/20 text-purple-300 border-purple-500/40' };
   if (lower.includes('m1_combo2')) return { label: 'M1 Combo 2', color: 'bg-blue-500/20 text-blue-300 border-blue-500/40' };
   if (lower.includes('m2_combo2')) return { label: 'M2 Combo 2', color: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40' };
   if (lower.includes('m3_combo2')) return { label: 'M3 Combo 2', color: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40' };
-  if (lower.includes('combo2')) return { label: 'Combo 2', color: 'bg-blue-500/20 text-blue-300 border-blue-500/40' };
+  if (lower.includes('combo2') || lower.includes('cb2')) return { label: 'Combo 2', color: 'bg-blue-500/20 text-blue-300 border-blue-500/40' };
   if (lower.includes('m1_match2')) return { label: 'M1 Match 2', color: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' };
   if (lower.includes('m2_match2')) return { label: 'M2 Match 2', color: 'bg-teal-500/20 text-teal-300 border-teal-500/40' };
   if (lower.includes('m3_match2')) return { label: 'M3 Match 2', color: 'bg-green-500/20 text-green-300 border-green-500/40' };
@@ -133,9 +137,11 @@ const getDrawdownRiskInfo = (champ) => {
   const rawDd = champ.threshold_meta?.max_dd ?? champ.max_dd;
   let maxDdVal = Number(champ.max_drawdown_vnd || champ.max_drawdown || 0);
   
-  const baseCapital = 20000000;
+  const baseCapital = Number(champ.initial_bankroll || 10000000);
   let ddPct = 0;
-  if (rawDd !== undefined && rawDd > 0 && rawDd <= 1.0) {
+  if (champ.max_drawdown_pct !== undefined && champ.max_drawdown_pct !== null) {
+    ddPct = Math.min(100.0, Math.max(0.0, Number(champ.max_drawdown_pct)));
+  } else if (rawDd !== undefined && rawDd > 0 && rawDd <= 1.0) {
     ddPct = rawDd * 100.0;
   } else if (maxDdVal > 0) {
     ddPct = Math.min(100.0, (maxDdVal / baseCapital) * 100.0);
@@ -334,19 +340,28 @@ function ChampionRow({ champ, idx, isExpanded, onToggleExpand }) {
         </td>
 
 
-        {/* Cột 5: Tổng Net PnL */}
+        {/* Cột 5: Tổng Net PnL (pnl_vnd kèm nhãn pnl_basis) */}
         <td className="px-4 py-3.5 text-right">
-          <div className="flex items-center justify-end gap-1.5">
-            {pnlPositive ? (
-              <TrendingUp size={16} className="text-emerald-400" />
-            ) : (
-              <TrendingDown size={16} className="text-rose-400" />
+          <div className="flex flex-col items-end">
+            <div className="flex items-center justify-end gap-1.5">
+              {pnlPositive ? (
+                <TrendingUp size={16} className="text-emerald-400" />
+              ) : (
+                <TrendingDown size={16} className="text-rose-400" />
+              )}
+              <span className={`font-mono font-extrabold text-sm ${
+                pnlPositive ? 'text-emerald-400' : 'text-rose-400'
+              }`}>
+                {formatPnLDisplay(champ.pnl_vnd ?? champ.net_pnl)}
+              </span>
+            </div>
+            {champ.pnl_basis && (
+              <span className={`text-[10px] font-mono tracking-wider font-semibold ${
+                champ.pnl_basis === 'SANDBOX_90D' ? 'text-emerald-400/80' : 'text-purple-400/80'
+              }`}>
+                {champ.pnl_basis === 'SANDBOX_90D' ? 'Sandbox 90D' : (champ.pnl_basis === 'HOLDOUT_10Y' ? 'Holdout 10Y' : champ.pnl_basis)}
+              </span>
             )}
-            <span className={`font-mono font-extrabold text-sm ${
-              pnlPositive ? 'text-emerald-400' : 'text-rose-400'
-            }`}>
-              {formatPnLDisplay(champ.net_pnl)}
-            </span>
           </div>
         </td>
 
@@ -370,36 +385,41 @@ function ChampionRow({ champ, idx, isExpanded, onToggleExpand }) {
         <td className="px-4 py-3.5">
           {(() => {
             const nums = champ.numbers || [];
-            const todayStatus = champ.today_status || (nums.length > 0 ? 'TRADE' : 'WAITING');
+            const isReserve = !champ.is_active_stream_champion || champ.status === 'RESERVE' || champ.today_status === 'RESERVE';
             const todayReason = champ.today_reason || '';
+            const todayStatus = isReserve 
+              ? 'RESERVE' 
+              : (champ.today_status || (nums.length > 0 && champ.signal_fresh ? 'TRADE' : 'WAITING'));
 
-            if (nums.length === 0) {
-              if (todayStatus === 'RESERVE') {
-                return (
-                  <div className="flex justify-center">
-                    <span
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#1a1a24] border border-amber-500/30 text-amber-300/80 text-[11px] font-medium cursor-default select-none"
-                      title={todayReason || 'Mô hình dự bị (Chỉ Active Champion được phân bổ vốn hôm nay)'}
-                    >
-                      <span className="text-xs">🔄</span>
-                      Dự bị (Reserve)
-                    </span>
-                  </div>
-                );
-              }
-              if (todayStatus === 'NO_TRADE') {
-                return (
-                  <div className="flex justify-center">
-                    <span
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-indigo-900/40 border border-indigo-500/40 text-indigo-300 text-xs font-semibold cursor-default select-none hover:bg-indigo-900/60 transition-all"
-                      title={todayReason || 'Model chủ động đứng ngoài bảo vệ vốn — Kỷ luật gene'}
-                    >
-                      <span className="text-sm">🛡️</span>
-                      Đứng ngoài (Pass)
-                    </span>
-                  </div>
-                );
-              }
+            if (isReserve) {
+              return (
+                <div className="flex justify-center">
+                  <span
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#1a1a24] border border-amber-500/30 text-amber-300/80 text-[11px] font-medium cursor-default select-none"
+                    title={todayReason || 'Mô hình dự bị (Chỉ Active Champion được phân bổ vốn hôm nay)'}
+                  >
+                    <span className="text-xs">🔄</span>
+                    Dự bị (Reserve)
+                  </span>
+                </div>
+              );
+            }
+
+            if (todayStatus === 'NO_TRADE') {
+              return (
+                <div className="flex justify-center">
+                  <span
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-indigo-900/40 border border-indigo-500/40 text-indigo-300 text-xs font-semibold cursor-default select-none hover:bg-indigo-900/60 transition-all"
+                    title={todayReason || 'Model chủ động đứng ngoài bảo vệ vốn — Kỷ luật gene'}
+                  >
+                    <span className="text-sm">🛡️</span>
+                    Đứng ngoài (Pass)
+                  </span>
+                </div>
+              );
+            }
+
+            if (nums.length === 0 || !champ.signal_fresh || todayStatus !== 'TRADE') {
               return (
                 <div className="flex justify-center">
                   <span className="text-gray-600 text-xs italic">Đang chờ...</span>
@@ -408,9 +428,9 @@ function ChampionRow({ champ, idx, isExpanded, onToggleExpand }) {
             }
             
             const nameLower = (champ.name || '').toLowerCase();
-            const streamLower = (champ.stream_type || '').toLowerCase();
+            const streamLower = (champ.stream_key || champ.stream || champ.stream_type || '').toLowerCase();
             const isCombo2 = nameLower.includes('combo2') || nameLower.includes('cb2') || streamLower.includes('combo2') || streamLower.includes('cb2');
-            const isCombo3 = nameLower.includes('combo3') || nameLower.includes('cb3') || streamLower.includes('combo3') || streamLower.includes('cb3'); // Fix: typo duplicate 'combo3' -> 'cb3'
+            const isCombo3 = nameLower.includes('combo3') || nameLower.includes('cb3') || streamLower.includes('combo3') || streamLower.includes('cb3');
 
             if (isCombo2) {
               const pairs = [];
@@ -558,7 +578,13 @@ function ChampionRow({ champ, idx, isExpanded, onToggleExpand }) {
                 <div className="p-3 bg-[#171720] rounded-xl border border-amber-500/30 flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
                     <span className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">
-                      {(champ.name || '').toLowerCase().includes('combo2') || (champ.stream_type || '').toLowerCase().includes('combo2') ? 'Chi Tiết 10 Cặp Combo 2 Hôm Nay' : 'Dàn Số Chốt Hôm Nay'}
+                      {(() => {
+                        const n = (champ.name || '').toLowerCase();
+                        const s = (champ.stream_key || champ.stream || champ.stream_type || '').toLowerCase();
+                        if (n.includes('combo3') || s.includes('combo3') || n.includes('cb3') || s.includes('cb3')) return 'Chi Tiết Bộ Combo 3 Hôm Nay';
+                        if (n.includes('combo2') || s.includes('combo2') || n.includes('cb2') || s.includes('cb2')) return 'Chi Tiết Cặp Combo 2 Hôm Nay';
+                        return 'Dàn Số Chốt Hôm Nay';
+                      })()}
                     </span>
                     <span className="text-xs text-gray-400 font-mono">
                       (Dàn số hạt nhân: {champ.numbers.join(', ')})
@@ -567,12 +593,37 @@ function ChampionRow({ champ, idx, isExpanded, onToggleExpand }) {
                   <div className="flex flex-wrap gap-1.5 items-center">
                     {(() => {
                       const nums = champ.numbers;
-                      const isCb2 = (champ.name || '').toLowerCase().includes('combo2') || (champ.stream_type || '').toLowerCase().includes('combo2');
+                      const n = (champ.name || '').toLowerCase();
+                      const s = (champ.stream_key || champ.stream || champ.stream_type || '').toLowerCase();
+                      const isCb3 = n.includes('combo3') || s.includes('combo3') || n.includes('cb3') || s.includes('cb3');
+                      const isCb2 = n.includes('combo2') || s.includes('combo2') || n.includes('cb2') || s.includes('cb2');
+
+                      if (isCb3) {
+                        const alreadyTriplets = nums.some(num => String(num).includes('-'));
+                        const triplets = alreadyTriplets
+                          ? nums.map(num => String(num))
+                          : (() => {
+                              const t = [];
+                              for (let i = 0; i < nums.length; i++) {
+                                for (let j = i + 1; j < nums.length; j++) {
+                                  for (let k = j + 1; k < nums.length; k++) {
+                                    t.push(`${String(nums[i]).padStart(2, '0')}-${String(nums[j]).padStart(2, '0')}-${String(nums[k]).padStart(2, '0')}`);
+                                  }
+                                }
+                              }
+                              return t;
+                            })();
+                        return triplets.map((trip, idx) => (
+                          <span key={idx} className="px-2.5 py-1 bg-[#121217] border border-amber-500/40 text-amber-300 text-xs font-bold font-mono rounded-lg shadow-sm">
+                            #{idx + 1}: [{trip}]
+                          </span>
+                        ));
+                      }
+
                       if (isCb2) {
-                        // Nếu nums đã là mảng các cặp (ví dụ ["04-34", "34-64"]), không tổ hợp C(n,2) nữa
-                        const alreadyPairs = nums.some(n => String(n).includes('-'));
+                        const alreadyPairs = nums.some(num => String(num).includes('-'));
                         const pairs = alreadyPairs 
-                          ? nums.map(n => String(n))
+                          ? nums.map(num => String(num))
                           : (() => {
                               const p = [];
                               for (let i = 0; i < nums.length; i++) {
@@ -588,6 +639,7 @@ function ChampionRow({ champ, idx, isExpanded, onToggleExpand }) {
                           </span>
                         ));
                       }
+
                       return nums.map((num, idx) => (
                         <span key={idx} className="w-8 h-8 flex items-center justify-center bg-[#121217] border border-amber-500/40 text-amber-300 text-sm font-bold font-mono rounded-lg shadow-sm">
                           {num}
@@ -863,7 +915,7 @@ export default function Leaderboard() {
         if (!isBackground) {
           setLoading(true);
         }
-        const res = await getLeaderboard();
+        const res = await getLeaderboard(true);
         if (res.data) {
           setData(res.data);
           if (res.data.champions && res.data.champions.length > 0) {
@@ -902,14 +954,19 @@ export default function Leaderboard() {
     return allChampions
       .filter(c => isVisible(c.name)) // Ẩn/Hiện theo cấu hình từ ChampionSelector
       .filter(c => {
-        // BUG-4 FIX: Stream Filter — thêm ALLOCATOR tab
+        // Stream Filter — Bao phủ toàn diện name, stream_key, stream, stream_type và PORTFOLIO tab
         if (selectedStream === 'ALL') return true;
         const name = (c.name || '').toLowerCase();
-        const stream = (c.stream_type || '').toLowerCase();
-        if (selectedStream === 'MATCH2') return name.includes('match2');
-        if (selectedStream === 'TOP2') return name.includes('top2');
-        if (selectedStream === 'COMBO2') return name.includes('combo2') || name.includes('cb2');
-        if (selectedStream === 'TOP3_MATCH3') return name.includes('top3') || name.includes('match3');
+        const stream = (c.stream_key || c.stream || c.stream_type || '').toLowerCase();
+        if (selectedStream === 'PORTFOLIO') {
+          return name.includes('m1_combo2') || name.includes('m2_combo2') || name.includes('m3_combo2') ||
+                 name.includes('m4_top2') || name.includes('m1_top3') || name.includes('portfolio') || name.includes('pf_');
+        }
+        if (selectedStream === 'MATCH2') return name.includes('match2') || stream.includes('match2');
+        if (selectedStream === 'TOP2') return name.includes('top2') || stream.includes('top2');
+        if (selectedStream === 'COMBO2') return name.includes('combo2') || name.includes('cb2') || stream.includes('combo2') || stream.includes('cb2');
+        if (selectedStream === 'COMBO3') return name.includes('combo3') || name.includes('cb3') || stream.includes('combo3') || stream.includes('cb3');
+        if (selectedStream === 'TOP3_MATCH3') return name.includes('top3') || name.includes('match3') || stream.includes('top3') || stream.includes('match3');
         if (selectedStream === 'ALLOCATOR') return name.includes('allocator') || stream.includes('allocator');
         return true;
       })
@@ -947,7 +1004,11 @@ export default function Leaderboard() {
         if (sortBy === 'NET_PNL') return (b.net_pnl || 0) - (a.net_pnl || 0);
         if (sortBy === 'PRUDEX') return (b.prudex_score || 0) - (a.prudex_score || 0);
         if (sortBy === 'WIN_RATE') return (b.win_rate || 0) - (a.win_rate || 0);
-        if (sortBy === 'MIN_DD') return (a.max_drawdown || 999999) - (b.max_drawdown || 999999);
+        if (sortBy === 'MIN_DD') {
+          const aDd = (a.max_drawdown != null && !isNaN(a.max_drawdown)) ? Number(a.max_drawdown) : 999999;
+          const bDd = (b.max_drawdown != null && !isNaN(b.max_drawdown)) ? Number(b.max_drawdown) : 999999;
+          return aDd - bDd;
+        }
         return 0;
       });
   }, [allChampions, isVisible, selectedStream, statusFilter, sortBy, searchQuery]);
@@ -959,7 +1020,7 @@ export default function Leaderboard() {
     const quarantinedChamps = allChampions.filter(c => c.audit?.status === 'FAIL' || c.audit?.production_safe === false);
     const liveChamps = allChampions.filter(c => c.is_live_active || (c.live_trade_15d && c.live_trade_15d.n_days > 0));
     const totalLivePnl = liveChamps.reduce((sum, c) => sum + (c.live_trade_15d?.pnl || 0), 0);
-    const topChamp = allChampions[0] || null;
+    const topChamp = processedChampions[0] || allChampions[0] || null;
     const maxReqCapital = Math.max(...allChampions.map(c => c.actual_capital_required || 0), 0);
 
     return {
@@ -971,7 +1032,7 @@ export default function Leaderboard() {
       topChamp,
       maxReqCapital
     };
-  }, [allChampions]);
+  }, [allChampions, processedChampions]);
 
   if (loading) return (
     <div className="flex flex-col items-center justify-center h-72 text-gray-400 gap-3">
@@ -1101,6 +1162,7 @@ export default function Leaderboard() {
               { id: 'MATCH2', label: 'Match 2 (2D Density)' },
               { id: 'TOP2', label: 'Top 2 (Tail 2D)' },
               { id: 'COMBO2', label: 'Combo 2 (Pair Trading)' },
+              { id: 'COMBO3', label: 'Combo 3 (Triplet 3D)' },
               { id: 'TOP3_MATCH3', label: 'Top 3 / Match 3 (3D Pool)' },
               { id: 'ALLOCATOR', label: '⚡ A_Allocator' }  // BUG-4 FIX: Tab riêng cho Allocator
             ].map(tab => (

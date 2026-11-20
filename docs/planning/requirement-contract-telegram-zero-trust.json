@@ -1,0 +1,79 @@
+{
+  "contract_id": "CONTRACT-TELEGRAM-ZERO-TRUST-v1.0",
+  "sprint_name": "telegram-zero-trust-multi-channel",
+  "generated_at": "2026-11-05T18:06:00+07:00",
+  "features": [
+    {
+      "feature_id": "FEAT-TG-01",
+      "name": "Zero-Trust Sensitive Data Redaction (Token & Chat ID Masking)",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-TG-01",
+          "description": "Che giấu Bot Token và Chat ID trên toàn bộ Log File, Console, và WebSocket Live Stream",
+          "backend_evidence": {
+            "source_file": "src/utils/security_masking.py",
+            "grep_pattern": "def redact_sensitive_text"
+          },
+          "api_evidence": {
+            "endpoint": "GET /ws/logs"
+          },
+          "frontend_evidence": {
+            "component": "ConfigManager.jsx",
+            "jsx_pattern": "Zero-Trust Log Shield"
+          }
+        },
+        {
+          "ac_id": "AC-TG-02",
+          "description": "Bảo vệ Token trên API (Trả về token đã mask, tự động giữ nguyên token cũ khi gửi masked token)",
+          "backend_evidence": {
+            "source_file": "src/dinhso_engine.py",
+            "grep_pattern": "mask_token(dec_token)"
+          },
+          "api_evidence": {
+            "endpoint": "POST /api/bot/config"
+          },
+          "frontend_evidence": {
+            "component": "ConfigManager.jsx",
+            "jsx_pattern": "setShowToken"
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-TG-02",
+      "name": "Multi-Channel Group Distribution (TRADE, SYS_LOG, ALL)",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-TG-03",
+          "description": "Định tuyến và phân phối tin nhắn theo mục đích: Số Trade (TRADE), Sys_log (SYS_LOG) và Tất cả (ALL)",
+          "backend_evidence": {
+            "source_file": "src/notifications/telegram_notifier.py",
+            "grep_pattern": "def get_telegram_targets"
+          },
+          "api_evidence": {
+            "endpoint": "POST /api/bot/test"
+          },
+          "frontend_evidence": {
+            "component": "ConfigManager.jsx",
+            "jsx_pattern": "onTestConnection('TRADE')"
+          }
+        },
+        {
+          "ac_id": "AC-TG-04",
+          "description": "Giao diện quản lý kênh phân phối (Distribution Groups) cho phép thêm, xóa, chọn mục đích và test từng nhóm",
+          "backend_evidence": {
+            "source_file": "src/telegram_bot/services/broadcast.py",
+            "grep_pattern": "def _get_configured_chat_ids"
+          },
+          "api_evidence": {
+            "endpoint": "POST /api/bot/config"
+          },
+          "frontend_evidence": {
+            "component": "ConfigManager.jsx",
+            "jsx_pattern": "handleAddChatGroup"
+          }
+        }
+      ]
+    }
+  ]
+}

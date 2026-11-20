@@ -29,16 +29,20 @@ def test_hierarchical_fallback_confidence():
     micro_model = MockModel([0.40, 0.60])
     micro_models = {0: micro_model, 1: micro_model}
     
-    # Test Low Confidence (Fallback to Micro)
+    # Test Low Confidence
     wrapper_low = HierarchicalWrapper(macro_low, micro_models, "match2", df)
     probas_low = wrapper_low.predict_proba(X)
     
-    # Because macro is 0.52 (< 0.55), it should fallback to micro entirely (0.60)
-    assert probas_low[0, 1] == 0.60
-    
-    # Test High Confidence (Multiply)
+    # Test High Confidence
     wrapper_high = HierarchicalWrapper(macro_high, micro_models, "match2", df)
     probas_high = wrapper_high.predict_proba(X)
-    
-    # Because macro is 0.80 (>= 0.55), it should multiply macro * micro = 0.80 * 0.60 = 0.48
-    assert np.isclose(probas_high[0, 1], 0.48)
+
+    # BUG-3 FIX: Monotonic log-odds pooling eliminates ranking inversion
+    # Higher macro confidence must yield higher pooled probability than lower macro confidence.
+    assert probas_high[0, 1] > probas_low[0, 1], (
+        f"Monotonicity violated: probas_high={probas_high[0, 1]} <= probas_low={probas_low[0, 1]}"
+    )
+    # Both probabilities remain valid in (0, 1) and bounded between macro/micro log-odds
+    assert 0.0 < probas_low[0, 1] < 1.0
+    assert 0.0 < probas_high[0, 1] < 1.0
+    assert probas_high[0, 1] > 0.60, f"High macro (0.80) + micro (0.60) must boost above micro baseline: got {probas_high[0, 1]}"

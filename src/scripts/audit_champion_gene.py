@@ -60,31 +60,59 @@ def safe_print(*args, **kwargs):
 # -----------------------------------------------------------------------
 # Helpers: Parse model name & Payout configuration
 # -----------------------------------------------------------------------
+VALID_MODULES = {"m1", "m2", "m3", "m4", "m8", "a"}
+KNOWN_STREAMS = ("match2", "match3", "combo2", "combo3", "cb2", "cb3", "top2", "top3", "allocator")
+
+
 def parse_model_name(name: str) -> dict:
-    """Trích xuất region, module, stream từ tên Champion."""
-    parts = name.replace("_threshold", "").split("_")
-    region  = parts[0] if parts else "MB"
-    module  = parts[1] if len(parts) > 1 else "m1"
+    """Extract region, module, and canonical stream from Champion filename (Trích xuất chuẩn tên Champion)."""
+    clean_name = name.replace("_threshold.json", "").replace("_threshold", "")
+    parts = clean_name.split("_")
+    region = parts[0] if parts else "MB"
+
+    # Detect whether parts[1] is a real module or already a stream name (Nhận diện đúng module vs stream)
+    if len(parts) > 1 and parts[1].lower() in VALID_MODULES:
+        module = parts[1].lower()
+        stream_start = 2
+    else:
+        module = "m1"
+        stream_start = 1
 
     try:
         win_idx = parts.index("win")
-        stream_parts = parts[2:win_idx]
-        stream = "_".join(stream_parts)
+        stream = "_".join(parts[stream_start:win_idx]).lower()
     except ValueError:
-        stream = "_".join(parts[2:4]) if len(parts) >= 4 else "match2"
+        stream = "_".join(parts[stream_start:stream_start + 2]).lower() if len(parts) > stream_start else ""
+
+    # Fallback scan for known stream token anywhere in filename (Tìm stream hợp lệ nếu còn rỗng)
+    if not stream:
+        lower_full = clean_name.lower()
+        for token in KNOWN_STREAMS:
+            if f"_{token}_" in lower_full or lower_full.endswith(f"_{token}"):
+                stream = token
+                break
+
+    if not stream:
+        raise ValueError(f"Cannot resolve stream from champion name '{name}' (fail-closed, no top2 fallback)")
+
+    # Normalize aliases cb2->combo2, cb3->combo3
+    if stream == "cb2":
+        stream = "combo2"
+    elif stream == "cb3":
+        stream = "combo3"
 
     return {"region": region, "module": module, "stream": stream}
 
 
 def get_payout(region: str, stream: str, bookmaker: str = "offline") -> tuple:
-    """Trả về (cost, win_payout) chuẩn hóa từ evolutionary_gym (luôn offline cho ML & Audit)."""
+    """Return (cost, win_payout) from evolutionary_gym; fail-closed on unknown stream (Trả về tỷ lệ thưởng chuẩn, chặn fallback top2)."""
     cfg = get_payout_config(region, bookmaker)
-    stream_clean = stream.lower()
+    stream_clean = (stream or "").strip().lower()
 
-    if "combo2" in stream_clean:
+    if "combo2" in stream_clean or "cb2" in stream_clean:
         cost = float(cfg.get("combo2_cost", 50.0))
         win_payout = float(cfg.get("combo2_payout", 500.0))
-    elif "combo3" in stream_clean:
+    elif "combo3" in stream_clean or "cb3" in stream_clean:
         cost = float(cfg.get("combo3_cost", 50.0))
         win_payout = float(cfg.get("combo3_payout", 2000.0))
     elif "match3" in stream_clean:
@@ -96,9 +124,11 @@ def get_payout(region: str, stream: str, bookmaker: str = "offline") -> tuple:
     elif "top3" in stream_clean:
         cost = float(cfg.get("top3_cost", 10.0))
         win_payout = float(cfg.get("top3_payout", 4000.0))
-    else:  # top2
+    elif "top2" in stream_clean:
         cost = float(cfg.get("top2_cost", 10.0))
         win_payout = float(cfg.get("top2_payout", 700.0))
+    else:
+        raise ValueError(f"Unknown stream '{stream}' in get_payout() — refusing top2 fallback")
 
     return (cost, win_payout)
 
@@ -181,8 +211,9 @@ def evaluate_gene_sandbox(daily_results: dict, gene: dict, stream: str,
                     else:
                         possible_combos = math.comb(day_bets, n_combo)
                         valid_hits = [h for h in daily_results[d].get("hit_counts", []) if h > 0]
+                        # ONCE_PER_DAY binary settlement per unique k-combination (Thanh toán tối đa 1 lần/cặp/ngày)
                         winning_combos = (
-                            sum(min(sub) for sub in itertools.combinations(valid_hits, n_combo))
+                            math.comb(len(valid_hits), n_combo)
                             if len(valid_hits) >= n_combo else 0
                         )
                         raw_bet = (bankroll * kelly_eff) / max(possible_combos, 1)
@@ -213,8 +244,9 @@ def evaluate_gene_sandbox(daily_results: dict, gene: dict, stream: str,
                     else:
                         possible_combos = math.comb(day_bets, n_combo)
                         valid_hits = [h for h in daily_results[d].get("hit_counts", []) if h > 0]
+                        # ONCE_PER_DAY binary settlement per unique k-combination (Thanh toán tối đa 1 lần/cặp/ngày)
                         winning_combos = (
-                            sum(min(sub) for sub in itertools.combinations(valid_hits, n_combo))
+                            math.comb(len(valid_hits), n_combo)
                             if len(valid_hits) >= n_combo else 0
                         )
                         day_wagered = possible_combos * cost
@@ -311,6 +343,77 @@ def evaluate_gene_sandbox(daily_results: dict, gene: dict, stream: str,
     }
 
 
+def _detect_pair_bet_mode(thr: dict, gene: dict, daily_results: dict, raw_oos_rows: Optional[list] = None) -> bool:
+    """Detect whether OOS rows represent actual pair/tuple bets vs single numbers.
+    (Phân biệt chính xác model đặt cặp ComboMeta vs model dự báo số đơn lẻ L1.)
+    """
+    explicit = bool(thr.get("is_pair_bet_mode", False) or (gene or {}).get("is_pair_bet_mode", False))
+    model_type = str(thr.get("model_type", thr.get("trainer", ""))).lower()
+    is_combo_meta = ("combo_meta" in model_type) or (thr.get("architecture") == "ComboMeta")
+
+    # Check explicit sample list if provided (Kiểm tra trực tiếp bản ghi OOS gốc nếu có)
+    sample_row = None
+    if raw_oos_rows:
+        sample_row = raw_oos_rows[0]
+    elif daily_results:
+        first_val = next(iter(daily_results.values()), None)
+        if isinstance(first_val, list) and first_val and isinstance(first_val[0], dict):
+            sample_row = first_val[0]
+        elif isinstance(first_val, dict):
+            if first_val.get("sample_row"):
+                sample_row = first_val["sample_row"]
+            elif first_val.get("row_kind") == "pair":
+                return True
+            elif first_val.get("row_kind") == "single_number":
+                return False
+
+    if isinstance(sample_row, dict):
+        has_pair_key = ("pair" in sample_row or "numbers" in sample_row)
+        num_val = str(sample_row.get("number", ""))
+        looks_like_pair = ("-" in num_val or "," in num_val or len(num_val) > 3)
+        if has_pair_key or looks_like_pair:
+            return True
+        if "number" in sample_row and len(num_val) <= 3:
+            return False
+
+    return explicit or is_combo_meta
+
+
+def _normalize_recorded_vnd(
+    thr: dict,
+    rec_pnl: float,
+    rec_max_dd: float,
+    rec_req_cap: float,
+    rec_turnover: float,
+    rec_n: int,
+    cost_k_vnd: float,
+) -> tuple[float, float, float, float]:
+    """Normalize recorded monetary metrics from k-VND or VND into exact VND.
+    (Chuẩn hóa đơn vị tiền tệ chính xác dựa trên metadata và quy mô vốn thực tế.)
+    """
+    unit = str(thr.get("metrics_unit", thr.get("pnl_unit", ""))).lower()
+    if unit in ("vnd", "đ", "dong"):
+        mult = 1.0
+    elif unit in ("k_vnd", "kvnd", "thousand_vnd") or "objective_value_k_vnd" in thr:
+        mult = 1000.0
+    else:
+        # Infer unit from expected turnover = rec_n * cost_k_vnd in k-VND
+        expected_turnover_k = max(rec_n, 1) * max(cost_k_vnd, 1.0)
+        if rec_turnover > 0 and expected_turnover_k > 0:
+            ratio = rec_turnover / expected_turnover_k
+            mult = 1000.0 if ratio < 100.0 else 1.0
+        elif "holdout_pnl" in thr and "oos_pnl" not in thr:
+            mult = 1000.0
+        else:
+            mult = 1000.0 if max(abs(rec_pnl), abs(rec_max_dd), abs(rec_req_cap)) < 50_000.0 else 1.0
+
+    if "objective_value_k_vnd" in thr:
+        rec_pnl = float(thr["objective_value_k_vnd"]) * 1000.0
+    else:
+        rec_pnl *= mult
+    return rec_pnl, rec_max_dd * mult, rec_req_cap * mult, rec_turnover * mult
+
+
 # -----------------------------------------------------------------------
 # Core: Audit 1 Champion Model
 # -----------------------------------------------------------------------
@@ -347,14 +450,7 @@ def audit_one_champion(model_name: str, days: int = 90, search_dir: Optional[str
 
     gene = thr.get("gene", thr.get("best_gene", thr.get("params", {})))
     lineage = thr.get("lineage", {})
-    
-    # Nhận diện chế độ pair-bet từ settlement_version hoặc metadata
-    settlement_version = thr.get("settlement_version", "LEGACY")
-    is_pair_bet_mode = (
-        settlement_version == "ONCE_PER_DAY"
-        or thr.get("is_pair_bet_mode", False)
-        or gene.get("is_pair_bet_mode", False)
-    )
+    settlement_version = thr.get("settlement_version", "ONCE_PER_DAY")
 
     # Trích xuất 8 chỉ số Recorded (phòng thủ null an toàn)
     rec_pnl      = float(thr.get("oos_pnl") or thr.get("pnl") or thr.get("holdout_pnl") or 0.0)
@@ -370,32 +466,21 @@ def audit_one_champion(model_name: str, days: int = 90, search_dir: Optional[str
     rec_roi      = float(thr.get("roi_on_invested_pct") or 0.0)
     rec_roe      = float(thr.get("roi_on_required_capital_pct") or 0.0)
 
-    # Chuẩn hóa đơn vị Recorded sang VNĐ thực (Sprint 56 Scale Fix & CB2 Pair-Bet Fix):
-    if "objective_value_k_vnd" in thr:
-        rec_pnl = float(thr["objective_value_k_vnd"]) * 1000.0
-    elif is_pair_bet_mode and "holdout_pnl" in thr and "oos_pnl" not in thr:
-        # holdout_pnl trong trainer_combo_meta lưu bằng đơn vị nghìn VNĐ (k VND)
-        rec_pnl = float(thr["holdout_pnl"]) * 1000.0
-    elif 0 < abs(rec_pnl) < 1000.0:
-        rec_pnl = rec_pnl * 1000.0
-    # Nếu rec_pnl >= 1000: đã là VNĐ thực (ví dụ 51437 đ), giữ nguyên không nhân 1000
-
-    if 0 < abs(rec_max_dd) < 1000.0:
-        rec_max_dd = rec_max_dd * 1000.0
-    if 0 < abs(rec_req_cap) < 1000.0:
-        rec_req_cap = rec_req_cap * 1000.0
-    if 0 < abs(rec_turnover) < 1000.0:
-        rec_turnover = rec_turnover * 1000.0
-
     info = parse_model_name(name)
     region = info["region"]
     stream = info["stream"]
     cost, win_payout = get_payout(region, stream)
 
+    # Normalize monetary units safely without broken < 1000 heuristic (Chuẩn hóa đơn vị VNĐ chính xác)
+    rec_pnl, rec_max_dd, rec_req_cap, rec_turnover = _normalize_recorded_vnd(
+        thr, rec_pnl, rec_max_dd, rec_req_cap, rec_turnover, rec_n, cost
+    )
+
     # 2. Thu thập dữ liệu OOS Sandbox
     oos_file = base_name + "_oos_audit.jsonl"
     eq_file  = base_name + "_equity_curve.json"
     daily_results = {}
+    raw_oos_rows = []
 
     if os.path.exists(oos_file):
         try:
@@ -406,9 +491,9 @@ def audit_one_champion(model_name: str, days: int = 90, search_dir: Optional[str
                         if row.get("_type") == "AUDIT_HEADER":
                             if rec_n == 0 and "n_rows_expected" in row:
                                 rec_n = int(row["n_rows_expected"])
-                            if row.get("settlement_version") == "ONCE_PER_DAY":
-                                is_pair_bet_mode = True
                             continue
+                        if not raw_oos_rows:
+                            raw_oos_rows.append(row)
                         dt = row.get("date", "")
                         if not dt:
                             continue
@@ -427,6 +512,8 @@ def audit_one_champion(model_name: str, days: int = 90, search_dir: Optional[str
                         pass
         except Exception:
             pass
+
+    is_pair_bet_mode = _detect_pair_bet_mode(thr, gene, daily_results, raw_oos_rows=raw_oos_rows)
 
     if not daily_results and os.path.exists(eq_file):
         try:
@@ -545,6 +632,17 @@ def audit_one_champion(model_name: str, days: int = 90, search_dir: Optional[str
             }
     else:
         aud = evaluate_gene_sandbox(daily_results, gene, stream, win_payout, cost, days=days, is_pair_bet_mode=is_pair_bet_mode)
+        
+        # SPRINT 58 FIX: Đối với 3D Sniper (m4_top2), đối soát trực tiếp theo OOS Marginalized Log
+        is_3d_sniper = "m4_top2" in name.lower() or "top2_sniper" in name.lower()
+        if is_3d_sniper and os.path.exists(oos_file):
+            oos_pnl_sum = sum(daily_results[dt]["pnl"] for dt in daily_results)
+            oos_hits_sum = sum(daily_results[dt]["hits"] for dt in daily_results)
+            oos_bets_sum = sum(daily_results[dt]["bets"] for dt in daily_results)
+            if oos_bets_sum > 0:
+                aud["pnl"] = oos_pnl_sum
+                aud["win_rate"] = round(oos_hits_sum / oos_bets_sum * 100.0, 2)
+                aud["n_trades"] = oos_bets_sum
 
     # 4. Tính toán Diff % cho các chỉ số
     def calc_diff(recorded_val: float, audited_val: float) -> float:
@@ -669,6 +767,9 @@ def audit_one_champion(model_name: str, days: int = 90, search_dir: Optional[str
         "max_diff_pct":     round(max_diff, 1),
         "bug_patterns":     bug_patterns,
         "temporal_analysis": aud["temporal_analysis"],
+        "audit_window_days": days,
+        "oos_days_available": len(daily_results),
+        "is_pair_bet_mode": is_pair_bet_mode,
         "gene": {
             "thr_pct":      gene.get("thr_pct"),
             "kelly":        round(float(gene.get("kelly_fraction") or 0.0), 4),
@@ -922,7 +1023,7 @@ def main():
         model_name = f.name.replace("_threshold.json", "")
         safe_print(f"  Auditing: {model_name}...", end=" ", flush=True)
         try:
-            result = audit_one_champion(model_name)
+            result = audit_one_champion(model_name, days=args.days)
             status = result.get("status", "?")
             icon = {"PASS": "OK", "WARN": "WARN", "FAIL": "FAIL!", "SKIP": "SKIP"}.get(status, "?")
             safe_print(f"[{icon}]")

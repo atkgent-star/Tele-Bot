@@ -35,22 +35,30 @@ class TestCombinatorialPortfolioEngine(unittest.TestCase):
         
         np.random.seed(42)
         mock_predictions = {
-            "MB_m1_top3": np.random.uniform(0.1, 0.9, 100),
-            "MB_m2_combo2": np.random.uniform(0.1, 0.9, 100),
-            "MB_m2_top2": np.random.uniform(0.1, 0.9, 100),
-            "MB_m1_match2": np.random.uniform(0.1, 0.9, 100),
-            "MB_m2_match2": np.random.uniform(0.1, 0.9, 100),
+            "MB_m1_top3": np.random.uniform(0.0005, 0.005, 100),
+            "MB_m2_combo2": np.random.uniform(0.05, 0.25, 100),
+            "MB_m2_top2": np.random.uniform(0.005, 0.012, 100),
+            "MB_m1_match2": np.random.uniform(0.15, 0.25, 100),
+            "MB_m2_match2": np.random.uniform(0.15, 0.25, 100),
         }
-        # Cố tình đẩy số 89, 54, 02 thành Top Alpha
-        mock_predictions["MB_m1_top3"][89] = 0.99
-        mock_predictions["MB_m2_combo2"][89] = 0.98
-        mock_predictions["MB_m2_top2"][89] = 0.97
+        # Cố tình đẩy số 89, 54, 02 thành Top Alpha trong dải xác suất đã hiệu chuẩn (<= sanity ceiling)
+        mock_predictions["MB_m1_top3"][89] = 0.020
+        mock_predictions["MB_m2_combo2"][89] = 0.60
+        mock_predictions["MB_m2_top2"][89] = 0.08
+        mock_predictions["MB_m1_match2"][89] = 0.50
+        mock_predictions["MB_m2_match2"][89] = 0.48
         
-        mock_predictions["MB_m1_top3"][54] = 0.95
-        mock_predictions["MB_m2_combo2"][54] = 0.96
+        mock_predictions["MB_m1_top3"][54] = 0.015
+        mock_predictions["MB_m2_combo2"][54] = 0.58
+        mock_predictions["MB_m2_top2"][54] = 0.05
+        mock_predictions["MB_m1_match2"][54] = 0.45
+        mock_predictions["MB_m2_match2"][54] = 0.44
         
-        mock_predictions["MB_m1_top3"][2] = 0.90
-        mock_predictions["MB_m2_combo2"][2] = 0.91
+        mock_predictions["MB_m1_top3"][2] = 0.010
+        mock_predictions["MB_m2_combo2"][2] = 0.55
+        mock_predictions["MB_m2_top2"][2] = 0.04
+        mock_predictions["MB_m1_match2"][2] = 0.40
+        mock_predictions["MB_m2_match2"][2] = 0.38
 
         self.tensor_result = self.matrix_engine.compute_number_tensor(mock_predictions)
 

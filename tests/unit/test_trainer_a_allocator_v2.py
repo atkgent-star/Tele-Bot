@@ -64,15 +64,22 @@ class TestTrainerAAllocatorV2(unittest.TestCase):
 
     def test_simulate_daily_session(self):
         """Xác nhận mô phỏng 1 ngày giao dịch tính đúng PnL và Return."""
-        # Tạo mock predictions và mock actual numbers (số thực tế về)
+        # Tạo mock predictions theo dải xác suất đã hiệu chuẩn đồng thuận (<= sanity ceiling) và mock actual draw
+        np.random.seed(42)
+        base_m2 = np.random.uniform(0.20, 0.24, 100)
+        base_t2 = np.random.uniform(0.004, 0.007, 100)
         mock_predictions = {
-            "MB_m1_top3": np.random.uniform(0.1, 0.9, 100),
-            "MB_m2_combo2": np.random.uniform(0.1, 0.9, 100),
-            "MB_m2_top2": np.random.uniform(0.1, 0.9, 100),
+            "MB_m1_top3": np.clip(base_t2 * 0.85, 0.001, 0.025),
+            "MB_m2_combo2": base_m2.copy(),
+            "MB_m2_top2": base_t2.copy(),
+            "MB_m1_match2": np.clip(base_m2 * 0.95, 0.05, 0.60),
         }
-        mock_predictions["MB_m1_top3"][89] = 0.99
-        mock_predictions["MB_m2_combo2"][89] = 0.98
-        mock_predictions["MB_m2_top2"][89] = 0.97
+        mock_predictions["MB_m1_top3"][89] = 0.020
+        mock_predictions["MB_m2_combo2"][89] = 0.60
+        mock_predictions["MB_m2_combo2"][54] = 0.55
+        mock_predictions["MB_m2_top2"][89] = 0.08
+        mock_predictions["MB_m1_match2"][89] = 0.50
+        mock_predictions["MB_m1_match2"][54] = 0.45
         
         # Giả lập ngày số 89 về ở cả ĐB (Top2) và Combo (Match2)
         actual_draw = {

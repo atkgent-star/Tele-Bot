@@ -12,7 +12,7 @@
 
 ## 🌟 Điểm Nổi Bật Của Bản Phát Hành (Key Highlights)
 
-Phiên bản `v2.13.5` chính thức hoàn thiện và đưa vào vận hành **Kiến trúc Danh mục Đầu tư Đa Tài Sản (Portfolio Champions Architecture)** được phát triển trong Sprint 59. Thay vì chỉ đánh từng model đơn lẻ, hệ thống giờ đây có khả năng kết hợp đa tầng 3 phương án phối hợp chiến lược thành các ứng viên Champion hoàn chỉnh có định danh, hash và quản trị rủi ro độc lập.
+Phiên bản `v2.13.5` chính thức hoàn thiện và đưa vào vận hành **Kiến trúc Danh mục Đầu tư Đa Tài Sản (Portfolio Champions Architecture)** được phát triển trong Sprint 59. Thay vì chỉ Allocate từng model đơn lẻ, hệ thống giờ đây có khả năng kết hợp đa tầng 3 phương án phối hợp chiến lược thành các ứng viên Champion hoàn chỉnh có định danh, hash và quản trị rủi ro độc lập.
 
 ---
 

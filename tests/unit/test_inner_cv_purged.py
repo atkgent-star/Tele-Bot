@@ -53,8 +53,8 @@ class DropnaTrainer(BaseStreamTrainer):
     def get_features(self, columns):
         return ["f1", "f2", "cat_col"]
 
-    def prepare_data(self, df: pd.DataFrame, target_col: str):
-        X, y = super().prepare_data(df, target_col)
+    def prepare_data(self, df: pd.DataFrame, target_col: str, fit_encoders: bool = True):
+        X, y = super().prepare_data(df, target_col, fit_encoders=fit_encoders)
         # Drop các dòng có f1 < -1.5 (giả lập dropna ngẫu nhiên ở giữa)
         keep_mask = X["f1"] >= -1.5
         return X[keep_mask], y[keep_mask]

@@ -123,15 +123,62 @@ def write_log(model_name: str, status: str, details: str):
 # -----------------------------------------------------------------------
 # Champion Processing Logic
 # -----------------------------------------------------------------------
+REAUDIT_MAX_AGE_DAYS = int(os.environ.get("CHAMPION_REAUDIT_MAX_AGE_DAYS", "14"))
+
+
+def _is_audit_stale(model_name: str, max_age_days: int = REAUDIT_MAX_AGE_DAYS) -> bool:
+    """Return True if _audit.json is missing or older than max_age_days (Kiểm tra hạn audit)."""
+    audit_path = CHAMPION_DIR / f"{model_name}_audit.json"
+    if not audit_path.exists():
+        return True
+    try:
+        with open(audit_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        as_of_str = data.get("as_of") or data.get("audited_at", "")[:10]
+        if not as_of_str:
+            return True
+        as_of_dt = datetime.strptime(str(as_of_str)[:10], "%Y-%m-%d")
+        return (datetime.now() - as_of_dt).days >= max_age_days
+    except Exception:
+        return True
+
+
 def find_new_champions(since_dt: datetime, audited_set: set) -> list:
-    """Tìm tất cả file threshold mới hơn since_dt và chưa được kiểm toán."""
+    """Tìm tất cả file threshold mới hơn since_dt, chưa kiểm toán, hoặc đã quá hạn re-audit."""
+    active_selected = set()
+    quarantined_set = set()
+    cfg_path = ROOT / "config" / "trade_champions.json"
+    if cfg_path.exists():
+        try:
+            cfg_data = json.loads(cfg_path.read_text(encoding="utf-8"))
+            active_selected = set(cfg_data.get("selected_models", []))
+            quarantined_set = {
+                q["model"] if isinstance(q, dict) else str(q)
+                for q in cfg_data.get("quarantined", [])
+            }
+        except Exception:
+            pass
+
     new_files = []
     for f in CHAMPION_DIR.glob("*_threshold.json"):
         if "_audit" in f.name:
             continue
         model_name = f.name.replace("_threshold.json", "")
+        if model_name in quarantined_set:
+            continue
+
+        # Quarantine tiny/corrupt weight artifacts (< 64B) safely (Cách ly file lỗi < 64 bytes)
+        model_candidates = [CHAMPION_DIR / f"{model_name}{ext}" for ext in (".joblib", ".json", ".ubj", ".pkl")]
+        existing_models = [p for p in model_candidates if p.exists()]
+        if not existing_models or all(p.stat().st_size < 64 for p in existing_models):
+            logger.error(f"[CORRUPT-ARTIFACT] {model_name} has missing or <64B model weight -> quarantining")
+            _quarantine_model(model_name)
+            continue
+
         mtime = datetime.fromtimestamp(f.stat().st_mtime)
-        if model_name not in audited_set or mtime > since_dt:
+        is_active = (model_name in active_selected) or any(s and s in model_name for s in active_selected)
+        is_active_stale = is_active and _is_audit_stale(model_name)
+        if model_name not in audited_set or mtime > since_dt or is_active_stale:
             new_files.append((model_name, mtime))
 
     new_files.sort(key=lambda x: x[1], reverse=True)

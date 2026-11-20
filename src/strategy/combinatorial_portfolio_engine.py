@@ -47,6 +47,17 @@ class CombinatorialPortfolioEngine:
     tối ưu hóa tổ hợp có kỳ vọng toán học dương (EV > 0).
     """
 
+    # Sanity probability ceiling per stream (Trần xác suất hợp lý chặn raw uncalibrated logits)
+    PROBABILITY_CEILING = {
+        TargetType.TOP2: 0.15,
+        TargetType.TOP3: 0.03,
+        TargetType.MATCH2: 0.65,
+        TargetType.MATCH3: 0.25,
+        TargetType.CB2: 0.45,
+        TargetType.CB3: 0.25,
+        TargetType.CB4: 0.15,
+    }
+
     def __init__(
         self,
         region: str = "MB",
@@ -100,25 +111,55 @@ class CombinatorialPortfolioEngine:
     def solve_top2(
         self,
         tensor_result: Dict[str, Any],
-        base_budget_vnd: float = 75_000.0
+        base_budget_vnd: float = 75_000.0,
+        bankroll: Optional[float] = None,
+        **kwargs
     ) -> TargetAllocationResult:
         """
         Sinh danh mục Top 2 (Giải Đặc Biệt):
-        - Bạch thủ (Top 1): 40k
-        - Tam thủ (Top 2, Top 3): 20k, 15k
-        - Super Sniper (giao thoa >= 3 models): Cấp vốn ưu tiên
+        - Cô lập stream_probas (REC-28): Không nhận xác suất từ stream khác.
+        - Lọc nghiêm ngặt EV > 0: Sub-breakeven EV bị loại bỏ 100%.
         """
+        stream_probas = tensor_result.get("stream_probas")
+        if stream_probas is not None:
+            top2_arr = stream_probas.get("top2")
+            if top2_arr is None:
+                return TargetAllocationResult(
+                    target_type=TargetType.TOP2,
+                    orders=[],
+                    total_cost=0.0,
+                    expected_pnl=0.0,
+                    expected_roi=0.0,
+                    metadata={"reason": "NO_CALIBRATED_TOP2_MODEL", "selection_count": 0}
+                )
+            probas_map = np.asarray(top2_arr, dtype=float)
+        else:
+            tensor = tensor_result.get("tensor_matrix")
+            probas_map = tensor[:, 0] if tensor is not None else np.zeros(100)
+
+        # Sanity Ceiling Guard for Top2 (Chặn xác suất bất thường > 0.15)
+        if len(probas_map) > 0 and float(np.max(probas_map)) > self.PROBABILITY_CEILING[TargetType.TOP2]:
+            logger.warning(
+                f"[SANITY-CEILING] Top2 max proba {float(np.max(probas_map)):.4f} "
+                f"> {self.PROBABILITY_CEILING[TargetType.TOP2]:.2f} -> NO_TRADE"
+            )
+            return TargetAllocationResult(
+                target_type=TargetType.TOP2,
+                orders=[],
+                total_cost=0.0,
+                expected_pnl=0.0,
+                expected_roi=0.0,
+                metadata={"reason": "PROBABILITY_SANITY_CEILING_EXCEEDED", "selection_count": 0}
+            )
+
         ranks = tensor_result.get("number_ranks", list(range(100)))
-        tensor = tensor_result.get("tensor_matrix")
         synergy = tensor_result.get("synergy_signals", {})
         super_snipers = synergy.get("super_sniper_top2", [])
 
-        orders = []
-        total_cost = 0.0
-        expected_pnl = 0.0
+        # Chỉ xét các số có xác suất dương
+        valid_ranks = [int(n) for n in range(100) if probas_map[n] > 0]
+        valid_ranks.sort(key=lambda n: probas_map[n], reverse=True)
 
-        # Lấy tối đa 3-5 số hàng đầu (CHỈ lấy số có xác suất thực tế > 0)
-        valid_ranks = [int(n) for n in ranks if tensor is not None and tensor[n, 0] > 0]
         if not valid_ranks:
             return TargetAllocationResult(
                 target_type=TargetType.TOP2,
@@ -126,15 +167,17 @@ class CombinatorialPortfolioEngine:
                 total_cost=0.0,
                 expected_pnl=0.0,
                 expected_roi=0.0,
-                metadata={"selection_count": 0, "payout_ratio": f"1:{int(self.top2_payout / self.top2_cost)}"}
+                metadata={"reason": "NO_POSITIVE_EV", "selection_count": 0}
             )
+
         top_candidates = valid_ranks[:3]
         for sn in super_snipers:
-            if sn not in top_candidates and len(top_candidates) < 5 and tensor[sn, 0] > 0:
+            if sn not in top_candidates and len(top_candidates) < 5 and probas_map[sn] > 0:
                 top_candidates.append(int(sn))
 
+        raw_orders = []
         for idx, num in enumerate(top_candidates):
-            p = float(tensor[num, 0]) if tensor is not None else 0.02
+            p = float(probas_map[num])
             is_super = num in super_snipers
 
             if is_super or idx == 0:
@@ -147,13 +190,11 @@ class CombinatorialPortfolioEngine:
                 cost_vnd = 15_000.0
                 role = "TAM_THU_3"
 
-            # Tính EV = p * payout_return - (1-p) * cost
-            # Chuẩn hóa payout theo đơn vị VNĐ: 1k ăn 70k
             unit_cost = cost_vnd
             unit_payout = (cost_vnd / self.top2_cost) * self.top2_payout
-            ev = p * unit_payout - (1.0 - p) * unit_cost
+            ev = p * unit_payout - unit_cost
 
-            orders.append({
+            raw_orders.append({
                 "number": int(num),
                 "selection": f"{num:02d}",
                 "cost_vnd": cost_vnd,
@@ -161,18 +202,30 @@ class CombinatorialPortfolioEngine:
                 "expected_value": ev,
                 "role": role
             })
-            total_cost += cost_vnd
-            expected_pnl += ev
 
+        # Lọc nghiêm ngặt EV > 0
+        positive_orders = [o for o in raw_orders if o["expected_value"] > 0.0]
+        if not positive_orders:
+            return TargetAllocationResult(
+                target_type=TargetType.TOP2,
+                orders=[],
+                total_cost=0.0,
+                expected_pnl=0.0,
+                expected_roi=0.0,
+                metadata={"reason": "NO_POSITIVE_EV", "selection_count": 0}
+            )
+
+        total_cost = sum(o["cost_vnd"] for o in positive_orders)
+        expected_pnl = sum(o["expected_value"] for o in positive_orders)
         expected_roi = (expected_pnl / (total_cost + 1e-8)) * 100.0
 
         return TargetAllocationResult(
             target_type=TargetType.TOP2,
-            orders=orders,
+            orders=positive_orders,
             total_cost=total_cost,
             expected_pnl=expected_pnl,
             expected_roi=expected_roi,
-            metadata={"selection_count": len(orders), "payout_ratio": f"1:{int(self.top2_payout / self.top2_cost)}"}
+            metadata={"selection_count": len(positive_orders), "payout_ratio": f"1:{int(self.top2_payout / self.top2_cost)}"}
         )
 
     def solve_top3(
@@ -180,19 +233,70 @@ class CombinatorialPortfolioEngine:
         tensor_result: Dict[str, Any],
         top_tail_count: int = 1,
         stake_per_3d_vnd: float = 1_000.0,
-        max_centers_per_tail: int = 2
+        max_centers_per_tail: int = 2,
+        bankroll: Optional[float] = None,
+        **kwargs
     ) -> TargetAllocationResult:
         """
         Sinh danh mục Top 3 (3 Chữ Số):
         Chỉ chọn lọc 1-2 Chữ Số Tâm (Center Digit) có xác suất/hiệp đồng cao nhất.
-        TUYỆT ĐỐI KHÔNG bao dàn cả 10 Center_Digit (0-9) vì làm giảm PnL/ROI từ 1:70 (Top 2) xuống 1:40 (Top 3).
+        Cô lập stream_probas (chỉ đọc top3 hoặc top2 hợp chuẩn) và lọc cứng EV > 0.
         """
         ranks = tensor_result.get("number_ranks", list(range(100)))
         tensor = tensor_result.get("tensor_matrix")
         synergy = tensor_result.get("synergy_signals", {})
         predicted_centers = synergy.get("top_center_digits", {})
-        
-        valid_ranks = [int(n) for n in ranks if tensor is not None and tensor[n, 0] > 0]
+
+        stream_probas = tensor_result.get("stream_probas")
+        is_direct_top3 = False
+        if stream_probas is not None:
+            top3_arr = stream_probas.get("top3")
+            top2_arr = stream_probas.get("top2")
+            if top3_arr is None and top2_arr is None:
+                return TargetAllocationResult(
+                    target_type=TargetType.TOP3,
+                    orders=[],
+                    total_cost=0.0,
+                    expected_pnl=0.0,
+                    expected_roi=0.0,
+                    metadata={"reason": "NO_CALIBRATED_TOP3_MODEL", "tail_count": 0, "tickets_count": 0}
+                )
+            if top3_arr is not None:
+                probas_map = np.asarray(top3_arr, dtype=float)
+                is_direct_top3 = True
+                if len(probas_map) > 0 and float(np.max(probas_map)) > self.PROBABILITY_CEILING[TargetType.TOP3]:
+                    logger.warning(
+                        f"[SANITY-CEILING] Top3 max proba {float(np.max(probas_map)):.4f} "
+                        f"> {self.PROBABILITY_CEILING[TargetType.TOP3]:.2f} -> NO_TRADE"
+                    )
+                    return TargetAllocationResult(
+                        target_type=TargetType.TOP3,
+                        orders=[],
+                        total_cost=0.0,
+                        expected_pnl=0.0,
+                        expected_roi=0.0,
+                        metadata={"reason": "PROBABILITY_SANITY_CEILING_EXCEEDED", "tail_count": 0, "tickets_count": 0}
+                    )
+            else:
+                probas_map = np.asarray(top2_arr, dtype=float)
+                if len(probas_map) > 0 and float(np.max(probas_map)) > self.PROBABILITY_CEILING[TargetType.TOP2]:
+                    logger.warning(
+                        f"[SANITY-CEILING] Top2 fallback max proba {float(np.max(probas_map)):.4f} "
+                        f"> {self.PROBABILITY_CEILING[TargetType.TOP2]:.2f} -> NO_TRADE"
+                    )
+                    return TargetAllocationResult(
+                        target_type=TargetType.TOP3,
+                        orders=[],
+                        total_cost=0.0,
+                        expected_pnl=0.0,
+                        expected_roi=0.0,
+                        metadata={"reason": "PROBABILITY_SANITY_CEILING_EXCEEDED", "tail_count": 0, "tickets_count": 0}
+                    )
+        else:
+            probas_map = tensor[:, 0] if tensor is not None else np.zeros(100)
+
+        valid_ranks = [int(n) for n in range(100) if probas_map[n] > 0]
+        valid_ranks.sort(key=lambda n: probas_map[n], reverse=True)
         selected_tails = valid_ranks[:top_tail_count]
         if not selected_tails:
             return TargetAllocationResult(
@@ -201,35 +305,35 @@ class CombinatorialPortfolioEngine:
                 total_cost=0.0,
                 expected_pnl=0.0,
                 expected_roi=0.0,
-                metadata={"tail_count": 0, "tickets_count": 0, "strategy": "selective_centers"}
+                metadata={"reason": "NO_POSITIVE_EV", "tail_count": 0, "tickets_count": 0, "strategy": "selective_centers"}
             )
-        orders = []
-        total_cost = 0.0
-        expected_pnl = 0.0
 
+        raw_orders = []
         for tail in selected_tails:
             tail_str = f"{tail:02d}"
-            base_p = float(tensor[tail, 0]) if tensor is not None else 0.02
-            
+            base_p = float(probas_map[tail])
+
             # Lấy danh sách tâm được mô hình dự báo ưu tiên
             candidate_centers = predicted_centers.get(tail, [])
             if not candidate_centers:
-                # Nếu chưa có danh sách phân rã tâm, chọn 1-2 tâm có trọng số cao nhất từ hiệp đồng
                 best_c1 = int(synergy.get("best_center_digit", int(tail_str[0])))
                 best_c2 = (best_c1 + 5) % 10  # Tâm Shadow đối xứng
                 candidate_centers = [(best_c1, 0.25), (best_c2, 0.20)]
-            
-            # Chỉ lấy tối đa 1-2 tâm có độ tự tin cao nhất
+
             candidate_centers = candidate_centers[:max_centers_per_tail]
 
             for center_digit, center_p in candidate_centers:
                 selection_3d = f"{center_digit}{tail_str}"
                 cost_vnd = stake_per_3d_vnd
-                p_3d = base_p * center_p
+                p_3d = base_p if is_direct_top3 else (base_p * center_p)
+                if p_3d > self.PROBABILITY_CEILING[TargetType.TOP3]:
+                    logger.warning(f"[SANITY-CEILING] Top3 p_3d {p_3d:.4f} > {self.PROBABILITY_CEILING[TargetType.TOP3]:.2f} -> skip {selection_3d}")
+                    continue
                 payout_vnd = (cost_vnd / self.top3_cost) * self.top3_payout
-                ev = p_3d * payout_vnd - (1.0 - p_3d) * cost_vnd
+                # Exact EV formula (Kỳ vọng toán học chuẩn)
+                ev = p_3d * payout_vnd - cost_vnd
 
-                orders.append({
+                raw_orders.append({
                     "selection": selection_3d,
                     "tail": int(tail),
                     "center_digit": int(center_digit),
@@ -238,10 +342,15 @@ class CombinatorialPortfolioEngine:
                     "expected_value": ev,
                     "role": "SELECTIVE_CENTER_DIGIT"
                 })
-                total_cost += cost_vnd
-                expected_pnl += ev
 
-        expected_roi = (expected_pnl / (total_cost + 1e-8)) * 100.0
+        # Lọc cứng chỉ giữ lệnh EV > 0
+        orders = [o for o in raw_orders if o["expected_value"] > 0.0]
+        total_cost = sum(o["cost_vnd"] for o in orders)
+        expected_pnl = sum(o["expected_value"] for o in orders)
+        expected_roi = (expected_pnl / total_cost * 100.0) if total_cost > 0 else 0.0
+        meta = {"tail_count": len(selected_tails), "tickets_count": len(orders), "strategy": "selective_centers"}
+        if not orders:
+            meta["reason"] = "NO_POSITIVE_EV"
 
         return TargetAllocationResult(
             target_type=TargetType.TOP3,
@@ -249,27 +358,61 @@ class CombinatorialPortfolioEngine:
             total_cost=total_cost,
             expected_pnl=expected_pnl,
             expected_roi=expected_roi,
-            metadata={"tail_count": len(selected_tails), "tickets_count": len(orders), "strategy": "selective_centers"}
+            metadata=meta
         )
 
     def solve_match2(
         self,
         tensor_result: Dict[str, Any],
         base_stake_contracts: int = 5,
-        sniper_stake_contracts: int = 15
+        sniper_stake_contracts: int = 15,
+        bankroll: Optional[float] = None,
+        **kwargs
     ) -> TargetAllocationResult:
         """
         Sinh danh mục Match 2 (Combo 27 giải):
-        - Dàn Nền (Base Flow P95): 5-7 số hàng đầu được cấp base_stake (5 HĐ = 115k).
-        - Dàn Bắn Tỉa (Sniper Overdrive): Các số đạt [M2_CB2 ∩ M2_T2] hoặc Top Alpha
-          được cấp thêm sniper_stake (tổng 20 HĐ = 460k).
+        - Cô lập stream_probas (REC-28): Không nhận xác suất từ stream khác.
+        - Lọc nghiêm ngặt EV > 0 (REC-28): Xóa bỏ hoàn toàn nới lỏng breakeven_p * 0.95.
         """
+        stream_probas = tensor_result.get("stream_probas")
+        if stream_probas is not None:
+            match2_arr = stream_probas.get("match2")
+            if match2_arr is None:
+                return TargetAllocationResult(
+                    target_type=TargetType.MATCH2,
+                    orders=[],
+                    total_cost=0.0,
+                    expected_pnl=0.0,
+                    expected_roi=0.0,
+                    metadata={"reason": "NO_CALIBRATED_MATCH2_MODEL", "total_contracts": 0}
+                )
+            probas_map = np.asarray(match2_arr, dtype=float)
+        else:
+            tensor = tensor_result.get("tensor_matrix")
+            probas_map = tensor[:, 0] if tensor is not None else np.zeros(100)
+
+        # Sanity Ceiling Guard for Match2 (Chặn xác suất bất thường > 0.65)
+        if len(probas_map) > 0 and float(np.max(probas_map)) > self.PROBABILITY_CEILING[TargetType.MATCH2]:
+            logger.warning(
+                f"[SANITY-CEILING] Match2 max proba {float(np.max(probas_map)):.4f} "
+                f"> {self.PROBABILITY_CEILING[TargetType.MATCH2]:.2f} -> NO_TRADE"
+            )
+            return TargetAllocationResult(
+                target_type=TargetType.MATCH2,
+                orders=[],
+                total_cost=0.0,
+                expected_pnl=0.0,
+                expected_roi=0.0,
+                metadata={"reason": "PROBABILITY_SANITY_CEILING_EXCEEDED", "total_contracts": 0}
+            )
+
         ranks = tensor_result.get("number_ranks", list(range(100)))
-        tensor = tensor_result.get("tensor_matrix")
         synergy = tensor_result.get("synergy_signals", {})
         alpha_kings = synergy.get("alpha_king_match2", [])
 
-        valid_ranks = [int(n) for n in ranks if tensor is not None and tensor[n, 0] > 0]
+        valid_ranks = [int(n) for n in range(100) if probas_map[n] > 0]
+        valid_ranks.sort(key=lambda n: probas_map[n], reverse=True)
+
         if not valid_ranks:
             return TargetAllocationResult(
                 target_type=TargetType.MATCH2,
@@ -277,40 +420,36 @@ class CombinatorialPortfolioEngine:
                 total_cost=0.0,
                 expected_pnl=0.0,
                 expected_roi=0.0,
-                metadata={"total_contracts": 0}
+                metadata={"reason": "NO_POSITIVE_EV", "total_contracts": 0}
             )
 
-        # Lấy Top 5-7 số
         top_numbers = valid_ranks[:7]
         for ak in alpha_kings:
-            if ak not in top_numbers and tensor[ak, 0] > 0:
+            if ak not in top_numbers and probas_map[ak] > 0:
                 top_numbers.append(int(ak))
 
-        orders = []
-        total_cost = 0.0
-        expected_pnl = 0.0
-        cost_per_contract = (self.match2_cost / 5.0) * 1_000.0  # 23k per 1 diem
+        cost_per_contract = (self.match2_cost / 5.0) * 1_000.0      # 23k per 1 diem
         payout_per_contract = (self.match2_payout / 5.0) * 1_000.0  # 80k per 1 diem
 
+        raw_orders = []
         for num in top_numbers:
-            p = float(tensor[num, 0]) if tensor is not None else 0.30
+            p = float(probas_map[num])
             is_alpha_king = num in alpha_kings
 
             if is_alpha_king:
-                contracts = base_stake_contracts + sniper_stake_contracts  # 20 HĐ
+                contracts = base_stake_contracts + sniper_stake_contracts
                 role = "ALPHA_KING_SNIPER"
-            elif num == ranks[0]:
-                contracts = base_stake_contracts + 10  # 15 HĐ
+            elif num == valid_ranks[0]:
+                contracts = base_stake_contracts + 10
                 role = "TOP1_SNIPER"
             else:
-                contracts = base_stake_contracts  # 5 HĐ
+                contracts = base_stake_contracts
                 role = "BASE_FLOW_P95"
 
             cost_vnd = contracts * cost_per_contract
-            expected_wins = contracts * p
-            ev = expected_wins * payout_per_contract - cost_vnd
+            ev = contracts * (p * payout_per_contract - cost_per_contract)
 
-            orders.append({
+            raw_orders.append({
                 "number": int(num),
                 "selection": f"{num:02d}",
                 "contracts": contracts,
@@ -319,46 +458,30 @@ class CombinatorialPortfolioEngine:
                 "expected_value": ev,
                 "role": role
             })
-            total_cost += cost_vnd
-            expected_pnl += ev
 
+        # Lọc nghiêm ngặt EV > 0 (REC-28: Sub-breakeven EV must NOT emit orders)
+        positive_orders = [o for o in raw_orders if o["expected_value"] > 0.0]
+        if not positive_orders:
+            return TargetAllocationResult(
+                target_type=TargetType.MATCH2,
+                orders=[],
+                total_cost=0.0,
+                expected_pnl=0.0,
+                expected_roi=0.0,
+                metadata={"reason": "NO_POSITIVE_EV", "total_contracts": 0}
+            )
+
+        total_cost = sum(o["cost_vnd"] for o in positive_orders)
+        expected_pnl = sum(o["expected_value"] for o in positive_orders)
         expected_roi = (expected_pnl / (total_cost + 1e-8)) * 100.0
-
-        # Lọc bảo vệ dòng vốn: Ưu tiên các số có EV >= 0 (Sprint 53 Capital Defense)
-        positive_orders = [o for o in orders if o["expected_value"] >= 0.0]
-        if positive_orders:
-            orders = positive_orders
-            total_cost = sum(o["cost_vnd"] for o in orders)
-            expected_pnl = sum(o["expected_value"] for o in orders)
-            expected_roi = (expected_pnl / (total_cost + 1e-8)) * 100.0
-        elif tensor is not None:
-            # Nếu toàn bộ Top số đều có EV < 0 (xác suất thấp hơn ngưỡng hòa vốn 28.75%),
-            # Không ép Allocate để tránh cháy túi: Giữ lại tối đa 1 số nếu xác suất tiệm cận hòa vốn (>= 27%),
-            # ngược lại đứng ngoài (NO TRADE) bảo toàn 100% vốn
-            breakeven_p = cost_per_contract / payout_per_contract
-            qualified = [o for o in orders if o["proba"] >= (breakeven_p * 0.95)]
-            if qualified:
-                best_o = dict(qualified[0])
-                best_o["contracts"] = 5
-                best_o["cost_vnd"] = 5 * cost_per_contract
-                best_o["expected_value"] = 5 * best_o["proba"] * payout_per_contract - best_o["cost_vnd"]
-                orders = [best_o]
-                total_cost = best_o["cost_vnd"]
-                expected_pnl = best_o["expected_value"]
-                expected_roi = (expected_pnl / (total_cost + 1e-8)) * 100.0
-            else:
-                orders = []
-                total_cost = 0.0
-                expected_pnl = 0.0
-                expected_roi = 0.0
 
         return TargetAllocationResult(
             target_type=TargetType.MATCH2,
-            orders=orders,
+            orders=positive_orders,
             total_cost=total_cost,
             expected_pnl=expected_pnl,
             expected_roi=expected_roi,
-            metadata={"total_contracts": sum(o["contracts"] for o in orders)}
+            metadata={"total_contracts": sum(o.get("contracts", 0) for o in positive_orders)}
         )
 
     def solve_combo(
@@ -366,12 +489,13 @@ class CombinatorialPortfolioEngine:
         tensor_result: Dict[str, Any],
         combo_size: int = 2,
         max_candidates: int = 6,
-        stake_per_combo_vnd: float = 20_000.0
+        stake_per_combo_vnd: float = 20_000.0,
+        bankroll: Optional[float] = None,
+        **kwargs
     ) -> TargetAllocationResult:
         """
         Sinh tổ hợp Combo (CB2, CB3, CB4):
-        Ghép tổ hợp C(K, combo_size) từ Top Alpha numbers, tính xác suất đồng thời (Joint Proba)
-        và lọc giữ lại các tổ hợp có Expected Value (EV) >= 0.
+        Cô lập stream_probas, dùng shrinkage <= 0.90, EV = p*payout - cost và lọc cứng EV > 0.
         """
         if combo_size == 2:
             target_type = TargetType.CB2
@@ -393,7 +517,29 @@ class CombinatorialPortfolioEngine:
 
         ranks = tensor_result.get("number_ranks", list(range(100)))
         tensor = tensor_result.get("tensor_matrix")
-        valid_candidates = [int(n) for n in ranks if tensor is not None and tensor[n, 0] > 0]
+        stream_probas = tensor_result.get("stream_probas")
+
+        if stream_probas is not None:
+            stream_key = f"cb{combo_size}"
+            p_vec = stream_probas.get(stream_key)
+            if p_vec is None:
+                p_vec = stream_probas.get("match2")
+            if p_vec is None:
+                return TargetAllocationResult(
+                    target_type=target_type,
+                    orders=[],
+                    total_cost=0.0,
+                    expected_pnl=0.0,
+                    expected_roi=0.0,
+                    metadata={"reason": "NO_CALIBRATED_COMBO_MODEL", "combos_evaluated": 0, "combos_selected": 0}
+                )
+            probas_map = np.asarray(p_vec, dtype=float)
+            valid_candidates = [int(n) for n in range(100) if probas_map[n] > 0]
+            valid_candidates.sort(key=lambda n: probas_map[n], reverse=True)
+        else:
+            probas_map = tensor[:, 0] if tensor is not None else np.zeros(100)
+            valid_candidates = [int(n) for n in ranks if tensor is not None and tensor[n, 0] > 0]
+
         candidates = valid_candidates[:max_candidates]
 
         if len(candidates) < combo_size:
@@ -403,7 +549,7 @@ class CombinatorialPortfolioEngine:
                 total_cost=0.0,
                 expected_pnl=0.0,
                 expected_roi=0.0,
-                metadata={"combos_evaluated": 0, "combos_selected": 0}
+                metadata={"combos_evaluated": 0, "combos_selected": 0, "reason": "NO_POSITIVE_EV"}
             )
 
         orders = []
@@ -430,18 +576,21 @@ class CombinatorialPortfolioEngine:
             raw_combos = list(itertools.combinations(candidates, combo_size))
 
         evaluated_combos = []
+        ceiling = self.PROBABILITY_CEILING[target_type]
 
         for combo in raw_combos:
-            # Lấy xác suất từng số
-            probas = [float(tensor[num, 0]) if tensor is not None else 0.30 for num in combo]
-            # Xác suất đồng thời: Trong 27 giải, các số có xác suất xuất hiện tương đối độc lập
-            # Joint probability = Prod(p_i) * Correlation Boost
-            joint_p = float(np.prod(probas)) * (1.10 ** (combo_size - 1))
+            probas = [float(probas_map[num]) for num in combo]
+            # Pair shrinkage <= 0.90 per order (Không phóng đại joint probability bằng 1.10)
+            joint_p = float(np.prod(probas)) * (0.90 ** (combo_size - 1))
+            if joint_p > ceiling:
+                logger.warning(f"[SANITY-CEILING] {target_type.value} joint_p {joint_p:.4f} > {ceiling:.2f} -> skip {combo}")
+                continue
             joint_p = min(1.0, max(0.0001, joint_p))
 
             cost_vnd = stake_vnd
             payout_vnd = (cost_vnd / unit_cost) * unit_payout
-            ev = joint_p * payout_vnd - (1.0 - joint_p) * cost_vnd
+            # Exact mathematical Expected Value (Không cộng trùng p * cost)
+            ev = joint_p * payout_vnd - cost_vnd
 
             evaluated_combos.append({
                 "combo": list(combo),
@@ -453,15 +602,20 @@ class CombinatorialPortfolioEngine:
                 "ev_ratio": ev / (cost_vnd + 1e-8)
             })
 
-        # Lọc các tổ hợp có EV >= 0 và sắp xếp theo EV giảm dần
-        positive_combos = [c for c in evaluated_combos if c["expected_value"] >= 0.0]
-        # Nếu không có combo nào EV >= 0 (ví dụ trong mock test), lấy top 2 combo tốt nhất để không rỗng
-        if not positive_combos and evaluated_combos:
-            evaluated_combos.sort(key=lambda x: x["expected_value"], reverse=True)
-            positive_combos = evaluated_combos[:2]
-        else:
-            positive_combos.sort(key=lambda x: x["expected_value"], reverse=True)
-            positive_combos = positive_combos[:5]  # Giới hạn tối đa 5 combo
+        # Hard Capital Defense: ONLY keep strictly positive EV combos (Bỏ hoàn toàn fallback EV âm)
+        positive_combos = [c for c in evaluated_combos if c["expected_value"] > 0.0]
+        positive_combos.sort(key=lambda x: x["expected_value"], reverse=True)
+        positive_combos = positive_combos[:5]
+
+        if not positive_combos:
+            return TargetAllocationResult(
+                target_type=target_type,
+                orders=[],
+                total_cost=0.0,
+                expected_pnl=0.0,
+                expected_roi=0.0,
+                metadata={"combos_evaluated": len(raw_combos), "combos_selected": 0, "reason": "NO_POSITIVE_EV"}
+            )
 
         for c in positive_combos:
             orders.append({
@@ -475,7 +629,7 @@ class CombinatorialPortfolioEngine:
             total_cost += c["cost_vnd"]
             expected_pnl += c["expected_value"]
 
-        expected_roi = (expected_pnl / (total_cost + 1e-8)) * 100.0
+        expected_roi = (expected_pnl / total_cost * 100.0) if total_cost > 0 else 0.0
 
         return TargetAllocationResult(
             target_type=target_type,

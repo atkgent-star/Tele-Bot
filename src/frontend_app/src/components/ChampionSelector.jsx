@@ -51,7 +51,7 @@ export default function ChampionSelector({ onClose }) {
     setIsLoading(true);
     try {
       const [lbRes, tradeRes] = await Promise.all([
-        getLeaderboard().catch(() => ({ data: { champions: [] } })),
+        getLeaderboard(true).catch(() => ({ data: { champions: [] } })),
         getTradeChampions().catch(() => ({ data: { selected_models: [] } }))
       ]);
       if (lbRes.data?.champions && lbRes.data.champions.length > 0) {

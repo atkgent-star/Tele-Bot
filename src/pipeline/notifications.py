@@ -1,3 +1,13 @@
+
+def send_telegram_message(message: str):
+    """Helper gửi cảnh báo Telegram đơn lẻ (cho Auditor và các script giám sát)."""
+    try:
+        from src.notifications.telegram_notifier import send_telegram_alert
+        return send_telegram_alert(message)
+    except Exception as e:
+        logger.warning(f"Không gửi được Telegram alert: {e}")
+        return False
+
 import sys
 import io
 import os
@@ -45,6 +55,7 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
         m3_cb2_pairs = []
         allocator_nums = []
         m8_consensus_nums = []
+        portfolio_signals = {}  # Lưu trữ signals của PF_MB_x7, PF_MB_x2, PF_MB_pa3
         
         # Đếm số lượng Swarm Champions đang active (có PnL dương)
         import glob as _glob
@@ -82,8 +93,22 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
             signals = db.query(ModelSignal).filter_by(date=infer_date).all()
             for s in signals:
                 try:
+                    if s.model_name.startswith("PF_") or s.model_name.startswith("pa_"):
+                        try:
+                            raw_p = json.loads(s.predicted_numbers)
+                            portfolio_signals[s.model_name] = {
+                                "status": s.status,
+                                "conf": s.confidence_score,
+                                "targets": raw_p.get("targets", {}) if isinstance(raw_p, dict) else {}
+                            }
+                        except Exception:
+                            portfolio_signals[s.model_name] = {"status": s.status, "targets": {}}
+                        continue
+
                     if s.status == "NO_TRADE":
-                        passed_models.append(f"{s.model_name} (Conf: {s.confidence_score*100:.1f}%)")
+                        p_str = f"{s.model_name} (Conf: {s.confidence_score*100:.1f}%)"
+                        if p_str not in passed_models:
+                            passed_models.append(p_str)
                         continue
                         
                     nums = json.loads(s.predicted_numbers)
@@ -93,7 +118,9 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
                         nums = list(nums.keys())
                     
                     if not nums:
-                        passed_models.append(f"{s.model_name} (Conf: {s.confidence_score*100:.1f}%)")
+                        p_str = f"{s.model_name} (Conf: {s.confidence_score*100:.1f}%)"
+                        if p_str not in passed_models:
+                            passed_models.append(p_str)
                         continue
                         
                     is_3d = ("top3" in s.model_name or "match3" in s.model_name)
@@ -149,13 +176,6 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
             sorted_alloc = sorted(proba_dict["a_allocator"].items(), key=lambda x: x[1], reverse=True)
             top_consensus = str(sorted_alloc[0][0])
             top_conf = float(sorted_alloc[0][1] * 100)
-        elif allocator_nums:
-            top_consensus = allocator_nums[0]
-            top_conf = 0.0
-        elif m1_match2_nums:
-            top_consensus = m1_match2_nums[0]
-            if "m1_match2" in proba_dict and proba_dict["m1_match2"]:
-                top_conf = float(proba_dict["m1_match2"].get(top_consensus, max(proba_dict["m1_match2"].values(), default=0.0)) * 100)
 
         INITIAL_BALANCE = 10_000_000
         all_match2_pass = (not m1_match2_nums) and (not m2_match2_nums) and (not m3_match2_nums)
@@ -207,32 +227,108 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
             for p in passed_models:
                 if mod_name in p.lower():
                     return "🛡️ Pass (Bảo toàn vốn)"
-            return "N/A"
+            return None
+
+        def _fmt_portfolio_summary(pid: str, label: str) -> str:
+            info = portfolio_signals.get(pid)
+            if not info:
+                return f"   • {label}: ⏳ Chưa phát tín hiệu"
+            if info.get("status") == "NO_TRADE":
+                return f"   • {label}: 🛡️ Pass (Bảo toàn vốn theo Gene/Kill-Switch)"
+            targets = info.get("targets", {})
+            parts = []
+
+            # Match2
+            m2_orders = targets.get("match2", {}).get("orders", [])
+            if m2_orders:
+                nums_hd = []
+                for o in m2_orders:
+                    num = o.get("number") or o.get("selection")
+                    hd = o.get("contracts", 1)
+                    nums_hd.append(f"{num} ({hd} HĐ)")
+                parts.append(f"Match2: {', '.join(nums_hd)}")
+
+            # Top2
+            t2_orders = targets.get("top2", {}).get("orders", [])
+            if t2_orders:
+                t2_items = []
+                for o in t2_orders:
+                    num = o.get("number") or o.get("selection")
+                    cost = int(o.get("cost_vnd", 0))
+                    t2_items.append(f"{num} ({cost//1000}k)" if cost >= 1000 else f"{num}")
+                if t2_items:
+                    parts.append(f"Top2: {', '.join(t2_items)}")
+
+            # Combo2
+            cb2_orders = targets.get("cb2", {}).get("orders", [])
+            if cb2_orders:
+                cb_items = []
+                for o in cb2_orders:
+                    combo = o.get("combo", [])
+                    cost = int(o.get("cost_vnd", 0))
+                    cb_items.append(f"[{'-'.join(combo)}] ({cost//1000}k)" if cost >= 1000 else f"[{'-'.join(combo)}]")
+                if cb_items:
+                    parts.append(f"Combo2: {', '.join(cb_items)}")
+
+            if not parts:
+                return f"   • {label}: 🛡️ Pass (0 mục tiêu phân bổ)"
+            return f"   • {label}: {' | '.join(parts)}"
+
+        pa_section = f"""🏛️ PORTFOLIO ALLOCATORS (PA):
+{_fmt_portfolio_summary('PF_MB_x7', 'PA X7 Multi-Vote')}
+{_fmt_portfolio_summary('PF_MB_x2', 'PA X2 Triple Brain')}
+{_fmt_portfolio_summary('PF_MB_pa3', 'PA3 Benchmark')}
+"""
+
+        top_pick_display = f"{top_consensus} ({top_conf:.1f}%)" if top_consensus != "N/A" else "N/A"
+
+        match2_items = []
+        for label, nums, mod in [("M1", m1_match2_nums, 'm1_match2'), ("M2", m2_match2_nums, 'm2_match2'), ("M3", m3_match2_nums, 'm3_match2')]:
+            val = _fmt_stream(nums, mod)
+            if val is not None:
+                match2_items.append(f"   • {label}: {val}")
+        match2_block = "\n" + "\n".join(match2_items) if match2_items else "\n   • Đang cập nhật"
+
+        m4_label = "M4 (Sniper)"
+        try:
+            th_m4_file = "models_champion/MB_m4_top2_win_0_3cd1899_threshold.json"
+            if os.path.exists(th_m4_file):
+                with open(th_m4_file, "r", encoding="utf-8") as f:
+                    th_m4 = json.load(f)
+                    if th_m4.get("mode") == "SHADOW":
+                        m4_label = "M4 (Sniper - Shadow)"
+        except Exception:
+            pass
+
+        top2_items = []
+        for label, nums, mod in [("M1", m1_top2_nums, 'm1_top2'), ("M2", m2_top2_nums, 'm2_top2'), ("M3", m3_top2_nums, 'm3_top2'), (m4_label, m4_top2_nums, 'm4_top2')]:
+            val = _fmt_stream(nums, mod)
+            if val is not None:
+                top2_items.append(f"   • {label}: {val}")
+        top2_block = "\n" + "\n".join(top2_items) if top2_items else "\n   • Đang cập nhật"
+
+        top3_items = []
+        for label, nums, mod in [("M1", m1_top3_nums, 'm1_top3')]:
+            val = _fmt_stream(nums, mod)
+            if val is not None:
+                top3_items.append(f"   • {label}: {val}")
+        top3_block = f"\n\n🎲 TOP 3 (3D POOL):\n" + "\n".join(top3_items) if top3_items else ""
 
         report = f"""📊 DESTINY-QUANT DAILY REPORT
 ━━━━━━━━━━━━━━━━━━━━━━━━
 📅 Ngày: {infer_date}
-🎯 Top Pick (A_Allocator): {top_consensus} ({top_conf:.1f}%)
+🎯 Top Pick (A_Allocator): {top_pick_display}
 💰 Kelly Sizing: {kelly_text}
 ⚠️ Drawdown: {drawdown_text}
 ━━━━━━━━━━━━━━━━━━━━━━━━
 🐝 Swarm Active: {swarm_active}/{swarm_total} Champions
 {passed_section}
+{pa_section}
 🔥 COMBO 2 (PAIR TRADING):{cb2_display}
 
-📈 MATCH 2 (2D DENSITY):
-   • M1: {_fmt_stream(m1_match2_nums, 'm1_match2')}
-   • M2: {_fmt_stream(m2_match2_nums, 'm2_match2')}
-   • M3: {_fmt_stream(m3_match2_nums, 'm3_match2')}
+📈 MATCH 2 (2D DENSITY):{match2_block}
 
-💎 TOP 2 (TAIL 2D):
-   • M1: {_fmt_stream(m1_top2_nums, 'm1_top2')}
-   • M2: {_fmt_stream(m2_top2_nums, 'm2_top2')}
-   • M3: {_fmt_stream(m3_top2_nums, 'm3_top2')}
-   • M4 (Sniper): {_fmt_stream(m4_top2_nums, 'm4_top2')}
-
-🎲 TOP 3 (3D POOL):
-   • M1: {_fmt_stream(m1_top3_nums, 'm1_top3')}
+💎 TOP 2 (TAIL 2D):{top2_block}{top3_block}
 """
 
 
@@ -310,7 +406,7 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
                     f"import sys\nsys.stdout.reconfigure(encoding='utf-8')\nsys.path.append('{project_root.replace(chr(92), '/')}'); "
                     "\nfrom src.notifications.telegram_notifier import send_telegram_alert"
                     f"\nmsg = open(r'{msg_file}', encoding='utf-8').read()"
-                    "\nif not send_telegram_alert(msg): sys.exit(1)"
+                    "\nif not send_telegram_alert(msg, purpose='TRADE'): sys.exit(1)"
                 ], capture_output=True, text=True, encoding='utf-8')
                 
                 if result.returncode == 0:
@@ -404,7 +500,7 @@ def send_allocator_telegram_report(allocator_result: dict, infer_date: str = Non
         last_error_details = "send_telegram_alert returned False"
         for attempt in range(1, 4):
             try:
-                ok = send_telegram_alert(report_text)
+                ok = send_telegram_alert(report_text, purpose="TRADE")
                 if ok:
                     break
             except Exception as _send_err:

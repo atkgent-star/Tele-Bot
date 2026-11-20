@@ -14,6 +14,7 @@ diversity_gate:
 survival_gate:
   min_dsr: 0.95               # Deflated Sharpe Ratio toi thieu (Bailey & Lopez de Prado)
   min_improvement_dsr: 0.02   # Champion moi phai vuot Champion cu toi thieu +2% DSR
+  dsr_saturation_cap: 0.98    # Nguong bao hoa DSR: chuyen sang so Sharpe khi incumbent >= 0.98
 
 continual_learning:
   enabled: false              # MUTUALLY EXCLUSIVE voi diversity_gate (Config Guard bao ve)
