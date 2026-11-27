@@ -1,0 +1,275 @@
+{
+  "sprint_id": "sprint-60-sota-selective-regime",
+  "generated_at": "2026-11-26T00:45:00+07:00",
+  "plan_source": "docs/stories/sprint60-sota-selective-regime-plan.md",
+  "analysis_source": "docs/analysis/features/sprint60-m1-m2-m3-deep-analysis-and-experiments.md",
+  "council_review_round": 3,
+  "qa_checkpoints": ["CP-0", "CP-1", "CP-2", "CP-3"],
+  "features": [
+    {
+      "feature_id": "FEAT-S60-01",
+      "name": "Sandbox Multi-Hit Preservation & Selection Parity",
+      "epic": "E-60A",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S60-01",
+          "description": "PrizeResult adds prize_list_2d: Tuple[str, ...] = () preserving exact 27-prize multiplicity (keeping prize_set_2d frozenset for combo ONCE_PER_DAY); RealityGapEvaluator._load_draws_for_inference (L333,L342) populates draw['numbers'] from list(p_contract.prize_list_2d) (fallback flattening prizes_by_rank.values(), never set()) so settle_match2_day (L1002) counts true 2x/3x/4x hits",
+          "backend_evidence": {
+            "source_file": "src/data/prize_contract.py",
+            "config_key": "",
+            "grep_pattern": "prize_list_2d"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S60-02",
+          "description": "RealityGapEvaluator selects daily numbers via _select_daily_mask_by_thr_pct(), and report_ml_analyze.py verifies live config/process instead of marking is_training_active=True solely from Optuna DB mtime",
+          "backend_evidence": {
+            "source_file": "src/scripts/report_ml_analyze.py",
+            "config_key": "",
+            "grep_pattern": "is_training_active"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S60-03",
+          "description": "Re-evaluating MB_m2_match2_win_15_0129 on frozen multi-hit fixture yields positive multi-hit adjusted PnL instead of single-hit -4.41M truncation",
+          "backend_evidence": {
+            "source_file": "src/strategy/reality_gap_evaluator.py",
+            "config_key": "",
+            "grep_pattern": "_select_daily_mask_by_thr_pct"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-S60-02",
+      "name": "Leak-Free WFO, Post-Drop PCA Parity, Vault Guard, Clean Schemas & 7 M1 Causal Features",
+      "epic": "E-60A",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S60-04",
+          "description": "HierarchicalStreamTrainer._fit_and_predict_inner_fold accepts X_es, y_es, df_inner_es, es_kept_idx and forwards X_es/y_es to eval_set when not self.is_hierarchical (zero val leak)",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/hierarchical_trainer.py",
+            "config_key": "",
+            "grep_pattern": "X_es"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S60-05",
+          "description": "BaseStreamTrainer.prepare_data drops _date_constant_cols before VectorGeneEncoder PCA 5D persisting exact post-drop feature_columns_before_pca matching pca_encoder.n_features_in_; BOTH Outer Gate (L3743-L3752) and Pre-Vault Retrain (L3836-L3840) reject n_vault_trades == 0; n_trials_search (L3640) checks stitched calendar span; CemeteryAwareSampler.CURRENT_RULE_VERSION bumps to s60_v27_sota_selective keyed by (stream, rule_version, model_family, objective_mode)",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/base_stream_trainer.py",
+            "config_key": "config/evolution_engine.yaml#promotion_gate.min_roi_lcb",
+            "grep_pattern": "s60_v27_sota_selective"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S60-06",
+          "description": "VALID_SCHEMAS recognizes 7 profiles (v2.7_domain_clean, v2.7_m1_core, v2.7_m1_core_plus, v2.7_m2_pure, v2.7_m2_global_core, v2.7_m3_pure, v2.7_m3_hybrid) replacing hardcoded v2.7_domain_clean checks in model_inference.py (L314,L401,L1266) while keeping FeatureCacheManager.SCHEMA_VERSION = v2.7_domain_clean; LotteryTechBuilder + FeatureEngineer add 7 strictly causal M1 features (mk_p_given_db, mk_p_given_g1, is_rev_t1_db, is_rev_t1_any, multihit_rate_30d, multihit_rate_90d, t1_hit_count) with Train-Inference parity and zero leakage",
+          "backend_evidence": {
+            "source_file": "src/strategy/feature_builders/lottery_tech_builder.py",
+            "config_key": "",
+            "grep_pattern": "build_causal_markov_and_multihit_features"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-S60-03",
+      "name": "SOTA MultiFamilyModelAdapter, Poisson Count Labels & .joblib Persistence",
+      "epic": "E-60B",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S60-07",
+          "description": "requirements.txt pins lightgbm==4.7.0 and catboost==1.2.10; cloud_train_pipeline.ipynb Cell 1 logs ML package versions with offline-safe non-fatal try/except fallback; MultiFamilyModelAdapter exposes get_available_families, fit, predict_raw, predict_proba (Poisson 1-exp(-clip(lambda,0,20)) in (0,1)), predict, feature_names, and feature_names_in_",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/sota_model_adapter.py",
+            "config_key": "",
+            "grep_pattern": "class MultiFamilyModelAdapter"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S60-08",
+          "description": "BaseStreamTrainer Optuna search space explores model_family and schema_profile, passes integer match_2_hits (>=0) via _resolve_relevance_labels for Poisson/ranking (keeping binary y for PR-AUC/log_loss), keeps clean Flat 1x L1 sizing, and propagates model_family + schema_profile across Inner CV, train, _evaluate_gene_stitched_forward_oos, Pre-Vault Retrain, and Final Retrain",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/base_stream_trainer.py",
+            "config_key": "",
+            "grep_pattern": "MultiFamilyModelAdapter"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S60-09",
+          "description": "BaseStreamTrainer._save_champion persists MultiFamilyModelAdapter cleanly to {base}.joblib with sha256-bound _preprocessing.json, _pca_encoder.pkl, _encode_maps.json, _threshold.json, and optional {base}_element_router.joblib without calling XGBoost-only .get_booster()",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/base_stream_trainer.py",
+            "config_key": "",
+            "grep_pattern": ".joblib"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-S60-04",
+      "name": "Adaptive M2 5-Element Contextual Router",
+      "epic": "E-60B",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S60-10",
+          "description": "src/strategy/trainers/m2_element_router.py (M2ElementRouter) extracts strictly causal 5-element daily context (9 Qimen palaces jiXiongScore/KongWang/MaStar + 4-pillar Bazi + Ziwei + regime_dim_0..5 + lagged rolling 7d/14d/30d multi-hit rates for 100/100 Ha Do numbers) and trains strictly on trailing obs_window_days (60 | 180 | 365 | None) < cutoff",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/m2_element_router.py",
+            "config_key": "",
+            "grep_pattern": "class M2ElementRouter"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S60-11",
+          "description": "For m2_match2, Optuna explores element_router_mode (off | agreement_gate | soft_boost | hard_filter), element_router_family (lgbm | catboost | ridge), element_obs_window_days, element_top_k, and element_min_gap_pct; winning M2 router serializes to {base}_element_router.joblib (sha256-bound in _preprocessing.json, copied by CandidateHarvester, verified by preprocessing_bundle.py, replayed identically in Sandbox & Live Inference)",
+          "backend_evidence": {
+            "source_file": "src/mlops/candidate_harvester.py",
+            "config_key": "",
+            "grep_pattern": "_element_router.joblib"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-S60-05",
+      "name": "2D L1 Selective/Regime Gate, Full Loader Parity, Tier-2 Causal Regime & 4-Stage QA",
+      "epic": "E-60C",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S60-12",
+          "description": "Shared helper evaluate_l1_selective_regime_gate enforces train/ES-calibrated raw_gap12 (select_top_day_pct), L1 Regime Entropy (max_regime_entropy_pct on regime_dim_0), L1 Regime Shift (max_regime_shift_pct on regime_dim_1), and optional M2ElementRouter identically across Inner CV, Stitched OOS, Pre-Vault, RealityGapEvaluator, and ModelInference — emitting LOW_GAP_CONVICTION / REGIME_ENTROPY_GATE / REGIME_SHIFT_GATE / ELEMENT_ROUTER_MISMATCH without double-blocking by p_abs/min_daily_z_margin",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/base_stream_trainer.py",
+            "config_key": "",
+            "grep_pattern": "evaluate_l1_selective_regime_gate"
+          },
+          "api_evidence": {
+            "endpoint": "GET /api/confidence-status"
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S60-13",
+          "description": "ModelInference (.joblib loader + os.path.splitext encode_maps fix at L1472,L2773,L2874 + _element_router.joblib replay), RealityGapEvaluator, post_train_audit.py (target resolver, loader, Check 1 feature_names_in_ & cs_z_*, Check 6 predict_proba), leakage_scan.py (.joblib/cs_z_*), holdout_validator.py (.joblib/.pkl compat), candidate_harvester.py + preprocessing_bundle.py (_element_router.joblib), and onnx_exporter.py (SKIPPED_NON_XGBOOST guard) work cleanly alongside 3 legacy bundles",
+          "backend_evidence": {
+            "source_file": "src/scripts/post_train_audit.py",
+            "config_key": "",
+            "grep_pattern": ".joblib"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S60-14",
+          "description": "Live caller at src/pipeline/model_inference.py:L2068 passes causal regime_vector (regime_dim_0, regime_dim_1) into A_Allocator.allocate which derives causal regime_score for DynamicLeveragePolicy.evaluate_trading_stance replacing static 0.75; PortfolioExecutor (PF_MB_pa3) respects all L1 NO_TRADE gate reasons and src/strategy/a_allocator.py#_regime_gate",
+          "backend_evidence": {
+            "source_file": "src/strategy/a_allocator.py",
+            "config_key": "src/strategy/a_allocator.py#_regime_gate",
+            "grep_pattern": "regime_vector"
+          },
+          "api_evidence": {
+            "endpoint": "GET /api/portfolio/status"
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S60-15",
+          "description": "Automated TDD suite tests/unit/test_sprint60_sota_selective_regime.py covers 15/15 ACs (0 regressions on test_sprint59_root_cause_remediation.py), passing all 4 QA Checkpoints (CP-0..CP-3) including /qa-pro 10-layer verification, Cloud ZIP < 500MB (bad_champ=0), reset_ml_memory.py, and 10-trial local smoke WFO across m1/m2/m3_match2",
+          "backend_evidence": {
+            "source_file": "tests/unit/test_sprint60_sota_selective_regime.py",
+            "config_key": "",
+            "grep_pattern": "test_sprint60"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    }
+  ]
+}

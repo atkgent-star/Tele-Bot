@@ -9,7 +9,9 @@ Facade Master kết nối End-to-End toàn bộ 4 tầng:
 
 import os
 import json
+import sqlite3
 import logging
+from pathlib import Path
 import numpy as np
 from typing import Dict, List, Any, Optional, Tuple
 
@@ -48,12 +50,41 @@ class _NumpyEncoder(json.JSONEncoder):
 # Constants tập trung ở module level — Nguồn chân lý duy nhất (GENE-2 / M2)
 _DEFAULT_ALLOCATOR_POLICY = {
     "base_kelly_fraction": 0.08,
+    "leverage_cap": 2.5,
     "divergence_gate": 0.35,
     "regime_gate": 0.40,
     "anti_sniper_gate": 0.50,
     "threshold_pct": 77,
     "synergy_boost_weight": 0.20,
 }
+
+
+def compute_causal_regime_score(
+    regime_vector: Any,
+    train_dist: Optional[Any] = None,
+) -> float:
+    """Compute causal regime health score in [0, 1] from regime_dim_0 (entropy).
+    Formula (R4-1): regime_score = 1 - percentile_rank(regime_dim_0 | train_dist), clipped to [0, 1].
+    Falls back monotonically to 1 - d0/6.643856 when train_dist is absent.
+    """
+    if regime_vector is None:
+        return 0.75
+    arr = np.asarray(regime_vector, dtype=np.float64).ravel()
+    if len(arr) == 0 or not np.isfinite(arr[0]):
+        return 0.75
+    d0 = float(arr[0])
+
+    if train_dist is not None:
+        dist = np.asarray(train_dist, dtype=np.float64).ravel()
+        dist = dist[np.isfinite(dist)]
+        if len(dist) > 0:
+            pct_rank = float(np.mean(dist <= d0))
+            return float(np.clip(1.0 - pct_rank, 0.0, 1.0))
+
+    if 0.0 <= d0 <= 1.0:
+        return float(np.clip(1.0 - d0, 0.0, 1.0))
+    max_ent = 6.643856189774724  # log2(100)
+    return float(np.clip(1.0 - (d0 / max_ent), 0.0, 1.0))
 
 
 class A_Allocator:
@@ -114,6 +145,7 @@ class A_Allocator:
         self.champion_gene = self._load_champion_gene()
         self.using_default_policy = not bool(self.champion_gene)
         base_kelly = float(self.champion_gene.get("base_kelly_fraction", _DEFAULT_ALLOCATOR_POLICY["base_kelly_fraction"]))
+        self._leverage_cap = float(self.champion_gene.get("leverage_cap", _DEFAULT_ALLOCATOR_POLICY["leverage_cap"]))
         self._divergence_gate = float(self.champion_gene.get("divergence_gate", _DEFAULT_ALLOCATOR_POLICY["divergence_gate"]))
         self._regime_gate = float(self.champion_gene.get("regime_gate", _DEFAULT_ALLOCATOR_POLICY["regime_gate"]))
         self._anti_sniper_gate = float(self.champion_gene.get("anti_sniper_gate", _DEFAULT_ALLOCATOR_POLICY["anti_sniper_gate"]))
@@ -126,6 +158,195 @@ class A_Allocator:
         )
         logger.info(f"🧠 [A_ALLOCATOR 2.0] Khởi tạo thành công cho {self.region} ({self.mode}), Kelly: {base_kelly:.2%}, Bankroll: {self.bankroll_vnd:,.0f} ₫")
 
+    def _resolve_graduated_throttle(self, date: Optional[str] = None) -> Dict[str, Any]:
+        """Resolve GREEN/YELLOW/RED graduated drift throttle from drift report & regime state.
+        (Đọc trạng thái drift & regime thống nhất để tính hệ số điều tiết vốn GREEN/YELLOW/RED.)
+        """
+        cfg = {
+            "min_live_trades": 30,
+            "yellow_z_live": -1.0,
+            "red_z_live": -2.0,
+            "yellow_multiplier": 0.5,
+            "red_multiplier": 0.0,
+            "b1_chaos_consecutive_days": 3,
+        }
+        try:
+            import yaml
+            evo_path = Path("config/evolution_engine.yaml")
+            if evo_path.exists():
+                evo_data = yaml.safe_load(evo_path.read_text(encoding="utf-8")) or {}
+                dt_cfg = evo_data.get("drift_throttle") or {}
+                for k in list(cfg.keys()):
+                    if k in dt_cfg and dt_cfg[k] is not None:
+                        cfg[k] = dt_cfg[k]
+        except Exception:
+            pass
+
+        drift_data: Dict[str, Any] = {}
+        drift_path = Path("cache/m1_match2_drift_report.json")
+        if drift_path.exists():
+            try:
+                drift_data = json.loads(drift_path.read_text(encoding="utf-8")) or {}
+            except Exception:
+                drift_data = {}
+
+        regime_data: Dict[str, Any] = {}
+        regime_candidates: List[Path] = []
+        if date:
+            regime_candidates.append(Path(f"cache/regime_state_{date.replace('-', '')}.json"))
+        regime_candidates.extend([Path("cache/regime_state_latest.json"), Path("cache/system_state.json")])
+        for r_path in regime_candidates:
+            if r_path.exists():
+                try:
+                    regime_data = json.loads(r_path.read_text(encoding="utf-8")) or {}
+                    break
+                except Exception:
+                    regime_data = {}
+
+        d_level = str(
+            drift_data.get("throttle_level")
+            or drift_data.get("level")
+            or drift_data.get("drift_status")
+            or drift_data.get("status")
+            or ""
+        ).upper()
+        r_level = str(
+            regime_data.get("throttle_level")
+            or regime_data.get("level")
+            or ""
+        ).upper()
+
+        z_live_raw = drift_data.get("z_live")
+        sample_raw = drift_data.get("sample_size", drift_data.get("n_samples"))
+        min_trades = int(cfg["min_live_trades"])
+        z_live_valid = (
+            z_live_raw is not None
+            and (sample_raw is None or int(sample_raw) >= min_trades)
+        )
+
+        chaos_days = int(
+            regime_data.get("b1_chaos_consecutive_days")
+            or regime_data.get("chaos_consecutive_days")
+            or regime_data.get("consecutive_chaos_days")
+            or (regime_data.get("b3", {}).get("tripped_days", 0) if isinstance(regime_data.get("b3"), dict) else 0)
+            or 0
+        )
+        b3_shadow = bool(regime_data.get("b3", {}).get("is_shadow_mode", False)) if isinstance(regime_data.get("b3"), dict) else False
+
+        if (
+            d_level in ("RED", "CRITICAL", "DRIFT_DETECTED", "SUSPENDED")
+            or r_level == "RED"
+            or (z_live_valid and float(z_live_raw) <= float(cfg["red_z_live"]))
+        ):
+            return {
+                "level": "RED",
+                "multiplier": float(cfg["red_multiplier"]),
+                "reason": "DRIFT_THROTTLE_RED",
+                "z_live": float(z_live_raw) if z_live_raw is not None else None,
+            }
+
+        if (
+            d_level in ("YELLOW", "WARNING", "MODERATE", "MODERATE_DRIFT")
+            or r_level == "YELLOW"
+            or (z_live_valid and float(z_live_raw) < float(cfg["yellow_z_live"]))
+            or chaos_days >= int(cfg["b1_chaos_consecutive_days"])
+            or bool(regime_data.get("drift_detected", False))
+            or b3_shadow
+        ):
+            return {
+                "level": "YELLOW",
+                "multiplier": float(cfg["yellow_multiplier"]),
+                "reason": "DRIFT_THROTTLE_YELLOW",
+                "z_live": float(z_live_raw) if z_live_raw is not None else None,
+                "chaos_consecutive_days": chaos_days,
+            }
+
+        return {
+            "level": "GREEN",
+            "multiplier": 1.0,
+            "reason": "NORMAL",
+            "z_live": float(z_live_raw) if z_live_raw is not None else None,
+        }
+
+    def _compute_recent_drawdown_pct(self, lookback_days: int = 20, db_path: str = "dinhso.db") -> float:
+        """Compute live causal drawdown from settled a_allocator signals in DB (read-only).
+        (Tính tỷ lệ drawdown thực tế từ lịch sử tín hiệu đã kết toán của a_allocator.)
+        """
+        db_file = Path(db_path)
+        if not db_file.exists():
+            return 0.0
+        conn = None
+        try:
+            conn = sqlite3.connect(f"{db_file.resolve().as_uri()}?mode=ro", uri=True)
+            rows = conn.execute(
+                """
+                SELECT date, actual_pnl
+                FROM table_model_signals
+                WHERE model_name = 'a_allocator'
+                  AND status IN ('WIN', 'LOSE', 'LOSS', 'HIT', 'MISS')
+                  AND actual_pnl IS NOT NULL
+                ORDER BY date DESC, id DESC
+                LIMIT ?
+                """,
+                (int(lookback_days),),
+            ).fetchall()
+            if not rows:
+                return 0.0
+            equity = float(self.bankroll_vnd if self.bankroll_vnd > 0 else 10_000_000.0)
+            peak = equity
+            max_dd = 0.0
+            for _d, pnl_val in reversed(rows):
+                equity += float(pnl_val or 0.0)
+                if equity > peak:
+                    peak = equity
+                elif peak > 0:
+                    max_dd = max(max_dd, (peak - equity) / peak)
+            return float(max(0.0, min(1.0, max_dd)))
+        except Exception as e:
+            logger.debug(f"[A_ALLOCATOR] Không đọc được recent drawdown từ DB: {e}")
+            return 0.0
+        finally:
+            if conn is not None:
+                conn.close()
+
+    @staticmethod
+    def _entropy_from_vector(vec: Any) -> float:
+        """Compute base-2 Shannon entropy from an unnormalized probability vector.
+        (Tính Shannon Entropy cơ số 2 từ vector phân phối xác suất 100 số.)
+        """
+        arr = np.asarray(vec, dtype=float).ravel()
+        if arr.size == 0:
+            return 6.64
+        p_sum = float(np.sum(arr))
+        if p_sum <= 0.0:
+            return 6.64
+        p_norm = arr / p_sum
+        p_pos = p_norm[p_norm > 0.0]
+        if p_pos.size == 0:
+            return 6.64
+        return float(-np.sum(p_pos * np.log2(p_pos)))
+
+    def _compute_shannon_entropy(self, model_predictions: Any) -> float:
+        """Compute mean stream Shannon entropy safely for early-return paths.
+        (Tính entropy phân phối từ model_predictions cho nhánh fail-closed.)
+        """
+        if not isinstance(model_predictions, dict):
+            return 6.64
+        vectors = []
+        for k, v in model_predictions.items():
+            if str(k).startswith("_"):
+                continue
+            arr = np.asarray(v, dtype=float).ravel()
+            if arr.size > 0:
+                vectors.append(arr)
+        if not vectors:
+            return 6.64
+        if len(vectors) == 1:
+            return self._entropy_from_vector(vectors[0])
+        min_len = min(len(v) for v in vectors)
+        stacked = np.mean([v[:min_len] for v in vectors], axis=0)
+        return self._entropy_from_vector(stacked)
+
     def allocate(
         self,
         model_predictions: Any = None,
@@ -133,9 +354,11 @@ class A_Allocator:
         bankroll_vnd: Optional[float] = None,
         divergence_score: float = 0.15,
         anti_sniper_penalty: float = 1.0,
-        regime_score: float = 0.75,
+        regime_score: Optional[float] = None,
         regime_vector: Optional[np.ndarray] = None,
+        regime_train_dist: Optional[np.ndarray] = None,
         bankroll: Optional[float] = None,
+        recent_drawdown_pct: Optional[float] = None,
         **kwargs
     ) -> Dict[str, Any]:
         """
@@ -157,6 +380,30 @@ class A_Allocator:
             bankroll_vnd = bankroll
         bankroll = float(bankroll_vnd or self.bankroll_vnd)
 
+        graduated_throttle = self._resolve_graduated_throttle(date=date)
+        if graduated_throttle["level"] == "RED":
+            logger.warning("🛑 [A_ALLOCATOR] Graduated Drift Throttle RED -> Fail-closed NO_TRADE (DRIFT_THROTTLE_RED).")
+            meta = {
+                "reason": "DRIFT_THROTTLE_RED",
+                "is_no_trade": True,
+                "graduated_throttle": graduated_throttle,
+            }
+            return AllocationResult({
+                "orders": [],
+                "targets": {},
+                "metadata": meta,
+                "stance": {"mode": TradingMode.NO_TRADE, "reason": "DRIFT_THROTTLE_RED"},
+                "is_no_trade": True,
+                "reason": "DRIFT_THROTTLE_RED",
+                "graduated_throttle": graduated_throttle,
+                "total_portfolio_cost": 0.0,
+                "date": date,
+                "region": self.region,
+            })
+        if graduated_throttle["level"] == "YELLOW":
+            bankroll = bankroll * float(graduated_throttle.get("multiplier", 0.5))
+            logger.warning(f"⚠️ [A_ALLOCATOR] Graduated Drift Throttle YELLOW -> scaled bankroll to {bankroll:,.0f} VND")
+
         if model_predictions is None:
             model_predictions = kwargs.get("signals", {})
 
@@ -165,6 +412,7 @@ class A_Allocator:
             active_streams = [k for k in (model_predictions.keys() if isinstance(model_predictions, dict) else []) if not k.startswith("_")]
             if len(active_streams) < 2:
                 logger.warning(f"🛑 [A_ALLOCATOR] Default Policy + Active streams < 2 ({len(active_streams)}) -> Fail-closed NO_TRADE.")
+                early_entropy = self._compute_shannon_entropy(model_predictions)
                 meta = {"reason": "MISSING_ALLOCATOR_V2_POLICY", "is_no_trade": True}
                 return AllocationResult({
                     "orders": [],
@@ -172,10 +420,11 @@ class A_Allocator:
                     "metadata": meta,
                     "stance": {"mode": "NO_TRADE", "reason": "MISSING_ALLOCATOR_V2_POLICY"},
                     "is_no_trade": True,
-                    "reason": "MISSING_ALLOCATOR_V2_POLICY"
+                    "reason": "MISSING_ALLOCATOR_V2_POLICY",
+                    "entropy_score": early_entropy,
                 })
-            # Conservative budget cap when running without audited v2 policy artifact (Giới hạn vốn bảo thủ khi thiếu policy v2)
-            conservative_cap = min(bankroll * 0.02, 100_000.0)
+            # Conservative budget cap when running without audited v2 policy artifact (Giới hạn vốn bảo thủ nhưng đủ tối thiểu 1 lệnh Match2 23k)
+            conservative_cap = min(bankroll, max(min(bankroll * 0.05, 350_000.0), min(bankroll, 300_000.0)))
             bankroll = min(bankroll, conservative_cap)
             logger.warning(f"⚠️ [A_ALLOCATOR] Thiếu policy v2 -> áp dụng conservative budget cap: {bankroll:,.0f} VND")
 
@@ -193,15 +442,45 @@ class A_Allocator:
         else:
             effective_divergence = float(divergence_score)
 
-        # 2. Đánh giá trạng thái giao dịch & rủi ro thị trường với Gene đã học
+        # 2. Đánh giá trạng thái giao dịch & rủi ro thị trường với Gene đã học + Drawdown Circuit Breaker + Causal Regime Score (R4-1)
         p_thr = float(self._threshold_pct) / 100.0
+        effective_dd = (
+            float(recent_drawdown_pct)
+            if recent_drawdown_pct is not None
+            else self._compute_recent_drawdown_pct()
+        )
+        effective_regime_score = (
+            float(regime_score)
+            if regime_score is not None
+            else (
+                compute_causal_regime_score(regime_vector, train_dist=regime_train_dist)
+                if regime_vector is not None
+                else 0.75
+            )
+        )
         stance = self.leverage_policy.evaluate_trading_stance(
             tensor_result=tensor_res,
             divergence_score=effective_divergence,
             anti_sniper_penalty=anti_sniper_penalty,
-            regime_score=regime_score,
-            p_abs_threshold=p_thr
+            regime_score=effective_regime_score,
+            p_abs_threshold=p_thr,
+            recent_drawdown_pct=effective_dd,
+            divergence_gate=self._divergence_gate,
+            regime_gate=self._regime_gate,
+            anti_sniper_gate=self._anti_sniper_gate,
+            leverage_cap=self._leverage_cap,
+            synergy_boost_weight=self._synergy_boost_weight,
         )
+
+        # R4-1 Guard: Enforce explicit A_Allocator._regime_gate when causal regime_score < _regime_gate
+        if effective_regime_score < self._regime_gate:
+            stance["mode"] = TradingMode.NO_TRADE
+            stance["leverage_multiplier"] = 0.0
+            stance["effective_exposure_fraction"] = 0.0
+            stance["risk_gate_passed"] = False
+            stance["reason"] = (
+                f"REGIME_GATE_BLOCKED (regime_score={effective_regime_score:.3f} < _regime_gate={self._regime_gate:.2f})"
+            )
 
         # Áp dụng chốt chặn an toàn PolicyGene Divergence Gate
         if effective_divergence > self._divergence_gate:
@@ -244,14 +523,7 @@ class A_Allocator:
         # S53 H4 FIX: Tính Shannon Entropy thực tế từ phân phối xác suất 100 số nếu thiếu file regime
         if entropy_val is None:
             if tensor_res.get("tensor_matrix") is not None and len(tensor_res["tensor_matrix"]) > 0:
-                p_dist = tensor_res["tensor_matrix"][:, 0]
-                p_sum = float(np.sum(p_dist))
-                if p_sum > 0:
-                    p_norm = p_dist / p_sum
-                    p_pos = p_norm[p_norm > 0]
-                    entropy_val = float(-np.sum(p_pos * np.log2(p_pos)))
-                else:
-                    entropy_val = 6.64
+                entropy_val = self._entropy_from_vector(tensor_res["tensor_matrix"][:, 0])
             else:
                 entropy_val = 6.64
 
@@ -263,10 +535,16 @@ class A_Allocator:
         scaled_portfolio["regime_label"] = regime_label
         scaled_portfolio["entropy_score"] = entropy_val
         scaled_portfolio["drift_detected"] = drift_flag
+        scaled_portfolio["graduated_throttle"] = graduated_throttle
+        if not isinstance(scaled_portfolio.get("metadata"), dict):
+            scaled_portfolio["metadata"] = {}
+        scaled_portfolio["metadata"]["graduated_throttle"] = graduated_throttle
 
         # 6. Lưu snapshot cache/a_allocator_latest.json để phục vụ FastAPI Endpoint & Dashboard
         try:
-            os.makedirs("cache", exist_ok=True)
+            latest_cache_path = os.environ.get("A_ALLOCATOR_CACHE_FILE", "cache/a_allocator_latest.json")
+            cache_dir = os.path.dirname(latest_cache_path) or "cache"
+            os.makedirs(cache_dir, exist_ok=True)
             export_payload = {
                 "success": True,
                 "date": date,
@@ -281,7 +559,8 @@ class A_Allocator:
                 "targets": {},
                 "regime_label": regime_label,
                 "entropy_score": entropy_val,
-                "drift_detected": drift_flag
+                "drift_detected": drift_flag,
+                "graduated_throttle": graduated_throttle,
             }
             
             for t_type, t_alloc in scaled_portfolio.get("targets", {}).items():
@@ -294,12 +573,13 @@ class A_Allocator:
                     "metadata": getattr(t_alloc, "metadata", {})
                 }
                 
-            with open("cache/a_allocator_latest.json", "w", encoding="utf-8") as f:
+            with open(latest_cache_path, "w", encoding="utf-8") as f:
                 json.dump(export_payload, f, indent=2, ensure_ascii=False, cls=_NumpyEncoder)
                 
             if date:
                 clean_d = date.replace("-", "")
-                with open(f"cache/a_allocator_{clean_d}.json", "w", encoding="utf-8") as f:
+                dated_cache_path = os.path.join(cache_dir, f"a_allocator_{clean_d}.json")
+                with open(dated_cache_path, "w", encoding="utf-8") as f:
                     json.dump(export_payload, f, indent=2, ensure_ascii=False, cls=_NumpyEncoder)
         except Exception as save_err:
             logger.error(f"[A_ALLOCATOR] KHÔNG THỂ ghi cache: {save_err}", exc_info=True)

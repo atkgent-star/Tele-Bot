@@ -183,7 +183,12 @@ class DynamicLeveragePolicy:
         anti_sniper_penalty: float = 1.0,
         regime_score: float = 0.70,
         p_abs_threshold: float = 0.50,
-        recent_drawdown_pct: float = 0.0
+        recent_drawdown_pct: float = 0.0,
+        divergence_gate: float = 0.35,
+        regime_gate: float = 0.40,
+        anti_sniper_gate: float = 0.50,
+        leverage_cap: float = 2.5,
+        synergy_boost_weight: float = 0.20,
     ) -> Dict[str, Any]:
         """
         Đánh giá trạng thái giao dịch (Trading Stance) cho ngày hiện tại.
@@ -195,6 +200,11 @@ class DynamicLeveragePolicy:
             regime_score: Điểm thuận lợi của chế độ thị trường (0.0 -> 1.0)
             p_abs_threshold: Ngưỡng xác suất tin cậy tối thiểu
             recent_drawdown_pct: Mức Drawdown thực tế gần đây (để kích hoạt Circuit Breaker)
+            divergence_gate: Ngưỡng phân kỳ tối đa từ PolicyGene
+            regime_gate: Ngưỡng regime tối thiểu từ PolicyGene
+            anti_sniper_gate: Ngưỡng anti-sniper tối thiểu từ PolicyGene
+            leverage_cap: Trần đòn bẩy tối đa từ PolicyGene
+            synergy_boost_weight: Hệ số phóng đại đòn bẩy khi có Alpha Synergy
             
         Returns:
             Dict chứa mode, leverage_multiplier, effective_exposure_fraction, reason, risk_gate_passed
@@ -204,62 +214,81 @@ class DynamicLeveragePolicy:
         super_snipers = synergy.get("super_sniper_top2", [])
         has_strong_synergy = len(alpha_kings) > 0 or len(super_snipers) > 0
 
+        # Kiểm tra phân phối tensor suy biến phẳng hoàn toàn (Flat-distribution guard tied to p_abs_threshold)
+        is_flat_signal = False
+        t_mat = tensor_result.get("tensor_matrix") if isinstance(tensor_result, dict) else None
+        if t_mat is not None and len(t_mat) > 0:
+            p_col = np.asarray(t_mat[:, 0], dtype=np.float64)
+            if len(p_col) > 1 and float(np.std(p_col)) < 1e-4:
+                q_pct = min(99.0, max(0.0, float(p_abs_threshold) * 100.0))
+                if float(np.max(p_col)) <= float(np.percentile(p_col, q_pct)) + 1e-9:
+                    is_flat_signal = True
+
         # 1. Điều kiện Nguy Hiểm hoặc Circuit Breaker DD >= 30% -> Kích hoạt NO_TRADE (Stand Aside / Cash Defense)
-        if divergence_score > 0.35 or regime_score < 0.40 or anti_sniper_penalty < 0.50 or recent_drawdown_pct >= 0.30:
+        if (
+            divergence_score > divergence_gate
+            or regime_score < regime_gate
+            or anti_sniper_penalty < anti_sniper_gate
+            or recent_drawdown_pct >= 0.30
+            or is_flat_signal
+        ):
             mode = TradingMode.NO_TRADE
             leverage = 0.0
             effective_exp = 0.0
             passed = False
             reason = (
-                f"Thị trường xấu hoặc Drawdown cao: Divergence={divergence_score:.2f} (>0.35), "
-                f"RegimeScore={regime_score:.2f} (<0.40), AntiSniper={anti_sniper_penalty:.2f}, "
-                f"RecentDD={recent_drawdown_pct:.1%} -> ĐỨNG NGOÀI (NO_TRADE)"
+                f"Thị trường xấu hoặc Drawdown cao: Divergence={divergence_score:.2f} (gate={divergence_gate:.2f}), "
+                f"RegimeScore={regime_score:.2f} (gate={regime_gate:.2f}), AntiSniper={anti_sniper_penalty:.2f} "
+                f"(gate={anti_sniper_gate:.2f}), RecentDD={recent_drawdown_pct:.1%}, Flat={is_flat_signal} -> ĐỨNG NGOÀI (NO_TRADE)"
             )
 
-        # 2. Điều kiện Hội Tụ Alpha Cực Đại -> Kích hoạt SNIPER_OVERDRIVE (2.0x - 3.0x)
-        elif has_strong_synergy and divergence_score <= 0.15 and regime_score >= 0.70 and anti_sniper_penalty >= 0.85:
+        # 2. Điều kiện Hội Tụ Alpha Cực Đại -> Kích hoạt SNIPER_OVERDRIVE (capped by leverage_cap)
+        elif has_strong_synergy and divergence_score <= min(0.15, divergence_gate) and regime_score >= max(0.70, regime_gate) and anti_sniper_penalty >= max(0.85, anti_sniper_gate):
             mode = TradingMode.SNIPER_OVERDRIVE
-            leverage = 2.5 if len(alpha_kings) >= 2 else 2.0
+            base_sniper = 2.5 if len(alpha_kings) >= 2 else 2.0
+            boosted_sniper = base_sniper * (1.0 + max(0.0, float(synergy_boost_weight)))
+            leverage = min(float(leverage_cap), boosted_sniper)
             effective_exp = compute_final_stake_fraction(
                 base_kelly_fraction=self.base_kelly_fraction,
                 leverage_multiplier=leverage,
                 trading_stance=1.0,
                 recent_drawdown_pct=recent_drawdown_pct
             )
-            passed = True
+            passed = effective_exp > 0.0
             reason = (
                 f"Hội tụ Alpha Synergy: {len(alpha_kings)} Alpha Kings, {len(super_snipers)} Super Snipers, "
-                f"Divergence={divergence_score:.2f} -> KÍCH HOẠT SNIPER OVERDRIVE {leverage:.1f}x"
+                f"Divergence={divergence_score:.2f}, SynergyBoost={synergy_boost_weight:.2f} -> SNIPER OVERDRIVE {leverage:.2f}x"
             )
 
         # 3. Điều kiện Rủi Ro Trung Bình -> Kích hoạt DEFENSIVE (0.5x)
         elif divergence_score > 0.25 or regime_score < 0.55 or anti_sniper_penalty < 0.80 or recent_drawdown_pct >= 0.10:
             mode = TradingMode.DEFENSIVE
-            leverage = 0.5
+            leverage = min(float(leverage_cap), 0.5)
             effective_exp = compute_final_stake_fraction(
                 base_kelly_fraction=self.base_kelly_fraction,
                 leverage_multiplier=leverage,
                 trading_stance=1.0,
                 recent_drawdown_pct=recent_drawdown_pct
             )
-            passed = True
+            passed = effective_exp > 0.0
             reason = (
                 f"Thị trường rung lắc hoặc Drawdown tăng: Divergence={divergence_score:.2f}, "
-                f"RegimeScore={regime_score:.2f}, RecentDD={recent_drawdown_pct:.1%} -> GIẢM VỐN PHÒNG THỦ 0.5x"
+                f"RegimeScore={regime_score:.2f}, RecentDD={recent_drawdown_pct:.1%} -> GIẢM VỐN PHÒNG THỦ {leverage:.2f}x"
             )
 
-        # 4. Điều kiện Tiêu Chuẩn -> Kích hoạt BALANCED (1.0x)
+        # 4. Điều kiện Tiêu Chuẩn -> Kích hoạt BALANCED (1.0x + optional synergy boost)
         else:
             mode = TradingMode.BALANCED
-            leverage = 1.0
+            base_bal = 1.0 + (0.5 * max(0.0, float(synergy_boost_weight)) if has_strong_synergy else 0.0)
+            leverage = min(float(leverage_cap), base_bal)
             effective_exp = compute_final_stake_fraction(
                 base_kelly_fraction=self.base_kelly_fraction,
                 leverage_multiplier=leverage,
                 trading_stance=1.0,
                 recent_drawdown_pct=recent_drawdown_pct
             )
-            passed = True
-            reason = "Điều kiện thị trường chuẩn, vận hành Dàn Nền 1.0x"
+            passed = effective_exp > 0.0
+            reason = f"Điều kiện thị trường chuẩn, vận hành Dàn Nền {leverage:.2f}x"
 
         return {
             "mode": mode,
@@ -270,7 +299,9 @@ class DynamicLeveragePolicy:
             "divergence_score": float(divergence_score),
             "regime_score": float(regime_score),
             "anti_sniper_penalty": float(anti_sniper_penalty),
-            "recent_drawdown_pct": float(recent_drawdown_pct)
+            "recent_drawdown_pct": float(recent_drawdown_pct),
+            "leverage_cap": float(leverage_cap),
+            "synergy_boost_weight": float(synergy_boost_weight),
         }
 
     def apply_leverage_to_portfolio(

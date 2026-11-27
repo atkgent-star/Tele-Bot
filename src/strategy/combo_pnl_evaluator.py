@@ -2,6 +2,19 @@ import numpy as np
 import pandas as pd
 from typing import Dict, List, Tuple
 
+def _normalize_pair_str(pair_item) -> str:
+    """Chuẩn hóa tuple/array pair thành chuỗi '04-38' không dính np.int64."""
+    if isinstance(pair_item, (tuple, list, np.ndarray)):
+        parts = []
+        for val in pair_item:
+            try:
+                parts.append(f"{int(val):02d}")
+            except (ValueError, TypeError):
+                parts.append(str(val))
+        return "-".join(parts) if parts else str(pair_item)
+    return str(pair_item)
+
+
 def evaluate_combo_pnl(
     val_preds: np.ndarray,
     pair_labels: np.ndarray,
@@ -32,8 +45,8 @@ def evaluate_combo_pnl(
         "pred": val_preds,
         "label": pair_labels
     })
-    # Chuyển tuple thành chuỗi để dễ xử lý
-    df["pair"] = [str(x) for x in pair_indices]
+    # Chuyển tuple thành chuỗi '04-38' sạch sẽ, không dính np.int64
+    df["pair"] = [_normalize_pair_str(x) for x in pair_indices]
     
     # Do list tuple không gán thẳng vào cột df dễ dàng, ta sẽ tính tổng pnl
     n_bets = 0
@@ -51,14 +64,14 @@ def evaluate_combo_pnl(
         top_k_group = sorted_group.head(top_k)
         
         bets_today = len(top_k_group)
-        wins_today = top_k_group["label"].sum()
+        wins_today = int(top_k_group["label"].sum())
         
         n_bets += bets_today
         n_wins += wins_today
         
         pnl_today = float(wins_today * win_payout - bets_today * cost_per_ticket)
         total_pnl += pnl_today
-        daily_pnl[date] = pnl_today
+        daily_pnl[str(date)] = pnl_today
         
         # Ghi log chi tiết
         for _, row in top_k_group.iterrows():

@@ -85,17 +85,19 @@ def read_audit_check(champion_json_path: str) -> dict:
         prod_safe = data.get("production_safe", status == "PASS")
         diff_pct = data.get("max_diff_pct", data.get("diff_pct", {}).get("pnl", 0.0))
         
+        from src.data.prize_contract import settlement_version_for_stream
+        expected_sv = settlement_version_for_stream(champion_json_path)
         audit_version = data.get("audit_version", "v1")
         settlement_version = data.get("settlement_version", "legacy")
         bug_patterns = list(data.get("bug_patterns", []))
         
         # P1.3 Guard: Audit STALE khong mang PASS
-        is_stale = (audit_version != "v2") or (settlement_version != "ONCE_PER_DAY")
+        is_stale = (audit_version != "v2") or (settlement_version != expected_sv)
         if is_stale:
             if status == "PASS":
                 status = "STALE"
             prod_safe = False
-            bug_patterns.append("Audit cũ (chưa xác thực theo schema v2 ONCE_PER_DAY)")
+            bug_patterns.append(f"Audit cũ (chưa xác thực theo schema v2 {expected_sv})")
         
         # Sửa Bug 2: Đọc sandbox_simulated (nguồn chân lý 90d) thay vì audited
         sandbox_sim = data.get("sandbox_simulated", {})
@@ -772,6 +774,52 @@ def detect_model_type(model_filename: str) -> str:
     if "m3_" in name: return "M3 Architecture"
     return "Khác"
 
+def _apply_v2_audit_truth(stats: dict, audit_path: str) -> None:
+    """Enforce AMD-04 (audit > holdout) using v2 _audit.json sandbox_simulated metrics."""
+    if not audit_path or not os.path.exists(audit_path):
+        return
+    try:
+        with open(audit_path, "r", encoding="utf-8") as f:
+            aud = json.load(f)
+        if aud.get("audit_version") != "v2":
+            return
+        sb = aud.get("sandbox_simulated")
+        if not isinstance(sb, dict) or sb.get("pnl") is None:
+            return
+        pnl_val = float(sb["pnl"])
+        stats["net_pnl"] = pnl_val
+        stats["sandbox_pnl"] = pnl_val
+        stats["audited_pnl"] = pnl_val
+        if sb.get("win_rate") is not None:
+            wr_val = float(sb["win_rate"])
+            stats["win_rate"] = wr_val
+            stats["sandbox_win_rate"] = wr_val
+        if sb.get("max_drawdown_vnd") is not None:
+            dd_val = float(sb["max_drawdown_vnd"])
+            stats["max_drawdown_vnd"] = dd_val
+            stats["max_drawdown"] = dd_val
+            stats["sandbox_max_dd"] = dd_val
+        if sb.get("trades") is not None:
+            tr_val = int(sb["trades"])
+            stats["total_trades"] = tr_val
+            stats["total_bets"] = tr_val
+            stats["n_trades"] = tr_val
+            stats["trades"] = tr_val
+        stats["audit_status"] = aud.get("status", stats.get("audit_status"))
+        stats["production_safe"] = bool(aud.get("production_safe", False))
+        stats["settlement_version"] = aud.get("settlement_version", stats.get("settlement_version"))
+        stats["strict_oos_start"] = aud.get("strict_oos_start", stats.get("strict_oos_start"))
+        stats["in_sample_overlap_days"] = aud.get("in_sample_overlap_days", 0)
+        if isinstance(stats.get("audit"), dict):
+            stats["audit"]["status"] = aud.get("status")
+            stats["audit"]["production_safe"] = bool(aud.get("production_safe", False))
+            stats["audit"]["settlement_version"] = aud.get("settlement_version")
+            stats["audit"]["audited_pnl"] = pnl_val
+            stats["audit"]["sandbox_simulated_pnl"] = pnl_val
+    except Exception:
+        pass
+
+
 def build_leaderboard() -> list:
     """Scan toàn bộ models_champion/ và trả về leaderboard (Bao gồm cả Base Models & A_Allocator & Champions mới)."""
     champions = []
@@ -932,6 +980,8 @@ def build_leaderboard() -> list:
         # Guard: chỉ inject Live data nếu model là WFO-certified (có _wfo_net_pnl)
         # Legacy champion (không có _oos_audit.jsonl) sẽ không có metadata _wfo_*
         if "_wfo_net_pnl" not in stats:
+            stats["audit"] = read_audit_check(path)
+            _apply_v2_audit_truth(stats, audit_path)
             for _k in ["_oos_last_date", "_wfo_net_pnl", "_wfo_daily_dates", "_wfo_daily_pnl"]:
                 stats.pop(_k, None)
             champions.append(stats)
@@ -1043,6 +1093,8 @@ def build_leaderboard() -> list:
         stats["regime_decay_90d"] = parse_oos_regime_decay(path, sample_days=90)
         # 3. Gán nhãn hành động chuẩn hóa
         stats["action_tag"] = determine_action_tag(stats)
+        # 4. AMD-04 (R1-OPS-03): v2 _audit.json sandbox_simulated luôn thắng làm nguồn chân lý
+        _apply_v2_audit_truth(stats, audit_path)
 
         # Xóa các metadata nội bộ trước khi ghi ra JSON
         for _k in ["_oos_last_date", "_wfo_net_pnl", "_wfo_daily_dates", "_wfo_daily_pnl", "_wfo_daily_cost", "_wfo_daily_reward"]:

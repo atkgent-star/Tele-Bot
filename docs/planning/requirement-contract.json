@@ -1462,8 +1462,1208 @@
           }
         }
       ]
+    },
+    {
+      "feature_id": "FEAT-RC-591",
+      "name": "Dynamic Payout Economics & Train-Serve Parity",
+      "epic": "E-591",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-RC-001",
+          "description": "resolve_payout_mode doc payout_mode tap trung tu env/config/default offline",
+          "backend_evidence": {
+            "source_file": "src/strategy/evolutionary_gym.py",
+            "config_key": "config/evolution_engine.yaml#payout_mode",
+            "grep_pattern": "def resolve_payout_mode"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-RC-002",
+          "description": "BaseStreamTrainer, ComboMetaTrainer va AllocatorTrainer su dung resolve_payout_mode va luu payout_mode vao metadata",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/base_stream_trainer.py",
+            "config_key": "",
+            "grep_pattern": "resolve_payout_mode"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-RC-592",
+      "name": "Direct Single-Stage 100-Number Ranking & Multi-Hit Relevance",
+      "epic": "E-592",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-RC-004",
+          "description": "HierarchicalStreamTrainer mac dinh is_hierarchical=False cho match2 va top2 (chi bat qua DINHSO_ENABLE_HIERARCHICAL_MATCH2=1)",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/hierarchical_trainer.py",
+            "config_key": "",
+            "grep_pattern": "DINHSO_ENABLE_HIERARCHICAL_MATCH2"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-RC-005",
+          "description": "BaseStreamTrainer ho tro multi-hit relevance match_2_hits cho single-stage DailyRanker",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/base_stream_trainer.py",
+            "config_key": "",
+            "grep_pattern": "def _resolve_relevance_labels"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-RC-593",
+      "name": "Causal Feature Hygiene, Scaled PCA & Cross-Sectional Day-Rank Signals",
+      "epic": "E-593",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-RC-007",
+          "description": "BaseStreamTrainer loc cot zero-variance va gan co cot date-constant chi tren tap Train",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/base_stream_trainer.py",
+            "config_key": "",
+            "grep_pattern": "def _fit_feature_hygiene"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-RC-010",
+          "description": "VectorGeneEncoder chuan hoa StandardScaler truoc PCA 5D va tuong thich nguoc encoder cu",
+          "backend_evidence": {
+            "source_file": "src/strategy/vector_gene_encoder.py",
+            "config_key": "",
+            "grep_pattern": "StandardScaler"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-RC-011",
+          "description": "Bo sung cross-sectional day-rank features cs_z_* dong bo giua Train va ModelInference",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/base_stream_trainer.py",
+            "config_key": "",
+            "grep_pattern": "def _append_cross_sectional_day_features"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-RC-594",
+      "name": "Leak-Free Inner CV & Selective Abstention Gate",
+      "epic": "E-594",
+      "priority": "P1",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-RC-012",
+          "description": "Tach df_inner_es khoi df_inner_tr cho eval_set trong _inner_cv de df_inner_val hoan toan sach",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/base_stream_trainer.py",
+            "config_key": "",
+            "grep_pattern": "df_inner_es"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-RC-014",
+          "description": "Ho tro min_daily_z_margin [0.0..2.5] (n_active_days >= 60, khong hardcode % coverage) dong bo Train va ModelInference, mac dinh CPCV_VAULT_DAYS=60",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/base_stream_trainer.py",
+            "config_key": "",
+            "grep_pattern": "min_daily_z_margin"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-RC-595",
+      "name": "Versioned Cemetery v2 & Clean-Slate Memory Reset",
+      "epic": "E-595",
+      "priority": "P1",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-RC-016",
+          "description": "CemeteryAwareSampler v2 phan tach theo rule_version va objective_mode, mac dinh d=0.05, mien prune warm-start",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/base_stream_trainer.py",
+            "config_key": "",
+            "grep_pattern": "CURRENT_RULE_VERSION"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-RC-017",
+          "description": "Script reset_ml_memory.py archive va reset an toan cemetery + optuna DBs ma khong xoa models_champion/dinhso.db",
+          "backend_evidence": {
+            "source_file": "src/scripts/reset_ml_memory.py",
+            "config_key": "",
+            "grep_pattern": "def reset_ml_memory"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-RC-597",
+      "name": "MDE and Baseline Feasibility (merged into T-59-B1)",
+      "epic": "E-597",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "backend_evidence": {
+            "source_file": "src/scripts/backtest_domain_vs_random.py",
+            "config_key": "",
+            "grep_pattern": "def compute_mde"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          },
+          "description": "MDE va permutation-null cho 6 luong theo bang offline",
+          "ac_id": "AC-RC-020"
+        },
+        {
+          "backend_evidence": {
+            "source_file": "src/scripts/backtest_domain_vs_random.py",
+            "config_key": "",
+            "grep_pattern": "baseline"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          },
+          "description": "ML Champion phai vuot baseline heuristic tot nhat",
+          "ac_id": "AC-RC-022"
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-RC-598",
+      "name": "Selection-Bias-Aware Promotion Gate",
+      "epic": "E-598",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/base_stream_trainer.py",
+            "config_key": "config/evolution_engine.yaml#promotion_gate",
+            "grep_pattern": "roi_lcb"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          },
+          "description": "roi_lcb hieu chinh so ung vien va DSR>=0.95",
+          "ac_id": "AC-RC-023"
+        },
+        {
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/base_stream_trainer.py",
+            "config_key": "",
+            "grep_pattern": "p_perm"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          },
+          "description": "permutation test p_perm<0.05 truoc khi phong Champion",
+          "ac_id": "AC-RC-025"
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-RC-599",
+      "name": "Live Capital Protection",
+      "epic": "E-599",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "backend_evidence": {
+            "source_file": "src/pipeline/model_inference.py",
+            "config_key": "",
+            "grep_pattern": "promotion_evidence"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          },
+          "description": "NO_TRADE mac dinh khi thieu promotion_evidence",
+          "ac_id": "AC-RC-027"
+        },
+        {
+          "backend_evidence": {
+            "source_file": "src/scripts/quarantine_failed_champions.py",
+            "config_key": "",
+            "grep_pattern": "def cusum_kill_switch"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          },
+          "description": "kill-switch CUSUM/SPRT tich hop trong quarantine_failed_champions.py chuyen Champion sang SUSPENDED",
+          "ac_id": "AC-RC-028"
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-RC-59A",
+      "name": "M3 Autoregressive VLTK Domain Repair",
+      "epic": "E-59A",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-RC-D01",
+          "description": "Sua bang Ngu Hanh Ha Do chuan trong WuxingEngine.ELEMENT_MAP",
+          "backend_evidence": {
+            "source_file": "src/strategy/vltk/wuxing_engine.py",
+            "config_key": "",
+            "grep_pattern": "'1': 'Thủy'"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-RC-D02",
+          "description": "Bo sung Que Bien / Que Ho trong MeihuaEngine va sua anh xa toan dai 00..99 trong IchingEngine",
+          "backend_evidence": {
+            "source_file": "src/strategy/vltk/meihua_engine.py",
+            "config_key": "",
+            "grep_pattern": "Que_Bien"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-RC-D03",
+          "description": "Giu sub-role M3, them m3_confluence_count va rolling m3 hit_rate 7d/30d nhan qua",
+          "backend_evidence": {
+            "source_file": "src/strategy/feature_engineer.py",
+            "config_key": "",
+            "grep_pattern": "m3_confluence_count"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-RC-59B",
+      "name": "M2 Astro/Bazi/Qimen/Ziwei Domain Repair",
+      "epic": "E-59B",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-RC-D05",
+          "description": "Sua bug major_stars -> majorStars khoi phuc 14 Chinh Tinh Tu Vi",
+          "backend_evidence": {
+            "source_file": "src/strategy/feature_engineer.py",
+            "config_key": "",
+            "grep_pattern": "majorStars"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-RC-D06",
+          "description": "Anh xa quan he Ngu Hanh so 00..99 x Can-Chi ngay & per-number Sinh/Khac",
+          "backend_evidence": {
+            "source_file": "src/strategy/feature_engineer.py",
+            "config_key": "",
+            "grep_pattern": "m2_num_rel_day_"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-RC-D07",
+          "description": "Khai thac 9 cung, Khong Vong, Ma Tinh tu 12.6KB Ky Mon cho tung so",
+          "backend_evidence": {
+            "source_file": "src/strategy/feature_builders/bazi_qimen_builder.py",
+            "config_key": "",
+            "grep_pattern": "kongWangGong"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-RC-59C",
+      "name": "M1 Statistical/Cycle/Bleed-Over & Regime Repair",
+      "epic": "E-59C",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-RC-D08",
+          "description": "Bo sung (additive) 6 cot MN/MT anh xa theo tung so 00..99 va giu nguyen 40 cot legacy (daily_draws_mn/mt da luu province=ALL)",
+          "backend_evidence": {
+            "source_file": "src/strategy/feature_engineer.py",
+            "config_key": "",
+            "grep_pattern": "mn_head_for_num"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-RC-D09",
+          "description": "Bo sung Nhip ve (nhip_mean/std/zscore), dong luong da khung va Cau G1 nhan qua",
+          "backend_evidence": {
+            "source_file": "src/strategy/feature_engineer.py",
+            "config_key": "",
+            "grep_pattern": "nhip_zscore"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-RC-D10",
+          "description": "Khoa bien regime_dim_8 (khong no 3.24e+14) va rebuild v2.7_domain_clean",
+          "backend_evidence": {
+            "source_file": "src/strategy/feature_builders/market_regime_builder.py",
+            "config_key": "",
+            "grep_pattern": "log1p"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-RC-59D",
+      "name": "Independent M1/M2/M3 Domain & ML Backtest vs Random Gate",
+      "epic": "E-59D",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-RC-B01",
+          "description": "Backtest doi chung doc lap M1/M2/M3 (v2.7 vs v2.6 vs 2,000x random) tren 2 ky 2016-22 va 2023-26",
+          "backend_evidence": {
+            "source_file": "src/scripts/backtest_domain_vs_random.py",
+            "config_key": "",
+            "grep_pattern": "def run_backtest_vs_random"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-RC-B02",
+          "description": "Xuat bao cao phan hang GO/REFINE/NO-GO truoc khi day Cloud Train",
+          "backend_evidence": {
+            "source_file": "docs/analysis/features/m1-m2-m3-domain-backtest-vs-random.md",
+            "config_key": "",
+            "grep_pattern": "GO / REFINE / NO-GO"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-RC-59F",
+      "name": "Governance, Data Freeze and Schema Compatibility",
+      "epic": "E-59D",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-RC-D00",
+          "description": "Bug ledger reconciliation and design_freeze.design_cutoff_date",
+          "backend_evidence": {
+            "source_file": "docs/analysis/features/sprint59-bug-ledger.md",
+            "config_key": "config/evolution_engine.yaml#design_freeze.design_cutoff_date",
+            "grep_pattern": "OPEN"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-RC-D11",
+          "description": "Additive v2.7 schema, feature_schema_version in manifest, old champions dry-run PASS",
+          "backend_evidence": {
+            "source_file": "src/pipeline/model_inference.py",
+            "config_key": "",
+            "grep_pattern": "feature_schema_version"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-RC-B03",
+          "description": "Pre-registered hypotheses, MDE per window, Holm-adjusted permutation p-values",
+          "backend_evidence": {
+            "source_file": "src/scripts/backtest_domain_vs_random.py",
+            "config_key": "",
+            "grep_pattern": "def holm_adjust"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-RC-B04",
+          "description": "Report records design_cutoff_date, forward days and MDE expectation",
+          "backend_evidence": {
+            "source_file": "src/scripts/backtest_domain_vs_random.py",
+            "config_key": "",
+            "grep_pattern": "design_cutoff_date"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-RC-59G",
+      "name": "Sprint 59 v5.2 Live Optimization, Regime/Drift Wiring & 3-Tier Periodic Retrain",
+      "epic": "E-59G",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-RC-B05",
+          "description": "Backtest v2 encodes all categoricals, runs expanding yearly WFO comparing binary:logistic depth=2 vs rank_ndcg with p_abs selectivity and online/offline parity",
+          "backend_evidence": {
+            "source_file": "src/scripts/backtest_domain_vs_random.py",
+            "config_key": "",
+            "grep_pattern": "expanding_wfo"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-RC-031",
+          "description": "Sync B1_RegimeRadar to regime_state_latest.json, fix M1Match2DriftSentinel.check_all reading table_model_signals, and wire Graduated Throttle (1.0x/0.5x/0x) into live execution",
+          "backend_evidence": {
+            "source_file": "src/strategy/m1_match2_drift_sentinel.py",
+            "config_key": "",
+            "grep_pattern": "def check_all"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-RC-032",
+          "description": "Bi-weekly 14d periodic + drift-triggered Cloud Retrain (cooldown 7d), MonthlyVaultRotator vault_days=60 sync, exponential sample decay, and drop year column from trainer features",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/base_stream_trainer.py",
+            "config_key": "config/evolution_engine.yaml#retrain_policy",
+            "grep_pattern": "sample_decay_half_life_days"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-RC-59H",
+      "name": "Sprint 59 v5.3 Trade-Effective Live Hardening, Portfolio Parity & 3-Tier Observability",
+      "epic": "E-59H",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-RC-033",
+          "description": "Fix a_allocator _compute_recent_drawdown_pct SQL to include LOSE status; fix B2_Calibrator.fit to exclude NO_TRADE rows and read dynamic calibration_weight per Champion",
+          "backend_evidence": {
+            "source_file": "src/strategy/a_allocator.py",
+            "config_key": "config/evolution_engine.yaml#drift_throttle",
+            "grep_pattern": "'LOSE'"
+          },
+          "api_evidence": {
+            "endpoint": "GET /api/allocator/status"
+          },
+          "frontend_evidence": {
+            "component": "AllocatorWidget.jsx",
+            "jsx_pattern": "getAllocatorStatus"
+          }
+        },
+        {
+          "ac_id": "AC-RC-034",
+          "description": "Wire m3_match2 intersection into pa_current, honor upstream L1 NO_TRADE/LOW_CONVICTION & Throttle-at-1HD in PortfolioExecutor, unify resolve_payout_mode(default=offline) in portfolio_spec and grading_engine, lock PF_MB_pa3 primary vehicle",
+          "backend_evidence": {
+            "source_file": "src/strategy/portfolio/portfolio_executor.py",
+            "config_key": "config/evolution_engine.yaml#portfolio_execution.primary_vehicle",
+            "grep_pattern": "UPSTREAM_L1_LOW_CONVICTION"
+          },
+          "api_evidence": {
+            "endpoint": "GET /api/portfolio/status"
+          },
+          "frontend_evidence": {
+            "component": "Overview.jsx",
+            "jsx_pattern": "getSystemDefenses"
+          }
+        },
+        {
+          "ac_id": "AC-RC-035",
+          "description": "Support legacy_grandfathered protection for 3 active profitable champions under UnifiedDriftMonitor and enforce recent regime (2023-26) ROI_offline > 0 when sample_decay is enabled",
+          "backend_evidence": {
+            "source_file": "src/pipeline/model_inference.py",
+            "config_key": "config/evolution_engine.yaml#portfolio_execution.legacy_grandfathered_models",
+            "grep_pattern": "legacy_grandfathered"
+          },
+          "api_evidence": {
+            "endpoint": "GET /api/confidence-status"
+          },
+          "frontend_evidence": {
+            "component": "Overview.jsx",
+            "jsx_pattern": "getConfidenceStatus"
+          }
+        },
+        {
+          "ac_id": "AC-RC-036",
+          "description": "Expose unified_drift, graduated_throttle, payout_mode, primary_vehicle and retrain_policy across FastAPI endpoints, Overview.jsx / AutoTrainManager.jsx UI controls and Telegram notifications (ADR-006 3-Tier Compliance)",
+          "backend_evidence": {
+            "source_file": "src/pipeline/notifications.py",
+            "config_key": "config/evolution_engine.yaml#drift_throttle",
+            "grep_pattern": "graduated_throttle"
+          },
+          "api_evidence": {
+            "endpoint": "GET /api/system/defenses"
+          },
+          "frontend_evidence": {
+            "component": "AutoTrainManager.jsx",
+            "jsx_pattern": "cadence_days",
+            "api_import_required": "getAutoTrainConfig"
+          }
+        },
+        {
+          "ac_id": "AC-RC-037",
+          "description": "Synchronize master architecture & operations SOP docs with Sprint 59 v5.3 (Vault 60d, Retrain 14d, port 8888, OFFLINE SSoT) and verify Cloud ZIP < 50MB target (< 500MB hard cap, 0 BAD_CHAMP) with clean taxonomy_guard",
+          "backend_evidence": {
+            "source_file": "docs/sop/system-operations-sop.md",
+            "config_key": "config/evolution_engine.yaml#payout_mode",
+            "grep_pattern": "cadence_days|14"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-S60-01",
+      "name": "Sprint 60 Sandbox Multi-Hit Preservation & Selection Parity",
+      "epic": "E-60A",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S60-01",
+          "description": "PrizeResult adds prize_list_2d: Tuple[str, ...] = () preserving exact 27-prize multiplicity (keeping prize_set_2d frozenset for combo ONCE_PER_DAY); RealityGapEvaluator._load_draws_for_inference (L333,L342) reads list(p_contract.prize_list_2d) instead of set() truncation for settle_match2_day",
+          "backend_evidence": {
+            "source_file": "src/data/prize_contract.py",
+            "config_key": "",
+            "grep_pattern": "prize_list_2d"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-S60-02",
+          "description": "RealityGapEvaluator selects daily numbers via _select_daily_mask_by_thr_pct() and report_ml_analyze.py verifies live config/process before marking is_training_active=True",
+          "backend_evidence": {
+            "source_file": "src/scripts/report_ml_analyze.py",
+            "config_key": "",
+            "grep_pattern": "is_training_active"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-S60-03",
+          "description": "Re-evaluating MB_m2_match2_win_15_0129 on frozen multi-hit fixture yields positive multi-hit adjusted PnL instead of single-hit -4.41M truncation",
+          "backend_evidence": {
+            "source_file": "src/strategy/reality_gap_evaluator.py",
+            "config_key": "",
+            "grep_pattern": "_select_daily_mask_by_thr_pct"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-S60-02",
+      "name": "Sprint 60 Leak-Free WFO, Post-Drop PCA Parity, Vault Guard, Clean Schemas & 7 M1 Causal Features",
+      "epic": "E-60A",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S60-04",
+          "description": "HierarchicalStreamTrainer._fit_and_predict_inner_fold accepts X_es, y_es, df_inner_es, es_kept_idx to isolate inner-CV early stopping when not self.is_hierarchical",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/hierarchical_trainer.py",
+            "config_key": "",
+            "grep_pattern": "X_es"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-S60-05",
+          "description": "BaseStreamTrainer drops _date_constant_cols before PCA 5D (matching feature_columns_before_pca), requires n_vault_trades > 0 in BOTH Outer Gate and Pre-Vault Retrain, fixes n_trials_search calendar span check, and bumps CemeteryAwareSampler to s60_v27_sota_selective",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/base_stream_trainer.py",
+            "config_key": "config/evolution_engine.yaml#promotion_gate.min_roi_lcb",
+            "grep_pattern": "s60_v27_sota_selective"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-S60-06",
+          "description": "VALID_SCHEMAS recognizes 7 profiles (v2.7_domain_clean, v2.7_m1_core, v2.7_m1_core_plus, v2.7_m2_pure, v2.7_m2_global_core, v2.7_m3_pure, v2.7_m3_hybrid) while keeping FeatureCacheManager.SCHEMA_VERSION = v2.7_domain_clean; LotteryTechBuilder + FeatureEngineer add 7 causal M1 features (mk_p_given_db, mk_p_given_g1, is_rev_t1_db, is_rev_t1_any, multihit_rate_30d, multihit_rate_90d, t1_hit_count)",
+          "backend_evidence": {
+            "source_file": "src/strategy/feature_builders/lottery_tech_builder.py",
+            "config_key": "",
+            "grep_pattern": "build_causal_markov_and_multihit_features"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-S60-03",
+      "name": "Sprint 60 SOTA MultiFamilyModelAdapter, Poisson Count Labels & .joblib Persistence",
+      "epic": "E-60B",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S60-07",
+          "description": "lightgbm==4.7.0 and catboost==1.2.10 pinned in requirements.txt; offline-safe Kaggle notebook Cell 1 check; MultiFamilyModelAdapter exposes get_available_families/fit/predict_raw/predict_proba(Poisson 1-exp(-clip(lambda,0,20)))/predict/feature_names/feature_names_in_",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/sota_model_adapter.py",
+            "config_key": "",
+            "grep_pattern": "class MultiFamilyModelAdapter"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-S60-08",
+          "description": "BaseStreamTrainer Optuna search space explores model_family & schema_profile, feeds integer match_2_hits via _resolve_relevance_labels for Poisson/ranking (keeping binary y for PR-AUC/log_loss), keeps Flat 1x L1 sizing, and propagates model_family + schema_profile across Inner CV, train, Stitched OOS, Pre-Vault Retrain, and Final Retrain",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/base_stream_trainer.py",
+            "config_key": "",
+            "grep_pattern": "MultiFamilyModelAdapter"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-S60-09",
+          "description": "BaseStreamTrainer._save_champion persists MultiFamilyModelAdapter as {base}.joblib with sha256-bound _preprocessing.json/_pca_encoder.pkl/_encode_maps.json/_threshold.json and optional {base}_element_router.joblib safely without .get_booster()",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/base_stream_trainer.py",
+            "config_key": "",
+            "grep_pattern": ".joblib"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-S60-04",
+      "name": "Sprint 60 Adaptive M2 5-Element Contextual Router",
+      "epic": "E-60B",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S60-10",
+          "description": "M2ElementRouter extracts strictly causal 5-element daily context (9 Qimen palaces jiXiongScore/KongWang/MaStar + 4-pillar Bazi + Ziwei + regime_dim_0..5 + lagged rolling 7d/14d/30d for 100/100 Ha Do numbers) and trains on trailing obs_window_days (60 | 180 | 365 | None) < cutoff",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/m2_element_router.py",
+            "config_key": "",
+            "grep_pattern": "class M2ElementRouter"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-S60-11",
+          "description": "For m2_match2, Optuna explores element_router_mode, element_router_family, element_obs_window_days, element_top_k, and element_min_gap_pct; winning M2 router serializes to {base}_element_router.joblib (sha256-bound, harvested, verified, and replayed identically in Sandbox & Live Inference)",
+          "backend_evidence": {
+            "source_file": "src/mlops/candidate_harvester.py",
+            "config_key": "",
+            "grep_pattern": "_element_router.joblib"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-S60-05",
+      "name": "Sprint 60 2D L1 Selective/Regime Gate, Full Loader Parity, Tier-2 Causal Regime & 4-Stage QA",
+      "epic": "E-60C",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S60-12",
+          "description": "Shared helper evaluate_l1_selective_regime_gate enforces train/ES-calibrated raw_gap12, L1 Regime Entropy (regime_dim_0), L1 Regime Shift (regime_dim_1), and optional M2ElementRouter across Inner CV, Stitched OOS, Pre-Vault, RealityGapEvaluator, and ModelInference without double-blocking",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/base_stream_trainer.py",
+            "config_key": "",
+            "grep_pattern": "evaluate_l1_selective_regime_gate"
+          },
+          "api_evidence": { "endpoint": "GET /api/confidence-status" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-S60-13",
+          "description": "ModelInference (.joblib + os.path.splitext encode_maps + _element_router.joblib), RealityGapEvaluator, post_train_audit.py (Check 1 cs_z_*/feature_names_in_, Check 6 predict_proba), leakage_scan.py (.joblib/cs_z_*), holdout_validator.py, candidate_harvester.py + preprocessing_bundle.py, and onnx_exporter.py (SKIPPED_NON_XGBOOST) support MultiFamilyModelAdapter seamlessly alongside 3 legacy bundles",
+          "backend_evidence": {
+            "source_file": "src/scripts/post_train_audit.py",
+            "config_key": "",
+            "grep_pattern": ".joblib"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-S60-14",
+          "description": "model_inference.py:L2068 passes causal regime_vector into A_Allocator.allocate (deriving causal regime_score replacing 0.75) and PortfolioExecutor (PF_MB_pa3) respects all L1 NO_TRADE gate reasons & a_allocator.py#_regime_gate",
+          "backend_evidence": {
+            "source_file": "src/strategy/a_allocator.py",
+            "config_key": "src/strategy/a_allocator.py#_regime_gate",
+            "grep_pattern": "regime_vector"
+          },
+          "api_evidence": { "endpoint": "GET /api/portfolio/status" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-S60-15",
+          "description": "TDD suite tests/unit/test_sprint60_sota_selective_regime.py covers 15/15 ACs (0 regressions on Sprint 59), passing 4 QA Checkpoints (CP-0..CP-3) including /qa-pro 10-layer verification, Cloud ZIP < 500MB (bad_champ=0), reset_ml_memory.py, and 10-trial local smoke WFO across m1/m2/m3_match2",
+          "backend_evidence": {
+            "source_file": "tests/unit/test_sprint60_sota_selective_regime.py",
+            "config_key": "",
+            "grep_pattern": "test_sprint60"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-S61-01",
+      "name": "Sprint 61 Stage 3/4 Death Traps Elimination & M2 Real Astro Parity",
+      "epic": "E-61A",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S61-01",
+          "description": "BaseStreamTrainer._save_swarm_champion_with_audit persists vault_cutoff_date, train_end, and _df_retrain_src lineage.train_date_range in *_threshold.json; RealityGapEvaluator._resolve_strict_oos_cutoff_with_ref prioritizes Tier-1 data-split keys (falling back within Tier-1 to promotion_evidence.design_cutoff_date for active Sprint 60.1 jobs) strictly over Tier-2 trained_at/harvested_at/model_mtime eliminating STRICT_OOS_ZERO_DAYS false-fails",
+          "backend_evidence": {
+            "source_file": "src/strategy/reality_gap_evaluator.py",
+            "config_key": "",
+            "grep_pattern": "vault_cutoff_date"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-S61-02",
+          "description": "BaseStreamTrainer persists oos_daily_pnls in *_threshold.json; RealityGapEvaluator.calculate_candidate_audit emits sandbox_daily_pnls and resolved daily_pnls (staying empty list when genuinely absent)",
+          "backend_evidence": {
+            "source_file": "src/strategy/reality_gap_evaluator.py",
+            "config_key": "",
+            "grep_pattern": "sandbox_daily_pnls"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-S61-03",
+          "description": "autonomous_pipeline.py Stage 4 passes both holdout_daily_pnls and sandbox_daily_pnls into ev.check_horizon_alignment eliminating false HORIZON_NOT_EVALUABLE while keeping fail-closed NOT_EVALUABLE behavior when either series is genuinely empty",
+          "backend_evidence": {
+            "source_file": "src/mlops/autonomous_pipeline.py",
+            "config_key": "",
+            "grep_pattern": "sandbox_daily_pnls"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-S61-04",
+          "description": "m2_element_router.py provides cached load_daily_astro_records reading docs/data/regional_astro_cache.parquet (with graceful empty fallback) wired identically across BaseStreamTrainer, RealityGapEvaluator, and ModelInference",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/m2_element_router.py",
+            "config_key": "",
+            "grep_pattern": "def load_daily_astro_records"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-S61-02",
+      "name": "Sprint 61 8-Metric Audit SSoT, PromotionGate Gate 13, Clean Hub APIs & Staging Hygiene",
+      "epic": "E-61B",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S61-05",
+          "description": "RealityGapEvaluator and canonical_metrics.compute_canonical_metrics unify binary ticket win_rate/win_rate_pct with additive multi_hit_rate_pct, compute daily-aggregated max_drawdown_vnd when ticket date is present, and match center_match3/center_top3 before match3/top3 in payout resolution",
+          "backend_evidence": {
+            "source_file": "src/mlops/canonical_metrics.py",
+            "config_key": "",
+            "grep_pattern": "multi_hit_rate_pct"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-S61-06",
+          "description": "RealityGapEvaluator enforces downside-only delta_win_rate_pct (upside outperformance >35% warn-only), normalizes participation_drift_pct by trades-per-day when lab_days > 0, and adds 120d warmup lookback on _build_feature_matrix_90d cache miss",
+          "backend_evidence": {
+            "source_file": "src/strategy/reality_gap_evaluator.py",
+            "config_key": "",
+            "grep_pattern": "delta_win_rate_pct"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-S61-07",
+          "description": "config/evolution_engine.yaml defines promotion_gate.require_promotion_evidence: true enforced by PromotionGate Gate 13 in production (exempting legacy_grandfathered and honoring explicit policy overrides), and audit_champion_gene.audit_one_champion passes staging_dir explicitly",
+          "backend_evidence": {
+            "source_file": "src/mlops/promotion_gate.py",
+            "config_key": "config/evolution_engine.yaml#promotion_gate.require_promotion_evidence",
+            "grep_pattern": "require_promotion_evidence"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-S61-08",
+          "description": "GET /api/pipeline/mlops-pipeline-status excludes PF_*_audit.json and orphan staging audits; GET /api/pipeline/staging-candidates filters preprocessing/router/scaler files from has_weights; POST /api/pipeline/run-audit runs --full instead of 25h no-op --daily",
+          "backend_evidence": {
+            "source_file": "src/mlops/audit_hub_service.py",
+            "config_key": "",
+            "grep_pattern": "--full"
+          },
+          "api_evidence": { "endpoint": "GET /api/pipeline/mlops-pipeline-status" },
+          "frontend_evidence": { "component": "src/frontend_app/src/components/MlAuditHub.jsx" }
+        },
+        {
+          "ac_id": "AC-S61-09",
+          "description": "models_staging/ is cleaned safely: sensitive kaggle.json permanently deleted, remaining 52 non-candidate artifacts moved to .abi_cache/tmp/staging_cleanup_archive_*, and CandidateHarvester + hub_client enforce strict bundle whitelist preventing re-pollution",
+          "backend_evidence": {
+            "source_file": "src/mlops/candidate_harvester.py",
+            "config_key": "",
+            "grep_pattern": "models_staging"
+          },
+          "api_evidence": { "endpoint": "GET /api/pipeline/staging-candidates" },
+          "frontend_evidence": { "component": "" }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-S61-03",
+      "name": "Sprint 61 AutoTrain Backend Reliability — Cloud Dispatch, Webhook, Quick-Train & Local Scheduler",
+      "epic": "E-61C",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S61-10",
+          "description": "cloud_dispatch.py uses threading.RLock() for _THREADING_LOCK_FALLBACK and provides abort_reserved_intent() replacing non-existent coord._mark_failed() in dinhso_engine.py",
+          "backend_evidence": {
+            "source_file": "src/mlops/cloud_dispatch.py",
+            "config_key": "",
+            "grep_pattern": "def abort_reserved_intent"
+          },
+          "api_evidence": { "endpoint": "POST /api/pipeline/train_cloud" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-S61-11",
+          "description": "training_callback closes dispatch_status/active_intent on terminal FAILED/DEAD_LETTER and immediately invokes _process_cloud_artifact on COMPLETED; try_recover_stale_state classifies 100% failed shards as FAILED, uses payload timeout_seconds, clears stale recovered_reason, syncs active_intent.shards/updated_at, and caps history maps",
+          "backend_evidence": {
+            "source_file": "src/mlops/cloud_dispatch.py",
+            "config_key": "",
+            "grep_pattern": "try_recover_stale_state"
+          },
+          "api_evidence": { "endpoint": "POST /api/dinhso/training-callback" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-S61-12",
+          "description": "hub_client.py replaces 18-model legacy STAGE1_BASE_MODELS fallback with DEFAULT_CLOUD_MODELS, autotrain_config/API sync cloud_train.selected_models explicitly, and POST /api/pipeline/train validates model_id (HTTP 400), uses shell=False list args, passes --module/--stream and conditional --loops, dropping train_all_streams",
+          "backend_evidence": {
+            "source_file": "src/mlops/hub_client.py",
+            "config_key": "autotrain_config.json#cloud_train.selected_models",
+            "grep_pattern": "DEFAULT_CLOUD_MODELS"
+          },
+          "api_evidence": { "endpoint": "POST /api/pipeline/train" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-S61-13",
+          "description": "dinhso_engine.py gates Overnight Dynamic Inference Trigger behind overnight full_train completion, aligns a_allocator budget/timeout, matches --module in is_trainer_running, uses atomic save_autotrain_config and append_jsonl_bounded in reject/delete endpoints, and removes duplicate logging.basicConfig/imports",
+          "backend_evidence": {
+            "source_file": "src/dinhso_engine.py",
+            "config_key": "",
+            "grep_pattern": "def is_trainer_running"
+          },
+          "api_evidence": { "endpoint": "GET /api/pipeline/status" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-S61-14",
+          "description": "pipeline_state.py namespaces autonomous vs post_promote state files to avoid schema collision, and candidate_harvester.py reads CGH_ARTIFACTS_DIR from env/config and guards models_staging writes with cloud_candidate_staging.lock",
+          "backend_evidence": {
+            "source_file": "src/mlops/pipeline_state.py",
+            "config_key": "",
+            "grep_pattern": "post_promote"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-S61-04",
+      "name": "Sprint 61 Frontend Hardening — MlAuditHub.jsx, AutoTrainManager.jsx & api.js",
+      "epic": "E-61D",
+      "priority": "P1",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S61-15",
+          "description": "MlAuditHub.jsx handles both SYNTHETIC_FALLBACK and SYNTHESIZED_PLACEHOLDER, preserves selectedPortfolio across 8s polling via useRef, replaces positive_cells || 27 with ?? 0 + real cells, renders dynamic date window and payout label, and fixes typo Chinh sach policy",
+          "backend_evidence": {
+            "source_file": "",
+            "config_key": "",
+            "grep_pattern": ""
+          },
+          "api_evidence": { "endpoint": "GET /api/pipeline/mlops-pipeline-status" },
+          "frontend_evidence": { "component": "src/frontend_app/src/components/MlAuditHub.jsx" }
+        },
+        {
+          "ac_id": "AC-S61-16",
+          "description": "api.js and AutoTrainManager.jsx expose resetCloudTrainLock() + Emergency Reset Cloud Lock button with confirmation, remove 5 deleted Legacy Tier-3 models, allow independent user selection of every active model for Local (config.models) and/or Cloud (cloud_train.selected_models) saved explicitly and consumed by both Manual Push and Cloud Scheduler, and expose drift_cooldown_days",
+          "backend_evidence": {
+            "source_file": "src/dinhso_engine.py",
+            "config_key": "",
+            "grep_pattern": "/api/cloud-train/reset-lock"
+          },
+          "api_evidence": { "endpoint": "POST /api/cloud-train/reset-lock" },
+          "frontend_evidence": { "component": "src/frontend_app/src/components/AutoTrainManager.jsx" }
+        },
+        {
+          "ac_id": "AC-S61-17",
+          "description": "AutoTrainManager.jsx renders configError banner, cloudStatus.error on FAILED/DEAD_LETTER, timePerModel preview, v5.3/60.1 telemetry pill, removes dead cloudConfig state, fixes duplicate shard-progress-card DOM IDs, and updates stale CPCV badge and dynamic model count text",
+          "backend_evidence": {
+            "source_file": "",
+            "config_key": "",
+            "grep_pattern": ""
+          },
+          "api_evidence": { "endpoint": "GET /api/pipeline/cloud_status" },
+          "frontend_evidence": { "component": "src/frontend_app/src/components/AutoTrainManager.jsx" }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-S61-05",
+      "name": "Sprint 61 TDD Regression Suite, Docs/SOP Sync & 3-Checkpoint QA Gate",
+      "epic": "E-61E",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S61-18",
+          "description": "Automated TDD suites test_sprint61_autotrain_audit_hub.py, AutoTrainManager.test.jsx, and MlAuditHub.test.jsx cover 20/20 ACs with zero regressions on existing MLOps/Audit/Sprint 60 suites",
+          "backend_evidence": {
+            "source_file": "tests/unit/test_sprint61_autotrain_audit_hub.py",
+            "config_key": "",
+            "grep_pattern": "test_sprint61"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "src/frontend_app/src/components/MlAuditHub.test.jsx" }
+        },
+        {
+          "ac_id": "AC-S61-19",
+          "description": "sop-cloud-train-hub.md, system-operations-sop.md, system-architecture.md, and cloud-autotrain-manager-prd.md (REQ-F-009 superseded notice) accurately match Sprint 60.1/61 implementation contracts",
+          "backend_evidence": {
+            "source_file": "docs/sop/sop-cloud-train-hub.md",
+            "config_key": "",
+            "grep_pattern": "Sprint 61"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "" }
+        },
+        {
+          "ac_id": "AC-S61-20",
+          "description": "Final QA Gate CP-2 passes 100%: pytest, vitest, Vite frontend build, taxonomy_guard --no-heal, leakage_scan 6/6 PASS, Cloud ZIP < 500MB (bad_champ=0), and clean models_staging verification",
+          "backend_evidence": {
+            "source_file": "tools/taxonomy_guard.py",
+            "config_key": "",
+            "grep_pattern": "taxonomy_guard"
+          },
+          "api_evidence": { "endpoint": "" },
+          "frontend_evidence": { "component": "src/frontend_app/src/components/AutoTrainManager.test.jsx" }
+        }
+      ]
     }
   ],
-  "last_updated": "2026-09-11T11:30:00+07:00",
-  "sprint56_plan_integrated": true
+  "last_updated": "2026-11-26T18:56:00+07:00",
+  "sprint56_plan_integrated": true,
+  "sprint59_plan_integrated": true,
+  "sprint59_council_review_v3": true,
+  "sprint59_v4_domain_backtest_integrated": true,
+  "sprint59_v5_council_review": true,
+  "sprint59_v5_2_live_regime_retrain": true,
+  "sprint59_v5_3_trade_effective_complete": true,
+  "sprint60_sota_selective_planned": true,
+  "sprint60_council_review_v2_approved": true,
+  "sprint60_code_ready_v3_approved": true,
+  "sprint61_autotrain_audit_hub_planned": true
 }

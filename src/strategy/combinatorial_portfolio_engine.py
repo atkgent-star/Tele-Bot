@@ -429,7 +429,10 @@ class CombinatorialPortfolioEngine:
                 top_numbers.append(int(ak))
 
         cost_per_contract = (self.match2_cost / 5.0) * 1_000.0      # 23k per 1 diem
-        payout_per_contract = (self.match2_payout / 5.0) * 1_000.0  # 80k per 1 diem
+        payout_per_contract = (self.match2_payout / 5.0) * 1_000.0  # 80k per 1 diem per hit
+        # Match2 settles MULTI_HIT_PER_NUMBER across 27 draws: E[hits | hits >= 1] = 0.27 / (1 - 0.99**27) ~= 1.135912
+        match2_multi_hit_factor = 0.27 / (1.0 - (0.99 ** 27))
+        effective_payout_per_contract = payout_per_contract * match2_multi_hit_factor
 
         raw_orders = []
         for num in top_numbers:
@@ -447,7 +450,7 @@ class CombinatorialPortfolioEngine:
                 role = "BASE_FLOW_P95"
 
             cost_vnd = contracts * cost_per_contract
-            ev = contracts * (p * payout_per_contract - cost_per_contract)
+            ev = contracts * (p * effective_payout_per_contract - cost_per_contract)
 
             raw_orders.append({
                 "number": int(num),

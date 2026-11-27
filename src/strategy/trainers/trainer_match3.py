@@ -68,7 +68,6 @@ class TrainerMatch3(BaseStreamTrainer):
         logger.info(f"🚀 Bắt đầu train nhánh [{self.module_name}_{self.stream_name}] với XGBRegressor (Poisson)...")
         
         params = self.get_hyperparams()
-        existing_model = getattr(self, "model", None)
         
         self.model = xgb.XGBRegressor(
             objective="count:poisson",
@@ -86,27 +85,14 @@ class TrainerMatch3(BaseStreamTrainer):
             n_jobs=4
         )
         
-        fit_params = {
-            'eval_set': [(X_val, y_val)],
-            'verbose': False
-        }
-        
-        if existing_model is not None and hasattr(existing_model, "get_booster"):
-            try:
-                fit_params['xgb_model'] = existing_model.get_booster()
-                logger.info("🧠 Warm Start: Tiếp tục học từ Memory trước đó (Checkpoint)!")
-            except Exception as e:
-                logger.warning(f"Không thể warm start: {e}")
-
-        try:
-            self.model.fit(X_train, y_train, **fit_params)
-        except ValueError as e:
-            if "feature_names mismatch" in str(e) and 'xgb_model' in fit_params:
-                logger.warning(f"⚠️ Feature mismatch với Checkpoint cũ. Lỗi: {e}")
-                del fit_params['xgb_model']
-                self.model.fit(X_train, y_train, **fit_params)
-            else:
-                raise e
+        # Train cleanly from scratch per fold without cross-fold booster leakage
+        # (Huấn luyện sạch từ đầu cho mỗi fold, tránh rò rỉ booster giữa các fold)
+        self.model.fit(
+            X_train,
+            y_train,
+            eval_set=[(X_val, y_val)],
+            verbose=False,
+        )
         val_preds = self.model.predict(X_val)
         corr, _ = spearmanr(val_preds, y_val)
         if pd.isna(corr):
@@ -149,7 +135,9 @@ if __name__ == "__main__":
     parser.add_argument("--loops", type=int, default=1, help="(deprecated) kept for backward compat")
     parser.add_argument("--budget", type=float, default=0,
                         help="Time budget (giay). 0 = khong gioi han (n_folds=5, n_trials=50)")
+    parser.add_argument("--fold-strategy", type=str, default="forward", choices=["forward", "cpcv"],
+                        help="WFO fold strategy: forward (default) or cpcv")
     args = parser.parse_args()
 
     trainer = TrainerMatch3(module_name=args.module)
-    trainer.run_infinite_loop(loops=args.loops, time_budget_seconds=args.budget)
+    trainer.run_infinite_loop(loops=args.loops, time_budget_seconds=args.budget, fold_strategy=args.fold_strategy)

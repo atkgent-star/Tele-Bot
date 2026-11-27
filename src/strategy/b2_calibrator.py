@@ -1,9 +1,10 @@
 import os
+import glob
 import json
 import logging
 import numpy as np
 from datetime import datetime, timedelta
-from typing import Dict, Any
+from typing import Dict, Any, Optional
 
 from sklearn.calibration import IsotonicRegression
 from src.data.database import SessionLocal, ModelSignal
@@ -18,11 +19,66 @@ class B2_Calibrator:
     2. (Tương lai) Walk-Forward Calibration dùng Isotonic Regression.
     """
     
-    def __init__(self, cache_path="cache/system_state.json"):
+    def __init__(
+        self,
+        cache_path: str = "cache/system_state.json",
+        calibration_weights: Optional[Dict[str, float]] = None,
+    ):
         self.cache_path = cache_path
         self.lookback_days = 30
         self.calibrators = {} # Chứa mô hình IsotonicRegression cho từng model_name
+        self.calibration_weights: Dict[str, float] = dict(calibration_weights) if calibration_weights else {}
+        self._threshold_weight_cache: Dict[str, float] = {}
         self.method_used = "platt_unweighting"
+
+    def _resolve_weight(self, model_key: str) -> float:
+        """Resolve per-model unweighting prior from explicit overrides, *_threshold.json, or stream defaults.
+        (Phân giải trọng số calibration theo override, *_threshold.json hoặc mặc định stream.)
+        """
+        key_str = str(model_key)
+        if key_str in self.calibration_weights:
+            return float(self.calibration_weights[key_str])
+        for k, v in self.calibration_weights.items():
+            if k and k in key_str:
+                return float(v)
+
+        if key_str in self._threshold_weight_cache:
+            return self._threshold_weight_cache[key_str]
+
+        champ_dir = "models_champion"
+        if os.path.isdir(champ_dir):
+            candidate_files = []
+            exact_thr = os.path.join(champ_dir, f"{key_str}_threshold.json")
+            if os.path.isfile(exact_thr):
+                candidate_files.append(exact_thr)
+            else:
+                candidate_files.extend(sorted(glob.glob(os.path.join(champ_dir, f"*{key_str}*_threshold.json"))))
+            for thr_path in candidate_files:
+                try:
+                    with open(thr_path, "r", encoding="utf-8") as jf:
+                        meta = json.load(jf)
+                    cw = meta.get("calibration_weight")
+                    if cw is not None and float(cw) > 0.0:
+                        val = float(cw)
+                        self._threshold_weight_cache[key_str] = val
+                        return val
+                except Exception:
+                    continue
+
+        if "match2" in key_str:
+            w = 3.17
+        elif "top2" in key_str:
+            w = 99.0
+        elif "top3" in key_str:
+            w = 999.0
+        elif "match3" in key_str:
+            w = 36.0
+        elif "combo2" in key_str:
+            w = 15.0
+        else:
+            w = 999.0 if "3" in key_str else 99.0
+        self._threshold_weight_cache[key_str] = w
+        return w
         
     def _unweight_probability(self, p: float, w: float) -> float:
         """
@@ -41,17 +97,21 @@ class B2_Calibrator:
         db = SessionLocal()
         try:
             cutoff_date = (datetime.now() - timedelta(days=self.lookback_days)).strftime('%Y-%m-%d')
+            # Strictly fit only on settled WIN/LOSE signals; never feed NO_TRADE rows as label 0
+            # (Chỉ học từ các lệnh đã kết toán WIN/LOSE, tuyệt đối không nạp NO_TRADE làm nhãn 0)
             signals = db.query(ModelSignal).filter(
                 ModelSignal.date >= cutoff_date,
-                ModelSignal.status != "PENDING"
+                ModelSignal.status.in_(["WIN", "LOSE", "LOSS"]),
             ).all()
             
             # Phân loại theo model_name
             data_by_model = {}
             for s in signals:
+                if s.confidence_score is None:
+                    continue
                 if s.model_name not in data_by_model:
                     data_by_model[s.model_name] = {'probas': [], 'labels': []}
-                data_by_model[s.model_name]['probas'].append(s.confidence_score)
+                data_by_model[s.model_name]['probas'].append(float(s.confidence_score))
                 data_by_model[s.model_name]['labels'].append(1 if s.status == "WIN" else 0)
                 
             trained_count = 0
@@ -83,18 +143,7 @@ class B2_Calibrator:
         if model_key in self.calibrators:
             return self.calibrators[model_key].predict(proba_array)
             
-        if "match2" in model_key:
-            w = 3.17
-        elif "top2" in model_key:
-            w = 99.0
-        elif "top3" in model_key:
-            w = 999.0
-        elif "match3" in model_key:
-            w = 36.0
-        elif "combo2" in model_key:
-            w = 15.0
-        else:
-            w = 999.0 if "3" in model_key else 99.0
+        w = self._resolve_weight(model_key)
         v_unweight = np.vectorize(lambda p: self._unweight_probability(p, w))
         return v_unweight(proba_array)
 
@@ -111,19 +160,7 @@ class B2_Calibrator:
             if str(model_key).startswith("_"):
                 calibrated_dict[model_key] = preds
                 continue
-            # Xác định trọng số chuẩn từng phân hệ
-            if "match2" in model_key:
-                w = 3.17  # Match 2 Bayesian prior unweighting (base rate ~0.24)
-            elif "top2" in model_key:
-                w = 99.0 # Top 2 unweighting về thang 0.01 - 0.05
-            elif "top3" in model_key:
-                w = 999.0 # Top 3 unweighting về thang 0.001 - 0.005
-            elif "match3" in model_key:
-                w = 36.0
-            elif "combo2" in model_key:
-                w = 15.0 # Combo 2 unweighting scale_pos_weight ~15.0
-            else:
-                w = 999.0 if "3" in model_key else 99.0
+            w = self._resolve_weight(model_key)
             
             calibrated_preds = {}
             if isinstance(preds, dict):
@@ -201,18 +238,7 @@ class B2_Calibrator:
             else:
                 arr = np.full(100, float(preds), dtype=float)
 
-            if "match2" in model_key:
-                w = 3.17
-            elif "combo2" in model_key:
-                w = 15.0
-            elif "top2" in model_key:
-                w = 99.0
-            elif "top3" in model_key:
-                w = 999.0
-            elif "match3" in model_key:
-                w = 36.0
-            else:
-                w = 999.0 if "3" in model_key else 99.0
+            w = self._resolve_weight(model_key)
 
             if model_key in self.calibrators:
                 calib_arr = self.calibrators[model_key].predict(arr)

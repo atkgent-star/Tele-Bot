@@ -34,7 +34,7 @@ def test_reality_gap_evaluator_calculate_is_read_only(tmp_path):
         res = evaluator.calculate_candidate_audit(str(th_file), days=90)
         assert res is not None
         assert res.get("audit_version") == "v2"
-        assert res.get("settlement_version") == "ONCE_PER_DAY"
+        assert res.get("settlement_version") == "MULTI_HIT_PER_NUMBER"
         # Không được tự tiện ghi file _audit.json
         assert not audit_file.exists(), "calculate_candidate_audit must be strictly read-only!"
 

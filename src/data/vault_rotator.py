@@ -1,6 +1,6 @@
 """
-Monthly Vault Rotator & Deterministic Retrain Sequence (Sprint 49 Task S49-3).
-Tự động hóa cuốn chiếu The Vault 120 ngày mỗi tháng, refit PCA snapshot,
+Monthly Vault Rotator & Deterministic Retrain Sequence (Sprint 49 Task S49-3 / Sprint 59 AC-RC-032).
+Tự động hóa cuốn chiếu The Vault 60 ngày mỗi tháng, refit PCA snapshot,
 và thực thi chuỗi 6 bước Retrain tuần tự nghiêm ngặt với assertion gates.
 """
 
@@ -20,6 +20,28 @@ from src.data.partition_loader import PartitionGuardedLoader, MANIFEST_PATH
 logger = logging.getLogger(__name__)
 
 
+def _load_vault_rotation_days(
+    default_days: int = 60,
+    config_path: str = "config/evolution_engine.yaml",
+) -> int:
+    """Read retrain_policy.vault_rotation_days from config/evolution_engine.yaml if present.
+    (Đọc vault_rotation_days từ config/evolution_engine.yaml#retrain_policy nếu có.)
+    """
+    cfg_file = Path(config_path)
+    if not cfg_file.exists():
+        return default_days
+    try:
+        import yaml
+        with open(cfg_file, "r", encoding="utf-8") as f:
+            data = yaml.safe_load(f) or {}
+        policy = data.get("retrain_policy", {})
+        if isinstance(policy, dict) and policy.get("vault_rotation_days") is not None:
+            return int(policy["vault_rotation_days"])
+    except Exception as exc:
+        logger.debug(f"[VAULT ROTATOR] Could not read vault_rotation_days from {config_path}: {exc}")
+    return default_days
+
+
 class MonthlyRotationError(Exception):
     """Ngoại lệ khi một bước trong chuỗi Monthly Rotation thất bại."""
     pass
@@ -27,7 +49,7 @@ class MonthlyRotationError(Exception):
 
 class MonthlyVaultRotator:
     """
-    Quản lý việc trượt phân vùng The Vault 120 ngày và điều phối huấn luyện lại
+    Quản lý việc trượt phân vùng The Vault 60 ngày và điều phối huấn luyện lại
     hệ thống định lượng theo chu kỳ hàng tháng.
     """
 
@@ -42,24 +64,27 @@ class MonthlyVaultRotator:
         start_date: str = "2016-06-01",
         new_end_date: Optional[str] = None,
         block_size_days: int = 30,
-        vault_days: int = 120,
+        vault_days: int = 60,
         purge_days: int = 7,
         group_size_blocks: int = 10,
     ) -> dict:
         """
-        Trượt cửa sổ phân vùng tiến thêm 1 chu kỳ và ghi đè vào partition_manifest.json.
+        Trượt cửa sổ phân vùng (mặc định The Vault 60 ngày, đồng bộ từ evolution_engine.yaml#retrain_policy)
+        tiến thêm 1 chu kỳ và ghi đè vào partition_manifest.json.
         """
         if new_end_date is None:
             # Mặc định lấy ngày hiện tại
             new_end_date = datetime.now().strftime("%Y-%m-%d")
 
-        logger.info(f"[VAULT ROTATOR] Shifting manifest window: {start_date} → {new_end_date} (Vault = {vault_days}d)")
+        effective_vault_days = _load_vault_rotation_days(default_days=60) if (vault_days is None or vault_days == 60) else int(vault_days)
+
+        logger.info(f"[VAULT ROTATOR] Shifting manifest window: {start_date} → {new_end_date} (Vault = {effective_vault_days}d)")
 
         manifest = PartitionGuardedLoader.generate_manifest(
             start_date=start_date,
             end_date=new_end_date,
             block_size_days=block_size_days,
-            vault_days=vault_days,
+            vault_days=effective_vault_days,
             purge_days=purge_days,
             group_size_blocks=group_size_blocks,
             output_path=self.manifest_path,

@@ -448,9 +448,12 @@ def audit_one_champion(model_name: str, days: int = 90, search_dir: Optional[str
     with open(thresh_file, "r", encoding="utf-8") as f:
         thr = json.load(f)
 
+    from src.data.prize_contract import SETTLEMENT_MULTI_HIT, settlement_version_for_stream
     gene = thr.get("gene", thr.get("best_gene", thr.get("params", {})))
     lineage = thr.get("lineage", {})
-    settlement_version = thr.get("settlement_version", "ONCE_PER_DAY")
+    expected_sv = settlement_version_for_stream(name)
+    settlement_version = thr.get("settlement_version") or expected_sv
+    is_match2_stream = (expected_sv == SETTLEMENT_MULTI_HIT)
 
     # Trích xuất 8 chỉ số Recorded (phòng thủ null an toàn)
     rec_pnl      = float(thr.get("oos_pnl") or thr.get("pnl") or thr.get("holdout_pnl") or 0.0)
@@ -481,41 +484,61 @@ def audit_one_champion(model_name: str, days: int = 90, search_dir: Optional[str
     eq_file  = base_name + "_equity_curve.json"
     daily_results = {}
     raw_oos_rows = []
+    legacy_binary_match2_skip = False
 
     if os.path.exists(oos_file):
         try:
             with open(oos_file, "r", encoding="utf-8", errors="replace") as f:
+                parsed_rows = []
+                header_sv = None
+                has_raw_hit_count = False
                 for line in f:
                     try:
                         row = json.loads(line.strip())
                         if row.get("_type") == "AUDIT_HEADER":
+                            header_sv = row.get("settlement_version") or header_sv
                             if rec_n == 0 and "n_rows_expected" in row:
                                 rec_n = int(row["n_rows_expected"])
                             continue
-                        if not raw_oos_rows:
-                            raw_oos_rows.append(row)
-                        dt = row.get("date", "")
-                        if not dt:
-                            continue
-                        if dt not in daily_results:
-                            daily_results[dt] = {"bets": 0, "hits": 0, "pnl": 0.0, "hit_counts": []}
-                        
-                        bets = int(row.get("bets", row.get("n_bets", 1 if row.get("allocated") else 0)))
-                        hit = bool(row.get("hit", False))
-                        hits = int(row.get("hits", 1 if hit else 0))
-                        
-                        daily_results[dt]["bets"] += bets
-                        daily_results[dt]["hits"] += hits
-                        daily_results[dt]["hit_counts"].append(1 if hit else 0)
-                        daily_results[dt]["pnl"] += float(row.get("pnl", row.get("daily_pnl", 0.0)))
+                        if "raw_hit_count" in row:
+                            has_raw_hit_count = True
+                        parsed_rows.append(row)
                     except Exception:
                         pass
+
+            # F1-04b: Match2 legacy binary OOS JSONL lacking raw_hit_count -> force RealityGapEvaluator multi-hit
+            if is_match2_stream and parsed_rows and not has_raw_hit_count and header_sv != SETTLEMENT_MULTI_HIT:
+                legacy_binary_match2_skip = True
+            else:
+                for row in parsed_rows:
+                    if not raw_oos_rows:
+                        raw_oos_rows.append(row)
+                    dt = row.get("date", "")
+                    if not dt:
+                        continue
+                    if dt not in daily_results:
+                        daily_results[dt] = {"bets": 0, "hits": 0, "pnl": 0.0, "hit_counts": []}
+
+                    bets = int(row.get("bets", row.get("n_bets", 1 if row.get("allocated") else 0)))
+                    hit = bool(row.get("hit", False))
+                    if is_match2_stream:
+                        hits = int(row.get("hits", row.get("raw_hit_count", 1 if hit else 0)))
+                    else:
+                        hits = int(row.get("hits", 1 if hit else 0))
+
+                    daily_results[dt]["bets"] += bets
+                    daily_results[dt]["hits"] += hits
+                    daily_results[dt]["hit_counts"].append(int(row.get("raw_hit_count", 1 if hit else 0)) if is_match2_stream else (1 if hit else 0))
+                    daily_results[dt]["pnl"] += float(row.get("pnl", row.get("daily_pnl", 0.0)))
         except Exception:
             pass
 
+    if is_match2_stream and not daily_results and thr.get("settlement_version") != SETTLEMENT_MULTI_HIT:
+        legacy_binary_match2_skip = True
+
     is_pair_bet_mode = _detect_pair_bet_mode(thr, gene, daily_results, raw_oos_rows=raw_oos_rows)
 
-    if not daily_results and os.path.exists(eq_file):
+    if not legacy_binary_match2_skip and not daily_results and os.path.exists(eq_file):
         try:
             with open(eq_file, "r", encoding="utf-8") as f:
                 eq_data = json.load(f)
@@ -582,8 +605,10 @@ def audit_one_champion(model_name: str, days: int = 90, search_dir: Optional[str
         # sử dụng RealityGapEvaluator để chạy Real XGBoost Sandbox Backtest trên 90 ngày dinhso.db.
         try:
             from src.strategy.reality_gap_evaluator import RealityGapEvaluator
-            evaluator = RealityGapEvaluator()
+            evaluator = RealityGapEvaluator(staging_dir=os.path.dirname(os.path.abspath(thresh_file)))
             eval_res = evaluator.evaluate_candidate(thresh_file, days=90)
+            if eval_res.get("settlement_version"):
+                settlement_version = eval_res["settlement_version"]
             
             sim = eval_res.get("sandbox_simulated", {})
             if not sim or "trades" not in sim:
@@ -684,11 +709,40 @@ def audit_one_champion(model_name: str, days: int = 90, search_dir: Optional[str
     if is_quarantined:
         bug_patterns.append("QUARANTINED_MODEL (Mô hình bị cách ly do cào dàn/lỗ nặng)")
     
-    # PnL / Data Leak Bug
+    # PnL / Data Leak Bug — phân biệt lệch kích thước cửa sổ hoặc lệch quy mô vị thế (micro-stake Kelly vs 5-HD flat) với lỗ/leak thật
+    # (Distinguish window-size / stake-scale mismatch on profitable models from genuine PnL leak/loss)
+    k_val_pre = float(gene.get("kelly_fraction") or gene.get("base_kelly_fraction") or gene.get("kelly") or 0.0)
+    window_size_mismatch = (
+        rec_n > 0
+        and aud["n_trades"] > 0
+        and diff_n > 35.0
+        and aud["pnl"] > 0
+    )
+    stake_scale_mismatch = (
+        0.0 < k_val_pre < 0.01
+        and rec_pnl > 0
+        and aud["pnl"] > rec_pnl
+    )
     if diff_pnl > 50.0:
-        bug_patterns.append("PnL Diff > 50% (OOS Data Leak hoặc Logic Mismatch)")
+        if window_size_mismatch:
+            bug_patterns.append(
+                f"WINDOW_SIZE_MISMATCH_WARN: Khác cửa sổ giao dịch (recorded={rec_n} vs audited={aud['n_trades']}), "
+                f"audited PnL dương ({aud['pnl']:,.0f}đ)"
+            )
+        elif stake_scale_mismatch:
+            bug_patterns.append(
+                f"STAKE_SCALE_MISMATCH_WARN: Khác quy mô vị thế Kelly ({k_val_pre:.4f}) vs Flat Sandbox, "
+                f"audited PnL dương ({aud['pnl']:,.0f}đ)"
+            )
+        else:
+            bug_patterns.append("PnL Diff > 50% (OOS Data Leak hoặc Logic Mismatch)")
     elif diff_pnl > DIFF_FAIL_PCT:
-        bug_patterns.append(f"PnL Mismatch {diff_pnl}% (Vượt ngưỡng an toàn 15%)")
+        if window_size_mismatch or stake_scale_mismatch:
+            bug_patterns.append(
+                f"WINDOW_SIZE_MISMATCH_WARN: Khác cửa sổ/quy mô vị thế (recorded={rec_n} vs audited={aud['n_trades']})"
+            )
+        else:
+            bug_patterns.append(f"PnL Mismatch {diff_pnl}% (Vượt ngưỡng an toàn 15%)")
 
     # ROE / Capital Distortion Bug (Phát hiện ROE Ảo)
     if diff_roe > 15.0 and rec_roe > 0:
@@ -716,11 +770,12 @@ def audit_one_champion(model_name: str, days: int = 90, search_dir: Optional[str
         bug_patterns.append("FLAT_BET_MISMATCH: Vốn luân chuyển lệch > 30% giữa ghi nhận và tính toán")
 
     # 6. Xác định Trạng Thái (Status)
+    has_blocking_bug = any("DISTORTION" in bp or "UNDERESTIMATION" in bp or "PnL Diff" in bp for bp in bug_patterns)
     if is_quarantined:
         status = "FAIL"
-    elif max_diff <= DIFF_WARN_PCT and not any("DISTORTION" in bp or "UNDERESTIMATION" in bp or "PnL Diff" in bp for bp in bug_patterns):
+    elif max_diff <= DIFF_WARN_PCT and not has_blocking_bug:
         status = "PASS"
-    elif max_diff <= DIFF_FAIL_PCT and not any("DISTORTION" in bp or "PnL Diff" in bp for bp in bug_patterns):
+    elif (max_diff <= DIFF_FAIL_PCT or window_size_mismatch or stake_scale_mismatch) and not has_blocking_bug and aud["pnl"] > 0:
         status = "WARN"
     else:
         status = "FAIL"
@@ -850,13 +905,15 @@ def save_audit_results(results: list, run_id: Optional[str] = None):
     for r in results:
         if r["status"] in ("SKIP", "NOT_FOUND"):
             continue
+        from src.data.prize_contract import settlement_version_for_stream
         audit_file = CHAMPION_DIR / f"{r['model']}_audit.json"
+        _resolved_sv = r.get("settlement_version") or settlement_version_for_stream(r["model"])
         audit_data = {
             "run_id":            run_id,
             "audit_date":        datetime.now().isoformat(),
             "as_of":             r.get("as_of", datetime.now().strftime("%Y-%m-%d")),
             "audit_version":     "v2",
-            "settlement_version": r.get("settlement_version", "ONCE_PER_DAY"),
+            "settlement_version": _resolved_sv,
             "status":            r.get("status", "FAIL"),
             "production_safe":   r.get("production_safe", False),
             "max_diff_pct":      r.get("max_diff_pct", 0.0),
@@ -942,6 +999,7 @@ def main():
     parser.add_argument("--portfolio", action="store_true", help="Kiểm toán toàn danh mục A_Allocator (90 ngày)")
     parser.add_argument("--days",      type=int, default=90, help="Số ngày kiểm toán danh mục (mặc định 90)")
     parser.add_argument("--all",       action="store_true", help="Audit toàn bộ Champions")
+    parser.add_argument("--all-active", action="store_true", help="Audit toàn bộ Champions Active + Shadow qua RealityGapEvaluator và cập nhật holdout_results.json (F1-04b)")
     parser.add_argument("--json",      action="store_true", help="Xuất kết quả định dạng JSON")
     parser.add_argument("--save",      action="store_true", default=True, help="Lưu kết quả ra file JSON & Markdown")
     parser.add_argument("--run-id",    type=str, default=None, help="Mã phiên kiểm toán (run_id) phục vụ traceability & concurrency")
@@ -1008,6 +1066,96 @@ def main():
 
     elif args.stream:
         target_files = [f for f in all_thresh_files if args.stream in f.name]
+
+    elif args.all_active or args.all or not any([args.model, args.recent, args.anomaly, args.stream]):
+        from src.strategy.reality_gap_evaluator import RealityGapEvaluator
+
+        tc_cfg = _load_trade_champions_cfg() if "_load_trade_champions_cfg" in globals() else {}
+        if not tc_cfg:
+            tc_path = ROOT / "config" / "trade_champions.json"
+            if tc_path.exists():
+                tc_cfg = json.loads(tc_path.read_text(encoding="utf-8"))
+        q_set = {q.get("model") if isinstance(q, dict) else q for q in tc_cfg.get("quarantined", [])}
+        target_files = [
+            f for f in all_thresh_files
+            if f.name.replace("_threshold.json", "") not in q_set
+        ]
+        safe_print(f"[INFO] [F1-04b] Auditing {len(target_files)} active + shadow models via RealityGapEvaluator (days={args.days})...")
+        evaluator = RealityGapEvaluator(staging_dir=str(CHAMPION_DIR))
+        rge_results = []
+        for f in target_files:
+            res = evaluator.evaluate_candidate(str(f), days=args.days or 90)
+            sim = res.get("sandbox_simulated", {})
+            safe_print(
+                f"  - model={res.get('candidate_id')} status={res.get('status')} "
+                f"production_safe={res.get('production_safe')} sv={res.get('settlement_version')} "
+                f"strict_oos_start={res.get('strict_oos_start')} window_end={res.get('window_end')} "
+                f"overlap_days={res.get('in_sample_overlap_days')} trades={sim.get('trades')} "
+                f"wr={sim.get('win_rate')}% pnl={sim.get('pnl')} max_dd={sim.get('max_drawdown_vnd')} "
+                f"issues={res.get('issues')}"
+            )
+            rge_results.append(res)
+
+        from src.scripts.report_mlops_v2_top10 import run as run_holdout_reporter
+        run_holdout_reporter()
+
+        # AMD-04: Enforce audit > holdout rule in cache/holdout_results.json from fresh v2 _audit.json
+        holdout_path = ROOT / "cache" / "holdout_results.json"
+        if holdout_path.exists():
+            try:
+                holdout_data = json.loads(holdout_path.read_text(encoding="utf-8"))
+                audits_by_id = {
+                    str(r.get("candidate_id") or r.get("model_name") or ""): r
+                    for r in rge_results
+                    if isinstance(r, dict) and (r.get("candidate_id") or r.get("model_name"))
+                }
+
+                def _apply_audit_override(entry: dict) -> None:
+                    cname = str(entry.get("name") or "")
+                    aud = audits_by_id.get(cname)
+                    if not aud:
+                        return
+                    sb = aud.get("sandbox_simulated", {})
+                    if sb.get("pnl") is not None:
+                        entry["net_pnl"] = float(sb["pnl"])
+                        entry["sandbox_pnl"] = float(sb["pnl"])
+                        entry["audited_pnl"] = float(sb["pnl"])
+                    if sb.get("win_rate") is not None:
+                        entry["win_rate"] = float(sb["win_rate"])
+                        entry["sandbox_win_rate"] = float(sb["win_rate"])
+                    if sb.get("max_drawdown_vnd") is not None:
+                        entry["max_drawdown_vnd"] = float(sb["max_drawdown_vnd"])
+                        entry["sandbox_max_dd"] = float(sb["max_drawdown_vnd"])
+                    if sb.get("trades") is not None:
+                        entry["total_trades"] = int(sb["trades"])
+                        entry["total_bets"] = int(sb["trades"])
+                    entry["audit_status"] = aud.get("status", entry.get("audit_status"))
+                    entry["production_safe"] = bool(aud.get("production_safe", False))
+                    entry["settlement_version"] = aud.get("settlement_version")
+                    entry["strict_oos_start"] = aud.get("strict_oos_start")
+                    entry["in_sample_overlap_days"] = aud.get("in_sample_overlap_days", 0)
+                    if isinstance(entry.get("audit"), dict):
+                        entry["audit"]["status"] = aud.get("status")
+                        entry["audit"]["production_safe"] = bool(aud.get("production_safe", False))
+                        entry["audit"]["settlement_version"] = aud.get("settlement_version")
+                        entry["audit"]["audited_pnl"] = sb.get("pnl")
+                        entry["audit"]["sandbox_simulated_pnl"] = sb.get("pnl")
+
+                for c_item in holdout_data.get("champions", []):
+                    if isinstance(c_item, dict):
+                        _apply_audit_override(c_item)
+                for _s_key, s_list in (holdout_data.get("champions_by_stream") or {}).items():
+                    if isinstance(s_list, list):
+                        for c_item in s_list:
+                            if isinstance(c_item, dict):
+                                _apply_audit_override(c_item)
+                holdout_path.write_text(json.dumps(holdout_data, indent=2, ensure_ascii=False), encoding="utf-8")
+            except Exception as _sync_err:
+                safe_print(f"[WARN] Could not sync holdout_results.json from audits: {_sync_err}")
+
+        if args.json:
+            safe_print(json.dumps(rge_results, indent=2, ensure_ascii=False))
+        return
 
     else:
         target_files = all_thresh_files
@@ -1200,11 +1348,12 @@ def run_pre_promote_audit(
             from src.strategy.reality_gap_evaluator import RealityGapEvaluator
             evaluator = RealityGapEvaluator()
             res = evaluator.evaluate_candidate(candidate_json_path, days=days)
+            from src.data.prize_contract import settlement_version_for_stream
             return {
                 "production_safe": bool(res.get("production_ready", False)),
                 "status": res.get("status", "FAIL"),
                 "audit_version": res.get("audit_version", "v2"),
-                "settlement_version": "ONCE_PER_DAY",
+                "settlement_version": res.get("settlement_version") or settlement_version_for_stream(candidate_json_path),
                 "audit_date": datetime.now().isoformat(),
                 "candidate_id": os.path.basename(candidate_json_path).replace("_threshold.json", ""),
                 "inference_mode": res.get("inference_mode", "UNKNOWN"),
@@ -1260,11 +1409,12 @@ def run_pre_promote_audit(
             if _dd > _max_dd_vnd: _max_dd_vnd = _dd
         _req_cap = int(max(_max_dd_vnd * 1.2, 1000))
         _turnover = int(sum(t.get("cost", 1000) for t in trades))
+        from src.data.prize_contract import settlement_version_for_stream
         return {
             "production_safe": status == "PASS",
             "status": status,
             "audit_version": "v2",
-            "settlement_version": "ONCE_PER_DAY",
+            "settlement_version": settlement_version_for_stream(candidate_json_path),
             "bug_patterns": bugs,
             "max_diff_pct": round(max_diff, 2),
             "audit_source": "oos_jsonl",

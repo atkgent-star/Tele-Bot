@@ -3,13 +3,14 @@ class WuxingEngine:
     Engine Ngũ Hành (WX-FB)
     Trích xuất Dominant Element và sinh tín hiệu shadow Dương Ngũ Hành.
     """
-    # Hệ quy chiếu Ngũ Hành của các chữ số
+    # Hệ quy chiếu Ngũ Hành Hà Đồ chuẩn (Sprint 59 T-59-D1 — thống nhất với BaziTimeEngine)
+    # 1-6(Thủy), 2-7(Hỏa), 3-8(Mộc), 4-9(Kim), 5-0(Thổ)
     ELEMENT_MAP = {
-        '1': 'Mộc', '2': 'Mộc',
-        '3': 'Hỏa', '4': 'Hỏa',
-        '5': 'Thổ', '6': 'Thổ',
-        '7': 'Kim', '8': 'Kim',
-        '9': 'Thủy', '0': 'Thủy'
+        '1': 'Thủy', '6': 'Thủy',
+        '2': 'Hỏa',  '7': 'Hỏa',
+        '3': 'Mộc',  '8': 'Mộc',
+        '4': 'Kim',  '9': 'Kim',
+        '5': 'Thổ',  '0': 'Thổ',
     }
     
     # shadow Dương Ngũ Hành chuẩn

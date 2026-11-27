@@ -234,6 +234,7 @@ def test_promotion_verify_inference_and_atomic_activation_happy_path(tmp_path):
         "model_name": cand_name,
         "status": "PASS",
         "overall_status": "PASS",
+        "settlement_version": "MULTI_HIT_PER_NUMBER",
         "net_pnl": 500000.0,
         "win_rate": 65.0,
         "daily_pnls": [10000.0] * 90,
@@ -339,6 +340,7 @@ def test_promotion_hook_failed_triggers_atomic_rollback_and_reconciliation(tmp_p
         "model_name": cand_name,
         "status": "PASS",
         "overall_status": "PASS",
+        "settlement_version": "MULTI_HIT_PER_NUMBER",
         "net_pnl": 500000.0,
         "win_rate": 65.0,
         "daily_pnls": [10000.0] * 90,
@@ -423,6 +425,7 @@ def test_atomic_rollback_does_not_delete_prefix_matching_candidate_or_idempotent
         "model_name": cand_name,
         "status": "PASS",
         "overall_status": "PASS",
+        "settlement_version": "MULTI_HIT_PER_NUMBER",
         "net_pnl": 500000.0,
         "win_rate": 65.0,
         "daily_pnls": [10000.0] * 90,
@@ -485,6 +488,7 @@ def test_stage8_inference_receipt_validation_provenance_and_failures(tmp_path):
         "model_name": cand_name,
         "status": "PASS",
         "overall_status": "PASS",
+        "settlement_version": "MULTI_HIT_PER_NUMBER",
         "net_pnl": 500000.0,
         "win_rate": 65.0,
         "daily_pnls": [10000.0] * 90,
@@ -706,6 +710,7 @@ def test_telegram_lock_cannot_be_forced_and_receipt_verified(tmp_path):
         "model_name": cand_name,
         "status": "PASS",
         "overall_status": "PASS",
+        "settlement_version": "MULTI_HIT_PER_NUMBER",
         "net_pnl": 500000.0,
         "win_rate": 65.0,
         "daily_pnls": [10000.0] * 90,
@@ -815,6 +820,7 @@ def test_finding1_verification_mode_loads_actual_weights_and_checks_provenance(t
         "model_name": cand_name,
         "status": "PASS",
         "overall_status": "PASS",
+        "settlement_version": "MULTI_HIT_PER_NUMBER",
         "net_pnl": 500000.0,
         "win_rate": 65.0,
         "daily_pnls": [10000.0] * 90,
@@ -965,6 +971,7 @@ def test_finding1_target_predict_fails_while_other_stream_succeeds_fails_closed(
         "model_name": cand_name,
         "status": "PASS",
         "overall_status": "PASS",
+        "settlement_version": "MULTI_HIT_PER_NUMBER",
         "net_pnl": 500000.0,
         "win_rate": 65.0,
         "daily_pnls": [10000.0] * 90,
@@ -1036,6 +1043,7 @@ def test_finding1_missing_provenance_fields_fail_closed(tmp_path):
         "model_name": cand_name,
         "status": "PASS",
         "overall_status": "PASS",
+        "settlement_version": "MULTI_HIT_PER_NUMBER",
         "net_pnl": 500000.0,
         "win_rate": 65.0,
         "daily_pnls": [10000.0] * 90,
@@ -1104,7 +1112,7 @@ def test_finding2_activation_fail_closed_on_disk_state_write_failure_and_order(t
         "candidate_id": cand_name,
         "bundle_hash": f2_manifest.bundle_hash,
         "audit_version": "v2",
-        "settlement_version": "ONCE_PER_DAY",
+        "settlement_version": "MULTI_HIT_PER_NUMBER",
         "units": "VND",
         "production_safe": True,
         "overall_status": "PASS",
@@ -1171,7 +1179,7 @@ def test_finding3_bundle_hash_invariance_and_idempotent_repromotion(tmp_path):
         "candidate_id": cand_name,
         "bundle_hash": initial_hash,
         "audit_version": "v2",
-        "settlement_version": "ONCE_PER_DAY",
+        "settlement_version": "MULTI_HIT_PER_NUMBER",
         "units": "VND",
         "production_safe": True,
         "overall_status": "PASS",
@@ -1249,6 +1257,7 @@ def test_finding4_low_ram_requeues_job_without_marking_done_and_retries_successf
         "model_name": cand_name,
         "status": "PASS",
         "overall_status": "PASS",
+        "settlement_version": "MULTI_HIT_PER_NUMBER",
         "net_pnl": 500000.0,
         "win_rate": 65.0,
         "daily_pnls": [10000.0] * 90,
@@ -1719,7 +1728,7 @@ def test_unified_verification_gate_rejects_missing_receipt_and_failed_prediction
         "candidate_id": cand_id,
         "bundle_hash": manifest.bundle_hash,
         "audit_version": "v2",
-        "settlement_version": "ONCE_PER_DAY",
+        "settlement_version": "MULTI_HIT_PER_NUMBER",
         "units": "VND",
         "net_pnl": 500000.0,
         "status": "PASS",
@@ -1839,7 +1848,7 @@ def test_finding1_commit_failure_transitions_to_reconciliation_not_complete(tmp_
         "candidate_id": cand_id,
         "bundle_hash": manifest.bundle_hash,
         "audit_version": "v2",
-        "settlement_version": "ONCE_PER_DAY",
+        "settlement_version": "MULTI_HIT_PER_NUMBER",
         "units": "VND",
         "net_pnl": 500000.0,
         "status": "PASS",
@@ -2183,7 +2192,7 @@ def test_commit_failure_rolls_back_serving_state_in_ram(tmp_path):
         "candidate_id": cand_id,
         "bundle_hash": manifest.bundle_hash,
         "audit_version": "v2",
-        "settlement_version": "ONCE_PER_DAY",
+        "settlement_version": "MULTI_HIT_PER_NUMBER",
         "units": "VND",
         "net_pnl": 500000.0,
         "status": "PASS",
@@ -2302,7 +2311,7 @@ def test_promote_candidate_does_not_call_real_hook_when_patched_correctly(tmp_pa
     (staging_dir / (cand_id + '.joblib')).write_text('weights', encoding='utf-8')
     (staging_dir / (cand_id + '_threshold.json')).write_text(json.dumps({'thr': 0.5}), encoding='utf-8')
     manifest = resolve_candidate_bundle(str(staging_dir), cand_id)
-    (staging_dir / (cand_id + '_audit.json')).write_text(json.dumps({'candidate_id': cand_id, 'bundle_hash': manifest.bundle_hash, 'audit_version': 'v2', 'settlement_version': 'ONCE_PER_DAY', 'units': 'VND', 'net_pnl': 500000.0, 'status': 'PASS', 'overall_status': 'PASS', 'production_safe': True, 'as_of': datetime.now().strftime('%Y-%m-%d')}), encoding='utf-8')
+    (staging_dir / (cand_id + '_audit.json')).write_text(json.dumps({'candidate_id': cand_id, 'bundle_hash': manifest.bundle_hash, 'audit_version': 'v2', 'settlement_version': 'MULTI_HIT_PER_NUMBER', 'units': 'VND', 'net_pnl': 500000.0, 'status': 'PASS', 'overall_status': 'PASS', 'production_safe': True, 'as_of': datetime.now().strftime('%Y-%m-%d')}), encoding='utf-8')
     fake_inf = {'candidate_id': cand_id, 'bundle_hash': manifest.bundle_hash, 'run_id': 'run_pt', 'status': 'SIGNALS_COMMITTED', 'db_committed': True, 'signals_count': 5, 'target_date': datetime.now().strftime('%Y-%m-%d')}
     with patch('src.mlops.promotion_service.run_post_promote_inference', return_value=fake_inf),          patch('src.mlops.promotion_service.run_post_promote_hook_locked', return_value={'status': 'DONE'}) as mock_hook,          patch('src.mlops.post_promote_hook.notify_inference_server_reload', return_value=True),          patch('src.scripts.ml_inference_runner.commit_staged_verification_signals', return_value={'status': 'ALREADY_COMMITTED', 'db_committed': True, 'signals_count': 5}):
         svc = PromotionService(staging_dir=str(staging_dir), champion_dir=str(champion_dir))
@@ -2353,7 +2362,7 @@ def test_promote_candidate_hook_patched_at_correct_namespace(tmp_path):
     (staging_dir / (cand_id + '.joblib')).write_text('weights', encoding='utf-8')
     (staging_dir / (cand_id + '_threshold.json')).write_text(json.dumps({'thr': 0.5}), encoding='utf-8')
     manifest = resolve_candidate_bundle(str(staging_dir), cand_id)
-    (staging_dir / (cand_id + '_audit.json')).write_text(json.dumps({'candidate_id': cand_id, 'bundle_hash': manifest.bundle_hash, 'audit_version': 'v2', 'settlement_version': 'ONCE_PER_DAY', 'units': 'VND', 'net_pnl': 500000.0, 'status': 'PASS', 'overall_status': 'PASS', 'production_safe': True, 'as_of': datetime.now().strftime('%Y-%m-%d')}), encoding='utf-8')
+    (staging_dir / (cand_id + '_audit.json')).write_text(json.dumps({'candidate_id': cand_id, 'bundle_hash': manifest.bundle_hash, 'audit_version': 'v2', 'settlement_version': 'MULTI_HIT_PER_NUMBER', 'units': 'VND', 'net_pnl': 500000.0, 'status': 'PASS', 'overall_status': 'PASS', 'production_safe': True, 'as_of': datetime.now().strftime('%Y-%m-%d')}), encoding='utf-8')
     fake_inf = {'candidate_id': cand_id, 'bundle_hash': manifest.bundle_hash, 'run_id': 'run_pt', 'status': 'SIGNALS_COMMITTED', 'db_committed': True, 'signals_count': 5, 'target_date': datetime.now().strftime('%Y-%m-%d')}
     with patch('src.mlops.promotion_service.run_post_promote_inference', return_value=fake_inf), \
          patch('src.mlops.promotion_service.run_post_promote_hook_locked', return_value={'status': 'DONE'}) as mock_hook, \

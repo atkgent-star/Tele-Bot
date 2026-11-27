@@ -61,7 +61,7 @@ class TestMonthlyVaultRotator(unittest.TestCase):
         new_manifest = rotator.shift_manifest_window(new_end_date="2026-09-15")
         
         meta = new_manifest["metadata"]
-        self.assertEqual(meta["vault_days"], 120)
+        self.assertEqual(meta["vault_days"], 60)
         self.assertIn("2026-09-15", meta["time_range"])
 
     @patch("subprocess.run")

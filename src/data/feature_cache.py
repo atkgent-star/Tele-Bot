@@ -41,7 +41,16 @@ def write_parquet_fast(df: pd.DataFrame, filepath: str, compression: str = "zstd
     df.to_parquet(filepath, compression=compression)
 
 CACHE_DIR = Path("cache/features")
-SCHEMA_VERSION = "v2.5_wfo"  # Cập nhật khi thêm features mới hoặc thay đổi kiến trúc WFO
+SCHEMA_VERSION = "v2.7_domain_clean"  # Sprint 59: Additive M1/M2/M3 domain repair (cache superset preserved)
+VALID_SCHEMAS = frozenset({
+    "v2.7_domain_clean",
+    "v2.7_m1_core",
+    "v2.7_m1_core_plus",
+    "v2.7_m2_pure",
+    "v2.7_m2_global_core",
+    "v2.7_m3_pure",
+    "v2.7_m3_hybrid",
+})
 
 class FeatureCacheManager:
     """
@@ -75,9 +84,13 @@ class FeatureCacheManager:
         with open(self.registry_path, 'w', encoding='utf-8') as f:
             json.dump(data, f, indent=4)
 
-    def generate_cache_key(self, start_date: str, end_date: str, region_code: str, mode: str) -> str:
-        """Tạo khóa băm duy nhất cho tập tham số request"""
+    def generate_cache_key(
+        self, start_date: str, end_date: str, region_code: str, mode: str, skip_m2: bool = False
+    ) -> str:
+        """Tạo khóa băm duy nhất cho tập tham số request (giữ hash cũ khi skip_m2=False, tách riêng khi skip_m2=True)."""
         raw_key = f"{start_date}_{end_date}_{region_code}_{mode}"
+        if skip_m2:
+            raw_key = f"{raw_key}_skip_m2"
         return hashlib.md5(raw_key.encode()).hexdigest()
 
     def get_cache(self, cache_key: str) -> pd.DataFrame:

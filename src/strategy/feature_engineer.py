@@ -1,7 +1,7 @@
 import os
 
 import json
-
+import numpy as np
 import pandas as pd
 
 import logging
@@ -33,6 +33,7 @@ from src.strategy.feature_builders.bazi_qimen_builder import BaziQimenBuilder
 from src.strategy.feature_builders.lottery_tech_builder import (
 
     LotteryTechBuilder,
+    M1_CAUSAL_EXTRA_FEATURES,
 
 )
 
@@ -87,6 +88,82 @@ class FeatureEngineer:
 
 
     @classmethod
+    def _attach_causal_m1_extra_if_missing(
+        cls,
+        df: pd.DataFrame,
+        region_code: str = "MB",
+    ) -> bool:
+        """Lazily attach the 7 causal Markov/multi-hit/reverse M1 features to a cached matrix when missing.
+        (Bổ sung 7 cột Markov/Multi-hit/Reverse nhân quả vào cache cũ nếu chưa có, giữ nguyên SCHEMA_VERSION.)
+        """
+        if df is None or df.empty or "date" not in df.columns or "number" not in df.columns:
+            return False
+        missing = [c for c in M1_CAUSAL_EXTRA_FEATURES if c not in df.columns]
+        if not missing:
+            return False
+
+        draw_dict = {}
+        db = None
+        try:
+            db = SessionLocal()
+            if region_code == "MB":
+                draws = db.query(DailyDraw).all()
+            elif region_code == "MT":
+                draws = db.query(DailyDrawMT).all()
+            elif region_code == "MN":
+                draws = db.query(DailyDrawMN).all()
+            else:
+                draws = db.query(DailyDraw).all()
+
+            for draw in draws:
+                d_str = str(draw.date)
+                prizes = (
+                    draw.get_all_prizes()
+                    if hasattr(draw, "get_all_prizes")
+                    else (json.loads(draw.all_prizes) if draw.all_prizes else {})
+                )
+                if d_str not in draw_dict:
+                    draw_dict[d_str] = prizes if isinstance(prizes, dict) else {}
+                elif isinstance(prizes, dict):
+                    for k, v in prizes.items():
+                        if k in draw_dict[d_str] and isinstance(v, list):
+                            draw_dict[d_str][k].extend(v)
+                        else:
+                            draw_dict[d_str][k] = v
+        except Exception as e:
+            logger.warning(f"⚠️ Không thể đọc DB để bổ sung 7 cột M1 causal: {e}")
+            draw_dict = {}
+        finally:
+            if db is not None:
+                try:
+                    db.close()
+                except Exception:
+                    pass
+
+        if not draw_dict:
+            for col in missing:
+                default_val = 0.27 if col in ("mk_p_given_db", "mk_p_given_g1") else 0.0
+                df[col] = np.full(len(df), default_val, dtype=np.float32)
+            return False
+
+        all_dates = sorted(set(draw_dict.keys()) | set(df["date"].astype(str).unique()))
+        extra_map = LotteryTechBuilder.build_causal_markov_and_multihit_features(
+            [(d, draw_dict.get(d, {})) for d in all_dates]
+        )
+        d_arr = df["date"].astype(str).values
+        n_arr = pd.to_numeric(df["number"], errors="coerce").fillna(0).astype(int).values
+        for col in missing:
+            default_val = 0.27 if col in ("mk_p_given_db", "mk_p_given_g1") else 0.0
+            df[col] = np.array(
+                [
+                    extra_map[d][col][n] if (d in extra_map and 0 <= n < 100) else default_val
+                    for d, n in zip(d_arr, n_arr)
+                ],
+                dtype=np.float32,
+            )
+        return True
+
+    @classmethod
 
     def build_dataset(
 
@@ -128,7 +205,7 @@ class FeatureEngineer:
 
             cache_key = cache_mgr.generate_cache_key(
 
-                start_date, end_date, region_code, mode
+                start_date, end_date, region_code, mode, skip_m2=skip_m2
 
             )
 
@@ -159,6 +236,14 @@ class FeatureEngineer:
                     except Exception as e:
 
                         logger.warning(f"⚠️ Không thể merge Regime Vector Cache vào Cached DF: {e}")
+
+                if any(c not in cached_df.columns for c in M1_CAUSAL_EXTRA_FEATURES):
+                    attached_from_db = cls._attach_causal_m1_extra_if_missing(cached_df, region_code=region_code)
+                    if attached_from_db and mode == "train" and start_date is None and end_date is None:
+                        try:
+                            cache_mgr.save_cache(cache_key, cached_df, start_date, end_date, region_code, mode)
+                        except Exception as _save_err:
+                            logger.warning(f"⚠️ Không thể cập nhật cache 7 cột M1 causal: {_save_err}")
 
                 return cached_df
 
@@ -311,6 +396,8 @@ class FeatureEngineer:
             astro_path = os.path.join(data_dir, "regional_astro_cache.parquet")
 
             astro_dict = {}
+            qimen_cues_dict = {}
+            ziwei_scores_dict = {}
 
             if os.path.exists(astro_path):
 
@@ -362,7 +449,7 @@ class FeatureEngineer:
 
                     features.update(
 
-                        BaziQimenBuilder.extract_bazi_features(bazi)
+                        BaziQimenBuilder.extract_bazi_features(bazi, date_str=str(row["date"]))
 
                     )
 
@@ -372,31 +459,9 @@ class FeatureEngineer:
 
                     )
 
-
-
-                    # Trích xuất 14 Chính tinh của Tử Vi
-
-                    if "palaces" in ziwei:
-
-                        if isinstance(ziwei["palaces"], dict):
-
-                            for p_name, p_data in ziwei["palaces"].items():
-
-                                for star in p_data.get("major_stars", []):
-
-                                    features[f"ziwei_{star}_{p_name}"] = 1
-
-                        elif isinstance(ziwei["palaces"], list):
-
-                            for p_data in ziwei["palaces"]:
-
-                                p_name = p_data.get("name", "Unknown")
-
-                                for star in p_data.get("major_stars", []):
-
-                                    features[f"ziwei_{star}_{p_name}"] = 1
-
-
+                    # Sprint 59 T-59-D2: Lưu cues Kỳ Môn 9 cung & điểm 14 Chính Tinh Tử Vi (majorStars camelCase)
+                    qimen_cues_dict[row["date"]] = BaziQimenBuilder.extract_qimen_palace_cues(qimen)
+                    ziwei_scores_dict[row["date"]] = BaziQimenBuilder.extract_ziwei_digit_scores(ziwei)
 
                     astro_dict[row["date"]] = features
 
@@ -470,15 +535,29 @@ class FeatureEngineer:
 
 
 
-                    key = f"m2_{row['user_id_hash']}_{row['engine']}"
+                    engine_name = str(row["engine"])
+
+                    is_time_engine = engine_name.endswith("-Time")
+
+                    key = (
+
+                        f"m2_global_{engine_name}"
+
+                        if is_time_engine
+
+                        else f"m2_{row['user_id_hash']}_{engine_name}"
+
+                    )
 
                     all_m2_keys.add(key)
 
                     user_vltk_dict[date][key] = signals_str
 
-                    user_vltk_dict[date][f"{key}_sinh_count"] = sinh_count
+                    if not is_time_engine:
 
-                    user_vltk_dict[date][f"{key}_khac_count"] = khac_count
+                        user_vltk_dict[date][f"{key}_sinh_count"] = sinh_count
+
+                        user_vltk_dict[date][f"{key}_khac_count"] = khac_count
 
                     user_vltk_dict[date][f"{key}_hit_count"] = row["hit_count"]
 
@@ -489,6 +568,8 @@ class FeatureEngineer:
             m3_path = os.path.join(data_dir, "table_vltk_signals.parquet")
 
             vltk_dict = {}
+            vltk_roles_dict = {}  # Sprint 59 T-59-D1: {date: {m3_key: {num_str: sub_role}}}
+            vltk_hits_dict = {}   # Sprint 59 T-59-D1: {date: {m3_key: (hit_count, sig_count)}}
 
             all_m3_keys = set()
 
@@ -509,6 +590,8 @@ class FeatureEngineer:
                     if date not in vltk_dict:
 
                         vltk_dict[date] = {}
+                        vltk_roles_dict[date] = {}
+                        vltk_hits_dict[date] = {}
 
 
 
@@ -522,9 +605,13 @@ class FeatureEngineer:
 
                     )
 
+                    role_map = {}
                     if isinstance(raw, dict):
 
                         signals_str = sorted(raw.keys())
+                        for _rk, _rv in raw.items():
+                            _nk = str(_rk).zfill(2)
+                            role_map[_nk] = _rv.get("s", "") if isinstance(_rv, dict) else str(_rv)
 
                     else:
 
@@ -537,6 +624,9 @@ class FeatureEngineer:
                     all_m3_keys.add(key)
 
                     vltk_dict[date][key] = signals_str
+                    vltk_roles_dict[date][key] = role_map
+                    _hc = int(row["hit_count"]) if ("hit_count" in row and pd.notna(row["hit_count"])) else -1
+                    vltk_hits_dict[date][key] = (_hc, max(1, len(signals_str)))
 
 
 
@@ -622,6 +712,10 @@ class FeatureEngineer:
 
             )
 
+            m1_causal_extra_map = LotteryTechBuilder.build_causal_markov_and_multihit_features(
+                [(d, draw_dict.get(d, {})) for d in sorted_dates]
+            )
+
 
 
             # 2.5 TÍNH TOÁN DỮ LIỆU THỐNG KÊ (GAN, FREQ) CHO TỪNG NGÀY
@@ -639,10 +733,14 @@ class FeatureEngineer:
             max_gan_tracker = {num: 1 for num in all_numbers}
 
             prev_de_winner = None
+            prev_g1_winner = None  # Sprint 59 T-59-D3: Giải Nhất ngày T-1 cho Cầu G1
+            from collections import deque
+            last_hit_day_idx = {num: None for num in all_numbers}
+            recent_hit_gaps = {num: deque(maxlen=10) for num in all_numbers}
 
 
 
-            for current_date in sorted_dates:
+            for day_step_idx, current_date in enumerate(sorted_dates):
 
                 daily_stats = {
 
@@ -657,6 +755,20 @@ class FeatureEngineer:
                         "freq_30": 0,
 
                         "freq_7": 0,
+
+                        "freq_14": 0,
+
+                        "freq_60": 0,
+
+                        "freq_ratio_7_30": 1.0,
+
+                        "nhip_mean": 4.0,
+
+                        "nhip_std": 2.0,
+
+                        "nhip_zscore": 0.0,
+
+                        "is_g1_bridge": 0,
 
                         "is_drop": 0,
 
@@ -726,19 +838,26 @@ class FeatureEngineer:
 
 
 
-                    # Tính Tần suất xuất hiện (Freq) 30 ngày và 7 ngày
+                    # Tính Tần suất xuất hiện (Freq) 7, 14, 30, 60 ngày (Sprint 59 T-59-D3 — strictly causal T-1)
 
+                    past_60 = history_buffer[-60:]
                     past_30 = history_buffer[-30:]
-
+                    past_14 = history_buffer[-14:]
                     past_7 = history_buffer[-7:]
 
-
+                    for past_lo in past_60:
+                        for n in past_lo:
+                            daily_stats[n]["freq_60"] += 1
 
                     for past_lo in past_30:
 
                         for n in past_lo:
 
                             daily_stats[n]["freq_30"] += 1
+
+                    for past_lo in past_14:
+                        for n in past_lo:
+                            daily_stats[n]["freq_14"] += 1
 
 
 
@@ -765,6 +884,34 @@ class FeatureEngineer:
                         daily_stats[num]["head_freq_7"] = head_counts[num[0]]
 
                         daily_stats[num]["tail_freq_7"] = tail_counts[num[1]]
+                        f7_rate = daily_stats[num]["freq_7"] / 7.0
+                        f30_rate = daily_stats[num]["freq_30"] / 30.0
+                        daily_stats[num]["freq_ratio_7_30"] = round(f7_rate / (f30_rate + 0.05), 4)
+                        gaps = recent_hit_gaps[num]
+                        if len(gaps) >= 2:
+                            g_mean = sum(gaps) / len(gaps)
+                            g_var = sum((x - g_mean) ** 2 for x in gaps) / len(gaps)
+                            g_std = g_var ** 0.5
+                        elif len(gaps) == 1:
+                            g_mean = float(gaps[0])
+                            g_std = 2.0
+                        else:
+                            g_mean, g_std = 4.0, 2.0
+                        daily_stats[num]["nhip_mean"] = round(g_mean, 3)
+                        daily_stats[num]["nhip_std"] = round(g_std, 3)
+                        daily_stats[num]["nhip_zscore"] = round((daily_stats[num]["gan"] - g_mean) / (g_std + 1.0), 4)
+
+                    # Sprint 59 T-59-D3: G1 bridge & shadow pos/neg from T-1 (Cầu rơi & cặp đối xứng Giải Nhất T-1)
+                    if prev_g1_winner and len(prev_g1_winner) == 2:
+                        g1_targets = {
+                            prev_g1_winner,
+                            prev_g1_winner[::-1],
+                            LotteryTechBuilder.get_shadow_pos(prev_g1_winner),
+                            LotteryTechBuilder.get_shadow_neg(prev_g1_winner),
+                        }
+                        for _gt in g1_targets:
+                            if _gt in daily_stats:
+                                daily_stats[_gt]["is_g1_bridge"] = 1
 
 
 
@@ -863,20 +1010,23 @@ class FeatureEngineer:
                 daily_lo = []
 
                 today_de_full = None  # Lưu 5 phân lớp (VD: '12345')
+                today_g1_last2 = None
 
 
 
                 for prize_name, p_list in prizes.items():
 
+                    pname_low = prize_name.lower()
                     is_special = (
 
-                        "đặc" in prize_name.lower()
+                        "đặc" in pname_low
 
-                        or "đb" in prize_name.lower()
+                        or "đb" in pname_low
 
-                        or "db" in prize_name.lower()
+                        or "db" in pname_low
 
                     )
+                    is_g1 = (pname_low in ("g1", "giải nhất", "giai nhat", "first"))
 
                     for p in p_list:
 
@@ -889,18 +1039,28 @@ class FeatureEngineer:
                             if is_special:
 
                                 today_de_full = p  # Lấy toàn bộ 5 số
+                            elif is_g1 and today_g1_last2 is None:
+                                today_g1_last2 = last_2
 
 
 
                 if daily_lo:
 
                     history_buffer.append(daily_lo)
+                    # Cập nhật nhịp (khoảng cách giữa các kỳ về) sau khi chốt ngày hôm nay (dùng cho T+1 trở đi)
+                    for _h_num in set(daily_lo):
+                        if _h_num in last_hit_day_idx:
+                            if last_hit_day_idx[_h_num] is not None:
+                                recent_hit_gaps[_h_num].append(day_step_idx - last_hit_day_idx[_h_num])
+                            last_hit_day_idx[_h_num] = day_step_idx
 
                 if today_de_full:
 
                     # prev_de_winner chỉ lưu 2 số cuối để duy trì feature thống kê cũ  # noqa: E501
 
                     prev_de_winner = today_de_full[-2:]
+                if today_g1_last2:
+                    prev_g1_winner = today_g1_last2
 
 
 
@@ -1039,6 +1199,37 @@ class FeatureEngineer:
                 # Lấy Astro Features của ngày hôm đó
 
                 day_features = astro_dict.get(date_str, {})
+                day_bazi_el = str(day_features.get("bazi_day_element", "Unknown"))
+                day_qimen_cues = qimen_cues_dict.get(date_str, {"zhifu_digits": set(), "zhishi_digits": set(), "kongwang_digits": set(), "mastar_digits": set()})
+                day_ziwei_scores = ziwei_scores_dict.get(date_str, [0.0] * 10)
+
+                # Sprint 59 T-59-D1/D3: Tiền tính 1 lần/ngày (O(1) trong vòng 100 số, Zero Leakage T-1)
+                date_lag1 = sorted_dates[current_idx - 1] if current_idx >= 1 else None
+                _day_is_infer = (mode == "inference") and (date_str == inference_date)
+                _day_draw_mn = draw_dict_mn.get(date_lag1, {}) if (region_code == "MB" and date_lag1) else {}
+                _day_draw_mt = draw_dict_mt.get(date_lag1, {}) if (region_code == "MB" and date_lag1) else {}
+                _day_bleed_legacy = LotteryTechBuilder.safe_bleed_over_inject(_day_draw_mn, _day_draw_mt, is_inference=_day_is_infer)
+                _day_bleed_idx = LotteryTechBuilder.build_bleed_over_index(_day_draw_mn, _day_draw_mt)
+
+                # Tiền tính M3 causal rolling hit-rate (T-1..T-7 và T-1..T-30) — hoàn thành Sprint 18 Task 2.1
+                _m3_wr7_map = {}
+                _m3_wr30_map = {}
+                _m3_curr_roles_day = vltk_roles_dict.get(date_str, {})
+                _m3_curr_sets_day = {mk: set(vltk_dict.get(date_str, {}).get(mk, [])) for mk in all_m3_keys}
+                for mk in all_m3_keys:
+                    _h7, _s7, _h30, _s30 = 0.0, 0.0, 0.0, 0.0
+                    for _off in range(1, 31):
+                        if current_idx >= _off:
+                            _pd = sorted_dates[current_idx - _off]
+                            _hc, _sc = vltk_hits_dict.get(_pd, {}).get(mk, (-1, 1))
+                            if _hc >= 0:
+                                _h30 += _hc
+                                _s30 += _sc
+                                if _off <= 7:
+                                    _h7 += _hc
+                                    _s7 += _sc
+                    _m3_wr7_map[mk] = (_h7 / _s7) if _s7 > 0 else 0.0
+                    _m3_wr30_map[mk] = (_h30 / _s30) if _s30 > 0 else 0.0
 
                 # Không skip ngày nếu thiếu astro data — dùng dict rỗng để các feature thống kê cơ bản vẫn hoạt động bình thường  # noqa: E501
 
@@ -1170,9 +1361,23 @@ class FeatureEngineer:
 
 
 
-                    # Module 2 Features (Lags, Sinh/Khắc, Hit Rate)
+                    # Module 2 Features (Current T causal + Lags, Sinh/Khắc, Hit Rate)
 
-                    for m2_key in all_m2_keys:
+                    for m2_key in sorted(all_m2_keys):
+
+                        # Day T (Current M2 signal before draw — strictly causal from calendar/Can-Chi)
+
+                        signals_curr = user_vltk_dict.get(date_str, {}).get(
+
+                            m2_key, []
+
+                        )
+
+                        row[f"{m2_key}_current"] = (
+
+                            1 if num_str in signals_curr else 0
+
+                        )
 
                         # lag 1
 
@@ -1218,19 +1423,35 @@ class FeatureEngineer:
 
 
 
-                        # count Sinh/Khắc cho ngày hiện tại (Chỉ set 1 lần cho mỗi dòng, nhưng không sao vì data giống nhau cho mọi số)  # noqa: E501
+                        # count Sinh/Khắc (Chỉ tạo cho các engine Personal có thông tin Ngũ hành)
 
-                        row[f"{m2_key}_sinh_count"] = user_vltk_dict.get(
+                        if not m2_key.endswith("-Time"):
 
-                            date_lag1, {}
+                            row[f"{m2_key}_sinh_count"] = user_vltk_dict.get(
 
-                        ).get(f"{m2_key}_sinh_count", 0)
+                                date_lag1, {}
 
-                        row[f"{m2_key}_khac_count"] = user_vltk_dict.get(
+                            ).get(f"{m2_key}_sinh_count", 0)
 
-                            date_lag1, {}
+                            row[f"{m2_key}_khac_count"] = user_vltk_dict.get(
 
-                        ).get(f"{m2_key}_khac_count", 0)
+                                date_lag1, {}
+
+                            ).get(f"{m2_key}_khac_count", 0)
+
+                            # Day T causal Sinh/Khắc (Tính thuần từ Can Chi ngày T vs Bát Tự, không dùng hit_count)
+
+                            row[f"{m2_key}_sinh_count_current"] = user_vltk_dict.get(
+
+                                date_str, {}
+
+                            ).get(f"{m2_key}_sinh_count", 0)
+
+                            row[f"{m2_key}_khac_count_current"] = user_vltk_dict.get(
+
+                                date_str, {}
+
+                            ).get(f"{m2_key}_khac_count", 0)
 
 
 
@@ -1256,29 +1477,20 @@ class FeatureEngineer:
 
 
 
-                    # Module 3 Features (Current T + Lags)
-
+                    # Module 3 Features (Current T + Lags — dedup raw alias in F1-06)
+                    _m3_conf_cnt = 0
+                    _m3_wr7_sum = 0.0
+                    _m3_wr30_sum = 0.0
                     for m3_key in all_m3_keys:
 
                         # Day T (Current signal before draw)
 
-                        signals_curr = vltk_dict.get(date_str, {}).get(
-
-                            m3_key, []
-
-                        )
-
-                        row[f"{m3_key}"] = (
-
-                            1 if num_str in signals_curr else 0
-
-                        )
-
-                        row[f"{m3_key}_current"] = (
-
-                            1 if num_str in signals_curr else 0
-
-                        )
+                        _in_curr = num_str in _m3_curr_sets_day.get(m3_key, set())
+                        row[f"{m3_key}_current"] = 1 if _in_curr else 0
+                        if _in_curr:
+                            _m3_conf_cnt += 1
+                            _m3_wr7_sum += _m3_wr7_map.get(m3_key, 0.0)
+                            _m3_wr30_sum += _m3_wr30_map.get(m3_key, 0.0)
 
                         # lag 1
 
@@ -1322,7 +1534,31 @@ class FeatureEngineer:
 
                         )
 
+                    # Sprint 59 T-59-D1: 8 additive M3 cross-sectional domain features (sub-role + confluence + causal rolling WR)
+                    _wx_role = _m3_curr_roles_day.get("m3_WX_BongDuong", {}).get(num_str, "")
+                    _ls_role = _m3_curr_roles_day.get("m3_LS_DoiXung", {}).get(num_str, "")
+                    _mh_role = _m3_curr_roles_day.get("m3_MH_TienThien", {}).get(num_str, "")
+                    row["m3_WX_Bong_Duong"] = 1 if _wx_role in ("Bong_Duong", "Bong_Duong_Lon") else 0
+                    row["m3_LS_Dau_Cuoi"] = 1 if _ls_role in ("Dau_Cuoi", "Dau_Cuoi_Lon") else 0
+                    row["m3_LS_Ghep_Tam"] = 1 if _ls_role in ("Ghep_Tam", "Ghep_Tam_Lon") else 0
+                    row["m3_MH_Ghep_Que"] = 1 if _mh_role in ("Ghep_Que", "Ghep_Que_Lon") else 0
+                    row["m3_MH_Que_Bien"] = 1 if _mh_role in ("Que_Bien", "Que_Ho") else 0
+                    row["m3_confluence_count"] = _m3_conf_cnt
+                    row["m3_weighted_wr7"] = round(_m3_wr7_sum, 4)
+                    row["m3_weighted_wr30"] = round(_m3_wr30_sum, 4)
 
+                    # Sprint 59 T-59-D2: 9 additive M2 per-number domain features (Hà Đồ x Ngày, Kỳ Môn 9 cung, Tử Vi 14 Chính Tinh)
+                    _num_day_rel = BaziQimenBuilder.get_number_day_relation(num_str, day_bazi_el)
+                    row["m2_num_rel_day_binhhoa"] = 1 if _num_day_rel == "BinhHoa" else 0
+                    row["m2_num_rel_day_sinhnhap"] = 1 if _num_day_rel == "SinhNhap" else 0
+                    row["m2_num_rel_day_sinhxuat"] = 1 if _num_day_rel == "SinhXuat" else 0
+                    row["m2_num_rel_day_khacnhap"] = 1 if _num_day_rel == "KhacNhap" else 0
+                    row["m2_num_rel_day_khacxuat"] = 1 if _num_day_rel == "KhacXuat" else 0
+                    _d0, _d1 = num_str[0], num_str[1]
+                    row["m2_qm_in_zhifu_palace"] = 1 if (_d0 in day_qimen_cues["zhifu_digits"] or _d1 in day_qimen_cues["zhifu_digits"]) else 0
+                    row["m2_qm_in_zhishi_palace"] = 1 if (_d0 in day_qimen_cues["zhishi_digits"] or _d1 in day_qimen_cues["zhishi_digits"]) else 0
+                    row["m2_qm_in_kongwang"] = 1 if (_d0 in day_qimen_cues["kongwang_digits"] or _d1 in day_qimen_cues["kongwang_digits"]) else 0
+                    row["m2_ziwei_major_star_score"] = round(float(day_ziwei_scores[int(_d0)] + day_ziwei_scores[int(_d1)]), 3)
 
                     row.update(day_features)
 
@@ -1360,47 +1596,25 @@ class FeatureEngineer:
 
 
 
-                    # Bổ sung Bleed-over Features từ MN/MT (Chỉ dành cho MB)
-
-                    is_infer_day_bool = (mode == "inference") and (
-
-                        date_str == inference_date
-
-                    )
-
-                    draw_mn = (
-
-                        draw_dict_mn.get(date_str, {})
-
-                        if region_code == "MB"
-
-                        else {}
-
-                    )
-
-                    draw_mt = (
-
-                        draw_dict_mt.get(date_str, {})
-
-                        if region_code == "MB"
-
-                        else {}
-
-                    )
-
-
-
-                    bleed_features = LotteryTechBuilder.safe_bleed_over_inject(
-
-                        draw_mn, draw_mt, is_inference=is_infer_day_bool
-
-                    )
-
-                    for k, v in bleed_features.items():
-
+                    # Bổ sung Bleed-over Features từ MN/MT (Giữ 40 cột legacy + thêm 6 cột per-number additive Sprint 59 T-59-D3)
+                    for k, v in _day_bleed_legacy.items():
                         row[k] = v
 
+                    _h_i, _t_i = int(_d0), int(_d1)
+                    row["mn_head_for_num"] = float(_day_bleed_idx["mn_dau"][_h_i])
+                    row["mn_tail_for_num"] = float(_day_bleed_idx["mn_duoi"][_t_i])
+                    row["mt_head_for_num"] = float(_day_bleed_idx["mt_dau"][_h_i])
+                    row["mt_tail_for_num"] = float(_day_bleed_idx["mt_duoi"][_t_i])
+                    row["mn_exact_hit_num"] = float(_day_bleed_idx["mn_exact"].get(num_str, 0))
+                    row["mt_exact_hit_num"] = float(_day_bleed_idx["mt_exact"].get(num_str, 0))
 
+                    _m1_ex_day = m1_causal_extra_map.get(date_str)
+                    if _m1_ex_day is not None:
+                        for _ec in M1_CAUSAL_EXTRA_FEATURES:
+                            row[_ec] = float(_m1_ex_day[_ec][num])
+                    else:
+                        for _ec in M1_CAUSAL_EXTRA_FEATURES:
+                            row[_ec] = 0.27 if _ec in ("mk_p_given_db", "mk_p_given_g1") else 0.0
 
                     rows.append(row)
 
@@ -1464,35 +1678,7 @@ class FeatureEngineer:
 
 
 
-            # Merge 16-D Market Regime Vectors (T-1, Zero Data Leakage - Sprint 49/50)
-
-            regime_cache_path = f"cache/regime_stats_12d_{region_code}.parquet"
-
-            if os.path.exists(regime_cache_path):
-
-                try:
-
-                    regime_df = pd.read_parquet(regime_cache_path)
-
-                    regime_cols = [c for c in regime_df.columns if c == "date" or c.startswith("regime_dim_")]
-
-                    # Tránh duplicate cột nếu df đã có
-
-                    cols_to_use = ["date"] + [c for c in regime_cols if c != "date" and c not in df.columns]
-
-                    if len(cols_to_use) > 1:
-
-                        df = df.merge(regime_df[cols_to_use], on="date", how="left")
-                        reg_dim_cols = [c for c in cols_to_use if c != 'date']
-                        df[reg_dim_cols] = df[reg_dim_cols].ffill()
-
-                        logger.info(f"✅ Đã merge {len(cols_to_use)-1} Regime Vector Features vào Feature Matrix.")
-
-                except Exception as e:
-
-                    logger.warning(f"⚠️ Không thể merge Regime Vector Cache: {e}")
-
-
+            df = cls._finalize_inference_regime_and_year(df, region_code=region_code, mode=mode)
 
             logger.info(
 
@@ -1520,6 +1706,58 @@ class FeatureEngineer:
 
             db.close()
 
+    @classmethod
+    def _finalize_inference_regime_and_year(
+        cls,
+        df: pd.DataFrame,
+        region_code: str = "MB",
+        mode: str = "train",
+    ) -> pd.DataFrame:
+        """
+        Ensure 'year' exists (even when use_cache=False) and merge T-1 regime_dim_* columns
+        with latest non-null T-1 carry-forward when mode == 'inference'.
+        (Đảm bảo cột 'year' luôn tồn tại kể cả khi bỏ cache và nối regime_dim_* không NaN.)
+        """
+        if df is None or df.empty:
+            return df
+
+        out = df.copy()
+        if "year" not in out.columns and "date" in out.columns:
+            out["year"] = pd.to_datetime(out["date"], errors="coerce").dt.year.fillna(0).astype("int16")
+
+        regime_cache_path = f"cache/regime_stats_12d_{region_code}.parquet"
+        if os.path.exists(regime_cache_path):
+            try:
+                regime_df = pd.read_parquet(regime_cache_path)
+                regime_cols = [c for c in regime_df.columns if c == "date" or c.startswith("regime_dim_")]
+                cols_to_use = ["date"] + [c for c in regime_cols if c != "date" and c not in out.columns]
+                if len(cols_to_use) > 1:
+                    out = out.merge(regime_df[cols_to_use], on="date", how="left")
+                    reg_dim_cols = [c for c in cols_to_use if c != "date"]
+                    out[reg_dim_cols] = out[reg_dim_cols].ffill()
+
+                    # Inference date (T) exceeds historical regime_df (T-1): carry forward last valid T-1 row
+                    # (Ngày suy luận T mới hơn T-1 trong parquet -> lấp NaN bằng dòng T-1 mới nhất hợp lệ)
+                    if mode == "inference" and out[reg_dim_cols].isna().any().any():
+                        reg_sorted = regime_df.sort_values("date")
+                        max_inf_date = str(out["date"].max()) if "date" in out.columns else ""
+                        if max_inf_date:
+                            eligible = reg_sorted[reg_sorted["date"].astype(str) <= max_inf_date]
+                            if not eligible.empty:
+                                reg_sorted = eligible
+                        valid_tail = reg_sorted[reg_dim_cols].dropna(how="all")
+                        if not valid_tail.empty:
+                            last_vals = valid_tail.iloc[-1]
+                            for rc in reg_dim_cols:
+                                if pd.notna(last_vals[rc]):
+                                    out[rc] = out[rc].fillna(last_vals[rc])
+
+                    logger.info(f"✅ Đã merge {len(cols_to_use)-1} Regime Vector Features vào Feature Matrix.")
+            except Exception as e:
+                logger.warning(f"⚠️ Không thể merge Regime Vector Cache: {e}")
+
+        return out
+
 
 
     @classmethod
@@ -1539,6 +1777,8 @@ class FeatureEngineer:
         use_cache: bool = True,
 
         forced_inference_date: str = None,  # BUG FIX DRIFT-2026-09-24
+
+        max_days: int = None,  # Optional sliding window cap (float32 < 4GB)
 
     ) -> pd.DataFrame:
 
@@ -1612,7 +1852,17 @@ class FeatureEngineer:
 
                     else:
 
-                        return cached_df
+                        if max_days is not None and mode == "train" and "date" in cached_df.columns:
+
+                            u_dates = sorted(cached_df["date"].astype(str).unique())
+
+                            if len(u_dates) > int(max_days):
+
+                                cutoff_d = u_dates[-int(max_days)]
+
+                                cached_df = cached_df[cached_df["date"].astype(str) >= cutoff_d].copy()
+
+                        return cls._smart_downcast(cached_df)
 
                 else:
 
@@ -1708,7 +1958,7 @@ class FeatureEngineer:
 
                 features = {}
 
-                features.update(BaziQimenBuilder.extract_bazi_features(bazi))
+                features.update(BaziQimenBuilder.extract_bazi_features(bazi, date_str=str(cache.date)))
 
                 features.update(BaziQimenBuilder.extract_qimen_features(qimen))
 
@@ -1754,17 +2004,9 @@ class FeatureEngineer:
 
                     c_str = str(c)
 
-                    is_hit = 1 if c_str in center_hits_today else 0
+                    # Strictly causal T-1: Record features from past days < T BEFORE appending today's hit
 
-
-
-                    center_tracker[c_str]["history"].append(is_hit)
-
-                    if len(center_tracker[c_str]["history"]) > 30:
-
-                        center_tracker[c_str]["history"].pop(0)
-
-
+                    # (Ghi đặc trưng quá khứ < T TRƯỚC khi cập nhật kết quả ngày T để chống rò rỉ dữ liệu)
 
                     stats_for_today[c_str] = {
 
@@ -1778,7 +2020,13 @@ class FeatureEngineer:
 
                     }
 
+                    is_hit = 1 if c_str in center_hits_today else 0
 
+                    center_tracker[c_str]["history"].append(is_hit)
+
+                    if len(center_tracker[c_str]["history"]) > 30:
+
+                        center_tracker[c_str]["history"].pop(0)
 
                     if is_hit:
 
@@ -1806,14 +2054,13 @@ class FeatureEngineer:
 
                 sorted_dates = [d for d in sorted_dates if d <= end_date]
 
+            if max_days is not None and mode == "train" and len(sorted_dates) > int(max_days):
+
+                sorted_dates = sorted_dates[-int(max_days):]
+
 
 
             # Xử lý inference date
-
-            import datetime
-
-
-
             if mode == "inference":
 
                 if forced_inference_date:
@@ -2222,7 +2469,7 @@ class FeatureEngineer:
 
 
 
-            df = pd.concat(chunks, ignore_index=True)
+            df = cls._smart_downcast(pd.concat(chunks, ignore_index=True))
 
             del chunks
 
@@ -2372,7 +2619,7 @@ class FeatureEngineer:
 
                 features = {}
 
-                features.update(BaziQimenBuilder.extract_bazi_features(bazi))
+                features.update(BaziQimenBuilder.extract_bazi_features(bazi, date_str=str(cache.date)))
 
                 features.update(BaziQimenBuilder.extract_qimen_features(qimen))
 
@@ -2418,17 +2665,9 @@ class FeatureEngineer:
 
                     c_str = str(c)
 
-                    is_hit = 1 if c_str in center_hits_today else 0
+                    # Strictly causal T-1: Record features from past days < T BEFORE appending today's hit
 
-
-
-                    center_tracker[c_str]["history"].append(is_hit)
-
-                    if len(center_tracker[c_str]["history"]) > 30:
-
-                        center_tracker[c_str]["history"].pop(0)
-
-
+                    # (Ghi đặc trưng quá khứ < T TRƯỚC khi cập nhật kết quả ngày T để chống rò rỉ dữ liệu)
 
                     stats_for_today[c_str] = {
 
@@ -2442,7 +2681,13 @@ class FeatureEngineer:
 
                     }
 
+                    is_hit = 1 if c_str in center_hits_today else 0
 
+                    center_tracker[c_str]["history"].append(is_hit)
+
+                    if len(center_tracker[c_str]["history"]) > 30:
+
+                        center_tracker[c_str]["history"].pop(0)
 
                     if is_hit:
 

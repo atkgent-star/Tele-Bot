@@ -1,0 +1,690 @@
+{
+  "sprint_id": "ml-forensic-remediation-v2",
+  "generated_at": "2026-11-21T11:30:00+07:00",
+  "plan_source": "docs/stories/ml-forensic-remediation-v2-plan.md",
+  "features": [
+    {
+      "feature_id": "FEAT-FOR-W0",
+      "name": "Wave 0 — Stop-Bleeding, Live Safety & Cloud Dispatch Hygiene",
+      "epic": "E-FOR-01",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-FOR-001",
+          "description": "run_allocator preserves keyword infer_date instead of overwriting it with None, preventing date:null in cache/a_allocator_latest.json",
+          "backend_evidence": {
+            "source_file": "src/pipeline/model_inference.py",
+            "config_key": "",
+            "grep_pattern": "if infer_date is None and isinstance(proba_dict, str):"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          },
+          "release": "R1"
+        },
+        {
+          "ac_id": "AC-FOR-002",
+          "description": "GradingEngine enforces exact date match on allocator cache, marks total_cost==0 as NO_TRADE (never WIN), normalizes fallback to VND, and grades M8 combo3/combo4 by leg count",
+          "backend_evidence": {
+            "source_file": "src/strategy/grading_engine.py",
+            "config_key": "",
+            "grep_pattern": "signal.status = \"NO_TRADE\""
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          },
+          "release": "R1"
+        },
+        {
+          "ac_id": "AC-FOR-003",
+          "description": "ComboMeta models are skipped by L1 load_m1_m2_models and all keys handled by run_combo_meta_inference (including NO_TRADE) are added to combo_written to prevent L1 DB overwrite",
+          "backend_evidence": {
+            "source_file": "src/scripts/ml_inference_runner.py",
+            "config_key": "",
+            "grep_pattern": "combo_written = set(combo_results.keys())"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          },
+          "release": "R1"
+        },
+        {
+          "ac_id": "AC-FOR-004",
+          "description": "PortfolioExecutor checks trade_champions.json quarantined models, supports per-branch graceful degradation, pa_x7 respects SHADOW mode on m2_match2 and stake_table.combo2_stake_vnd, and dinhso_engine saves component snapshot before portfolio inference",
+          "backend_evidence": {
+            "source_file": "src/strategy/portfolio/portfolio_spec.py",
+            "config_key": "",
+            "grep_pattern": "def _is_inactive_mode"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          },
+          "release": "R1"
+        },
+        {
+          "ac_id": "AC-FOR-005",
+          "description": "scripts/m8_integration_test.py uses an isolated temp directory instead of overwriting production cache/holdout_results.json, and run_m8_phase is gated by selected_models",
+          "backend_evidence": {
+            "source_file": "scripts/m8_integration_test.py",
+            "config_key": "",
+            "grep_pattern": "TemporaryDirectory"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          },
+          "release": "R1"
+        },
+        {
+          "ac_id": "AC-FOR-006",
+          "description": "Cloud GPU Hub uses balanced round-robin sharding without duplicating models_list, autotrain_config.json removes m4_top2 from cloud_train.selected_models, and cloud_train_pipeline.ipynb removes offline pip install fastparquet",
+          "backend_evidence": {
+            "source_file": "autotrain_config.json",
+            "config_key": "autotrain_config.json#cloud_train.selected_models",
+            "grep_pattern": "\"cloud_train\"",
+            "expected_absent": [
+              "m4_top2"
+            ]
+          },
+          "api_evidence": {
+            "endpoint": "POST /api/pipeline/train_cloud"
+          },
+          "frontend_evidence": {
+            "component": ""
+          },
+          "release": "R1"
+        },
+        {
+          "ac_id": "AC-FOR-007",
+          "description": "Backend uvicorn (:8888) and Cloud GPU Hub (:8090) are restarted with updated code and respond HTTP 200 on health/status checks",
+          "backend_evidence": {
+            "source_file": "src/dinhso_engine.py",
+            "config_key": "",
+            "grep_pattern": "/api/pipeline/cloud_status"
+          },
+          "api_evidence": {
+            "endpoint": "GET /api/pipeline/cloud_status"
+          },
+          "frontend_evidence": {
+            "component": ""
+          },
+          "release": "R1"
+        }
+      ],
+      "release": "R1"
+    },
+    {
+      "feature_id": "FEAT-FOR-W1",
+      "name": "Wave 1 — Zero Data Leakage & P0 Training Unblock",
+      "epic": "E-FOR-02",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-FOR-008",
+          "description": "center_freq_30d in build_3digit_dataset and _build_center_dataset_base records causal past-only sum BEFORE appending day T is_hit",
+          "backend_evidence": {
+            "source_file": "src/strategy/feature_engineer.py",
+            "config_key": "",
+            "grep_pattern": "center_freq_30d"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          },
+          "release": "R3"
+        },
+        {
+          "ac_id": "AC-FOR-009",
+          "description": "BaseStreamTrainer meta_cols excludes is_top3_center and match3_center_hits, and tier1_pass enforces self.get_min_pnl_to_promote()",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/base_stream_trainer.py",
+            "config_key": "",
+            "grep_pattern": "is_top3_center"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          },
+          "release": "R3"
+        },
+        {
+          "ac_id": "AC-FOR-010",
+          "description": "MN/MT bleed-over features use strictly causal date_lag1 (T-1) so Train, Sandbox 90d, and Pre-16:15 Live have distribution parity",
+          "backend_evidence": {
+            "source_file": "src/strategy/feature_engineer.py",
+            "config_key": "",
+            "grep_pattern": "draw_dict_mn.get(date_lag1"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          },
+          "release": "R1"
+        },
+        {
+          "ac_id": "AC-FOR-011",
+          "description": "Match2 multi-hit settlement (raw_hit_count / Counter) is unified across Inner CV, Outer Gate Tier 1, Tier 2 Vault, and RealityGapEvaluator while combo2/top2 remain binary ONCE_PER_DAY",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/base_stream_trainer.py",
+            "config_key": "",
+            "grep_pattern": "settle_match2_day"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          },
+          "release": "R1"
+        },
+        {
+          "ac_id": "AC-FOR-012",
+          "description": "ComboMetaTrainer uses ROC-AUC > 0.51 or PR-AUC lift >= 1.05 on an unseen chronological OOS split without reusing X_val for top_k selection, and ModelRegistry respects PR-AUC lift for sparse streams",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/trainer_combo_meta.py",
+            "config_key": "",
+            "grep_pattern": "pr_auc_lift"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          },
+          "release": "R2"
+        },
+        {
+          "ac_id": "AC-FOR-013",
+          "description": "BaseStreamTrainer applies module-isolated feature weights (including m2_ for M2, m3_/vltk only for M3, statistical only for M1) and feature_engineer removes duplicate m3_key alias",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/base_stream_trainer.py",
+            "config_key": "",
+            "grep_pattern": "def _compute_module_feature_weights"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          },
+          "release": "R1"
+        },
+        {
+          "ac_id": "AC-FOR-014",
+          "description": "table_user_vltk_signals has zero unsettled hit_count=-1 rows across historical MB draw dates and freshness_guard checks full history and re-exports parquet",
+          "backend_evidence": {
+            "source_file": "src/pipeline/freshness_guard.py",
+            "config_key": "",
+            "grep_pattern": "settle_vltk_signals"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          },
+          "release": "R3"
+        },
+        {
+          "ac_id": "AC-FOR-015",
+          "description": "RealityGapEvaluator clamps window_start > trained_at, prioritizes best_gene.thr_pct, and Final Retrain isolates the 120d Vault via Active Pool only",
+          "backend_evidence": {
+            "source_file": "src/strategy/reality_gap_evaluator.py",
+            "config_key": "",
+            "grep_pattern": "strict_oos_start"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          },
+          "release": "R1"
+        }
+      ],
+      "release": "R1,R2,R3"
+    },
+    {
+      "feature_id": "FEAT-FOR-W2",
+      "name": "Wave 2 — Architecture Parity, ComboMeta Audit, M8 & A_Allocator Revival",
+      "epic": "E-FOR-03",
+      "priority": "P1",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-FOR-016",
+          "description": "RealityGapEvaluator natively audits 8-feature ComboMeta models, ComboScoreExporter validates PCA schema and rejects std < 0.005 columns, and combo_pnl_evaluator serializes clean int pairs",
+          "backend_evidence": {
+            "source_file": "src/strategy/reality_gap_evaluator.py",
+            "config_key": "",
+            "grep_pattern": "ComboMeta"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          },
+          "release": "R2"
+        },
+        {
+          "ac_id": "AC-FOR-017",
+          "description": "HierarchicalStreamTrainer returns Micro PR-AUC, removes dummy num % 3 on top2, tightens max_depth to [2,3], constrains top2 thr_pct to [95,99], and fixes Diversity/Marginal IC/MAP-Elites/DSR hooks",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/hierarchical_trainer.py",
+            "config_key": "",
+            "grep_pattern": "val_micro_pr_auc"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          },
+          "release": "R2"
+        },
+        {
+          "ac_id": "AC-FOR-018",
+          "description": "m8_consensus loads via joblib.load everywhere, binarizes match_2_hits with separate spw per output, enforces fixed schema, stages to models_staging with _threshold.json, and removes substring top2 aliasing",
+          "backend_evidence": {
+            "source_file": "src/pipeline/model_inference.py",
+            "config_key": "",
+            "grep_pattern": "joblib.load"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          },
+          "release": "R3"
+        },
+        {
+          "ac_id": "AC-FOR-019",
+          "description": "AllocatorTrainerV2 runs real 5-fold chronological CPCV on calibrated cache/oos_audit_summary.parquet (<5MB), activates all PolicyGene parameters and Drawdown Circuit Breaker, and run_allocator divides cons_t by active stream count",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/trainer_a_allocator.py",
+            "config_key": "",
+            "grep_pattern": "oos_audit_summary.parquet"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          },
+          "release": "R2"
+        },
+        {
+          "ac_id": "AC-FOR-020",
+          "description": "models_champion is cleaned of duplicate (1).json and legacy allocator day caches, win_215_0120 is quarantined, and cache/holdout_results.json matches _audit.json",
+          "backend_evidence": {
+            "source_file": "config/trade_champions.json",
+            "config_key": "config/trade_champions.json#shadow_models",
+            "grep_pattern": "shadow_models"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          },
+          "release": "R1"
+        }
+      ],
+      "release": "R1,R2,R3"
+    },
+    {
+      "feature_id": "FEAT-FOR-W3",
+      "name": "Wave 3 — Feature Hygiene, M4 Sniper Prep & Full E2E Certification",
+      "epic": "E-FOR-04",
+      "priority": "P1",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-FOR-021",
+          "description": "78 garbage/cloned M2 columns and 4 zero-variance Bazi/Qimen columns are cleaned, skip_m2 is hashed in FeatureCacheManager, regime_dim_4..12 variance is fixed, and orphan cache_m3_top_parquet is removed from orchestrator",
+          "backend_evidence": {
+            "source_file": "src/data/feature_cache.py",
+            "config_key": "",
+            "grep_pattern": "skip_m2"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          },
+          "release": "R3"
+        },
+        {
+          "ac_id": "AC-FOR-022",
+          "description": "TrainerTop2Sniper wires sum_normalized Top2Marginalizer into CV/Outer Gate with float32 RAM cap (<4GB) and top2_sniper_drift_job feeds real recent_hits from DB",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/trainer_top2_sniper.py",
+            "config_key": "",
+            "grep_pattern": "sum_normalized"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          },
+          "release": "R3"
+        },
+        {
+          "ac_id": "AC-FOR-023",
+          "description": "Deterministic regression suite tests/unit/test_ml_forensic_remediation_v2.py passes 100% covering Waves 0 through 3",
+          "backend_evidence": {
+            "source_file": "tests/unit/test_ml_forensic_remediation_v2.py",
+            "config_key": "",
+            "grep_pattern": "test_f0_01_run_allocator_preserves_infer_date"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          },
+          "release": "R1"
+        },
+        {
+          "ac_id": "AC-FOR-024",
+          "description": "Full /qa-pro 6-Layer Quality Gate passes with zero Taxonomy violations and clean Cloud Train ZIP < 500MB",
+          "backend_evidence": {
+            "source_file": "docs/qa/qa-pro-report-20261121-forensic-remediation-v2.md",
+            "config_key": "",
+            "grep_pattern": "PASSED",
+            "deferred_evidence": true
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          },
+          "release": "R1"
+        }
+      ],
+      "release": "R1,R3"
+    },
+    {
+      "feature_id": "FEAT-FOR-GOV",
+      "name": "Council Governance — Baseline, Settlement Contract, Shadow Policy, Kill-Switch, Post-Train Audit",
+      "epic": "E-FOR-05",
+      "priority": "P0",
+      "release": "R1",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-FOR-025",
+          "description": "Baseline 60 ngày theo model x status và freeze backup được lưu trước khi sửa mã",
+          "release": "R1",
+          "backend_evidence": {
+            "source_file": ".abi_cache/tasks/ml-forensic-v2-baseline.json",
+            "config_key": "",
+            "grep_pattern": "baseline"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-FOR-026",
+          "description": "Hợp đồng settlement theo stream: settle_match2_day và settlement_version_for_stream (MULTI_HIT cho match2, ONCE_PER_DAY cho combo2/top2)",
+          "release": "R1",
+          "backend_evidence": {
+            "source_file": "src/data/prize_contract.py",
+            "config_key": "",
+            "grep_pattern": "def settle_match2_day"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-FOR-027",
+          "description": "promotion_gate chấp nhận settlement_version theo stream thay vì ép ONCE_PER_DAY cho mọi model",
+          "release": "R1",
+          "backend_evidence": {
+            "source_file": "src/mlops/promotion_gate.py",
+            "config_key": "",
+            "grep_pattern": "settlement_version_for_stream"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-FOR-028",
+          "description": "Loader bỏ qua model trong _disabled_models/quarantined (trừ shadow_models) để không sinh signal mới",
+          "release": "R1",
+          "backend_evidence": {
+            "source_file": "src/pipeline/model_inference.py",
+            "config_key": "",
+            "grep_pattern": "_disabled_models"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-FOR-029",
+          "description": "ModelRegistry hỗ trợ shadow_models: vẫn suy luận và ghi DB tag SHADOW, không vào lệnh portfolio",
+          "release": "R1",
+          "backend_evidence": {
+            "source_file": "src/mlops/model_registry.py",
+            "config_key": "",
+            "grep_pattern": "shadow_models"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-FOR-030",
+          "description": "Kill-switch lũy kế drawdown/chuỗi ngày thua đưa portfolio về NO_TRADE",
+          "release": "R1",
+          "backend_evidence": {
+            "source_file": "src/strategy/portfolio/portfolio_executor.py",
+            "config_key": "",
+            "grep_pattern": "KILL_SWITCH_CUM_DD"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-FOR-031",
+          "description": "post_train_audit chạy đủ 9 mục kiểm tra trước khi promote champion mới",
+          "release": "R1",
+          "backend_evidence": {
+            "source_file": "src/scripts/post_train_audit.py",
+            "config_key": "",
+            "grep_pattern": "def run_post_train_audit"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-FOR-032",
+          "description": "CGH chia shard vòng tròn không trùng lặp (models_list[i::workers]) và clamp workers trước khi chia n_trials",
+          "release": "R1",
+          "backend_evidence": {
+            "source_file": "E:\\GrowMindset\\Cloud GPU Hub\\hub\\api.py",
+            "config_key": "",
+            "grep_pattern": "models_list[i::workers]"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-FOR-R1B",
+      "name": "R1b — R1-CT Code-vs-Docs Remediation, Unhardcoded Fitness & Option 2 Hierarchical Inner CV Parity",
+      "epic": "E-FOR-R1B",
+      "priority": "P0",
+      "plan_ref": "docs/stories/r1-ct-remediation-plan.md",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-FOR-033",
+          "description": "R1-OPS-01: Tắt post_promote_hook trong Kaggle container (DISABLE_POST_PROMOTE_HOOK), hub_client chỉ ingest candidate mới theo latest_champion_marker.json (chặn ARTIFACT_RETRY collision) và notebook xuất SCHEMA_VERSION động",
+          "release": "R1b",
+          "backend_evidence": {
+            "source_file": "src/mlops/hub_client.py",
+            "config_key": "",
+            "grep_pattern": "latest_champion_marker.json"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-FOR-034",
+          "description": "R1-OPS-02: daily_champion_auditor.py dùng v2 RealityGapEvaluator (không gọi CLI legacy --model --save ghi đè _audit.json v2) và bảo vệ shadow_models/positive OOS khỏi quarantine nhầm",
+          "release": "R1b",
+          "backend_evidence": {
+            "source_file": "src/pipeline/daily_champion_auditor.py",
+            "config_key": "",
+            "grep_pattern": "RealityGapEvaluator"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-FOR-035",
+          "description": "R1-OPS-03: report_mlops_v2_top10.py áp dụng quy tắc nguồn sự thật AMD-04 (audit > holdout) đọc sandbox_simulated từ _audit.json v2 khi dựng cache/holdout_results.json",
+          "release": "R1b",
+          "backend_evidence": {
+            "source_file": "src/scripts/report_mlops_v2_top10.py",
+            "config_key": "",
+            "grep_pattern": "def _apply_v2_audit_truth"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-FOR-036",
+          "description": "R1-ML-01: _evaluate_gene_on_daily_results() tính current_streak theo day_net_pnl > 0 và fitness bất biến với kelly_fraction (t_stat_roi + total_roi + Kelly risk-adjusted return), giữ 0% hardcode thr_pct",
+          "release": "R1b",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/base_stream_trainer.py",
+            "config_key": "",
+            "grep_pattern": "day_net_pnl > 0"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-FOR-037",
+          "description": "R1-ML-02 (Phương án 2 / F2-02*): HierarchicalStreamTrainer đồng bộ vào _inner_cv() qua _fit_and_predict_inner_fold cho match2, trả val_micro_pr_auc, bỏ dummy num % 3 cho top2, siết max_depth [2,3] + min_child_weight [10,50], sửa 3 dead hooks",
+          "release": "R1b",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/hierarchical_trainer.py",
+            "config_key": "",
+            "grep_pattern": "def _fit_and_predict_inner_fold"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-FOR-038",
+          "description": "R1-ML-03: Tier-2 Vault Hard-Gate bắt buộc pnl_vault >= 0.0 (bỏ Soft-Gate -1.5*sigma), DSR dùng tổng completed trials thực tế, và tôn trọng --loops ngay cả khi có --budget",
+          "release": "R1b",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/base_stream_trainer.py",
+            "config_key": "",
+            "grep_pattern": "pnl_vault >= 0.0"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-FOR-039",
+          "description": "R1-ML-04: Đồng bộ Single-Source vault_cutoff động giữa forward WFO và Final Retrain (assert_active_pool_only) và xoay partition_manifest.json về ngày quay hiện tại",
+          "release": "R1b",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/base_stream_trainer.py",
+            "config_key": "",
+            "grep_pattern": "if fold_strategy == \"forward\""
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    }
+  ],
+  "council_version": "v2.2"
+}

@@ -51,6 +51,23 @@ def safe_print(*args, **kwargs):
         print(clean_text, **kwargs)
 
 
+def _has_live_trainer_process() -> bool:
+    """Check if any local ML trainer process is currently alive (Kiểm tra tiến trình trainer thật đang chạy)."""
+    try:
+        import psutil
+        trainer_markers = ("base_stream_trainer", "master_dispatcher_job", "run_wfo", "trainer_")
+        for proc in psutil.process_iter(["name", "cmdline"]):
+            pname = str(proc.info.get("name") or "").lower()
+            if "python" not in pname:
+                continue
+            cmd = " ".join(str(c) for c in (proc.info.get("cmdline") or [])).lower()
+            if any(marker in cmd for marker in trainer_markers):
+                return True
+    except Exception:
+        return False
+    return False
+
+
 # -----------------------------------------------------------------------------
 # MODULE 1: Check Train State (Local & Cloud)
 # -----------------------------------------------------------------------------
@@ -77,6 +94,26 @@ def check_train_state(cloud_file=CLOUD_STATE_FILE, autotrain_file=AUTOTRAIN_CONF
                 counts[st] += 1
             summary_parts = [f"{st}: {cnt}" for st, cnt in counts.items()]
             result["cloud"]["shards_summary"] = ", ".join(summary_parts) if summary_parts else "None"
+
+            # Reconcile AUDIT_PENDING against autonomous_pipeline_queue.json (Đối soát trạng thái audit thực tế)
+            queued_sids = [sid for sid, st in shards.items() if st == "AUDIT_QUEUED"]
+            if queued_sids and result["cloud"]["status"] == "AUDIT_PENDING":
+                q_path = os.path.join("cache", "autonomous_pipeline_queue.json")
+                if os.path.exists(q_path):
+                    try:
+                        with open(q_path, "r", encoding="utf-8") as qf:
+                            q_list = json.load(qf)
+                        q_map = {
+                            item["job_id"]: item.get("status", "UNKNOWN")
+                            for item in (q_list if isinstance(q_list, list) else [])
+                            if isinstance(item, dict) and item.get("job_id")
+                        }
+                        if any(q_map.get(sid) == "FAILED" for sid in queued_sids):
+                            result["cloud"]["status"] = "AUDIT_FAILED"
+                        elif all(q_map.get(sid) == "DONE" for sid in queued_sids):
+                            result["cloud"]["status"] = "AUDIT_COMPLETED"
+                    except Exception:
+                        pass
         except Exception as e:
             result["cloud"]["error"] = str(e)
 
@@ -123,15 +160,19 @@ def check_train_state(cloud_file=CLOUD_STATE_FILE, autotrain_file=AUTOTRAIN_CONF
         except Exception as e:
             result["local"]["error"] = str(e)
 
-    # Check Optuna DB recent modified time
+    # Check Optuna DB recent modified time + live trainer config/process verification
     db_files = list(MODELS_DIR.glob("optuna_wfo_*.db"))
+    live_proc_active = _has_live_trainer_process()
+    local_cfg_enabled = bool(result["local"]["full_train"] or result["local"]["background_train"])
     if db_files:
         latest_db = max(db_files, key=os.path.getmtime)
         mtime = datetime.fromtimestamp(os.path.getmtime(latest_db))
         result["local"]["recent_db_mtime"] = mtime.strftime("%Y-%m-%d %H:%M:%S")
-        # Neu co DB duoc ghi trong vong 15 phut gan nhat -> dang train local
-        if (datetime.now() - mtime).total_seconds() < 900:
+        # Chỉ đánh dấu active khi có tiến trình trainer thật hoặc config local đang bật kèm DB vừa ghi
+        if live_proc_active or (local_cfg_enabled and (datetime.now() - mtime).total_seconds() < 900):
             result["local"]["is_training_active"] = True
+    elif live_proc_active:
+        result["local"]["is_training_active"] = True
 
     return result
 
@@ -271,17 +312,19 @@ def read_audit_check(threshold_file_path: str) -> dict:
             
         status = data.get("status", "UNKNOWN")
         prod_safe = data.get("production_safe", False)
+        from src.data.prize_contract import settlement_version_for_stream
+        expected_sv = settlement_version_for_stream(threshold_file_path)
         audit_version = data.get("audit_version", "v1")
         settlement_version = data.get("settlement_version", "legacy")
         bug_patterns = list(data.get("bug_patterns", []))
         
         # P1.3 Guard: Audit STALE khong mang PASS
-        is_stale = (audit_version != "v2") or (settlement_version != "ONCE_PER_DAY")
+        is_stale = (audit_version != "v2") or (settlement_version != expected_sv)
         if is_stale:
             if status == "PASS":
                 status = "STALE"
             prod_safe = False
-            bug_patterns.append("Audit cũ (chưa xác thực theo schema v2 ONCE_PER_DAY)")
+            bug_patterns.append(f"Audit cũ (chưa xác thực theo schema v2 {expected_sv})")
 
         return {
             "has_audit": True,
@@ -475,12 +518,16 @@ def analyze_optuna_dbs(models_dir=MODELS_DIR) -> list:
             conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
             cursor = conn.cursor()
             
-            # Check direction từ study_directions (minimize hay maximize)
-            direction = "minimize"
+            # Check direction từ study_directions (hỗ trợ cả string Optuna v3+ lẫn int v2: 1=MINIMIZE, 2=MAXIMIZE; mặc định maximize cho DinhSo)
+            direction = "maximize"
             try:
                 dir_row = cursor.execute("SELECT direction FROM study_directions LIMIT 1").fetchone()
-                if dir_row and dir_row[0]:
-                    direction = str(dir_row[0]).lower()
+                if dir_row and dir_row[0] is not None:
+                    raw_dir = dir_row[0]
+                    if raw_dir == 2 or str(raw_dir).strip() == "2" or "maximize" in str(raw_dir).lower():
+                        direction = "maximize"
+                    else:
+                        direction = str(raw_dir).lower()
             except Exception:
                 pass
 

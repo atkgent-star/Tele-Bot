@@ -47,6 +47,12 @@ class HoldoutValidator:
         xgb_files += glob.glob(os.path.join(models_dir, f"{self.region}_xgb_vip_ensemble_v2_win_*.json"))
         # Thêm các file MT ensemble
         xgb_files += glob.glob(os.path.join(models_dir, f"{self.region}_xgb_ensemble_v2_win_*.json"))
+        # Hỗ trợ thêm artifact .joblib / .pkl cho secondary holdout validator
+        for _ext in ("*.joblib", "*.pkl"):
+            xgb_files += [
+                p for p in glob.glob(os.path.join(models_dir, _ext))
+                if "win_" in os.path.basename(p) and not p.endswith(("_pca_encoder.pkl", "_regime_scaler.pkl", "_element_router.joblib"))
+            ]
         
         # Loại trùng lặp (Unique path)
         xgb_files = list(set(xgb_files))
@@ -55,8 +61,8 @@ class HoldoutValidator:
             basename = os.path.basename(model_path)
             # Trích xuất PnL từ tên file
             try:
-                pnl_str = basename.split("win_")[1].replace(".json", "")
-                pnl = int(pnl_str)
+                pnl_str = os.path.splitext(basename)[0].split("win_")[1]
+                pnl = int(pnl_str.split("_")[0])
             except:
                 continue
             
@@ -155,9 +161,13 @@ class HoldoutValidator:
             print(f"\n--- Thí sinh #{i+1}: {os.path.basename(model_path)} ---")
             
             try:
-                # Nạp Model XGBoost
-                model = xgb.XGBClassifier()
-                model.load_model(model_path)
+                # Nạp Model (.joblib / .pkl / XGBoost .json)
+                if model_path.endswith((".joblib", ".pkl")):
+                    import joblib as _joblib
+                    model = _joblib.load(model_path)
+                else:
+                    model = xgb.XGBClassifier()
+                    model.load_model(model_path)
                 
                 # Kiểm tra feature compatibility
                 try:
@@ -240,7 +250,7 @@ class HoldoutValidator:
                 }
                 
                 # Lưu report ngay tại models/ để ModelEvaluator có thể scan sau này
-                report_path = model_path.replace(".json", "_holdout_report.json")
+                report_path = os.path.splitext(model_path)[0] + "_holdout_report.json"
                 with open(report_path, "w", encoding="utf-8") as f:
                     json.dump(report_data, f, indent=4, ensure_ascii=False)
                 

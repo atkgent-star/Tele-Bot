@@ -35,7 +35,8 @@ class UnitMismatchError(ValueError):
 class CanonicalFinancialMetrics(BaseModel):
     """Mô hình 8 chỉ số tài chính chuẩn hóa của Viện Kiểm Sát."""
     net_pnl_vnd: float = Field(..., description="Lợi nhuận ròng thực tế bằng VNĐ")
-    win_rate_pct: float = Field(..., description="Tỷ lệ thắng %")
+    win_rate_pct: float = Field(..., description="Tỷ lệ thắng nhị phân theo vé %")
+    multi_hit_rate_pct: Optional[float] = Field(default=None, description="Tỷ lệ thắng đa hit % (nếu có raw_hit_count)")
     n_trades: int = Field(..., description="Tổng số lệnh/vé giao dịch")
     max_drawdown_vnd: float = Field(..., description="Drawdown tối đa bằng VNĐ")
     required_capital_vnd: float = Field(..., description="Vốn yêu cầu tối thiểu (VNĐ)")
@@ -52,6 +53,13 @@ class CanonicalFinancialMetrics(BaseModel):
         if v is None or not math.isfinite(v):
             raise ValueError(f"Chỉ số {info.field_name} phải là số hữu hạn (không được NaN/Inf)")
         return float(v)
+
+    @field_validator("multi_hit_rate_pct")
+    @classmethod
+    def check_optional_finite(cls, v: Optional[float], info) -> Optional[float]:
+        if v is not None and not math.isfinite(v):
+            raise ValueError(f"Chỉ số {info.field_name} phải là số hữu hạn (không được NaN/Inf)")
+        return float(v) if v is not None else None
 
 
 def compute_canonical_metrics(
@@ -90,10 +98,13 @@ def compute_canonical_metrics(
     total_cost_vnd = 0.0
     total_pnl_vnd = 0.0
     wins_count = 0
+    total_raw_hits = 0
     cum_pnl = 0.0
     peak_pnl = 0.0
     max_dd_vnd = 0.0
     costs_list: List[float] = []
+    daily_pnl_map: Dict[str, float] = {}
+    has_any_date = False
 
     for idx, t in enumerate(tickets):
         # Trích xuất cost
@@ -145,14 +156,29 @@ def compute_canonical_metrics(
         total_pnl_vnd += pnl_vnd
         costs_list.append(cost_vnd)
 
-        # Xác định hit / win
+        # Xác định hit / win (binary ticket win vs multi-hit count)
+        is_hit_ticket = False
         if "hit" in t and t["hit"] is not None:
-            if bool(t["hit"]):
-                wins_count += 1
+            is_hit_ticket = bool(t["hit"])
         elif pnl_vnd > 0:
+            is_hit_ticket = True
+        if is_hit_ticket:
             wins_count += 1
 
-        # Max drawdown
+        if "raw_hit_count" in t and t["raw_hit_count"] is not None:
+            try:
+                total_raw_hits += max(0, int(t["raw_hit_count"]))
+            except (ValueError, TypeError):
+                total_raw_hits += (1 if is_hit_ticket else 0)
+        else:
+            total_raw_hits += (1 if is_hit_ticket else 0)
+
+        t_date = str(t.get("date") or "").strip()[:10]
+        if t_date:
+            has_any_date = True
+            daily_pnl_map[t_date] = daily_pnl_map.get(t_date, 0.0) + pnl_vnd
+
+        # Fallback per-ticket cumulative drawdown (used only if tickets have no date)
         cum_pnl += pnl_vnd
         if cum_pnl > peak_pnl:
             peak_pnl = cum_pnl
@@ -160,8 +186,23 @@ def compute_canonical_metrics(
         if dd > max_dd_vnd:
             max_dd_vnd = dd
 
+    # Date-aggregated chronological drawdown when date field is present (T-61-04 parity with Stage 3)
+    if has_any_date and daily_pnl_map:
+        d_cum = 0.0
+        d_peak = 0.0
+        d_max_dd = 0.0
+        for d_key in sorted(daily_pnl_map.keys()):
+            d_cum += daily_pnl_map[d_key]
+            if d_cum > d_peak:
+                d_peak = d_cum
+            d_dd = d_peak - d_cum
+            if d_dd > d_max_dd:
+                d_max_dd = d_dd
+        max_dd_vnd = d_max_dd
+
     n_trades = len(tickets)
     win_rate_pct = round((wins_count / n_trades) * 100.0, 2)
+    multi_hit_rate_pct = round((total_raw_hits / n_trades) * 100.0, 2)
     max_single_cost = max(costs_list) if costs_list else 0.0
 
     # Required capital: max(max_dd * multiplier, single_trade_cost * 10, min_capital_vnd)
@@ -176,6 +217,7 @@ def compute_canonical_metrics(
     return CanonicalFinancialMetrics(
         net_pnl_vnd=round(total_pnl_vnd, 2),
         win_rate_pct=win_rate_pct,
+        multi_hit_rate_pct=multi_hit_rate_pct,
         n_trades=n_trades,
         max_drawdown_vnd=round(max_dd_vnd, 2),
         required_capital_vnd=required_capital_vnd,

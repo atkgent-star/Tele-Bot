@@ -64,30 +64,32 @@ def _get_relationship(ti_element: str, yong_element: str) -> Dict[str, Any]:
     return {"type": "Không xác định", "meaning": "Quan hệ chưa rõ.", "score": 50}
 
 
-def _get_lunar_values(dt: datetime) -> Tuple[int, int, int, int]:
+def _get_lunar_values(dt: datetime) -> Tuple[int, int, int, int, bool]:
     """
-    Lấy giá trị Âm Lịch (Năm Chi, Tháng, Ngày, Giờ Chi).
-    Sử dụng xấp xỉ nếu không có thư viện lunar-javascript.
+    Lấy giá trị Âm Lịch (Năm Chi theo Mồng 1 Tết, Tháng, Ngày, Giờ Chi, có nhuận không).
+    CẤM fallback sang Dương Lịch (Fail-closed để tránh gieo quẻ sai 100%).
     """
     try:
         # Thử import lunardate (pip install lunardate)
         from lunardate import LunarDate
         ld = LunarDate.fromSolarDate(dt.year, dt.month, dt.day)
-        # Tính Zhi Index từ Lunar Year (Tý=1, Sửu=2, ..., Hợi=12)
+        # Tính Zhi Index từ Lunar Year (Tý=1, Sửu=2, ..., Hợi=12 — đổi năm tại Mồng 1 Tết)
         year_val = ((ld.year - 4) % 12) + 1  # Tý bắt đầu năm 4 AD
         month_val = ld.month
         day_val = ld.day
-    except ImportError:
-        # Fallback: Dùng giá trị Dương Lịch (xấp xỉ)
-        logger.warning("[MeihuaOracle] Package 'lunardate' không có, dùng xấp xỉ Dương Lịch.")
-        year_val = ((dt.year - 4) % 12) + 1
-        month_val = dt.month
-        day_val = dt.day
+        is_leap = bool(getattr(ld, "isLeapMonth", False))
+    except ImportError as exc:
+        # Fail-closed: tuyệt đối không fallback Dương Lịch gây sai toàn bộ quẻ
+        raise RuntimeError(
+            "[MeihuaOracle] Thiếu thư viện 'lunardate'. "
+            "Hãy chạy bằng .venv của dự án Dinh so hoặc cài đặt 'pip install lunardate'. "
+            "Từ chối fallback Dương Lịch để bảo toàn độ chính xác."
+        ) from exc
 
-    # Giờ Chi: Tý=1 (23h-1h), Sửu=2 (1h-3h), ...
+    # Giờ Chi: Tý=1 (23h-1h), Sửu=2 (1h-3h), ..., Thân=9 (15h-17h), Dậu=10 (17h-19h)
     hour_val = ((dt.hour + 1) // 2) % 12 + 1
 
-    return year_val, month_val, day_val, hour_val
+    return year_val, month_val, day_val, hour_val, is_leap
 
 
 class MeihuaOracle:
@@ -106,20 +108,21 @@ class MeihuaOracle:
         if dt is None:
             dt = datetime.now()
 
-        year_val, month_val, day_val, hour_val = _get_lunar_values(dt)
+        year_val, month_val, day_val, hour_val, is_leap = _get_lunar_values(dt)
+        day_param = year_val + month_val + day_val
 
         # Thượng Quái: (Năm + Tháng + Ngày) % 8
-        upper_trigram = (year_val + month_val + day_val) % 8
+        upper_trigram = day_param % 8
         if upper_trigram == 0:
             upper_trigram = 8
 
         # Hạ Quái: (Năm + Tháng + Ngày + Giờ) % 8
-        lower_trigram = (year_val + month_val + day_val + hour_val) % 8
+        lower_trigram = (day_param + hour_val) % 8
         if lower_trigram == 0:
             lower_trigram = 8
 
         # Hào Động: (Năm + Tháng + Ngày + Giờ) % 6
-        changing_line = (year_val + month_val + day_val + hour_val) % 6
+        changing_line = (day_param + hour_val) % 6
         if changing_line == 0:
             changing_line = 6
 
@@ -151,6 +154,15 @@ class MeihuaOracle:
             "ti_idx": ti_idx,
             "yong_idx": yong_idx,
             "timestamp": dt.isoformat(),
+            "lunar_meta": {
+                "year_val": year_val,
+                "month_val": month_val,
+                "day_val": day_val,
+                "hour_val": hour_val,
+                "day_param": day_param,
+                "is_leap_month": is_leap,
+                "lunar_date_str": f"{day_val}/{month_val}{' (Nhuận)' if is_leap else ''}",
+            },
         }
 
     @staticmethod

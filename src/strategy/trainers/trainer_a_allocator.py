@@ -619,9 +619,10 @@ class AllocatorTrainer(BaseStreamTrainer):
         from xgboost import XGBRegressor
         from src.strategy.wfo_splitter import WFOSplitter
         from src.strategy.trainers.base_stream_trainer import CemeteryAwareSampler
-        from src.strategy.evolutionary_gym import get_payout_config
+        from src.strategy.evolutionary_gym import get_payout_config, resolve_payout_mode
         
-        payout_cfg = get_payout_config("MB", "offline")
+        active_payout_mode = resolve_payout_mode()
+        payout_cfg = get_payout_config("MB", active_payout_mode)
         
         # 6 targets (chuẩn hóa đơn vị k-VNĐ: Match 115k -> 115.0, 400k -> 400.0, Top 10k -> 10.0, 700k -> 700.0)
         c_m2 = float(payout_cfg.get("match2_cost", 115.0))
@@ -889,7 +890,15 @@ class AllocatorTrainer(BaseStreamTrainer):
                 "wfo_certified": True,
                 "model_type": "MultiOutputRegressor",
                 "features": self.get_features(df_full.columns.tolist()),
-                "schema_hash": schema_hash  # FIX #2: Lưu schema_hash để detect drift
+                "schema_hash": schema_hash,  # FIX #2: Lưu schema_hash để detect drift
+                "payout_mode": active_payout_mode,
+                "gate_metrics": {
+                    "payout_mode": active_payout_mode,
+                    "oos_pnl": total_oos_pnl,
+                    "max_dd": max_dd,
+                    "max_lose_streak": max_l_streak,
+                    "activity_rate": activity_rate,
+                },
             }, f, indent=2)
         
         audit_filename = f"models_champion/MB_allocator_unified_champion_oos_audit.jsonl"
@@ -1019,6 +1028,10 @@ class PolicyGene:
     anti_sniper_gate: float = 0.50
 
 
+OOS_AUDIT_SUMMARY_PATH = "cache/oos_audit_summary.parquet"
+OOS_AUDIT_SUMMARY_MAX_BYTES = 5 * 1024 * 1024  # 5 MB hard cap for Cloud Train parity
+
+
 class AllocatorTrainerV2:
     """
     Bộ Huấn Luyện & Thẩm Định Chính Sách A_Allocator V2 (Meta-Trainer WFO CPCV).
@@ -1029,18 +1042,20 @@ class AllocatorTrainerV2:
     def __init__(
         self,
         region: str = "MB",
-        mode: str = "offline",
+        mode: Optional[str] = None,
         bankroll_vnd: float = 10_000_000.0,
         harvester: Optional[SwarmGeneticHarvester] = None,
         gate_strictness: float = 0.80
     ):
+        from src.strategy.evolutionary_gym import resolve_payout_mode
+        resolved_mode = resolve_payout_mode(explicit_mode=mode)
         self.region = region
-        self.mode = mode
+        self.mode = resolved_mode
         self.bankroll_vnd = bankroll_vnd
         self.harvester = harvester or SwarmGeneticHarvester()
         self.gate_strictness = gate_strictness
         self.matrix_engine = SwarmConsensusMatrix(harvester=self.harvester)
-        self.combinatorial_engine = CombinatorialPortfolioEngine(region=region, mode=mode)
+        self.combinatorial_engine = CombinatorialPortfolioEngine(region=region, mode=resolved_mode)
         self.leverage_policy = DynamicLeveragePolicy(
             max_exposure_cap=MAX_EFFECTIVE_EXPOSURE,
             base_kelly_fraction=0.08
@@ -1116,21 +1131,220 @@ class AllocatorTrainerV2:
 
         return gross_payout, hit_details
 
+    def export_oos_audit_summary(
+        self,
+        output_path: str = OOS_AUDIT_SUMMARY_PATH,
+        audit_dir: str = "models_champion",
+        max_size_bytes: int = OOS_AUDIT_SUMMARY_MAX_BYTES,
+        apply_calibration: bool = True,
+    ) -> Optional[str]:
+        """Build compact (<5MB) calibrated OOS summary Parquet from clean root champions only.
+        (Đóng gói tóm tắt OOS đã hiệu chuẩn < 5MB, chỉ lấy champion hợp lệ ở root models_champion/.)
+        """
+        import glob
+        audit_candidates = [
+            f for f in glob.glob(os.path.join(audit_dir, "*_oos_audit.jsonl"))
+            if "allocator" not in os.path.basename(f).lower()
+            and "quarantine" not in os.path.basename(f).lower()
+        ]
+        if not audit_candidates:
+            logger.warning(f"⚠️ [OOS-SUMMARY] Không tìm thấy *_oos_audit.jsonl sạch trong {audit_dir}")
+            return None
+
+        latest_map: Dict[Tuple[str, str], Tuple[str, float]] = {}
+        for af in audit_candidates:
+            parts = os.path.basename(af).split("_")
+            if len(parts) >= 3 and parts[0].upper() in ("MB", "MT", "MN"):
+                mod, st = parts[1].lower(), parts[2].lower()
+            elif len(parts) >= 2 and parts[0].lower() in ("m1", "m2", "m3", "m8"):
+                mod, st = parts[0].lower(), parts[1].lower()
+            else:
+                continue
+            if mod not in ("m1", "m2", "m3", "m8") or st not in ("match2", "top2", "consensus"):
+                continue
+            mtime = os.path.getmtime(af)
+            key = (mod, "match2" if "match2" in st else "top2")
+            if key not in latest_map or mtime > latest_map[key][1]:
+                latest_map[key] = (af, mtime)
+
+        rows = []
+        calibrator = None
+        if apply_calibration:
+            try:
+                from src.strategy.b2_calibrator import B2_Calibrator
+                calibrator = B2_Calibrator()
+            except Exception as cal_err:
+                logger.warning(f"⚠️ [OOS-SUMMARY] Bỏ qua B2 calibration ({cal_err})")
+
+        for (mod, st), (af, _mtime) in sorted(latest_map.items()):
+            stream_key = f"{mod}_{st}"
+            already_calibrated = False
+            per_file_rows = []
+            try:
+                with open(af, "r", encoding="utf-8") as f:
+                    for line in f:
+                        s_line = line.strip()
+                        if not s_line:
+                            continue
+                        try:
+                            rec = json.loads(s_line)
+                        except Exception:
+                            continue
+                        if rec.get("_type") == "AUDIT_HEADER":
+                            already_calibrated = bool(rec.get("calibrated", False))
+                            continue
+                        d_str = str(rec.get("date", ""))
+                        num_val = rec.get("number")
+                        if not d_str or not isinstance(num_val, int) or not (0 <= num_val < 100):
+                            continue
+                        per_file_rows.append((d_str, stream_key, num_val, float(rec.get("proba", 0.0))))
+            except Exception as e_read:
+                logger.warning(f"⚠️ [OOS-SUMMARY] Lỗi đọc {af}: {e_read}")
+                continue
+
+            if not per_file_rows:
+                continue
+            raw_probs = np.array([r[3] for r in per_file_rows], dtype=np.float64)
+            if calibrator is not None and not already_calibrated:
+                try:
+                    raw_probs = np.asarray(calibrator.calibrate_array(stream_key, raw_probs), dtype=np.float64)
+                except Exception as cal_arr_err:
+                    logger.debug(f"[OOS-SUMMARY] calibrate_array fallback cho {stream_key}: {cal_arr_err}")
+            for idx_r, (d_str, s_k, num_val, _orig_p) in enumerate(per_file_rows):
+                rows.append({
+                    "date": d_str,
+                    "stream_key": s_k,
+                    "number": int(num_val),
+                    "proba": float(raw_probs[idx_r]),
+                })
+
+        # Also merge newer strict OOS tickets from root *_audit.json (phủ đầy đủ cửa sổ The Vault gần nhất)
+        audit_json_files = [
+            f for f in glob.glob(os.path.join(audit_dir, "*_audit.json"))
+            if not os.path.basename(f).upper().startswith("PF_")
+            and "allocator" not in os.path.basename(f).lower()
+            and "quarantine" not in os.path.basename(f).lower()
+        ]
+        for aj in sorted(audit_json_files):
+            parts = os.path.basename(aj).split("_")
+            if len(parts) >= 3 and parts[0].upper() in ("MB", "MT", "MN"):
+                mod, st = parts[1].lower(), parts[2].lower()
+            elif len(parts) >= 2 and parts[0].lower() in ("m1", "m2", "m3", "m8"):
+                mod, st = parts[0].lower(), parts[1].lower()
+            else:
+                continue
+            if mod not in ("m1", "m2", "m3", "m8") or st not in ("match2", "top2", "consensus"):
+                continue
+            stream_key = f"{mod}_{'match2' if 'match2' in st else 'top2'}"
+            try:
+                with open(aj, "r", encoding="utf-8") as f_aj:
+                    ad = json.load(f_aj)
+                if str(ad.get("status", "PASS")).upper() == "FAIL":
+                    continue
+                tickets = (ad.get("ledger") or {}).get("tickets") or []
+                ticket_rows = []
+                for tk in tickets:
+                    d_str = str(tk.get("date", ""))[:10]
+                    p_val = float(tk.get("proba", 0.0))
+                    pair = tk.get("pair") or []
+                    for tok in pair:
+                        tok_s = str(tok).strip()
+                        if d_str and tok_s.isdigit():
+                            n_i = int(tok_s) % 100
+                            ticket_rows.append((d_str, stream_key, n_i, p_val))
+                if not ticket_rows:
+                    continue
+                t_probs = np.array([r[3] for r in ticket_rows], dtype=np.float64)
+                if calibrator is not None:
+                    try:
+                        t_probs = np.asarray(calibrator.calibrate_array(stream_key, t_probs), dtype=np.float64)
+                    except Exception:
+                        pass
+                for idx_t, (d_str, s_k, n_i, _p) in enumerate(ticket_rows):
+                    rows.append({
+                        "date": d_str,
+                        "stream_key": s_k,
+                        "number": int(n_i),
+                        "proba": float(t_probs[idx_t]),
+                    })
+            except Exception as e_aj:
+                logger.debug(f"[OOS-SUMMARY] Bỏ qua audit json {aj}: {e_aj}")
+
+        if not rows:
+            return None
+
+        df_sum = pd.DataFrame(rows)
+        df_sum["number"] = df_sum["number"].astype(np.uint8)
+        df_sum["proba"] = df_sum["proba"].astype(np.float32)
+        df_sum = (
+            df_sum.sort_values(["date", "stream_key", "number"])
+            .drop_duplicates(subset=["date", "stream_key", "number"], keep="last")
+            .reset_index(drop=True)
+        )
+
+        out_dir = os.path.dirname(output_path) or "."
+        os.makedirs(out_dir, exist_ok=True)
+        df_sum.to_parquet(output_path, index=False)
+
+        # Hard cap guard: trim oldest dates if file exceeds max_size_bytes (5 MB)
+        while os.path.exists(output_path) and os.path.getsize(output_path) >= max_size_bytes:
+            uniq_dates = sorted(df_sum["date"].unique())
+            if len(uniq_dates) <= 60:
+                break
+            drop_cutoff = uniq_dates[max(1, len(uniq_dates) // 5)]
+            df_sum = df_sum[df_sum["date"] >= drop_cutoff].reset_index(drop=True)
+            df_sum.to_parquet(output_path, index=False)
+
+        size_mb = os.path.getsize(output_path) / (1024.0 * 1024.0)
+        logger.info(f"✅ [OOS-SUMMARY] Đã xuất {output_path}: {len(df_sum)} rows, {size_mb:.2f} MB")
+        return output_path
+
     def _build_raw_daily_eval_cache(
         self,
         dates: List[str],
         sample_preds_cache: Dict[str, Dict[str, np.ndarray]],
-        draw_map: Dict[str, Dict[str, Any]]
+        draw_map: Dict[str, Dict[str, Any]],
+        regime_parquet_path: Optional[str] = None,
+        prior_peak_history: Optional[List[float]] = None,
     ) -> Dict[str, np.ndarray]:
         """
         Precompute ma trận danh mục giải tổ hợp 6 Targets cho tất cả các ngày (FIX-3 Vectorize).
-        Chạy 1 lần duy nhất trước Optuna study → tăng tốc độ tối ưu hóa từ ~8 phút/trial xuống < 0.01 giây/trial.
+        Bổ sung regime_scores (nhân quả từ regime_stats_12d), anti_sniper_penalties và signal_conf_pcts z-score theo ngày.
         """
         div_vals = []
         has_synergies = []
         n_aks = []
         raw_costs = []
         raw_pnls = []
+        regime_scores = []
+        anti_sniper_penalties = []
+        signal_conf_pcts = []
+        daily_peak_vals = []
+        peak_history: List[float] = [
+            float(x) for x in (prior_peak_history or []) if np.isfinite(x) and float(x) > 0.0
+        ]
+        consecutive_raw_losses = 0
+
+        # Load causal Market Regime history (strictly < d_str percentile rank of regime_dim_1)
+        reg_pq = regime_parquet_path if regime_parquet_path is not None else f"cache/regime_stats_12d_{self.region}.parquet"
+        causal_regime_map: Dict[str, float] = {}
+        if reg_pq and os.path.exists(reg_pq):
+            try:
+                _rdf = pd.read_parquet(reg_pq)
+                if not _rdf.empty and "date" in _rdf.columns and "regime_dim_1" in _rdf.columns:
+                    _rdf = _rdf.assign(_d10=_rdf["date"].astype(str).str.slice(0, 10)).sort_values("_d10").drop_duplicates("_d10")
+                    _d_list = _rdf["_d10"].tolist()
+                    _h_vals = pd.to_numeric(_rdf["regime_dim_1"], errors="coerce").ffill().fillna(0.986).values
+                    for idx_r, d10 in enumerate(_d_list):
+                        if idx_r >= 5:
+                            hist = _h_vals[:idx_r]
+                            pct_rank = float(np.mean(hist <= _h_vals[idx_r]))
+                            # Lower Shannon Entropy H => higher regime health score (R4-1 causal)
+                            causal_regime_map[d10] = float(np.clip(1.0 - pct_rank, 0.05, 0.95))
+                        else:
+                            causal_regime_map[d10] = 0.50
+            except Exception as _re:
+                logger.debug(f"[A_Allocator V2] Không đọc được regime parquet {reg_pq}: {_re}")
 
         for idx_d, d_str in enumerate(dates):
             if (idx_d + 1) % 250 == 0 or idx_d == len(dates) - 1:
@@ -1149,21 +1363,71 @@ class AllocatorTrainerV2:
             has_strong_synergy = len(alpha_kings) > 0 or len(super_snipers) > 0
             n_ak = len(alpha_kings)
 
+            # Causal regime score (from 16-D MarketRegime parquet) & scale-invariant z-score signal conviction
+            t_mat = tensor_res.get("tensor_matrix")
+            d10_key = str(d_str)[:10]
+            regime_sc = causal_regime_map.get(d10_key, 0.70)
+            conf_pct = 50.0
+            if t_mat is not None and len(t_mat) > 0:
+                p_col = np.asarray(t_mat[:, 0], dtype=np.float64)
+                p_std = float(np.std(p_col))
+                if d10_key not in causal_regime_map:
+                    p_sum = float(np.sum(p_col))
+                    if p_sum > 0:
+                        p_norm = p_col / p_sum
+                        p_pos = p_norm[p_norm > 0]
+                        entropy_val = float(-np.sum(p_pos * np.log2(p_pos)))
+                        norm_ent = min(1.0, max(0.0, entropy_val / 6.643856))
+                        regime_sc = float(np.clip(0.95 - 0.60 * norm_ent, 0.25, 0.95))
+                if p_std > 1e-7:
+                    peak_val = float(np.max(p_col))
+                    # Causal expanding percentile rank of daily peak conviction (Xếp hạng phân vị nhân quả không nhìn trước)
+                    if len(peak_history) >= 5:
+                        hist_arr = np.asarray(peak_history, dtype=np.float64)
+                        pct_rank = float(np.mean(hist_arr <= peak_val))
+                        conf_pct = float(np.clip(25.0 + 70.0 * pct_rank, 20.0, 95.0))
+                    else:
+                        z_top = float((peak_val - np.median(p_col)) / (p_std + 1e-8))
+                        conf_pct = float(np.clip(45.0 + min(z_top, 4.0) * 8.0, 25.0, 85.0))
+                    peak_history.append(peak_val)
+                    day_peak_out = peak_val
+                else:
+                    conf_pct = 40.0
+                    day_peak_out = np.nan
+            else:
+                day_peak_out = np.nan
+
+            # Causal anti-sniper penalty strictly BEFORE evaluating day idx_d
+            anti_pen = float(max(0.30, 1.0 - 0.15 * consecutive_raw_losses))
+
             raw_gross_payout, _ = self._match_draw_payout(raw_portfolio, actual)
             raw_pnl = raw_gross_payout - raw_cost
+            if raw_cost > 0:
+                if raw_pnl <= 0:
+                    consecutive_raw_losses += 1
+                else:
+                    consecutive_raw_losses = 0
 
             div_vals.append(div_val)
             has_synergies.append(has_strong_synergy)
             n_aks.append(n_ak)
             raw_costs.append(raw_cost)
             raw_pnls.append(raw_pnl)
+            regime_scores.append(regime_sc)
+            anti_sniper_penalties.append(anti_pen)
+            signal_conf_pcts.append(conf_pct)
+            daily_peak_vals.append(day_peak_out)
 
         return {
             "div_vals": np.asarray(div_vals, dtype=np.float64),
             "has_synergies": np.asarray(has_synergies, dtype=bool),
             "n_aks": np.asarray(n_aks, dtype=np.int32),
             "raw_costs": np.asarray(raw_costs, dtype=np.float64),
-            "raw_pnls": np.asarray(raw_pnls, dtype=np.float64)
+            "raw_pnls": np.asarray(raw_pnls, dtype=np.float64),
+            "regime_scores": np.asarray(regime_scores, dtype=np.float64),
+            "anti_sniper_penalties": np.asarray(anti_sniper_penalties, dtype=np.float64),
+            "signal_conf_pcts": np.asarray(signal_conf_pcts, dtype=np.float64),
+            "peak_vals": np.asarray(daily_peak_vals, dtype=np.float64),
         }
 
     def _batch_evaluate_policy_gene(
@@ -1173,8 +1437,8 @@ class AllocatorTrainerV2:
         bankroll_vnd: float = 10_000_000.0
     ) -> Dict[str, Any]:
         """
-        Đánh giá PolicyGene song song toàn diện bằng NumPy Vectorized Batch (FIX-3).
-        Tính toán PnL, Sharpe, ROI, Drawdown và Fitness trong 1ms.
+        Đánh giá PolicyGene song song với toàn bộ 7 tham số PolicyGene & Drawdown Circuit Breaker.
+        (Evaluates all 7 PolicyGene parameters cleanly + causal Drawdown Circuit Breaker.)
         """
         div_vals = eval_cache["div_vals"]
         has_synergies = eval_cache["has_synergies"]
@@ -1194,35 +1458,71 @@ class AllocatorTrainerV2:
                 "activity_rate": 0.0
             }
 
-        # 1. Mặt nạ trạng thái giao dịch (Vectorized Stance)
-        no_trade = (div_vals > 0.35) | (div_vals > gene.divergence_gate)
-        sniper = (~no_trade) & has_synergies & (div_vals <= 0.15)
+        regime_scores = eval_cache.get("regime_scores", np.full(N, 0.70, dtype=np.float64))
+        anti_sniper_penalties = eval_cache.get("anti_sniper_penalties", np.ones(N, dtype=np.float64))
+        signal_conf_pcts = eval_cache.get("signal_conf_pcts", np.full(N, 90.0, dtype=np.float64))
+
+        # 1. Activate ALL PolicyGene gates cleanly (Kích hoạt đủ bộ gen PolicyGene)
+        no_trade = (
+            (div_vals > gene.divergence_gate)
+            | (regime_scores < gene.regime_gate)
+            | (anti_sniper_penalties < gene.anti_sniper_gate)
+            | (signal_conf_pcts < float(gene.threshold_pct))
+        )
+        sniper = (~no_trade) & has_synergies & (div_vals <= min(0.15, gene.divergence_gate))
         defensive = (~no_trade) & (~sniper) & (div_vals > 0.25)
         balanced = (~no_trade) & (~sniper) & (~defensive)
 
+        synergy_mult = 1.0 + max(0.0, float(gene.synergy_boost_weight))
         leverages = np.zeros(N, dtype=np.float64)
-        sniper_lev = np.where(n_aks >= 2, 2.5, 2.0)
+        sniper_lev = np.where(n_aks >= 2, 2.5, 2.0) * synergy_mult
         leverages[sniper] = np.minimum(gene.leverage_cap, sniper_lev[sniper])
         leverages[defensive] = np.minimum(gene.leverage_cap, 0.5)
-        leverages[balanced] = np.minimum(gene.leverage_cap, 1.0)
+        balanced_lev = np.where(has_synergies, 1.0 + 0.5 * max(0.0, float(gene.synergy_boost_weight)), 1.0)
+        leverages[balanced] = np.minimum(gene.leverage_cap, balanced_lev[balanced])
 
         raw_exposures = gene.base_kelly_fraction * leverages
-        effective_exps = np.minimum(raw_exposures, MAX_EFFECTIVE_EXPOSURE)
-        budget_ceilings = bankroll_vnd * effective_exps
-        desired_costs = raw_costs * leverages
+        base_effective_exps = np.minimum(raw_exposures, MAX_EFFECTIVE_EXPOSURE)
 
-        scale_factors = np.where(
-            no_trade,
-            0.0,
-            np.where(
-                desired_costs > budget_ceilings,
-                budget_ceilings / np.maximum(raw_costs, 1e-8),
-                leverages
-            )
-        )
+        # 2. Causal Drawdown Circuit Breaker across sequence t = 0..N-1 (Chốt chặn Drawdown thực tế)
+        daily_pnls = np.zeros(N, dtype=np.float64)
+        daily_costs = np.zeros(N, dtype=np.float64)
+        scale_factors = np.zeros(N, dtype=np.float64)
+        equity = float(bankroll_vnd)
+        peak = float(bankroll_vnd)
+        safe_raw_costs = np.maximum(raw_costs, 1e-8)
 
-        daily_pnls = raw_pnls * scale_factors
-        daily_costs = raw_costs * scale_factors
+        for t in range(N):
+            if no_trade[t]:
+                continue
+            recent_dd = (peak - equity) / peak if peak > 0 else 0.0
+            if recent_dd >= 0.30:
+                cb_mult = 0.0
+            elif recent_dd >= 0.20:
+                cb_mult = 0.25
+            elif recent_dd >= 0.10:
+                cb_mult = 0.50
+            else:
+                cb_mult = 1.0
+
+            eff_exp = float(base_effective_exps[t]) * cb_mult
+            if eff_exp <= 0.0:
+                continue
+            budget_ceiling = equity * eff_exp
+            desired_cost = float(raw_costs[t] * leverages[t])
+            if desired_cost > budget_ceiling:
+                sf = budget_ceiling / float(safe_raw_costs[t])
+            else:
+                sf = float(leverages[t]) * cb_mult
+
+            scale_factors[t] = sf
+            d_pnl = float(raw_pnls[t]) * sf
+            d_cost = float(raw_costs[t]) * sf
+            daily_pnls[t] = d_pnl
+            daily_costs[t] = d_cost
+            equity += d_pnl
+            if equity > peak:
+                peak = equity
 
         n_active_days = int(np.sum(scale_factors > 0))
         activity_rate = n_active_days / max(N, 1)
@@ -1258,11 +1558,15 @@ class AllocatorTrainerV2:
         model_predictions: Dict[str, np.ndarray],
         actual_draw: Dict[str, Any],
         gene: PolicyGene,
-        bankroll_vnd: Optional[float] = None
+        bankroll_vnd: Optional[float] = None,
+        recent_drawdown_pct: float = 0.0,
+        stake_frac: Optional[float] = None,
+        regime_score: float = 0.70,
+        anti_sniper_penalty: float = 1.0,
     ) -> Dict[str, Any]:
         """
         Mô phỏng giao dịch thực tế cho 1 ngày với danh mục 6 Targets.
-        Tích hợp đầy đủ 7 tham số của PolicyGene (Zero Hardcode).
+        Tích hợp đầy đủ 7 tham số của PolicyGene + Drawdown Circuit Breaker.
         """
         bankroll = bankroll_vnd or self.bankroll_vnd
 
@@ -1275,22 +1579,33 @@ class AllocatorTrainerV2:
         # Áp dụng base_kelly_fraction từ PolicyGene đang tối ưu
         self.leverage_policy.base_kelly_fraction = float(gene.base_kelly_fraction)
 
-        # 2. Đánh giá trạng thái giao dịch với ngưỡng của Gene
+        # 2. Đánh giá trạng thái giao dịch với đầy đủ 7 tham số của Gene & recent_drawdown_pct
         stance = self.leverage_policy.evaluate_trading_stance(
             tensor_result=tensor_res,
             divergence_score=divergence_val,
-            anti_sniper_penalty=1.0,
-            regime_score=0.70,
-            p_abs_threshold=float(gene.threshold_pct) / 100.0
+            anti_sniper_penalty=anti_sniper_penalty,
+            regime_score=regime_score,
+            p_abs_threshold=float(gene.threshold_pct) / 100.0,
+            recent_drawdown_pct=recent_drawdown_pct,
+            divergence_gate=float(gene.divergence_gate),
+            regime_gate=float(gene.regime_gate),
+            anti_sniper_gate=float(gene.anti_sniper_gate),
+            leverage_cap=float(gene.leverage_cap),
+            synergy_boost_weight=float(gene.synergy_boost_weight),
         )
 
-        # Áp dụng divergence_gate từ PolicyGene
-        if divergence_val > gene.divergence_gate:
-            stance["mode"] = TradingMode.NO_TRADE
-            stance["leverage_multiplier"] = 0.0
-            stance["effective_exposure_fraction"] = 0.0
-            stance["risk_gate_passed"] = False
-            stance["reason"] = f"Divergence {divergence_val:.2f} > PolicyGene Gate {gene.divergence_gate:.2f} -> NO_TRADE"
+        # Apply external stake_frac cap from caller if supplied (Áp dụng trần stake_frac nếu caller truyền vào)
+        if stake_frac is not None:
+            if float(stake_frac) <= 0.0:
+                stance["mode"] = TradingMode.NO_TRADE
+                stance["leverage_multiplier"] = 0.0
+                stance["effective_exposure_fraction"] = 0.0
+                stance["risk_gate_passed"] = False
+            else:
+                stance["effective_exposure_fraction"] = min(
+                    float(stance.get("effective_exposure_fraction", 0.0)),
+                    float(stake_frac),
+                )
 
         # 3. Sinh danh mục 6 Targets
         raw_portfolio = self.combinatorial_engine.solve_all_targets(tensor_res)
@@ -1329,30 +1644,172 @@ class AllocatorTrainerV2:
             "hit_details": hit_details
         }
 
+    def run_chronological_cpcv(
+        self,
+        raw_tuning_cache: Dict[str, np.ndarray],
+        n_folds: int = 5,
+        n_trials_per_fold: int = 20,
+        purge_days: int = 5,
+        time_budget_seconds: float = 0.0,
+        storage_url: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Run genuine N-fold chronological CPCV with strictly disjoint train/val folds.
+        (Chạy N-fold CPCV theo đúng thứ tự thời gian, tối ưu Optuna trên train_idx và chấm OOS trên val_idx tách biệt.)
+        """
+        import optuna
+        optuna.logging.set_verbosity(optuna.logging.WARNING)
+        N = len(raw_tuning_cache.get("div_vals", []))
+        if N < 4:
+            raise ValueError(f"CPCV cần tối thiểu 4 mẫu, hiện có {N}")
+
+        eff_folds = min(int(n_folds), max(2, N // 6))
+        if eff_folds > N:
+            eff_folds = max(2, N)
+
+        fold_bounds = np.array_split(np.arange(N), eff_folds)
+        oos_daily_pnls: List[float] = []
+        fold_results: List[Dict[str, Any]] = []
+        total_trials = 0
+        per_fold_timeout = (time_budget_seconds / eff_folds) if time_budget_seconds > 0 else None
+
+        def _slice_cache(idx_arr: np.ndarray) -> Dict[str, np.ndarray]:
+            return {k: v[idx_arr] for k, v in raw_tuning_cache.items()}
+
+        for fold_id, val_idx in enumerate(fold_bounds):
+            if len(val_idx) == 0:
+                continue
+            val_start = int(val_idx[0])
+            val_end = int(val_idx[-1]) + 1
+            eff_purge = int(purge_days)
+            train_idx = np.concatenate([
+                np.arange(0, max(0, val_start - eff_purge)),
+                np.arange(min(N, val_end + eff_purge), N),
+            ])
+            while len(train_idx) < 4 and eff_purge > 0:
+                eff_purge -= 1
+                train_idx = np.concatenate([
+                    np.arange(0, max(0, val_start - eff_purge)),
+                    np.arange(min(N, val_end + eff_purge), N),
+                ])
+            if len(train_idx) == 0:
+                continue
+
+            # Guarantee 100% disjointness between Optuna fit set and OOS val set
+            assert set(train_idx.tolist()).isdisjoint(set(val_idx.tolist())), "CPCV train/val overlap detected"
+
+            train_cache = _slice_cache(train_idx)
+            val_cache = _slice_cache(val_idx)
+
+            def _fold_obj(trial, _tc=train_cache):
+                gene = PolicyGene(
+                    threshold_pct=trial.suggest_int("threshold_pct", 40, 82),
+                    base_kelly_fraction=trial.suggest_float("base_kelly_fraction", 0.03, 0.10, log=True),
+                    leverage_cap=trial.suggest_float("leverage_cap", 0.5, 2.5),
+                    divergence_gate=trial.suggest_float("divergence_gate", 0.20, 0.50),
+                    regime_gate=trial.suggest_float("regime_gate", 0.25, 0.70),
+                    synergy_boost_weight=trial.suggest_float("synergy_boost_weight", 0.05, 0.35),
+                    anti_sniper_gate=trial.suggest_float("anti_sniper_gate", 0.25, 0.70),
+                )
+                return float(self._batch_evaluate_policy_gene(gene, _tc, self.bankroll_vnd)["fitness"])
+
+            # Persist fold Optuna trials to SQLite when storage_url is provided (Lưu trials CPCV vào SQLite khi có storage_url)
+            study_kwargs: Dict[str, Any] = {
+                "direction": "maximize",
+                "sampler": optuna.samplers.TPESampler(seed=42 + fold_id),
+            }
+            if storage_url:
+                study_kwargs["study_name"] = f"allocator_v2_policy_wfo_fold{fold_id}"
+                study_kwargs["storage"] = storage_url
+                study_kwargs["load_if_exists"] = True
+            fold_study = optuna.create_study(**study_kwargs)
+            fold_study.optimize(
+                _fold_obj,
+                n_trials=max(1, int(n_trials_per_fold)),
+                timeout=per_fold_timeout,
+                n_jobs=1,
+                show_progress_bar=False,
+            )
+            total_trials += len(fold_study.trials)
+            fold_gene = PolicyGene(**fold_study.best_params)
+            val_eval = self._batch_evaluate_policy_gene(fold_gene, val_cache, self.bankroll_vnd)
+            fold_oos = val_eval["daily_pnls"].tolist()
+            oos_daily_pnls.extend(fold_oos)
+            fold_results.append({
+                "fold_id": fold_id,
+                "train_idx": train_idx.tolist(),
+                "val_idx": val_idx.tolist(),
+                "best_gene": fold_gene,
+                "val_fitness": float(val_eval["fitness"]),
+                "val_sharpe": float(val_eval["sharpe"]),
+                "val_mean_pnl": float(np.mean(fold_oos)) if fold_oos else 0.0,
+            })
+
+        if not fold_results:
+            raise RuntimeError("CPCV không tạo được fold hợp lệ nào")
+
+        # Select winning fold's PolicyGene by strictly Out-of-Sample val_fitness
+        best_fold = max(fold_results, key=lambda r: r["val_fitness"])
+        return {
+            "best_gene": best_fold["best_gene"],
+            "oos_daily_pnls": oos_daily_pnls,
+            "fold_results": fold_results,
+            "total_trials": total_trials,
+            "n_folds": len(fold_results),
+        }
+
     def verify_two_tier_soft_gate(
         self,
         cpcv_daily_pnls: List[float],
         vault_daily_pnls: List[float],
-        strictness: Optional[float] = None
+        strictness: Optional[float] = None,
+        n_trials: int = 1,
+        min_cpcv_sharpe: float = 0.70,
+        max_cpcv_dd: float = 0.35,
+        min_cpcv_dsr: float = 0.85,
     ) -> Dict[str, Any]:
         """
-        Kiểm định Cổng 2 Tầng (Two-Tier Soft-Gate) — Hotfix v2.0.
-        - Tier 1: CPCV 10 năm (Mean PnL > 0 và Sharpe > 0).
-        - Tier 2: The Vault Holdout 120d — Bổ sung kiểm tra activity:
-            * vault_activity_rate >= 15% (tối thiểu 15% phiên có giao dịch thực).
-            * vault_mean_pnl > 0 (không chấp nhận chuỗi toàn số 0).
-            * 95% Bootstrap Lower Bound > 0 HOẶC prob_positive >= strictness.
+        Kiểm định Cổng 2 Tầng (Two-Tier Soft-Gate) — Hotfix v2.0 + Forensic Gate (Sharpe>=0.70, MaxDD<=0.35, DSR>=0.85).
         """
+        from scipy.stats import skew, kurtosis
+        from src.strategy.trainers.base_stream_trainer import compute_deflated_sharpe_ratio
+
         target_strictness = strictness if strictness is not None else getattr(self, "gate_strictness", 0.80)
         cpcv_arr = np.asarray(cpcv_daily_pnls, dtype=np.float64)
         cpcv_mean = float(np.mean(cpcv_arr)) if len(cpcv_arr) > 0 else 0.0
         cpcv_std = float(np.std(cpcv_arr)) if len(cpcv_arr) > 0 else 1.0
         cpcv_sharpe = (cpcv_mean / (cpcv_std + 1e-8)) * np.sqrt(252) if cpcv_std > 0 else 0.0
 
-        # Tier 1: CPCV activity + PnL
+        # Peak-to-trough MaxDD & DSR trên chuỗi OOS CPCV
+        if len(cpcv_arr) > 0:
+            eq_curve = float(self.bankroll_vnd) + np.cumsum(cpcv_arr)
+            pk_curve = np.maximum.accumulate(np.maximum(eq_curve, 1e-8))
+            dd_curve = (pk_curve - eq_curve) / np.maximum(pk_curve, 1e-8)
+            cpcv_max_dd = float(np.max(dd_curve))
+            skew_val = float(skew(cpcv_arr)) if len(cpcv_arr) >= 3 and cpcv_std > 1e-9 else 0.0
+            kurt_val = float(kurtosis(cpcv_arr, fisher=False)) if len(cpcv_arr) >= 4 and cpcv_std > 1e-9 else 3.0
+            cpcv_dsr = float(
+                compute_deflated_sharpe_ratio(
+                    sharpe_observed=cpcv_sharpe,
+                    n_trials=max(1, int(n_trials)),
+                    n_obs=len(cpcv_arr),
+                    skew=skew_val,
+                    kurtosis=kurt_val,
+                )
+            )
+        else:
+            cpcv_max_dd = 1.0
+            cpcv_dsr = 0.0
+
+        # Tier 1: CPCV activity + PnL + Sharpe + MaxDD + DSR
         cpcv_active_days = sum(1 for p in cpcv_daily_pnls if p != 0.0)
         cpcv_activity_rate = cpcv_active_days / max(len(cpcv_daily_pnls), 1)
-        tier1_passed = bool(cpcv_mean > 0.0 and cpcv_sharpe > 0.0 and cpcv_activity_rate >= 0.20)
+        tier1_passed = bool(
+            cpcv_mean > 0.0
+            and cpcv_sharpe >= float(min_cpcv_sharpe)
+            and cpcv_max_dd <= float(max_cpcv_dd)
+            and cpcv_dsr >= float(min_cpcv_dsr)
+            and cpcv_activity_rate >= 0.20
+        )
 
         # Tier 2: Vault Bootstrap + Activity Guard (Hotfix v2.0)
         vault_arr = np.asarray(vault_daily_pnls, dtype=np.float64)
@@ -1382,6 +1839,8 @@ class AllocatorTrainerV2:
             "cpcv_metrics": {
                 "mean_pnl": cpcv_mean,
                 "sharpe": cpcv_sharpe,
+                "max_dd": cpcv_max_dd,
+                "dsr": cpcv_dsr,
                 "total_days": len(cpcv_arr),
                 "activity_rate": cpcv_activity_rate
             },
@@ -1398,66 +1857,120 @@ class AllocatorTrainerV2:
         eval_dates: List[str],
         active_dates: List[str],
         draw_map: Dict[str, Dict[str, Any]],
-        vault_cutoff: str
+        vault_cutoff: str,
+        summary_parquet_path: str = OOS_AUDIT_SUMMARY_PATH,
     ) -> Dict[str, Dict[str, np.ndarray]]:
         """
-        Xây dựng cache dự đoán tín hiệu thực tế (Zero Lookahead) cho các ngày đánh giá.
-        Ưu tiên 1: Đọc từ các file OOS Audit JSONL thực tế (M1, M2, M3, M8).
-        Ưu tiên 2: Tính toán phân phối xác suất thống kê đa chu kỳ thực tế (Zero Synthetic Sin):
-          - M1: Động lượng tần suất 30 ngày (30-day Rolling Empirical Momentum)
-          - M2: Chu kỳ ngắn hạn 7 ngày (7-day Cyclical Empirical Frequency)
-          - M3: Kết hợp thích ứng động lượng dài & ngắn (Adaptive Momentum Blend)
-        Tuyệt đối không sử dụng hàm sin hay giá trị ngẫu nhiên.
+        Xây dựng cache dự đoán tín hiệu đã hiệu chuẩn (Zero Lookahead) cho A_Allocator V2.
+        Ưu tiên 1: Đọc cache/oos_audit_summary.parquet (< 5MB, tương thích Cloud GPU Kaggle).
+        Ưu tiên 2: Đọc từ root models_champion/*_oos_audit.jsonl sạch (KHÔNG đọc retired/legacy_zombies),
+                   hiệu chuẩn qua B2_Calibrator để đồng nhất phân phối Live Serve.
         """
         import glob
         preds_cache: Dict[str, Dict[str, np.ndarray]] = {}
-
-        # 1. Nạp từ các OOS audit JSONL có sẵn
-        audit_files = [f for f in glob.glob("models_champion/*_oos_audit.jsonl") 
-                       if "allocator" not in os.path.basename(f)]
-        audit_files += [f for f in glob.glob("models_champion/retired/legacy_zombies/*_oos_audit.jsonl")
-                        if "allocator" not in os.path.basename(f)]
-
         audit_data: Dict[str, Dict[str, Dict[int, float]]] = {}
-        for af in audit_files:
-            bname = os.path.basename(af)
-            parts = bname.split("_")
-            if len(parts) >= 3:
-                mod = parts[1]
-                st = parts[2]
-            else:
-                continue
-            if mod not in ["m1", "m2", "m3", "m8"] or st not in ["match2", "top2", "consensus"]:
-                continue
-            key_st = "match2" if "match2" in st else "top2"
-            key_name = f"{mod}_{key_st}"
-            try:
-                with open(af, "r", encoding="utf-8") as f:
-                    for line in f:
-                        if "AUDIT_HEADER" in line:
-                            continue
-                        t = json.loads(line.strip())
-                        d_str = t.get("date", "")
-                        if not d_str:
-                            continue
-                        num_val = t.get("number")
-                        if isinstance(num_val, int) and 0 <= num_val < 100:
-                            if d_str not in audit_data:
-                                audit_data[d_str] = {}
-                            if key_name not in audit_data[d_str]:
-                                audit_data[d_str][key_name] = {}
-                            audit_data[d_str][key_name][num_val] = float(t.get("proba", 0.0))
-            except Exception as e_af:
-                logger.debug(f"Lỗi đọc file audit {af}: {e_af}")
+        loaded_from_parquet = False
 
-        # 2. Xây dựng cache cho từng ngày trong eval_dates (FIX-6 Option A: Strict Mode)
-        # Chỉ giữ lại các ngày có OOS Audit thực tế từ Champion Models (M1/M2/M3/M8)
-        # Triệt tiêu 100% Domain Mismatch, gene được tối ưu đúng trên phân phối xác suất Live Trade
-        for idx, d_str in enumerate(eval_dates):
+        # Priority 1: Compact Calibrated OOS Summary Parquet (tự động refresh nếu cũ hơn vault_cutoff và local có *_audit.json mới hơn)
+        if summary_parquet_path and os.path.exists(summary_parquet_path):
+            try:
+                df_sum = pd.read_parquet(summary_parquet_path)
+                if (
+                    summary_parquet_path == OOS_AUDIT_SUMMARY_PATH
+                    and not df_sum.empty
+                    and "date" in df_sum.columns
+                    and str(df_sum["date"].astype(str).max())[:10] < str(vault_cutoff)[:10]
+                    and glob.glob("models_champion/*_audit.json")
+                ):
+                    refreshed = self.export_oos_audit_summary(output_path=summary_parquet_path, apply_calibration=True)
+                    if refreshed and os.path.exists(summary_parquet_path):
+                        df_sum = pd.read_parquet(summary_parquet_path)
+                if not df_sum.empty and {"date", "stream_key", "number", "proba"}.issubset(df_sum.columns):
+                    for d_str, s_k, num_val, p_val in zip(
+                        df_sum["date"].astype(str),
+                        df_sum["stream_key"].astype(str),
+                        df_sum["number"].astype(int),
+                        df_sum["proba"].astype(float),
+                    ):
+                        if 0 <= num_val < 100:
+                            audit_data.setdefault(d_str, {}).setdefault(s_k, {})[num_val] = p_val
+                    loaded_from_parquet = bool(audit_data)
+                    if loaded_from_parquet:
+                        logger.info(f"✅ [A_ALLOCATOR V2] Đã nạp OOS calibrated cache từ {summary_parquet_path} ({len(audit_data)} ngày)")
+            except Exception as pq_err:
+                logger.warning(f"⚠️ [A_ALLOCATOR V2] Không đọc được {summary_parquet_path}, fallback sang JSONL: {pq_err}")
+
+        # Priority 2: Clean root models_champion/*_oos_audit.jsonl + B2_Calibrator (bỏ retired/legacy_zombies)
+        if not loaded_from_parquet:
+            audit_files = [
+                f for f in glob.glob("models_champion/*_oos_audit.jsonl")
+                if "allocator" not in os.path.basename(f).lower()
+                and "quarantine" not in os.path.basename(f).lower()
+            ]
+            calibrator = None
+            try:
+                from src.strategy.b2_calibrator import B2_Calibrator
+                calibrator = B2_Calibrator()
+            except Exception:
+                pass
+
+            for af in audit_files:
+                bname = os.path.basename(af)
+                parts = bname.split("_")
+                if len(parts) >= 3 and parts[0].upper() in ("MB", "MT", "MN"):
+                    mod, st = parts[1].lower(), parts[2].lower()
+                elif len(parts) >= 2 and parts[0].lower() in ("m1", "m2", "m3", "m8"):
+                    mod, st = parts[0].lower(), parts[1].lower()
+                else:
+                    continue
+                if mod not in ["m1", "m2", "m3", "m8"] or st not in ["match2", "top2", "consensus"]:
+                    continue
+                key_st = "match2" if "match2" in st else "top2"
+                key_name = f"{mod}_{key_st}"
+                raw_records = []
+                already_cal = False
+                try:
+                    with open(af, "r", encoding="utf-8") as f:
+                        for line in f:
+                            if "AUDIT_HEADER" in line:
+                                try:
+                                    hdr = json.loads(line.strip())
+                                    already_cal = bool(hdr.get("calibrated", False))
+                                except Exception:
+                                    pass
+                                continue
+                            t = json.loads(line.strip())
+                            d_str = str(t.get("date", ""))
+                            num_val = t.get("number")
+                            if d_str and isinstance(num_val, int) and 0 <= num_val < 100:
+                                raw_records.append((d_str, num_val, float(t.get("proba", 0.0))))
+                except Exception as e_af:
+                    logger.debug(f"Lỗi đọc file audit {af}: {e_af}")
+                    continue
+
+                if raw_records:
+                    probs_arr = np.array([r[2] for r in raw_records], dtype=np.float64)
+                    if calibrator is not None and not already_cal:
+                        try:
+                            probs_arr = np.asarray(calibrator.calibrate_array(key_name, probs_arr), dtype=np.float64)
+                        except Exception:
+                            pass
+                    for idx_r, (d_str, num_val, _p) in enumerate(raw_records):
+                        audit_data.setdefault(d_str, {}).setdefault(key_name, {})[num_val] = float(probs_arr[idx_r])
+
+            if audit_data and summary_parquet_path == OOS_AUDIT_SUMMARY_PATH:
+                try:
+                    self.export_oos_audit_summary(output_path=summary_parquet_path, apply_calibration=True)
+                except Exception:
+                    pass
+
+        # 2. Chỉ giữ lại các ngày có OOS Audit thực tế từ Champion Models (M1/M2/M3/M8)
+        for d_str in eval_dates:
             if d_str not in audit_data:
-                continue  # Bỏ qua ngày thiếu OOS audit, không dùng fallback empirical
+                continue
 
             day_aud = audit_data[d_str]
+            # Khởi tạo uniform prior cho stream vắng mặt; stream có sparse picks (<50 số) sẽ hạ nền xuống dưới min_sel bên dưới
             p_m1_m2 = np.full(100, 0.27, dtype=np.float64)
             p_m2_m2 = np.full(100, 0.27, dtype=np.float64)
             p_m3_m2 = np.full(100, 0.27, dtype=np.float64)
@@ -1465,9 +1978,15 @@ class AllocatorTrainerV2:
             p_m2_t2 = np.full(100, 0.01, dtype=np.float64)
             p_m3_t2 = np.full(100, 0.01, dtype=np.float64)
 
-            for st_k, p_arr in [("m1_match2", p_m1_m2), ("m2_match2", p_m2_m2), ("m3_match2", p_m3_m2),
-                                ("m1_top2", p_m1_t2), ("m2_top2", p_m2_t2), ("m3_top2", p_m3_t2)]:
-                if st_k in day_aud:
+            for st_k, p_arr, is_m2 in [
+                ("m1_match2", p_m1_m2, True), ("m2_match2", p_m2_m2, True), ("m3_match2", p_m3_m2, True),
+                ("m1_top2", p_m1_t2, False), ("m2_top2", p_m2_t2, False), ("m3_top2", p_m3_t2, False),
+            ]:
+                if st_k in day_aud and day_aud[st_k]:
+                    if len(day_aud[st_k]) < 50:
+                        min_sel = float(min(day_aud[st_k].values()))
+                        bg_floor = min(0.18, min_sel * 0.75) if is_m2 else min(0.005, min_sel * 0.50)
+                        p_arr[:] = max(1e-4, bg_floor)
                     for n_val, prob_val in day_aud[st_k].items():
                         p_arr[n_val] = prob_val
 
@@ -1498,6 +2017,7 @@ class AllocatorTrainerV2:
             "champion_id": "MB_a_allocator_v2",
             "stream": "unified_allocator",
             "region": self.region,
+            "payout_mode": self.mode,
             "version": "2.0.0",
             "best_gene": {
                 "threshold_pct": gene.threshold_pct,
@@ -1659,44 +2179,39 @@ class AllocatorTrainerV2:
         logger.info(f"⚡ [A_Allocator V2] Đang precompute ma trận danh mục cho {len(tuning_dates)} ngày Active CPCV...")
         raw_tuning_cache = self._build_raw_daily_eval_cache(tuning_dates, sample_preds_cache, draw_map)
         logger.info(f"⚡ [A_Allocator V2] Đang precompute ma trận danh mục cho {len(vault_dates)} ngày The Vault...")
-        raw_vault_cache = self._build_raw_daily_eval_cache(vault_dates, sample_preds_cache, draw_map)
-
-        def optuna_objective(trial):
-            # Khóa cứng Exposure trần 15% (Dynamic Leverage Policy Sprint 51)
-            # Search space đã được siết chặt (Hotfix v2.0): loại bỏ vùng cực đoan gây tê liệt
-            gene = PolicyGene(
-                threshold_pct=trial.suggest_int("threshold_pct", 40, 82),
-                base_kelly_fraction=trial.suggest_float("base_kelly_fraction", 0.03, 0.10, log=True),
-                leverage_cap=trial.suggest_float("leverage_cap", 0.5, 2.5),
-                divergence_gate=trial.suggest_float("divergence_gate", 0.20, 0.50),
-                regime_gate=trial.suggest_float("regime_gate", 0.25, 0.70),
-                synergy_boost_weight=trial.suggest_float("synergy_boost_weight", 0.05, 0.35),
-                anti_sniper_gate=trial.suggest_float("anti_sniper_gate", 0.25, 0.70),
-            )
-
-            eval_res = self._batch_evaluate_policy_gene(gene, raw_tuning_cache, self.bankroll_vnd)
-            return float(eval_res["fitness"])
-
-        logger.info(f"🚀 [A_Allocator V2] Bắt đầu Optuna Vectorized Optimization ({loops} loops, budget={time_budget_seconds}s)...")
-        study.optimize(
-            optuna_objective,
-            n_trials=loops,
-            timeout=time_budget_seconds if time_budget_seconds > 0 else None,
-            n_jobs=1,
-            show_progress_bar=False
+        active_peaks = raw_tuning_cache.get("peak_vals")
+        raw_vault_cache = self._build_raw_daily_eval_cache(
+            vault_dates,
+            sample_preds_cache,
+            draw_map,
+            prior_peak_history=active_peaks.tolist() if active_peaks is not None and len(active_peaks) > 0 else None,
         )
-        best_params = study.best_params
-        best_gene = PolicyGene(**best_params)
-        logger.info(f"🏆 Optuna Best PolicyGene: {best_params} | Value: {study.best_value:.4f}")
 
-        # Chạy kiểm định Two-Tier Soft-Gate qua Vectorized Engine
-        cpcv_eval = self._batch_evaluate_policy_gene(best_gene, raw_tuning_cache, self.bankroll_vnd)
+        # Run genuine 5-fold chronological CPCV (Optuna chỉ fit train_idx, chấm Tier 1 trên OOS val_idx)
+        n_trials_per_fold = max(5, int(loops) // 5) if loops else 20
+        logger.info(f"🚀 [A_Allocator V2] Bắt đầu 5-Fold Chronological CPCV ({n_trials_per_fold} trials/fold, budget={time_budget_seconds}s)...")
+        cpcv_res = self.run_chronological_cpcv(
+            raw_tuning_cache=raw_tuning_cache,
+            n_folds=5,
+            n_trials_per_fold=n_trials_per_fold,
+            purge_days=5,
+            time_budget_seconds=float(time_budget_seconds or 0.0),
+            storage_url=db_path,
+        )
+        best_gene = cpcv_res["best_gene"]
+        cpcv_pnls = cpcv_res["oos_daily_pnls"]
+        logger.info(f"🏆 CPCV OOS Best PolicyGene: {best_gene} (folds={cpcv_res['n_folds']}, total_trials={cpcv_res['total_trials']})")
+
+        # Chạy kiểm định Two-Tier Soft-Gate: Tier 1 = CPCV OOS thuần, Tier 2 = Vault độc lập
         vault_eval = self._batch_evaluate_policy_gene(best_gene, raw_vault_cache, self.bankroll_vnd)
-
-        cpcv_pnls = cpcv_eval["daily_pnls"].tolist()
         vault_pnls = vault_eval["daily_pnls"].tolist()
 
-        gate_res = self.verify_two_tier_soft_gate(cpcv_pnls, vault_pnls, strictness=self.gate_strictness)
+        gate_res = self.verify_two_tier_soft_gate(
+            cpcv_pnls,
+            vault_pnls,
+            strictness=self.gate_strictness,
+            n_trials=cpcv_res["total_trials"],
+        )
         logger.info(f"🛡️ Kết quả Two-Tier Soft-Gate: passed={gate_res['passed']} (Tier1={gate_res['tier1_cpcv_passed']}, Tier2={gate_res['tier2_vault_passed']})")
 
         self.save_champion_gene(best_gene, gate_res)
@@ -1711,11 +2226,15 @@ if __name__ == "__main__":
     parser.add_argument("--module", type=str, default="a")
     parser.add_argument("--stream", type=str, default="unified_v2", help="Stream/Target: match2, top2, unified, unified_v2")
     parser.add_argument("--budget", type=float, default=0, help="Time budget (giây)")
+    parser.add_argument("--fold-strategy", type=str, default="forward", choices=["forward", "cpcv"],
+                        help="WFO fold strategy (CLI compatibility)")
     args = parser.parse_args()
 
     if args.stream in ["unified_v2", "a_allocator_v2", "v2"]:
-        logger.info(f"🚀 Khởi chạy A_Allocator V2 Policy Trainer (region={args.region}, loops={args.loops}, budget={args.budget}s)...")
-        trainer_v2 = AllocatorTrainerV2(region=args.region, mode="offline")
+        from src.strategy.evolutionary_gym import resolve_payout_mode
+        resolved_mode = resolve_payout_mode()
+        logger.info(f"🚀 Khởi chạy A_Allocator V2 Policy Trainer (region={args.region}, mode={resolved_mode}, loops={args.loops}, budget={args.budget}s)...")
+        trainer_v2 = AllocatorTrainerV2(region=args.region, mode=resolved_mode)
         trainer_v2.run_infinite_loop(loops=args.loops, time_budget_seconds=args.budget)
     else:
         logger.info(f"🚀 Khởi chạy A_Allocator Trainer V1 (stream={args.stream}, loops={args.loops}, budget={args.budget}s)...")

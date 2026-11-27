@@ -175,9 +175,8 @@ class SwarmGeneticHarvester:
         """Nạp M8 Consensus model nếu tồn tại."""
         if os.path.exists(self.m8_path):
             try:
-                import pickle
-                with open(self.m8_path, "rb") as f:
-                    m8_model = pickle.load(f)
+                import joblib
+                m8_model = joblib.load(self.m8_path)
                 return {"model": m8_model, "path": self.m8_path, "status": "LOADED"}
             except Exception as e:
                 logger.warning(f"[SWARM HARVESTER] Lỗi nạp M8 model: {e}")
@@ -389,7 +388,7 @@ class SwarmConsensusMatrix:
         # 4. Nhận diện các mô hình chủ chốt để tính giao thoa
         m1_top3_idx = self._find_model_idx(model_names, ["m1_top3", "top3"])
         m2_cb2_idx  = self._find_model_idx(model_names, ["m2_combo2", "m2_cb2", "combo2"])
-        m2_t2_idx   = self._find_model_idx(model_names, ["m2_top2", "top2"])
+        m2_t2_idx   = self._find_model_idx(model_names, ["m2_top2"])
         m1_cb1_idx  = self._find_model_idx(model_names, ["m1_combo2", "m1_cb2"])
         m1_t2_idx   = self._find_model_idx(model_names, ["m1_top2"])
 

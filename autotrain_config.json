@@ -18,36 +18,23 @@
     "cloud_train": {
         "enabled": true,
         "schedule_time": "09:00",
+        "cadence_days": 14,
+        "drift_triggered": true,
+        "drift_cooldown_days": 7,
         "n_trials": null,
-        "max_hours": 9,
+        "max_hours": 4,
         "auto_promote_green": true,
         "selected_models": [
             "m1_match2",
-            "m1_top2",
-            "m4_top2",
-            "m1_combo2",
             "m2_match2",
-            "m2_top2",
-            "m2_combo2",
-            "m3_match2",
-            "m3_top2",
-            "m3_combo2"
+            "m3_match2"
         ]
     },
     "models": [
         "a_allocator",
-        "m3_center_top3",
-        "m3_center_match3",
-        "m2_combo2",
-        "m1_combo2",
-        "m3_combo2",
         "m3_match2",
         "m2_match2",
         "m1_match2",
-        "m3_top2",
-        "m2_top2",
-        "m1_top2",
-        "m4_top2",
         "m8_consensus"
     ]
 }

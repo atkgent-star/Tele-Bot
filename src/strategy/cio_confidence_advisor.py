@@ -24,28 +24,82 @@ class CIOConfidenceAdvisor:
     def __init__(self, cache_path: str = "cache/cio_confidence_thresholds.json"):
         self.cache_path = cache_path
 
-    def _load_oos_trades(self, stream: str, lookback_months: int = 3) -> list:
-        """Đọc toàn bộ trade đã allocated trong OOS audit log của stream."""
-        patterns = [
-            f"models_champion/*{stream}*_oos_audit.jsonl",
-            f"models_champion/*_{stream}_*_oos_audit.jsonl",
-        ]
+    @staticmethod
+    def _load_quarantined_champions(config_path: str = "config/trade_champions.json") -> set:
+        """Load quarantined model identifiers from config/trade_champions.json (Nạp danh sách model cách ly)."""
+        if not os.path.exists(config_path):
+            return set()
+        try:
+            with open(config_path, "r", encoding="utf-8") as cf:
+                cfg = json.load(cf)
+            q_raw = cfg.get("quarantined", [])
+            if isinstance(q_raw, dict):
+                return {str(k).strip() for k in q_raw.keys() if str(k).strip()}
+            if isinstance(q_raw, list):
+                out = set()
+                for item in q_raw:
+                    if isinstance(item, str) and item.strip():
+                        out.add(item.strip())
+                    elif isinstance(item, dict):
+                        cid = item.get("model") or item.get("champion_id") or item.get("model_name")
+                        if cid:
+                            out.add(str(cid).strip())
+                return out
+        except Exception:
+            pass
+        return set()
+
+    @staticmethod
+    def _resolve_active_champion_id(stream: str):
+        """Resolve the single active Champion stem for this stream via ModelRegistry SSoT.
+        (Xác định đúng 1 Champion đang active của stream qua ModelRegistry để tránh trộn thang xác suất nhiều model.)
+        """
+        try:
+            from src.mlops.model_registry import ModelRegistry
+            active_path = ModelRegistry().get_best_model_path(stream)
+            if active_path:
+                return Path(active_path).stem
+        except Exception:
+            pass
+        return None
+
+    def _load_oos_trades(self, stream: str, lookback_months: int = 3, eval_holdout_days: int = 30, active_champion_id: str = None) -> list:
+        """Đọc toàn bộ trade đã allocated trong OOS audit log của Champion đang active (tránh trộn nhiều Champion)."""
         audit_files = []
-        for p in patterns:
-            audit_files.extend(glob.glob(p))
-        audit_files = list(set(audit_files))
+        resolved_cid = active_champion_id or self._resolve_active_champion_id(stream)
+        if resolved_cid:
+            direct_file = os.path.join("models_champion", f"{resolved_cid}_oos_audit.jsonl")
+            if os.path.isfile(direct_file):
+                audit_files = [direct_file]
+
+        if not audit_files:
+            patterns = [
+                f"models_champion/*{stream}*_oos_audit.jsonl",
+                f"models_champion/*_{stream}_*_oos_audit.jsonl",
+            ]
+            for p in patterns:
+                audit_files.extend(glob.glob(p))
+            audit_files = list(set(audit_files))
 
         if not audit_files:
             return []
 
-        # Lùi lại lookback_months tháng
-        cutoff_date = datetime.now() - timedelta(days=lookback_months * 30)
+        quarantined_ids = self._load_quarantined_champions()
+        holdout_days = max(0, int(eval_holdout_days or 0))
+        now_dt = datetime.now()
+        calibration_end_str = (now_dt - timedelta(days=holdout_days)).strftime("%Y-%m-%d")
+        # Lùi lại lookback_months tháng từ hiện tại (hoặc trước calibration_end_str)
+        cutoff_date = now_dt - timedelta(days=lookback_months * 30 + holdout_days)
         cutoff_str = cutoff_date.strftime("%Y-%m-%d")
 
         trades = []
         is_combo_stream = "combo" in stream.lower() or "cb" in stream.lower()
         for f in audit_files:
             try:
+                stem = Path(f).stem.replace("_oos_audit", "")
+                if any(q == stem or q in stem or stem in q for q in quarantined_ids):
+                    logger.warning(f"[CIO-ADVISOR] Bỏ qua {Path(f).name}: model nằm trong quarantined.")
+                    continue
                 # ── PRODUCTION-SAFE GATE ──────────────────────────────────────
                 # Chỉ đọc OOS từ model đã PASS audit (production_safe=True, status=PASS).
                 # Nếu đọc từ model FAIL, p_abs sẽ bị tính sai → ngưỡng ảo cao → NO_TRADE.
@@ -108,8 +162,10 @@ class CIOConfidenceAdvisor:
                     elif not _header_ok:
                         continue
 
-                    if t.get("allocated") and t.get("date", "") >= cutoff_str:
-                        _file_trades.append(t)
+                    if t.get("allocated"):
+                        t_date = str(t.get("date", ""))[:10]
+                        if cutoff_str <= t_date <= calibration_end_str:
+                            _file_trades.append(t)
 
                 if _header_ok:
                     trades.extend(_file_trades)
@@ -146,21 +202,57 @@ class CIOConfidenceAdvisor:
         lookback_months: int = 3,
         breakeven_win_rate: float = None,
         min_sample_size: int = 30,
+        eval_holdout_days: int = 30,
     ) -> dict:
         """
         Tìm P_abs thấp nhất mà tại đó win-rate của các trade có prob >= P_abs
         vẫn vượt breakeven_win_rate. Dùng percentile scan (đơn giản, ổn định
         hơn binary search vì hàm win-rate-theo-threshold không đơn điệu tuyệt đối).
         """
-        trades = self._load_oos_trades(stream, lookback_months)
+        import inspect
+
+        holdout_days = max(0, int(eval_holdout_days or 0))
+        calibration_end_str = (datetime.now() - timedelta(days=holdout_days)).strftime("%Y-%m-%d")
+        active_cid = self._resolve_active_champion_id(stream)
+        try:
+            sig = inspect.signature(self._load_oos_trades)
+            accepts_holdout = (
+                "eval_holdout_days" in sig.parameters
+                or any(p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values())
+            )
+            accepts_cid = (
+                "active_champion_id" in sig.parameters
+                or any(p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values())
+            )
+        except Exception:
+            accepts_holdout = False
+            accepts_cid = False
+
+        if accepts_holdout and accepts_cid:
+            trades = self._load_oos_trades(stream, lookback_months, eval_holdout_days=holdout_days, active_champion_id=active_cid)
+        elif accepts_holdout:
+            trades = self._load_oos_trades(stream, lookback_months, eval_holdout_days=holdout_days)
+        else:
+            trades = self._load_oos_trades(stream, lookback_months)
+
+        if holdout_days > 0 and trades:
+            trades = [
+                t for t in trades
+                if not t.get("date") or str(t.get("date"))[:10] <= calibration_end_str
+            ]
 
         if len(trades) < min_sample_size:
-            return {
+            res_low = {
                 "p_abs": 1.0,  # Chưa đủ dữ liệu → mặc định chặn (nhất quán Vấn đề 4)
                 "method": "insufficient_sample_default_block",
                 "n_trades": len(trades),
                 "lookback_months": lookback_months,
+                "eval_holdout_days": holdout_days,
+                "calibration_window_end": calibration_end_str,
             }
+            if active_cid:
+                res_low["champion_id"] = active_cid
+            return res_low
 
         if breakeven_win_rate is None:
             breakeven_win_rate = self._infer_breakeven(trades)
@@ -188,13 +280,18 @@ class CIOConfidenceAdvisor:
         if best_p_abs < min_safe_floor:
             best_p_abs = min_safe_floor
 
-        return {
+        res_ok = {
             "p_abs": best_p_abs,
             "method": "oos_audit_win_rate_scan",
             "breakeven_win_rate_used": round(breakeven_win_rate, 4),
             "n_trades": len(trades),
             "lookback_months": lookback_months,
+            "eval_holdout_days": holdout_days,
+            "calibration_window_end": calibration_end_str,
         }
+        if active_cid:
+            res_ok["champion_id"] = active_cid
+        return res_ok
 
     def run_full_advisory(self, streams: list = None) -> dict:
         """
@@ -213,11 +310,38 @@ class CIOConfidenceAdvisor:
                         discovered_streams.add(f"{parts[i]}_{parts[i+1]}")
             streams = sorted(list(discovered_streams)) or ["m1_match2", "m2_match2", "m1_combo2", "m1_top2"]
 
+        prev_cache = {}
+        if os.path.exists(self.cache_path):
+            try:
+                with open(self.cache_path, "r", encoding="utf-8") as pf:
+                    prev_cache = json.load(pf)
+            except Exception:
+                prev_cache = {}
+
         results = {}
         for stream in streams:
             result = self.compute_p_abs(stream)
-            result["computed_at"] = datetime.now().isoformat()
-            results[stream] = result
+            # Preserve prior valid p_abs (< 1.0) instead of deadlocking at 1.0 when sample count temporarily drops
+            # (Bảo toàn ngưỡng p_abs hợp lệ trước đó thay vì tự khóa 1.0 khi mẫu tạm thiếu)
+            prev_entry = prev_cache.get(stream) if isinstance(prev_cache, dict) else None
+            if (
+                result.get("method") == "insufficient_sample_default_block"
+                and isinstance(prev_entry, dict)
+                and 0.0 < float(prev_entry.get("p_abs", 1.0)) < 0.99
+            ):
+                preserved = dict(prev_entry)
+                preserved["method"] = "insufficient_sample_stale_preserved"
+                preserved["stale_preserved"] = True
+                preserved["n_trades"] = result.get("n_trades", 0)
+                preserved["checked_at"] = datetime.now().isoformat()
+                results[stream] = preserved
+                logger.warning(
+                    f"[CIO-ADVISOR] {stream}: Thiếu mẫu ({result.get('n_trades', 0)} trades), "
+                    f"giữ lại p_abs hợp lệ cũ={preserved['p_abs']:.4f} (stale_preserved=True)."
+                )
+            else:
+                result["computed_at"] = datetime.now().isoformat()
+                results[stream] = result
 
         Path(self.cache_path).parent.mkdir(parents=True, exist_ok=True)
         with open(self.cache_path, "w", encoding="utf-8") as f:

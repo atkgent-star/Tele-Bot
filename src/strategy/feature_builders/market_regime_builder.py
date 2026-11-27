@@ -164,7 +164,19 @@ class MarketRegimeVectorBuilder:
 
         # ── PHÂN LỚP 2: Markov Transition Dynamics (4D)
         m_trans = np.ones((10, 10)) * 0.01  # Laplace smoothing
-        if "number" in df_30.columns:
+        hit_col = "match_2_hits" if "match_2_hits" in df_30.columns else ("hits" if "hits" in df_30.columns else None)
+        if "number" in df_30.columns and hit_col is not None:
+            # F1-R0 FIX: Only transition across actual winning numbers (weighted by hit count), not static 0..99 grid
+            # (Chỉ tính Markov chuyển trạng thái trên các số thực sự nổ để tránh variance=0)
+            hit_rows = df_30[pd.to_numeric(df_30[hit_col], errors="coerce").fillna(0) > 0]
+            if not hit_rows.empty:
+                hit_nums = pd.to_numeric(hit_rows["number"], errors="coerce").fillna(0).astype(int).values % 100
+                hit_counts = np.maximum(1, pd.to_numeric(hit_rows[hit_col], errors="coerce").fillna(1).astype(int).values)
+                seq_nums = np.repeat(hit_nums, hit_counts)
+                if len(seq_nums) > 1:
+                    heads = seq_nums // 10
+                    np.add.at(m_trans, (heads[:-1], heads[1:]), 1.0)
+        elif "number" in df_30.columns:
             nums = pd.to_numeric(df_30["number"], errors="coerce").dropna().astype(int).values % 100
             if len(nums) > 1:
                 heads = nums // 10
@@ -195,9 +207,23 @@ class MarketRegimeVectorBuilder:
         sub_spectral_dates = dates[-self.spectral_window_size :] if len(dates) >= self.spectral_window_size else dates
         df_spectral = df_trailing[date_series_str.isin(set(sub_spectral_dates))]
 
-        # Chuỗi thời gian 1D (mean mỗi ngày)
+        # Chuỗi thời gian 1D (weighted mean của các số nổ mỗi ngày thay vì mean(0..99)=49.5)
         daily_signals = []
-        if "number" in df_spectral.columns or "val" in df_spectral.columns:
+        spec_hit_col = "match_2_hits" if "match_2_hits" in df_spectral.columns else ("hits" if "hits" in df_spectral.columns else None)
+        if ("number" in df_spectral.columns or "val" in df_spectral.columns) and spec_hit_col is not None:
+            val_col = "number" if "number" in df_spectral.columns else "val"
+            spec_dates_s = df_spectral["date"].astype(str).str.split().str[0]
+            spec_nums = pd.to_numeric(df_spectral[val_col], errors="coerce").fillna(0.0).values
+            spec_hits = np.maximum(0.0, pd.to_numeric(df_spectral[spec_hit_col], errors="coerce").fillna(0.0).values)
+            tmp_spec = pd.DataFrame({"_d": spec_dates_s.values, "_wh": spec_nums * spec_hits, "_h": spec_hits})
+            grp = tmp_spec.groupby("_d", sort=False).sum()
+            daily_wmeans = {
+                idx: (float(row["_wh"] / row["_h"]) if row["_h"] > 0 else 50.0)
+                for idx, row in grp.iterrows()
+            }
+            for d in sub_spectral_dates:
+                daily_signals.append(float(daily_wmeans.get(d, 50.0)))
+        elif "number" in df_spectral.columns or "val" in df_spectral.columns:
             val_col = "number" if "number" in df_spectral.columns else "val"
             daily_means = df_spectral.groupby(date_series_str)[val_col].mean().to_dict()
             for d in sub_spectral_dates:
@@ -211,11 +237,11 @@ class MarketRegimeVectorBuilder:
         fft_mag = np.abs(fft_complex[: len(fft_complex) // 2 + 1])
         power_spec = fft_mag ** 2 + 1e-12
 
-        # 9. High / Low Energy Ratio
+        # 9. High / Low Energy Ratio (Sprint 59 T-59-D3: log1p + denom floor 1.0 ngăn nổ biên độ 3.24e+14 phá PCA)
         half_idx = max(1, len(power_spec) // 2)
         low_energy = float(np.sum(power_spec[:half_idx]))
         high_energy = float(np.sum(power_spec[half_idx:]))
-        high_low_ratio = float(high_energy / (low_energy + 1e-12))
+        high_low_ratio = float(np.log1p(max(0.0, high_energy) / (max(0.0, low_energy) + 1.0)))
 
         # 10. Spectral Flatness
         geo_mean = float(np.exp(np.mean(np.log(power_spec))))
@@ -225,8 +251,8 @@ class MarketRegimeVectorBuilder:
         # 11. Dominant Frequency index
         dominant_freq = float(np.argmax(power_spec[1:]) + 1) if len(power_spec) > 1 else 0.0
 
-        # 12. Total Spectral Energy
-        total_energy = float(np.sum(power_spec))
+        # 12. Total Spectral Energy (Sprint 59 T-59-D3: log1p nén biên độ tránh lấn át PCA)
+        total_energy = float(np.log1p(max(0.0, float(np.sum(power_spec)))))
 
         # ── PHÂN LỚP 4: Unsupervised Latent PCA (4D)
         if self.pca_model is not None:
@@ -239,7 +265,9 @@ class MarketRegimeVectorBuilder:
             except Exception:
                 z1, z2, z3, z4 = 0.0, 0.0, 0.0, 0.0
         else:
-            z1, z2, z3, z4 = float(np.mean(p_30)), float(np.std(p_30)), float(np.max(p_30)), float(np.min(p_30))
+            # F1-R0 FIX: Avoid constant np.mean(p_30)=0.01; use 90th percentile tail concentration for z1
+            # (Dùng phân vị 90 của p_30 thay vì mean=0.01 cố định)
+            z1, z2, z3, z4 = float(np.percentile(p_30, 90)), float(np.std(p_30)), float(np.max(p_30)), float(np.min(p_30))
 
         return {
             "regime_dim_0": round(w1, 6),

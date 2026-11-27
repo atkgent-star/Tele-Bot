@@ -9,6 +9,7 @@ import pandas as pd
 import numpy as np
 import logging
 import time
+from typing import Optional
 
 from src.strategy.random_split_validator import PurgedTimeSeriesSplit
 from src.strategy.ml_brain import MLBrain
@@ -23,6 +24,40 @@ PAYOUT_CONFIG = {
         "combo2_cost": 50000, "combo2_payout": 800000,
     }
 }
+
+
+def resolve_payout_mode(
+    explicit_mode: Optional[str] = None,
+    config_path: str = "config/evolution_engine.yaml",
+) -> str:
+    """
+    Resolve active payout mode using precedence:
+    explicit_mode -> DINHSO_PAYOUT_MODE env -> YAML payout_mode -> "offline".
+    (Xác định chế độ bảng giá theo thứ tự ưu tiên: tham số -> env -> YAML -> "offline".)
+    """
+    candidate = ""
+    if isinstance(explicit_mode, str) and explicit_mode.strip():
+        candidate = explicit_mode.strip().lower()
+    else:
+        env_mode = os.environ.get("DINHSO_PAYOUT_MODE", "")
+        if env_mode and env_mode.strip():
+            candidate = env_mode.strip().lower()
+        elif config_path and os.path.exists(config_path):
+            try:
+                import yaml
+                with open(config_path, "r", encoding="utf-8") as f:
+                    cfg = yaml.safe_load(f) or {}
+                if isinstance(cfg, dict):
+                    yaml_mode = cfg.get("payout_mode")
+                    if yaml_mode is not None and str(yaml_mode).strip():
+                        candidate = str(yaml_mode).strip().lower()
+            except Exception as e:
+                logger.warning(f"⚠️ Không thể đọc payout_mode từ {config_path}: {e}")
+
+    if candidate in ("offline", "online"):
+        return candidate
+    return "offline"
+
 
 def get_payout_config(region: str, bookmaker: str = "offline") -> dict:
     """
@@ -53,10 +88,10 @@ def get_payout_config(region: str, bookmaker: str = "offline") -> dict:
             "region": "MB",
             "top2_cost": 10.0, "top2_payout": 990.0 if is_online else 700.0,
             "top3_cost": 10.0, "top3_payout": 9700.0 if is_online else 4000.0,
-            "center_top3_cost": 10.0, "center_top3_payout": 9700.0 if is_online else 4000.0,
+            "center_top3_cost": 10.0, "center_top3_payout": 95.0 if is_online else 90.0,
             "match2_cost": 135.0 if is_online else 115.0, "match2_payout": 495.0 if is_online else 400.0,
             "match3_cost": 115.0, "match3_payout": 4850.0 if is_online else 2000.0,
-            "center_match3_cost": 115.0, "center_match3_payout": 4850.0 if is_online else 2000.0,
+            "center_match3_cost": 10.0, "center_match3_payout": 38.0 if is_online else 35.0,
             "combo2_cost": 50.0, "combo2_payout": 850.0 if is_online else 500.0,
             "combo3_cost": 50.0, "combo3_payout": 3700.0 if is_online else 2000.0,
             "xien2_cost": 50.0, "xien2_payout": 850.0 if is_online else 500.0,
@@ -66,10 +101,10 @@ def get_payout_config(region: str, bookmaker: str = "offline") -> dict:
             "region": "MT",
             "top2_cost": 10.0, "top2_payout": 990.0 if is_online else 700.0,
             "top3_cost": 10.0, "top3_payout": 9700.0 if is_online else 4000.0,
-            "center_top3_cost": 10.0, "center_top3_payout": 9700.0 if is_online else 4000.0,
+            "center_top3_cost": 10.0, "center_top3_payout": 95.0 if is_online else 90.0,
             "match2_cost": 90.0, "match2_payout": 495.0 if is_online else 400.0,
             "match3_cost": 90.0, "match3_payout": 4850.0 if is_online else 2000.0,
-            "center_match3_cost": 90.0, "center_match3_payout": 4850.0 if is_online else 2000.0,
+            "center_match3_cost": 10.0, "center_match3_payout": 38.0 if is_online else 35.0,
             "combo2_cost": 50.0, "combo2_payout": 850.0 if is_online else 500.0,
             "combo3_cost": 50.0, "combo3_payout": 3700.0 if is_online else 2000.0,
             "xien2_cost": 50.0, "xien2_payout": 850.0 if is_online else 500.0,
@@ -79,10 +114,10 @@ def get_payout_config(region: str, bookmaker: str = "offline") -> dict:
             "region": "MN",
             "top2_cost": 10.0, "top2_payout": 990.0 if is_online else 700.0,
             "top3_cost": 10.0, "top3_payout": 9700.0 if is_online else 4000.0,
-            "center_top3_cost": 10.0, "center_top3_payout": 9700.0 if is_online else 4000.0,
+            "center_top3_cost": 10.0, "center_top3_payout": 95.0 if is_online else 90.0,
             "match2_cost": 80.0, "match2_payout": 495.0 if is_online else 400.0,
             "match3_cost": 80.0, "match3_payout": 4850.0 if is_online else 2000.0,
-            "center_match3_cost": 80.0, "center_match3_payout": 4850.0 if is_online else 2000.0,
+            "center_match3_cost": 10.0, "center_match3_payout": 38.0 if is_online else 35.0,
             "combo2_cost": 50.0, "combo2_payout": 850.0 if is_online else 500.0,
             "combo3_cost": 50.0, "combo3_payout": 3700.0 if is_online else 2000.0,
             "xien2_cost": 50.0, "xien2_payout": 850.0 if is_online else 500.0,

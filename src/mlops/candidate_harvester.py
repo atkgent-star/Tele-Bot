@@ -483,7 +483,8 @@ class CandidateHarvester:
                         "_threshold.json", "_audit.json", "_encode_maps.json",
                         "_calibration.json", "_macro_only.json", "_equity_curve.json",
                         "_xai_importance.json", "_preprocessing.json", "_activation.json",
-                        "_pca_encoder.pkl", "_regime_scaler.pkl", "_oos_audit.jsonl"
+                        "_pca_encoder.pkl", "_regime_scaler.pkl", "_oos_audit.jsonl",
+                        "_element_router.joblib", "_element_router.pkl"
                     )):
                         return os.path.join(root, fname)
             return None
@@ -491,7 +492,8 @@ class CandidateHarvester:
         meta_suffixes = (
             '_threshold.json', '_audit.json', '_encode_maps.json', 
             '_calibration.json', '_macro_only.json', '_equity_curve.json', '_xai_importance.json',
-            '_preprocessing.json', '_activation.json', '_pca_encoder.pkl', '_regime_scaler.pkl', '_oos_audit.jsonl'
+            '_preprocessing.json', '_activation.json', '_pca_encoder.pkl', '_regime_scaler.pkl', '_oos_audit.jsonl',
+            '_element_router.joblib', '_element_router.pkl'
         )
         for ext in ['.json', '.joblib', '.pkl', '.ubj']:
             p_staging = os.path.join(self.staging_dir, f"{candidate_id}{ext}")
@@ -600,12 +602,15 @@ class CandidateHarvester:
                     weights_stem = os.path.splitext(os.path.basename(weights_file))[0]
                     for sidecar_suf in (
                         "_preprocessing.json", "_encode_maps.json", "_pca_encoder.pkl",
-                        "_regime_scaler.pkl", "_macro_only.json", "_calibration.json",
-                        "_equity_curve.json", "_xai_importance.json", "_threshold.json"
+                        "_regime_scaler.pkl", "_element_router.joblib", "_element_router.pkl",
+                        "_macro_only.json", "_calibration.json", "_equity_curve.json",
+                        "_xai_importance.json", "_activation.json", "_threshold.json"
                     ):
                         src_sidecar = os.path.join(src_dir, f"{weights_stem}{sidecar_suf}")
                         if os.path.exists(src_sidecar):
                             dst_sidecar = os.path.join(self.staging_dir, f"{candidate_id}{sidecar_suf}")
+                            if os.path.basename(dst_sidecar).lower() in ("kaggle.json", "package-lock.json", "access_token") or os.path.basename(dst_sidecar).endswith("-metadata.json"):
+                                continue
                             shutil.copy2(src_sidecar, dst_sidecar)
                 except Exception as _ce:
                     logger.warning(f"Không thể copy weights/sidecars: {_ce}")
@@ -735,13 +740,19 @@ class CandidateHarvester:
         if os.path.exists("models"):
             all_harvested.extend(self.harvest_from_all_dbs(models_dir="models", top_n=top_n))
 
-        # 2. Cloud GPU Hub registry
-        hub_registry = os.path.abspath(os.path.join("..", "Cloud GPU Hub", "registry", "temp"))
+        # 2. Cloud GPU Hub registry (configurable via CGH_ARTIFACTS_DIR, guarded by staging FileLock)
+        hub_registry = os.path.abspath(
+            os.environ.get("CGH_ARTIFACTS_DIR") or os.path.join("..", "Cloud GPU Hub", "registry", "temp")
+        )
         if os.path.exists(hub_registry):
+            from filelock import FileLock
+            lock_path = os.path.join("cache", "cloud_candidate_staging.lock")
+            os.makedirs(os.path.dirname(os.path.abspath(lock_path)), exist_ok=True)
             db_cloud_files = glob.glob(os.path.join(hub_registry, "**", "optuna_*.db"), recursive=True)
-            for db in db_cloud_files:
-                paths = self.harvest_from_db(db, top_n=top_n, region="MB")
-                all_harvested.extend(paths)
+            with FileLock(lock_path, timeout=15.0):
+                for db in db_cloud_files:
+                    paths = self.harvest_from_db(db, top_n=top_n, region="MB")
+                    all_harvested.extend(paths)
 
         # 3. Tự động chạy Reality Gap Evaluator để có ngay _audit.json cho candidate mới
         if all_harvested:

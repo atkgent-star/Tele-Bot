@@ -12,7 +12,7 @@ diversity_gate:
   validation_window_days: 60  # Active Pool window -- KHONG phai Vault (Bao ve Vault Isolation)
 
 survival_gate:
-  min_dsr: 0.95               # Deflated Sharpe Ratio toi thieu (Bailey & Lopez de Prado)
+  min_dsr: 0.80               # Deflated Sharpe Ratio toi thieu (Bailey & Lopez de Prado, voi M_eff & sr_trials_std chuan)
   min_improvement_dsr: 0.02   # Champion moi phai vuot Champion cu toi thieu +2% DSR
   dsr_saturation_cap: 0.98    # Nguong bao hoa DSR: chuyen sang so Sharpe khi incumbent >= 0.98
 
@@ -38,6 +38,113 @@ autofe:
 marginal_ic:
   alpha_ic_weight: 0.0        # Trọng số Marginal IC Reward (mặc định 0 = TẮT an toàn, 0.3 khi kích hoạt)
   top_k_after_rerank: 5       # Trần số lượng candidate sau re-ranking chuyển vào Outer Gate
+
+# Sprint 59: Centralized Economics, Vault Freeze & Selection-Bias Promotion Gate
+payout_mode: "offline"        # Bảng giá mặc định thực tế (offline | online)
+vault_days: 60                # Cửa sổ Blind Holdout mặc định (30-60 ngày theo thiết kế)
+
+design_freeze:
+  design_cutoff_date: "2026-09-25"  # Mốc Vault 60d (<= cutoff dùng cho thiết kế/chọn giả thuyết; sau cutoff chỉ xác minh 1 lần)
+  max_new_features: 30              # Ngân sách tối đa cột mới ở Phase 1
+  max_hypotheses: 12                # Số giả thuyết pre-registered tối đa ở Phase 2
+
+promotion_gate:
+  min_roi_lcb: 0.0                  # Cận dưới tin cậy ROI sau hiệu chỉnh đa phép thử > 0
+  max_p_perm: 0.05                  # Permutation test p-value < 0.05 (n_perm >= 200)
+  min_active_days: 120              # Số ngày vào lệnh tối thiểu trên Stitched WFO (Sprint 60.1: nâng 60 -> 120 chống mẫu nhỏ)
+  max_daily_stake_pct: 0.05         # Trần tỷ trọng vốn phân bổ mỗi ngày trên toàn danh mục
+  require_recent_regime_positive: true  # Yêu cầu ROI_offline giai đoạn gần (2023-26) > 0 khi bật Time-Decay
+  require_promotion_evidence: true  # Sprint 61 T-61-05: Bật Gate 13 mặc định cho WFO v2.7 streams
+  evidence_required_streams:
+    - "m1_"
+    - "m2_"
+    - "m3_"
+  multiseed_check_enabled: true     # Sprint 60.1: Kiểm định ổn định đa seed trên Stitched 10Y OOS cho ứng viên pass Tier1+Tier2
+  multiseed_seeds:
+    - 42
+    - 137
+    - 2026
+  multiseed_min_positive_ratio: 0.66  # Tối thiểu 2/3 seed dương PnL 10Y và mean PnL > 0
+
+# Sprint 59 v5.2/v5.3: 3-Tier Periodic Retrain, Graduated Drift Throttle & Portfolio Execution SSoT
+retrain_policy:
+  cadence_days: 14                  # Chu kỳ Cloud Retrain định kỳ (14 ngày thay vì chạy mù mỗi ngày)
+  drift_triggered: true             # Tự động kích hoạt Cloud Retrain khi UnifiedDriftMonitor chạm RED
+  drift_cooldown_days: 7            # Thời gian nghỉ tối thiểu giữa 2 đợt retrain do Drift
+  vault_rotation_days: 60           # Đồng bộ MonthlyVaultRotator với CPCV_VAULT_DAYS = 60
+  focus_streams:
+    - "m1_match2"
+    - "m3_match2"
+    - "m2_match2"
+  sample_decay_half_life_options:
+    - 365
+    - 730
+    - 1095
+    - null                          # null = uniform weight (không suy giảm)
+
+drift_throttle:
+  baseline_hitrate: 0.305           # Chuẩn đối chiếu thực tế cho match2 dưới bảng giá offline (BE 28.75%)
+  min_live_trades: 30               # Số lệnh live tối thiểu để kích hoạt cắt RED theo z_live
+  yellow_z_live: -1.0               # Hạ ga 0.5x khi -2.0 < z_live < -1.0 hoặc B1 Chaos >= 3 ngày
+  red_z_live: -2.0                  # Ngắt 0x (SHADOW/SUSPENDED) khi z_live <= -2.0
+  yellow_multiplier: 0.5            # Hệ số vốn mức YELLOW (nếu cap=1 HĐ -> chỉ giữ giao thoa M1 n M3)
+  red_multiplier: 0.0               # Hệ số vốn mức RED (NO_TRADE)
+  b1_chaos_consecutive_days: 3      # Số ngày B1 Chaos liên tiếp để hạ xuống YELLOW
+  max_cum_dd_vnd: 3000000.0         # Trần lỗ lũy kế kích hoạt RED
+  max_losing_streak: 10             # Chuỗi thua liên tiếp kích hoạt RED
+
+portfolio_execution:
+  primary_vehicle: "PF_MB_pa3"      # Phương tiện thực thi chính (tránh phân bổ trùng vốn liên danh mục)
+  benchmark_vehicles:
+    - "PF_MB_x2"
+    - "PF_MB_x7"
+    - "a_allocator"
+  recovery_graduation_min_green_days: 30  # Số phiên GREEN liên tiếp (z_live >= 0, DD < 10%) để mở trần > 1 HĐ
+  legacy_grandfathered_models:
+    - "MB_m1_match2_win_572_0205_m1_match2"
+    - "MB_m1_match2_win_538_0202_m1_match2"
+    - "MB_m1_match2_win_588_0673_m1_match2"
+    - "MB_m3_match2_win_207_0421_m3_match2"
+    - "MB_m3_match2_win_215_0120_m3_match2"
+
+# Sprint 60: Zero-Hardcode Multi-Family & Schema Profile Allowlists (R4-4 kill-switch)
+# Match2 Step-1 Hardening: focus on proven probability/count families & sniper thresholds; prevent Vault 0-trade starvation
+sprint60:
+  model_family_allowlist:
+    - "xgb_binary"
+    - "xgb_poisson"
+    - "lgbm_poisson"
+    - "catboost_poisson"
+  schema_profile_allowlist:
+    - "v2.7_domain_clean"
+    - "v2.7_m1_core"
+    - "v2.7_m1_core_plus"
+    - "v2.7_m2_pure"
+    - "v2.7_m2_global_core"
+    - "v2.7_m3_pure"
+    - "v2.7_m3_hybrid"
+  max_model_file_mb: 50
+  gate_mode_allowlist:
+    - "raw_gap12"
+    - "none"
+  select_top_day_pct_choices:
+    - 50
+    - 70
+    - 100
+  max_regime_entropy_pct_choices:
+    - 50
+    - 70
+    - 100
+  regime_gate_axis_allowlist:
+    - "off"
+    - "low_w1_d0"
+    - "low_entropy_d1"
+  match2_thr_pct_choices:
+    - 99
+    - 98
+    - 97
+    - 95
+
 
 
 

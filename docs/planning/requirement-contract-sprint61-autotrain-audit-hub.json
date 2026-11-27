@@ -1,0 +1,349 @@
+{
+  "sprint_id": "sprint-61-autotrain-audit-hub-hardening",
+  "generated_at": "2026-11-26T18:56:00+07:00",
+  "plan_source": "docs/stories/sprint61-autotrain-audit-hub-hardening-plan.md",
+  "analysis_source": "docs/analysis/features/autotrain-audit-hub-bug-analysis.md",
+  "qa_checkpoints": ["CP-0", "CP-1", "CP-2"],
+  "features": [
+    {
+      "feature_id": "FEAT-S61-01",
+      "name": "Stage 3/4 Death Traps Elimination & M2 Real Astro Parity",
+      "epic": "E-61A",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S61-01",
+          "description": "BaseStreamTrainer._save_swarm_champion_with_audit persists vault_cutoff_date, train_end, and _df_retrain_src lineage.train_date_range in *_threshold.json; RealityGapEvaluator._resolve_strict_oos_cutoff_with_ref prioritizes Tier-1 data-split keys (falling back within Tier-1 to promotion_evidence.design_cutoff_date for active Sprint 60.1 jobs) strictly over Tier-2 trained_at/harvested_at/model_mtime eliminating STRICT_OOS_ZERO_DAYS false-fails",
+          "backend_evidence": {
+            "source_file": "src/strategy/reality_gap_evaluator.py",
+            "config_key": "",
+            "grep_pattern": "vault_cutoff_date"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S61-02",
+          "description": "BaseStreamTrainer persists oos_daily_pnls in *_threshold.json; RealityGapEvaluator.calculate_candidate_audit emits sandbox_daily_pnls and resolved daily_pnls (staying empty list when genuinely absent)",
+          "backend_evidence": {
+            "source_file": "src/strategy/reality_gap_evaluator.py",
+            "config_key": "",
+            "grep_pattern": "sandbox_daily_pnls"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S61-03",
+          "description": "autonomous_pipeline.py Stage 4 passes both holdout_daily_pnls and sandbox_daily_pnls into ev.check_horizon_alignment eliminating false HORIZON_NOT_EVALUABLE while keeping fail-closed NOT_EVALUABLE behavior when either series is genuinely empty",
+          "backend_evidence": {
+            "source_file": "src/mlops/autonomous_pipeline.py",
+            "config_key": "",
+            "grep_pattern": "sandbox_daily_pnls"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S61-04",
+          "description": "m2_element_router.py provides cached load_daily_astro_records reading docs/data/regional_astro_cache.parquet (with graceful empty fallback) wired identically across BaseStreamTrainer, RealityGapEvaluator, and ModelInference",
+          "backend_evidence": {
+            "source_file": "src/strategy/trainers/m2_element_router.py",
+            "config_key": "",
+            "grep_pattern": "def load_daily_astro_records"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-S61-02",
+      "name": "8-Metric Audit SSoT, PromotionGate Gate 13, Clean Hub APIs & Staging Hygiene",
+      "epic": "E-61B",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S61-05",
+          "description": "RealityGapEvaluator and canonical_metrics.compute_canonical_metrics unify binary ticket win_rate/win_rate_pct with additive multi_hit_rate_pct, compute daily-aggregated max_drawdown_vnd when ticket date is present, and match center_match3/center_top3 before match3/top3 in payout resolution",
+          "backend_evidence": {
+            "source_file": "src/mlops/canonical_metrics.py",
+            "config_key": "",
+            "grep_pattern": "multi_hit_rate_pct"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S61-06",
+          "description": "RealityGapEvaluator enforces downside-only delta_win_rate_pct (upside outperformance >35% warn-only), normalizes participation_drift_pct by trades-per-day when lab_days > 0, and adds 120d warmup lookback on _build_feature_matrix_90d cache miss",
+          "backend_evidence": {
+            "source_file": "src/strategy/reality_gap_evaluator.py",
+            "config_key": "",
+            "grep_pattern": "delta_win_rate_pct"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S61-07",
+          "description": "config/evolution_engine.yaml defines promotion_gate.require_promotion_evidence: true enforced by PromotionGate Gate 13 in production (exempting legacy_grandfathered and honoring explicit policy overrides), and audit_champion_gene.audit_one_champion passes staging_dir explicitly",
+          "backend_evidence": {
+            "source_file": "src/mlops/promotion_gate.py",
+            "config_key": "config/evolution_engine.yaml#promotion_gate.require_promotion_evidence",
+            "grep_pattern": "require_promotion_evidence"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S61-08",
+          "description": "GET /api/pipeline/mlops-pipeline-status excludes PF_*_audit.json and orphan staging audits; GET /api/pipeline/staging-candidates filters preprocessing/router/scaler files from has_weights; POST /api/pipeline/run-audit runs --full instead of 25h no-op --daily",
+          "backend_evidence": {
+            "source_file": "src/mlops/audit_hub_service.py",
+            "config_key": "",
+            "grep_pattern": "--full"
+          },
+          "api_evidence": {
+            "endpoint": "GET /api/pipeline/mlops-pipeline-status"
+          },
+          "frontend_evidence": {
+            "component": "src/frontend_app/src/components/MlAuditHub.jsx"
+          }
+        },
+        {
+          "ac_id": "AC-S61-09",
+          "description": "models_staging/ is cleaned safely: sensitive kaggle.json permanently deleted, remaining 52 non-candidate artifacts moved to .abi_cache/tmp/staging_cleanup_archive_*, and CandidateHarvester + hub_client enforce strict bundle whitelist preventing re-pollution",
+          "backend_evidence": {
+            "source_file": "src/mlops/candidate_harvester.py",
+            "config_key": "",
+            "grep_pattern": "models_staging"
+          },
+          "api_evidence": {
+            "endpoint": "GET /api/pipeline/staging-candidates"
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-S61-03",
+      "name": "AutoTrain Backend Reliability — Cloud Dispatch, Webhook, Quick-Train & Local Scheduler",
+      "epic": "E-61C",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S61-10",
+          "description": "cloud_dispatch.py uses threading.RLock() for _THREADING_LOCK_FALLBACK and provides abort_reserved_intent() replacing non-existent coord._mark_failed() in dinhso_engine.py",
+          "backend_evidence": {
+            "source_file": "src/mlops/cloud_dispatch.py",
+            "config_key": "",
+            "grep_pattern": "def abort_reserved_intent"
+          },
+          "api_evidence": {
+            "endpoint": "POST /api/pipeline/train_cloud"
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S61-11",
+          "description": "training_callback closes dispatch_status/active_intent on terminal FAILED/DEAD_LETTER and immediately invokes _process_cloud_artifact on COMPLETED; try_recover_stale_state classifies 100% failed shards as FAILED, uses payload timeout_seconds, clears stale recovered_reason, syncs active_intent.shards/updated_at, and caps history maps",
+          "backend_evidence": {
+            "source_file": "src/mlops/cloud_dispatch.py",
+            "config_key": "",
+            "grep_pattern": "try_recover_stale_state"
+          },
+          "api_evidence": {
+            "endpoint": "POST /api/dinhso/training-callback"
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S61-12",
+          "description": "hub_client.py replaces 18-model legacy STAGE1_BASE_MODELS fallback with DEFAULT_CLOUD_MODELS, autotrain_config/API sync cloud_train.selected_models explicitly, and POST /api/pipeline/train validates model_id (HTTP 400), uses shell=False list args, passes --module/--stream and conditional --loops, dropping train_all_streams",
+          "backend_evidence": {
+            "source_file": "src/mlops/hub_client.py",
+            "config_key": "autotrain_config.json#cloud_train.selected_models",
+            "grep_pattern": "DEFAULT_CLOUD_MODELS"
+          },
+          "api_evidence": {
+            "endpoint": "POST /api/pipeline/train"
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S61-13",
+          "description": "dinhso_engine.py gates Overnight Dynamic Inference Trigger behind overnight full_train completion, aligns a_allocator budget/timeout, matches --module in is_trainer_running, uses atomic save_autotrain_config and append_jsonl_bounded in reject/delete endpoints, and removes duplicate logging.basicConfig/imports",
+          "backend_evidence": {
+            "source_file": "src/dinhso_engine.py",
+            "config_key": "",
+            "grep_pattern": "def is_trainer_running"
+          },
+          "api_evidence": {
+            "endpoint": "GET /api/pipeline/status"
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S61-14",
+          "description": "pipeline_state.py namespaces autonomous vs post_promote state files to avoid schema collision, and candidate_harvester.py reads CGH_ARTIFACTS_DIR from env/config and guards models_staging writes with cloud_candidate_staging.lock",
+          "backend_evidence": {
+            "source_file": "src/mlops/pipeline_state.py",
+            "config_key": "",
+            "grep_pattern": "post_promote"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-S61-04",
+      "name": "Frontend Hardening — MlAuditHub.jsx, AutoTrainManager.jsx & api.js",
+      "epic": "E-61D",
+      "priority": "P1",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S61-15",
+          "description": "MlAuditHub.jsx handles both SYNTHETIC_FALLBACK and SYNTHESIZED_PLACEHOLDER, preserves selectedPortfolio across 8s polling via useRef, replaces positive_cells || 27 with ?? 0 + real cells, renders dynamic date window and payout label, and fixes typo Chinh sach policy",
+          "backend_evidence": {
+            "source_file": "",
+            "config_key": "",
+            "grep_pattern": ""
+          },
+          "api_evidence": {
+            "endpoint": "GET /api/pipeline/mlops-pipeline-status"
+          },
+          "frontend_evidence": {
+            "component": "src/frontend_app/src/components/MlAuditHub.jsx"
+          }
+        },
+        {
+          "ac_id": "AC-S61-16",
+          "description": "api.js and AutoTrainManager.jsx expose resetCloudTrainLock() + Emergency Reset Cloud Lock button with confirmation, remove 5 deleted Legacy Tier-3 models, allow independent user selection of every active model for Local (config.models) and/or Cloud (cloud_train.selected_models) saved explicitly and consumed by both Manual Push and Cloud Scheduler, and expose drift_cooldown_days",
+          "backend_evidence": {
+            "source_file": "src/dinhso_engine.py",
+            "config_key": "",
+            "grep_pattern": "/api/cloud-train/reset-lock"
+          },
+          "api_evidence": {
+            "endpoint": "POST /api/cloud-train/reset-lock"
+          },
+          "frontend_evidence": {
+            "component": "src/frontend_app/src/components/AutoTrainManager.jsx"
+          }
+        },
+        {
+          "ac_id": "AC-S61-17",
+          "description": "AutoTrainManager.jsx renders configError banner, cloudStatus.error on FAILED/DEAD_LETTER, timePerModel preview, v5.3/60.1 telemetry pill, removes dead cloudConfig state, fixes duplicate shard-progress-card DOM IDs, and updates stale CPCV badge and dynamic model count text",
+          "backend_evidence": {
+            "source_file": "",
+            "config_key": "",
+            "grep_pattern": ""
+          },
+          "api_evidence": {
+            "endpoint": "GET /api/pipeline/cloud_status"
+          },
+          "frontend_evidence": {
+            "component": "src/frontend_app/src/components/AutoTrainManager.jsx"
+          }
+        }
+      ]
+    },
+    {
+      "feature_id": "FEAT-S61-05",
+      "name": "TDD Regression Suite, Docs/SOP Sync & 3-Checkpoint QA Gate",
+      "epic": "E-61E",
+      "priority": "P0",
+      "acceptance_criteria": [
+        {
+          "ac_id": "AC-S61-18",
+          "description": "Automated TDD suites test_sprint61_autotrain_audit_hub.py, AutoTrainManager.test.jsx, and MlAuditHub.test.jsx cover 20/20 ACs with zero regressions on existing MLOps/Audit/Sprint 60 suites",
+          "backend_evidence": {
+            "source_file": "tests/unit/test_sprint61_autotrain_audit_hub.py",
+            "config_key": "",
+            "grep_pattern": "test_sprint61"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": "src/frontend_app/src/components/MlAuditHub.test.jsx"
+          }
+        },
+        {
+          "ac_id": "AC-S61-19",
+          "description": "sop-cloud-train-hub.md, system-operations-sop.md, system-architecture.md, and cloud-autotrain-manager-prd.md (REQ-F-009 superseded notice) accurately match Sprint 60.1/61 implementation contracts",
+          "backend_evidence": {
+            "source_file": "docs/sop/sop-cloud-train-hub.md",
+            "config_key": "",
+            "grep_pattern": "Sprint 61"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": ""
+          }
+        },
+        {
+          "ac_id": "AC-S61-20",
+          "description": "Final QA Gate CP-2 passes 100%: pytest, vitest, Vite frontend build, taxonomy_guard --no-heal, leakage_scan 6/6 PASS, Cloud ZIP < 500MB (bad_champ=0), and clean models_staging verification",
+          "backend_evidence": {
+            "source_file": "tools/taxonomy_guard.py",
+            "config_key": "",
+            "grep_pattern": "taxonomy_guard"
+          },
+          "api_evidence": {
+            "endpoint": ""
+          },
+          "frontend_evidence": {
+            "component": "src/frontend_app/src/components/AutoTrainManager.test.jsx"
+          }
+        }
+      ]
+    }
+  ]
+}

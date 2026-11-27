@@ -22,6 +22,47 @@ from src.config.m8_constants import (
 
 DEFAULT_REGISTRY_PATH = "cache/swarm_subchampions_registry.json"
 
+FIXED_M8_FEATURE_COLUMNS: List[str] = [
+    "m2_vote_count",
+    "m2_avg_proba",
+    "m2_max_proba",
+    "m2_std_proba",
+    "t2_vote_count",
+    "t2_avg_proba",
+    "t2_max_proba",
+    "t2_std_proba",
+    "cross_consensus_flag",
+    "swarm_mean_proba",
+    "swarm_max_proba",
+    "swarm_min_proba",
+    "swarm_std_proba",
+    "swarm_entropy",
+    "swarm_tiered_vote_count",
+    "match2_vote_count",
+    "top2_vote_count",
+]
+
+
+def _load_quarantined_model_ids(config_path: str = "config/trade_champions.json") -> set[str]:
+    """Đọc danh sách model bị cách ly / shadow để loại khỏi M8 Champion pool."""
+    disabled: set[str] = set()
+    cfg_file = Path(config_path)
+    if not cfg_file.exists():
+        return disabled
+    try:
+        cfg = json.loads(cfg_file.read_text(encoding="utf-8"))
+        for key in ("quarantined_models", "quarantined", "disabled_models", "shadow_models"):
+            vals = cfg.get(key, [])
+            if isinstance(vals, (list, tuple, set)):
+                for item in vals:
+                    s = str(item).strip()
+                    if s:
+                        disabled.add(s)
+                        disabled.add(Path(s).stem)
+    except Exception:
+        pass
+    return disabled
+
 def get_consensus_agents(
     registry_path: str = DEFAULT_REGISTRY_PATH,
     fallback_leaderboard: str = M8_LEADERBOARD_PATH
@@ -96,8 +137,16 @@ def get_champions(K: int, stream_type: str,
     if not filtered_entries:
         raise ValueError(f"Leaderboard không có champion nào cho stream '{target_stream}'")
 
-    # Lọc: Chỉ nhận Champion đã qua OOS với net_pnl > 0 (loại zombie)
-    filtered_entries = [e for e in filtered_entries if e.get("net_pnl", -1) > 0]
+    # Lọc: Loại model bị cách ly / shadow trong config/trade_champions.json
+    # và chỉ nhận Champion đã qua OOS với net_pnl > 0 (loại zombie)
+    disabled_ids = _load_quarantined_model_ids()
+    filtered_entries = [
+        e for e in filtered_entries
+        if not e.get("quarantined")
+        and str(e.get("name", "")) not in disabled_ids
+        and Path(str(e.get("name", ""))).stem not in disabled_ids
+        and e.get("net_pnl", -1) > 0
+    ]
 
     if not filtered_entries:
         raise ValueError(
@@ -344,6 +393,10 @@ def build_consensus_matrix(
         for col in swarm_features.columns:
             if col not in X.columns:
                 X[col] = swarm_features[col]
+
+    # Normalize to fixed consensus schema so M2/T2 presence never alters feature dimensionality
+    # (Chuẩn hóa theo schema cột cố định để tránh lệch chiều đặc trưng giữa train và inference)
+    X = X.reindex(columns=FIXED_M8_FEATURE_COLUMNS, fill_value=0.0).fillna(0.0)
 
     if is_inference:
         return X, pd.DataFrame()

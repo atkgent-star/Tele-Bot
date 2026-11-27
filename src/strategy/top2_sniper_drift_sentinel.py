@@ -168,7 +168,10 @@ class Top2SniperDriftSentinel:
         drift_status = "STABLE"
         retrain_triggered = False
 
-        if sprt_llr >= self.sprt_threshold:
+        if n_trials == 0:
+            # Không đủ mẫu thực tế (VD: m4_top2 ở chế độ SHADOW) -> tránh báo giả STABLE
+            drift_status = "SHADOW_SKIPPED"
+        elif sprt_llr >= self.sprt_threshold:
             if self.can_retrain():
                 drift_status = "RETRAIN_TRIGGERED"
                 retrain_triggered = True
@@ -183,6 +186,7 @@ class Top2SniperDriftSentinel:
         return {
             "model": self.model_name,
             "mode": self.mode,
+            "sample_size": n_trials,
             "last_checked": datetime.now().isoformat(),
             "hitrate_observed": round(hit_rate, 4),
             "hitrate_oos_baseline": round(self.baseline_hitrate, 4),

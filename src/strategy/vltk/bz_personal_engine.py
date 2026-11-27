@@ -72,7 +72,9 @@ class BaziPersonalEngine:
                 relation = _get_relation(user_element, element)
                 for num in ELEMENT_NUMBERS.get(element, []):
                     if num in signals_dict:
-                        signals_dict[num]["rel"] = relation # Ghi đè
+                        # Sprint 59 T-59-D2: Chỉ cập nhật rel từ Trụ Ngày nếu trước đó là Bản Mệnh (không ghi đè chéo)
+                        if signals_dict[num].get("s") == user_element:
+                            signals_dict[num]["rel"] = relation
                     else:
                         signals_dict[num] = {"s": source_label, "rel": relation}
                         
@@ -100,9 +102,7 @@ class BaziPersonalEngine:
             for element, source_label in elements_to_process_hour:
                 relation = _get_relation(user_element, element)
                 for num in ELEMENT_NUMBERS.get(element, []):
-                    if num in signals_dict:
-                        signals_dict[num]["rel"] = relation
-                    else:
+                    if num not in signals_dict:
                         signals_dict[num] = {"s": source_label, "rel": relation}
                         
         except Exception as e:

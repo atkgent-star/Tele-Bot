@@ -426,7 +426,15 @@ class AutonomousPipelineOrchestrator:
                 audit_res["candidate_id"] = cand_base
                 audit_res.setdefault("model_name", cand_base)
                 audit_res["audit_version"] = "v2"
-                audit_res["settlement_version"] = "ONCE_PER_DAY"
+                from src.data.prize_contract import settlement_version_for_stream
+                _sv_stream = audit_res.get("stream")
+                if not _sv_stream and os.path.exists(cand_path):
+                    try:
+                        with open(cand_path, "r", encoding="utf-8") as _tf:
+                            _sv_stream = (json.load(_tf) or {}).get("stream")
+                    except Exception:
+                        _sv_stream = None
+                audit_res["settlement_version"] = settlement_version_for_stream(_sv_stream or cand_base)
                 audit_res.setdefault("as_of", datetime.now().strftime("%Y-%m-%d"))
                 audit_res.setdefault("units", "VND")
 
@@ -448,18 +456,35 @@ class AutonomousPipelineOrchestrator:
                     except Exception as _cme:
                         logger.warning(f"[Stage 4] compute_canonical_metrics error: {_cme}")
 
-                # M-1 FIX (AC-01 / T1.1 / T1.4): Kiểm toán độ tương thích Horizon Alignment qua Bootstrap CI 95%
+                # M-1 FIX (AC-01 / T1.1 / T1.4) + Sprint 61 T-61-02 (R1-2 Unit-Matched Daily Series):
                 try:
                     from src.strategy.reality_gap_evaluator import RealityGapEvaluator
                     ev = RealityGapEvaluator(staging_dir=self.staging_dir)
                     # Cấm tạo fake series [pnl/90]*90 (Finding F2 / T1.3 / AC-02)
-                    holdout_pnls = audit_res.get("daily_pnls")
-                    if not holdout_pnls:
-                        holdout_pnls = []
+                    _h_rois = audit_res.get("holdout_daily_turnover_rois") or []
+                    _s_rois = audit_res.get("sandbox_daily_turnover_rois")
+                    _s_pnls = audit_res.get("sandbox_daily_pnls")
+                    if _s_pnls is None and _tickets:
+                        _by_d_p: Dict[str, float] = {}
+                        for _tk in _tickets:
+                            _d10 = str(_tk.get("date") or "")[:10]
+                            if _d10:
+                                _by_d_p[_d10] = _by_d_p.get(_d10, 0.0) + float(_tk.get("pnl_vnd") or 0.0)
+                        if _by_d_p:
+                            _s_pnls = [round(_by_d_p[d], 2) for d in sorted(_by_d_p.keys())]
+
+                    if _h_rois and _s_rois:
+                        holdout_pnls = _h_rois
+                        sandbox_pnls = _s_rois
+                    else:
+                        holdout_pnls = audit_res.get("daily_pnls") or []
+                        sandbox_pnls = _s_pnls
+
                     hz_res = ev.check_horizon_alignment(
                         model_name=cand_base,
                         days=90,
                         holdout_daily_pnls=holdout_pnls,
+                        sandbox_daily_pnls=sandbox_pnls,
                     )
                     audit_res["horizon_alignment"] = hz_res
                     if not hz_res.get("within_ci", False):
@@ -613,11 +638,46 @@ class AutonomousPipelineOrchestrator:
                 turnover = _safe_float(_sb.get("turnover") if isinstance(_sb, dict) else None, 0.0)
                 stream_name = audit_res.get("stream", "unknown")
 
-                # Phân loại và lý do chuẩn xác (Xét Quarantine và PnL trước Promotion)
+                # Phân loại và lý do chuẩn xác (Xét Quarantine, Missing PnL, Infra Inconclusive Guard và PnL <= 0 trước Promotion)
+                _all_pat_tokens = list(audit_res.get("bug_patterns") or []) + list(audit_res.get("issues") or [])
+                _all_pat_joined = " ".join(str(p) for p in _all_pat_tokens).upper()
+                _infra_non_econ_patterns = (
+                    "HORIZON_NOT_EVALUABLE",
+                    "STRICT_OOS_ZERO_DAYS",
+                    "HORIZON_ERROR",
+                    "STALE_P_ABS_ZERO_TRADES",
+                    "MISSING_MODEL_WEIGHTS",
+                )
+                _st_upper = str(audit_res.get("status", audit_res.get("overall_status", "")) or "").upper()
+                _has_infra_pattern = any(tok in _all_pat_joined for tok in _infra_non_econ_patterns)
+                _zero_trade_infra = any(
+                    tok in _all_pat_joined
+                    for tok in ("STRICT_OOS_ZERO_DAYS", "STALE_P_ABS_ZERO_TRADES", "MISSING_MODEL_WEIGHTS", "HORIZON_NOT_EVALUABLE")
+                )
+                _is_infra_inconclusive = (
+                    (cand_base not in cfg_quarantine)
+                    and (
+                        _st_upper in ("INCONCLUSIVE", "UNCHECKED")
+                        or (
+                            _has_infra_pattern
+                            and has_valid_aud_pnl
+                            and (aud_pnl > 0 or (_zero_trade_infra and aud_pnl == 0))
+                        )
+                    )
+                )
+
                 if cand_base in cfg_quarantine:
                     classification = "🔴 QUARANTINED"
                     decision = "Bị loại: Thuộc danh sách cách ly (Quarantined) trong config/trade_champions.json."
                     sort_order = 4
+                elif not has_valid_aud_pnl and _st_upper not in ("INCONCLUSIVE", "UNCHECKED"):
+                    classification = "🔴 REJECT_PNL"
+                    decision = "Bị loại: Thiếu dữ liệu PnL kiểm toán (pnl=null/không xác định), không đủ điều kiện an toàn để đánh giá."
+                    sort_order = 3
+                elif _is_infra_inconclusive:
+                    classification = "🟡 AUDIT_INCONCLUSIVE"
+                    decision = f"Giữ lại staging chờ kiểm toán lại (chưa đủ bằng chứng kỹ thuật): {', '.join(str(x) for x in (_all_pat_tokens or [_st_upper]))}"
+                    sort_order = 2
                 elif not has_valid_aud_pnl:
                     classification = "🔴 REJECT_PNL"
                     decision = "Bị loại: Thiếu dữ liệu PnL kiểm toán (pnl=null/không xác định), không đủ điều kiện an toàn để đánh giá."
@@ -669,6 +729,11 @@ class AutonomousPipelineOrchestrator:
                 # CHỈ đưa vào allowlist khi phân loại chuẩn xác là 🟢 PROMOTE
                 if classification == "🟢 PROMOTE":
                     allowlist.append(cand_base)
+                elif classification == "🟡 AUDIT_INCONCLUSIVE":
+                    logger.info(
+                        f"📦 [STAGING-HOLD] {cand_base} → {classification} "
+                        f"— Bỏ qua ghi cemetery/quarantine do lỗi kỹ thuật/dữ liệu chưa kết luận."
+                    )
                 else:
                     # Ghi nhận vào nghĩa trang
                     os.makedirs("cache", exist_ok=True)
@@ -684,8 +749,8 @@ class AutonomousPipelineOrchestrator:
                     }
                     cemetery_saved = False
                     try:
-                        with open(self.cemetery_file, "a", encoding="utf-8") as cf:
-                            cf.write(json.dumps(entry, ensure_ascii=False) + "\n")
+                        from src.mlops.state_utils import append_jsonl_bounded
+                        append_jsonl_bounded(self.cemetery_file, entry)
                         cemetery_saved = True
                     except Exception as _ce:
                         logger.error(f"[CEMETERY] Không thể ghi cemetery cho {cand_base}: {_ce}")
@@ -1156,6 +1221,18 @@ class AutonomousPipelineOrchestrator:
                 logger.info(f"💾 [REPORT-SYNC] Đã cập nhật file báo cáo COMPLETED: {report_path}")
             except Exception as _we_sync:
                 logger.warning(f"Lỗi ghi đè báo cáo hoàn tất: {_we_sync}")
+
+            # Sync cloud_job_state.json aggregate status after audit completes (Đồng bộ trạng thái sau khi audit xong)
+            if job_id:
+                try:
+                    from src.mlops.state_utils import sync_cloud_audit_completion
+                    sync_cloud_audit_completion(
+                        job_id=job_id,
+                        promotion_status=report.get("details", {}).get("promotion_status"),
+                        cycle_status=report.get("status", "COMPLETED"),
+                    )
+                except Exception as _sync_err:
+                    logger.warning(f"[CLOUD-SYNC] Không thể đồng bộ cloud_job_state.json cho {job_id}: {_sync_err}")
 
             return report
 

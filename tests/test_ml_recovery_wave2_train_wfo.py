@@ -46,15 +46,15 @@ def test_hierarchical_wrapper_strictly_monotonic_across_055_boundary():
             prev = cur
 
 
-def test_default_fold_strategy_is_forward_and_vault_120_days():
-    """REC-09 & REC-10: Default fold_strategy must be 'forward' and default vault window 120d with day-count embargo."""
+def test_default_fold_strategy_is_forward_and_vault_60_days():
+    """REC-09 & REC-10 (Sprint 59 AC-RC-014): Default fold_strategy must be 'forward' and default vault window 60d with day-count embargo."""
     from src.strategy.trainers.base_stream_trainer import BaseStreamTrainer
 
     sig = inspect.signature(BaseStreamTrainer.run_infinite_loop)
     assert sig.parameters["fold_strategy"].default == "forward"
 
     src = Path("src/strategy/trainers/base_stream_trainer.py").read_text(encoding="utf-8")
-    assert 'os.environ.get("CPCV_VAULT_DAYS", "120")' in src
+    assert 'str(_yaml_vault_days or 60)' in src or 'CPCV_VAULT_DAYS", "60"' in src
     assert "n_clean_days" in src
     assert 'fold_strategy == "forward"' in src
 

@@ -41,11 +41,5 @@ class TestM3FeatureWeights:
 
             fw = kwargs["feature_weights"]
             assert len(fw) == len(cols)
-            # gan should have boost 15.0
-            assert fw[1] == 15.0
-            # m3_NUM_BatQuai should have boost 15.0
-            assert fw[2] == 15.0
-            # m3_WX_BongDuong should have boost 15.0
-            assert fw[3] == 15.0
-            # random_feat should be 1.0
-            assert fw[4] == 1.0
+            # Sprint 59 AC-RC-008: zero hardcoded 5x/10x/15x feature weights across all modules (uniform 1.0)
+            assert all(float(w) == 1.0 for w in fw)

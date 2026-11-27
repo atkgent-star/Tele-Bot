@@ -26,10 +26,10 @@ logger = logging.getLogger(__name__)
 
 
 def run_daily_champion_audit(timeout_seconds: int = 900) -> dict:
-    """Run the auditor and report its actual exit status to the caller."""
+    """Run the auditor in full active mode (--full) and report its actual exit status to the caller."""
     try:
         proc = subprocess.run(
-            [sys.executable, "-m", "src.pipeline.daily_champion_auditor", "--daily"],
+            [sys.executable, "-m", "src.pipeline.daily_champion_auditor", "--full"],
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -178,8 +178,11 @@ def normalize_audit_report(data: dict, model_name: str) -> dict:
     if not aud_ver.startswith("v2"):
         status = "STALE"
 
-    # 2. Kiểm tra Combo2 settlement_version
-    if "combo2" in model_name.lower() and report.get("settlement_version") != "ONCE_PER_DAY":
+    # 2. Kiểm tra settlement_version theo từng stream (F1-04a)
+    from src.data.prize_contract import settlement_version_for_stream
+    expected_sv = settlement_version_for_stream(model_name)
+    _m_lower = (model_name or "").lower()
+    if ("combo2" in _m_lower or "match2" in _m_lower or "top2" in _m_lower) and report.get("settlement_version") != expected_sv:
         status = "STALE"
 
     # 3. Kiểm tra Freshness (< 60 ngày)

@@ -29,6 +29,18 @@ except Exception:
 
 logger = logging.getLogger("Notifications")
 
+
+def format_l1_gate_summary(record: dict) -> str:
+    """Format Sprint 60 L1 gate metadata concisely for Telegram & API telemetry (Định dạng tóm tắt cổng L1)."""
+    if not isinstance(record, dict) or not record:
+        return ""
+    reason = str(record.get("l1_gate_reason") or record.get("reason") or "OK")
+    fam = str(record.get("model_family") or "xgb_binary")
+    sch = str(record.get("schema_profile") or record.get("feature_schema_version") or "v2.7")
+    er = str(record.get("element_router_mode") or "off")
+    return f"Gate={reason} | Family={fam} | Schema={sch} | Router={er}"
+
+
 def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_allocations=None, drawdown_warnings=None, force=False):
     """Gửi Telegram Report"""
     logger.debug("Đang chuẩn bị gửi Telegram Report...")
@@ -57,34 +69,19 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
         m8_consensus_nums = []
         portfolio_signals = {}  # Lưu trữ signals của PF_MB_x7, PF_MB_x2, PF_MB_pa3
         
-        # Đếm số lượng Swarm Champions đang active (có PnL dương)
-        import glob as _glob
+        # Đếm số lượng Swarm Champions đang active qua SSoT ModelRegistry (loại trừ quarantined & fail audit)
+        # (Count active Swarm Champions via ModelRegistry SSoT, excluding quarantined/failed models)
         import itertools
-        swarm_files = _glob.glob(os.path.join("models_champion", "*_threshold.json"))
-        # BUG B10 FIX: Đếm số stream đang active (1 per stream), không tất cả champions
-        ACTIVE_STREAMS = {"m1_match2", "m2_match2", "m3_match2", "m1_combo2", "m2_combo2", "m3_combo2", "m4_top2"}
-        swarm_stream_seen = set()
+        ACTIVE_STREAMS = ("m1_match2", "m2_match2", "m3_match2", "m1_combo2", "m2_combo2", "m3_combo2", "m4_top2")
         swarm_active = 0
-        for sf in swarm_files:
-            try:
-                basename = os.path.basename(sf).lower()
-                for st in ACTIVE_STREAMS:
-                    if st in basename and st not in swarm_stream_seen:
-                        with open(sf, "r", encoding="utf-8") as f:
-                            d = json.load(f)
-                        # NC-2 FIX: Ưu tiên OOS/Audited/Sandbox PnL trước Inner CV PnL (tránh đếm nhầm model overfit)
-                        pnl_val = None
-                        for _k in ("oos_pnl", "sandbox_pnl", "audited_pnl", "holdout_pnl", "pnl"):
-                            if d.get(_k) is not None:
-                                pnl_val = d.get(_k)
-                                break
-                        if pnl_val is None:
-                            pnl_val = 0
-                        if float(pnl_val) > 0:
-                            swarm_stream_seen.add(st)
-                            swarm_active += 1
-                        break
-            except: pass
+        try:
+            from src.mlops.model_registry import ModelRegistry
+            _reg_notif = ModelRegistry()
+            for st in ACTIVE_STREAMS:
+                if _reg_notif.get_best_model_path(st):
+                    swarm_active += 1
+        except Exception as _sw_err:
+            logger.warning(f"Lỗi đếm Swarm Active qua ModelRegistry: {_sw_err}")
         swarm_total = len(ACTIVE_STREAMS)
         
         passed_models = []
@@ -99,10 +96,11 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
                             portfolio_signals[s.model_name] = {
                                 "status": s.status,
                                 "conf": s.confidence_score,
+                                "reason": raw_p.get("reason", "") if isinstance(raw_p, dict) else "",
                                 "targets": raw_p.get("targets", {}) if isinstance(raw_p, dict) else {}
                             }
                         except Exception:
-                            portfolio_signals[s.model_name] = {"status": s.status, "targets": {}}
+                            portfolio_signals[s.model_name] = {"status": s.status, "reason": "", "targets": {}}
                         continue
 
                     if s.status == "NO_TRADE":
@@ -234,7 +232,8 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
             if not info:
                 return f"   • {label}: ⏳ Chưa phát tín hiệu"
             if info.get("status") == "NO_TRADE":
-                return f"   • {label}: 🛡️ Pass (Bảo toàn vốn theo Gene/Kill-Switch)"
+                r_txt = info.get("reason") or "LOW_CONVICTION"
+                return f"   • {label}: 🛡️ Pass (NO_TRADE: {r_txt})"
             targets = info.get("targets", {})
             parts = []
 
@@ -274,6 +273,96 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
                 return f"   • {label}: 🛡️ Pass (0 mục tiêu phân bổ)"
             return f"   • {label}: {' | '.join(parts)}"
 
+        # Đọc graduated_throttle, payout_mode và primary_vehicle cho header báo cáo (T-59-18)
+        payout_mode = os.environ.get("DINHSO_PAYOUT_MODE", "").strip().lower() or "offline"
+        primary_vehicle = "PF_MB_pa3"
+        try:
+            import yaml
+            evo_cfg_path = "config/evolution_engine.yaml"
+            if os.path.exists(evo_cfg_path):
+                with open(evo_cfg_path, "r", encoding="utf-8") as _ef:
+                    _evo_cfg = yaml.safe_load(_ef) or {}
+                if not os.environ.get("DINHSO_PAYOUT_MODE"):
+                    _raw_pm = str(_evo_cfg.get("payout_mode", "offline")).strip().lower()
+                    if _raw_pm in ("offline", "online"):
+                        payout_mode = _raw_pm
+                primary_vehicle = str((_evo_cfg.get("portfolio_execution") or {}).get("primary_vehicle", "PF_MB_pa3") or "PF_MB_pa3")
+        except Exception:
+            pass
+
+        from src.strategy.m1_match2_drift_sentinel import resolve_stream_throttle
+
+        graduated_throttle = {"level": "GREEN", "multiplier": 1.0, "reason": ""}
+        for _t_path in ("cache/m1_match2_drift_report.json", "cache/regime_state_latest.json"):
+            if os.path.exists(_t_path):
+                try:
+                    with open(_t_path, "r", encoding="utf-8") as _tf:
+                        _tdata = json.load(_tf) or {}
+                    _resolved_gt = resolve_stream_throttle(_tdata, primary_vehicle=primary_vehicle)
+                    if _resolved_gt:
+                        graduated_throttle = _resolved_gt
+                        break
+                except Exception:
+                    pass
+
+        throttle_level = str(graduated_throttle.get("level", "GREEN")).upper()
+        if throttle_level == "RED":
+            throttle_status_str = "🔴 0x (SHADOW)"
+        elif throttle_level == "YELLOW":
+            throttle_status_str = "🟡 0.5x"
+        else:
+            throttle_status_str = "🟢 1.0x"
+        payout_label = "OFFLINE 23/80" if payout_mode == "offline" else "ONLINE"
+
+        no_trade_reasons = []
+        if throttle_level == "RED":
+            no_trade_reasons.append("DRIFT_RED")
+        b3_tripped = False
+        if os.path.exists("cache/system_state.json"):
+            try:
+                with open("cache/system_state.json", "r", encoding="utf-8") as _sf:
+                    _sys_st = json.load(_sf) or {}
+                if (_sys_st.get("b3") or {}).get("status", "ACTIVE") != "ACTIVE":
+                    b3_tripped = True
+            except Exception:
+                pass
+        for _p_info in portfolio_signals.values():
+            _pr = str(_p_info.get("reason") or "").upper()
+            if "KILL_SWITCH" in _pr or "CIRCUIT" in _pr:
+                b3_tripped = True
+            elif "DRIFT" in _pr and "DRIFT_RED" not in no_trade_reasons:
+                no_trade_reasons.append("DRIFT_RED")
+        # Only genuine B3 Circuit Breaker triggers CIRCUIT_BREAKER banner, never Kelly drawdown warnings
+        # (Chỉ cầu dao tổng B3 TRIPPED mới bật nhãn CIRCUIT_BREAKER, không dùng cảnh báo Kelly)
+        if b3_tripped:
+            no_trade_reasons.append("CIRCUIT_BREAKER")
+        has_active_primary = portfolio_signals.get(primary_vehicle, {}).get("status") == "PENDING"
+        has_held_out = bool(passed_models) or any(
+            info.get("status") == "NO_TRADE" for info in portfolio_signals.values()
+        )
+        _l1_summaries = []
+        if os.path.exists("cache/today_confidence_status.json"):
+            try:
+                with open("cache/today_confidence_status.json", "r", encoding="utf-8") as _cf:
+                    _tc = json.load(_cf) or {}
+                for _mk, _mv in _tc.items():
+                    if isinstance(_mv, dict) and _mv.get("status") == "PASS":
+                        _l1_summaries.append(f"{_mk}: {format_l1_gate_summary(_mv)}")
+                        _mr = str(_mv.get("l1_gate_reason") or _mv.get("reason") or "").strip()
+                        if _mr and _mr not in no_trade_reasons:
+                            no_trade_reasons.append(_mr)
+            except Exception:
+                pass
+        if has_held_out and not any(r in no_trade_reasons for r in ("LOW_CONVICTION", "LOW_GAP_CONVICTION", "REGIME_ENTROPY_GATE", "REGIME_SHIFT_GATE", "ELEMENT_ROUTER_MISMATCH")):
+            no_trade_reasons.append("LOW_CONVICTION")
+        l1_detail_line = ("\n   " + "\n   ".join(_l1_summaries[:3])) if _l1_summaries else ""
+        suppress_no_trade_banner = has_active_primary and not b3_tripped and throttle_level != "RED"
+        no_trade_line = (
+            f"\n🛑 NO_TRADE: {' / '.join(no_trade_reasons)}{l1_detail_line}"
+            if (not suppress_no_trade_banner) and (has_held_out or throttle_level == "RED") and no_trade_reasons
+            else ""
+        )
+
         pa_section = f"""🏛️ PORTFOLIO ALLOCATORS (PA):
 {_fmt_portfolio_summary('PF_MB_x7', 'PA X7 Multi-Vote')}
 {_fmt_portfolio_summary('PF_MB_x2', 'PA X2 Triple Brain')}
@@ -291,9 +380,22 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
 
         m4_label = "M4 (Sniper)"
         try:
-            th_m4_file = "models_champion/MB_m4_top2_win_0_3cd1899_threshold.json"
-            if os.path.exists(th_m4_file):
-                with open(th_m4_file, "r", encoding="utf-8") as f:
+            from src.mlops.model_registry import ModelRegistry
+
+            _reg = ModelRegistry()
+            _m4_path = _reg.get_best_model_path("m4_top2") if hasattr(_reg, "get_best_model_path") else None
+            _th_m4_file = None
+            if _m4_path and os.path.exists(_m4_path):
+                _cand_th = os.path.splitext(_m4_path)[0] + "_threshold.json"
+                if os.path.exists(_cand_th):
+                    _th_m4_file = _cand_th
+            if not _th_m4_file:
+                import glob as _glob_m4
+                _m4_ths = sorted(_glob_m4.glob("models_champion/*m4_top2*_threshold.json"), key=os.path.getmtime, reverse=True)
+                if _m4_ths:
+                    _th_m4_file = _m4_ths[0]
+            if _th_m4_file and os.path.exists(_th_m4_file):
+                with open(_th_m4_file, "r", encoding="utf-8") as f:
                     th_m4 = json.load(f)
                     if th_m4.get("mode") == "SHADOW":
                         m4_label = "M4 (Sniper - Shadow)"
@@ -317,6 +419,7 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
         report = f"""📊 DESTINY-QUANT DAILY REPORT
 ━━━━━━━━━━━━━━━━━━━━━━━━
 📅 Ngày: {infer_date}
+⚙️ Chế độ giá: {payout_label} | Throttle: {throttle_status_str} | Chính: {primary_vehicle}{no_trade_line}
 🎯 Top Pick (A_Allocator): {top_pick_display}
 💰 Kelly Sizing: {kelly_text}
 ⚠️ Drawdown: {drawdown_text}
@@ -422,11 +525,13 @@ def send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_
                         _db_mark = SessionLocal()
                         try:
                             _now = _dt_now.utcnow()
-                            _updated = _db_mark.query(ModelSignal).filter(
+                            _lock_q = _db_mark.query(ModelSignal).filter(
                                 ModelSignal.date == infer_date,
                                 ModelSignal.region == "MB",
-                                ModelSignal.telegram_sent_at == None  # noqa: E711
-                            ).all()
+                            )
+                            if not force:
+                                _lock_q = _lock_q.filter(ModelSignal.telegram_sent_at == None)  # noqa: E711
+                            _updated = _lock_q.all()
                             for _sig in _updated:
                                 _sig.telegram_sent_at = _now
                             _db_mark.commit()

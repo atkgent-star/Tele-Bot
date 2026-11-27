@@ -49,6 +49,16 @@ class IchingEngine:
         inv_rev_str = str(inverse_decimal).zfill(2)[::-1]
         if inv_rev_str not in signals_dict:
             signals_dict[inv_rev_str] = {"s": "So_Lon_Bong"}
+
+        # Sprint 59 T-59-D1: Ánh xạ phủ đều toàn dải 00..99 (xóa điểm mù 16 số 66..69, 76..79, 86..89, 96..99)
+        # Dùng phần dư kết hợp tổng 5 chữ số và giá trị quẻ để phủ đồng đều toàn không gian 00..99
+        full_val = (hexagram_decimal * 37 + total_sum * 13) % 100
+        full_str = f"{full_val:02d}"
+        if full_str not in signals_dict:
+            signals_dict[full_str] = {"s": "Que_Full"}
+        comp_str = f"{(99 - full_val):02d}"
+        if comp_str not in signals_dict:
+            signals_dict[comp_str] = {"s": "Que_Full_Comp"}
         
         return {
             "engine": "IC",

@@ -38,11 +38,13 @@ def test_dsr_formula_and_noise_rejection():
 # ─── TEST 2: Single-Source Vault Cutoff Date ──────────────────────────────────
 def test_single_source_vault_cutoff_date():
     """
-    Test 2: Hàm get_vault_cutoff_date() phải đọc đúng ngày từ partition_manifest.json (2026-04-18)
-    và không có sự sai lệch.
+    Test 2: Hàm get_vault_cutoff_date() phải khớp chính xác block Vault đầu tiên trong partition_manifest.json.
     """
+    manifest = json.loads(Path("src/data/partition_manifest.json").read_text(encoding="utf-8"))
+    first_vault_id = str(manifest["vault_holdout_blocks"][0])
+    expected_cutoff = manifest["blocks_definition"][first_vault_id]["start"]
     cutoff = get_vault_cutoff_date()
-    assert cutoff == "2026-04-18", f"Vault cutoff ({cutoff}) phải khớp chính xác với partition_manifest.json '2026-04-18'"
+    assert cutoff == expected_cutoff, f"Vault cutoff ({cutoff}) phải khớp partition_manifest.json '{expected_cutoff}'"
 
 
 # ─── TEST 3: Vault Breach Detection & Audit Logging ───────────────────────────
@@ -50,18 +52,23 @@ def test_vault_breach_detection():
     """
     Test 3: Nếu dữ liệu Active Pool có ngày >= vault_cutoff_date, hệ thống phải phát hiện breach.
     """
+    from datetime import date, timedelta
+
     vault_cutoff = get_vault_cutoff_date()
-    
-    # Tạo fake draws giả định có ngày vi phạm Vault
+    cutoff_dt = date.fromisoformat(vault_cutoff)
+    before_cutoff = (cutoff_dt - timedelta(days=1)).isoformat()
+    after_cutoff = (cutoff_dt + timedelta(days=14)).isoformat()
+
+    # Tạo fake draws giả định có ngày trước & vi phạm Vault
     class FakeDraw:
         def __init__(self, date_str):
             self.date = date_str
 
-    leaked_draws = [FakeDraw("2026-04-17"), FakeDraw("2026-04-18"), FakeDraw("2026-05-01")]
+    leaked_draws = [FakeDraw(before_cutoff), FakeDraw(vault_cutoff), FakeDraw(after_cutoff)]
     active_leaked = [d for d in leaked_draws if str(d.date) >= vault_cutoff]
     
-    assert len(active_leaked) > 0, "Phải phát hiện có 2 ngày vi phạm ranh giới Vault"
-    assert active_leaked[0].date == "2026-04-18"
+    assert len(active_leaked) == 2, "Phải phát hiện đúng 2 ngày vi phạm ranh giới Vault"
+    assert active_leaked[0].date == vault_cutoff
 
 
 # ─── TEST 4: Dynamic Circuit Breaker (3 Tầng Drawdown) ─────────────────────────

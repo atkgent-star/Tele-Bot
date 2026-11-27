@@ -287,7 +287,24 @@ def commit_staged_verification_signals(receipt_or_file) -> dict:
     return commit_result
 
 
-def main(send_telegram: bool = True, force: bool = False):
+def main(send_telegram: bool = True, force: bool = False, dry_run: bool = False):
+    _prev_alloc_cache_env = os.environ.get("A_ALLOCATOR_CACHE_FILE")
+    if dry_run:
+        send_telegram = False
+        _dry_cache_dir = os.path.abspath(os.path.join(".abi_cache", "tmp", "dry_run_cache"))
+        os.makedirs(_dry_cache_dir, exist_ok=True)
+        os.environ["A_ALLOCATOR_CACHE_FILE"] = os.path.join(_dry_cache_dir, "a_allocator_latest.json")
+    try:
+        return _run_main_body(send_telegram=send_telegram, force=force, dry_run=dry_run)
+    finally:
+        if dry_run:
+            if _prev_alloc_cache_env is None:
+                os.environ.pop("A_ALLOCATOR_CACHE_FILE", None)
+            else:
+                os.environ["A_ALLOCATOR_CACHE_FILE"] = _prev_alloc_cache_env
+
+
+def _run_main_body(send_telegram: bool = True, force: bool = False, dry_run: bool = False):
     target_cand = os.environ.get("INFERENCE_TARGET_CANDIDATE")
     run_id = os.environ.get("INFERENCE_RUN_ID", f"verif_{int(datetime.now().timestamp())}")
     receipt_dir = os.environ.get("INFERENCE_RECEIPT_DIR", "cache/inference_receipts")
@@ -343,7 +360,7 @@ def main(send_telegram: bool = True, force: bool = False):
         if df_infer is None or df_infer.empty:
             return
 
-        proba_dict = run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_3d, day_data_numbers_3d)
+        proba_dict = run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_3d, day_data_numbers_3d, infer_date=infer_date)
 
         try:
             from src.strategy.b2_calibrator import B2_Calibrator
@@ -465,67 +482,68 @@ def main(send_telegram: bool = True, force: bool = False):
     #   1. Chưa có signal                        → chạy bình thường
     #   2. Có signal, telegram_sent_at IS NULL   → chưa gửi TG → chạy lại nếu có champion mới (--force)
     #   3. Có signal, telegram_sent_at IS NOT NULL → LOCK cứng, chỉ --force mới qua được
-    try:
-        from src.pipeline.feature_building import _resolve_target_date
-        from src.data.database import SessionLocal, ModelSignal
-        _target_date_check = _resolve_target_date()
-        _db_guard = SessionLocal()
+    if not dry_run:
         try:
-            _existing = _db_guard.query(ModelSignal).filter(
-                ModelSignal.date == _target_date_check,
-                ModelSignal.region == "MB",
-                ModelSignal.status.in_(["PENDING", "NO_TRADE"])
-            ).all()
-        finally:
-            _db_guard.close()
+            from src.pipeline.feature_building import _resolve_target_date
+            from src.data.database import SessionLocal, ModelSignal
+            _target_date_check = _resolve_target_date()
+            _db_guard = SessionLocal()
+            try:
+                _existing = _db_guard.query(ModelSignal).filter(
+                    ModelSignal.date == _target_date_check,
+                    ModelSignal.region == "MB",
+                    ModelSignal.status.in_(["PENDING", "NO_TRADE"])
+                ).all()
+            finally:
+                _db_guard.close()
 
-        _telegram_locked = bool(_existing) and all(getattr(s, "telegram_sent_at", None) is not None for s in _existing)
+            _telegram_locked = bool(_existing) and all(getattr(s, "telegram_sent_at", None) is not None for s in _existing)
 
-        if _existing and _telegram_locked and not _force_run:
-            # Case 3: Đã gửi Telegram → LOCK cứng
-            print("="*60)
-            print(f"🔒 [IDEMPOTENCY GUARD] Signal ngày {_target_date_check} đã gửi Telegram.")
-            print(f"    Bỏ qua để bảo toàn số đã chốt. Dùng --force để ghi đè bắt buộc.")
-            print("="*60)
-            import json as _json
-            for _s in _existing:
-                _nums = _json.loads(_s.predicted_numbers) if _s.predicted_numbers else []
-                _label = "🛡️ NO_TRADE" if _s.status == "NO_TRADE" else "✅ PENDING"
-                print(f"  {_label} | {_s.model_name:<15} conf={_s.confidence_score:.4f} | nums={_nums}")
-            return
-        elif _existing and not _telegram_locked and not _force_run:
-            # Case 2: Có signal nhưng chưa gửi TG → Gửi bù Telegram, không block im lặng (Send backlog TG report instead of silent block)
-            print("="*60)
-            print(f"📤 [IDEMPOTENCY GUARD] Đã có {len(_existing)} signal cho ngày {_target_date_check} (chưa gửi Telegram).")
-            print(f"    Tiến hành gửi bù Telegram cho các signal đã tồn tại...")
-            print("="*60)
-            import json as _json
-            for _s in _existing:
-                _nums = _json.loads(_s.predicted_numbers) if _s.predicted_numbers else []
-                _label = "🛡️ NO_TRADE" if _s.status == "NO_TRADE" else "⏳ PENDING (gửi bù TG)"
-                print(f"  {_label} | {_s.model_name:<15} conf={_s.confidence_score:.4f} | nums={_nums}")
-            if send_telegram:
-                try:
-                    send_formatted_telegram_report({}, {}, _target_date_check)
-                    print(f"✅ [IDEMPOTENCY GUARD] Đã gửi bù Telegram thành công cho ngày {_target_date_check}.")
-                    # Gửi kèm bản tin A_Allocator 2.0 nếu có
-                    allocator_cache_file = "cache/a_allocator_latest.json"
-                    if os.path.exists(allocator_cache_file):
-                        try:
-                            with open(allocator_cache_file, "r", encoding="utf-8") as af:
-                                alloc_data = _json.load(af)
-                            if alloc_data and alloc_data.get("success"):
-                                send_allocator_telegram_report(alloc_data, infer_date=_target_date_check)
-                        except Exception as _af_err:
-                            print(f"⚠️ [IDEMPOTENCY GUARD] Lỗi gửi bù Allocator Telegram: {_af_err}")
-                except Exception as _tg_err:
-                    print(f"❌ [IDEMPOTENCY GUARD] Lỗi khi gửi bù Telegram: {_tg_err}")
-            return
-        elif _existing and _force_run:
-            _lock_info = "ĐÃ gửi TG" if _telegram_locked else "chưa gửi TG"
-            print(f"⚡ [IDEMPOTENCY GUARD] --force: OVERWRITE {len(_existing)} signal ngày {_target_date_check} ({_lock_info}).")
-    except Exception as _ig_err:
-        print(f"⚠️  [IDEMPOTENCY GUARD] Không kiểm tra được DB: {_ig_err} — tiếp tục chạy.")
+            if _existing and _telegram_locked and not _force_run:
+                # Case 3: Đã gửi Telegram → LOCK cứng
+                print("="*60)
+                print(f"🔒 [IDEMPOTENCY GUARD] Signal ngày {_target_date_check} đã gửi Telegram.")
+                print(f"    Bỏ qua để bảo toàn số đã chốt. Dùng --force để ghi đè bắt buộc.")
+                print("="*60)
+                import json as _json
+                for _s in _existing:
+                    _nums = _json.loads(_s.predicted_numbers) if _s.predicted_numbers else []
+                    _label = "🛡️ NO_TRADE" if _s.status == "NO_TRADE" else "✅ PENDING"
+                    print(f"  {_label} | {_s.model_name:<15} conf={_s.confidence_score:.4f} | nums={_nums}")
+                return
+            elif _existing and not _telegram_locked and not _force_run:
+                # Case 2: Có signal nhưng chưa gửi TG → Gửi bù Telegram, không block im lặng (Send backlog TG report instead of silent block)
+                print("="*60)
+                print(f"📤 [IDEMPOTENCY GUARD] Đã có {len(_existing)} signal cho ngày {_target_date_check} (chưa gửi Telegram).")
+                print(f"    Tiến hành gửi bù Telegram cho các signal đã tồn tại...")
+                print("="*60)
+                import json as _json
+                for _s in _existing:
+                    _nums = _json.loads(_s.predicted_numbers) if _s.predicted_numbers else []
+                    _label = "🛡️ NO_TRADE" if _s.status == "NO_TRADE" else "⏳ PENDING (gửi bù TG)"
+                    print(f"  {_label} | {_s.model_name:<15} conf={_s.confidence_score:.4f} | nums={_nums}")
+                if send_telegram:
+                    try:
+                        send_formatted_telegram_report({}, {}, _target_date_check)
+                        print(f"✅ [IDEMPOTENCY GUARD] Đã gửi bù Telegram thành công cho ngày {_target_date_check}.")
+                        # Gửi kèm bản tin A_Allocator 2.0 nếu có
+                        allocator_cache_file = "cache/a_allocator_latest.json"
+                        if os.path.exists(allocator_cache_file):
+                            try:
+                                with open(allocator_cache_file, "r", encoding="utf-8") as af:
+                                    alloc_data = _json.load(af)
+                                if alloc_data and alloc_data.get("success"):
+                                    send_allocator_telegram_report(alloc_data, infer_date=_target_date_check)
+                            except Exception as _af_err:
+                                print(f"⚠️ [IDEMPOTENCY GUARD] Lỗi gửi bù Allocator Telegram: {_af_err}")
+                    except Exception as _tg_err:
+                        print(f"❌ [IDEMPOTENCY GUARD] Lỗi khi gửi bù Telegram: {_tg_err}")
+                return
+            elif _existing and _force_run:
+                _lock_info = "ĐÃ gửi TG" if _telegram_locked else "chưa gửi TG"
+                print(f"⚡ [IDEMPOTENCY GUARD] --force: OVERWRITE {len(_existing)} signal ngày {_target_date_check} ({_lock_info}).")
+        except Exception as _ig_err:
+            print(f"⚠️  [IDEMPOTENCY GUARD] Không kiểm tra được DB: {_ig_err} — tiếp tục chạy.")
 
 
     print("="*60)
@@ -543,8 +561,18 @@ def main(send_telegram: bool = True, force: bool = False):
     except Exception:
         pass
 
+    # REC-30 / W4-05: Pre-Inference Freshness Guard MUST run BEFORE build_inference_features()
+    # Pass latest_draw_date=None so it compares against latest settled draw in DB (not tomorrow's infer_date)
+    # (Chạy Pre-Inference Freshness Gate TRƯỚC build_inference_features và đối chiếu với MAX(daily_draws.date))
+    try:
+        from src.pipeline.freshness_guard import ensure_pre_inference_freshness
+        ensure_pre_inference_freshness(check_only=bool(dry_run), latest_draw_date=None)
+    except Exception as _fe:
+        logger.debug(f"[FRESHNESS-CHECK] Error: {_fe}")
+
     # PHASE 1: Load M1+M2 từ ModelRegistry
     loaded_models = load_m1_m2_models()
+    loaded_l1_keys_snapshot = sorted(loaded_models.keys()) if isinstance(loaded_models, dict) else []
         
     # PHASE 2: Chạy M3 On-The-Fly
     m3_allocation = run_m3_on_the_fly()
@@ -555,14 +583,7 @@ def main(send_telegram: bool = True, force: bool = False):
     if df_infer is None or df_infer.empty:
         return
         
-    proba_dict = run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_3d, day_data_numbers_3d)
-            
-    # REC-30 / W4-05: Pre-Inference Freshness Guard
-    try:
-        from src.pipeline.freshness_guard import ensure_pre_inference_freshness
-        ensure_pre_inference_freshness(check_only=False, latest_draw_date=infer_date)
-    except Exception as _fe:
-        logger.debug(f"[FRESHNESS-CHECK] Error: {_fe}")
+    proba_dict = run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_3d, day_data_numbers_3d, infer_date=infer_date)
 
     # PHASE 4.4: B2 Calibrator (Nắn chỉnh xác suất) — REC-27: Bayesian unweighting for A_Allocator
     try:
@@ -589,15 +610,57 @@ def main(send_telegram: bool = True, force: bool = False):
     # PHASE 4: Đẩy vào Module1Allocator để tính Kelly dựa trên xác suất đã hiệu chuẩn B2 & Allocator
     kelly_allocations, drawdown_warnings = run_kelly_allocation(proba_dict)
 
+    if dry_run:
+        # F3-04 dry-run mode: verify allocator date, L1 model isolation & PF_MB_x7 without mutating DB/cache
+        # (Chế độ chạy thử không ghi DB, không ghi đè cache production, không gửi Telegram)
+        alloc_cache_path = os.environ.get("A_ALLOCATOR_CACHE_FILE", "cache/a_allocator_latest.json")
+        alloc_date = None
+        if os.path.exists(alloc_cache_path):
+            try:
+                with open(alloc_cache_path, "r", encoding="utf-8") as af:
+                    alloc_date = json.load(af).get("date")
+            except Exception:
+                alloc_date = None
+
+        pf_x7_status = {}
+        try:
+            from src.strategy.portfolio.portfolio_executor import PortfolioExecutor
+            pf_x7_status = PortfolioExecutor().get_portfolio_status("PF_MB_x7")
+        except Exception as _pe:
+            pf_x7_status = {"error": str(_pe)}
+
+        loaded_l1_keys = loaded_l1_keys_snapshot or (sorted(loaded_models.keys()) if isinstance(loaded_models, dict) else [])
+        summary = {
+            "dry_run": True,
+            "db_writes_skipped": True,
+            "infer_date": infer_date,
+            "loaded_l1_models": loaded_l1_keys,
+            "combo_models_in_l1": [k for k in loaded_l1_keys if "combo" in k.lower()],
+            "disabled_m2_m4_in_l1": [k for k in loaded_l1_keys if k.lower().startswith(("m2_", "m4_"))],
+            "allocator_cache_date": alloc_date,
+            "allocator_is_no_trade": bool(proba_dict.get("is_no_trade", False)),
+            "pf_mb_x7_effective_mode": pf_x7_status.get("effective_mode"),
+            "pf_mb_x7_m2_match2": pf_x7_status.get("components", {}).get("m2_match2", {}),
+        }
+        print("\n=== [DRY-RUN SUMMARY] ===")
+        print(json.dumps(summary, indent=2, ensure_ascii=False))
+        return summary
+
     
-    # PHASE 4.6: Combo Meta-Learner (Layer 2) — REC-29: Dynamic combo_written
+    # PHASE 4.6: Combo Meta-Learner (Layer 2) — F0-03: Preserve ALL handled keys including NO_TRADE
     combo_written = set()
     try:
         combo_results = run_combo_meta_inference(infer_date)
         if isinstance(combo_results, dict):
-            combo_written = {k for k, v in combo_results.items() if v}
+            # Include ALL keys handled by run_combo_meta_inference (including NO_TRADE) so L1 never overwrites them
+            # (Giữ toàn bộ key đã xử lý kể cả NO_TRADE để Phase 5 không ghi đè bằng L1)
+            combo_written = set(combo_results.keys())
         elif combo_results:
-            combo_written = {f"{r.get('module')}_{r.get('stream')}" for r in combo_results if r.get('module') and r.get('stream')}
+            combo_written = {
+                f"{r.get('module')}_{r.get('stream')}"
+                for r in combo_results
+                if isinstance(r, dict) and r.get("module") and r.get("stream")
+            }
     except Exception as e:
         print(f"Lỗi Combo Meta Inference: {e}")
         combo_results = {}
@@ -605,8 +668,15 @@ def main(send_telegram: bool = True, force: bool = False):
     # PHASE 5: Lưu vào DB (Lưu M1/M2/M3, skip các combo2 đã được Meta-Learner xử lý)
     save_all_signals_to_db(proba_dict, m3_allocation, infer_date, skip_models=combo_written, force=_force_run)
 
-    # PHASE 4.8: M8 Top-K Consensus
-    m8_results = run_m8_phase(df_infer, day_data_numbers, infer_date)
+    # PHASE 4.8: M8 Top-K Consensus — F0-05: Only execute when m8_consensus is in selected_models & artifact exists
+    # (Chỉ chạy M8 khi được chọn trong config/trade_champions.json và có artifact)
+    from src.pipeline.model_inference import get_active_trade_models as _get_active_trade_models
+    from src.config.m8_constants import M8_MODEL_PATH as _M8_MODEL_PATH
+    if "m8_consensus" in _get_active_trade_models() and os.path.exists(_M8_MODEL_PATH):
+        m8_results = run_m8_phase(df_infer, day_data_numbers, infer_date)
+    else:
+        m8_results = []
+        print("ℹ️ [M8-GATE] Bỏ qua run_m8_phase (m8_consensus không nằm trong selected_models hoặc thiếu model).")
 
     # PHASE 5.05: Lưu Daily Component Snapshot cho Portfolio Allocator (SIP-007 / G-02)
     try:
@@ -665,5 +735,9 @@ if __name__ == "__main__":
         "--no-telegram", action="store_true",
         help="Không gửi Telegram (chạy thử/debug)."
     )
+    _parser.add_argument(
+        "--dry-run", action="store_true",
+        help="Chạy suy luận kiểm định không ghi DB, không ghi cache production và không gửi Telegram."
+    )
     _args = _parser.parse_args()
-    main(send_telegram=not _args.no_telegram, force=_args.force)
+    main(send_telegram=not _args.no_telegram, force=_args.force, dry_run=_args.dry_run)

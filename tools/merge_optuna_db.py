@@ -58,7 +58,22 @@ def merge_databases(source_db: str, target_db: str):
     for study_name in studies:
         try:
             src_study = optuna.load_study(study_name=study_name, storage=f"sqlite:///{source_db}?timeout=30")
-            tgt_study = optuna.create_study(study_name=study_name, storage=f"sqlite:///{target_db}?timeout=30", load_if_exists=True)
+            # Preserve exact optimization direction(s) from source study (Giữ nguyên hướng MAXIMIZE/MINIMIZE từ study gốc)
+            src_dirs = list(src_study.directions)
+            if len(src_dirs) == 1:
+                tgt_study = optuna.create_study(
+                    study_name=study_name,
+                    storage=f"sqlite:///{target_db}?timeout=30",
+                    direction=src_dirs[0],
+                    load_if_exists=True,
+                )
+            else:
+                tgt_study = optuna.create_study(
+                    study_name=study_name,
+                    storage=f"sqlite:///{target_db}?timeout=30",
+                    directions=src_dirs,
+                    load_if_exists=True,
+                )
             
             study_added = 0
             for trial in src_study.get_trials(deepcopy=False):

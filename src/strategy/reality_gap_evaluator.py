@@ -19,11 +19,105 @@ import logging
 import math
 import itertools
 import hashlib
+from collections import Counter
 from typing import Dict, Any, List, Optional, Tuple
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from src.data.prize_contract import settle_match2_day, settlement_version_for_stream
+
 logger = logging.getLogger("RealityGapEvaluator")
+
+try:
+    from src.strategy.trainers.base_stream_trainer import (
+        _append_cross_sectional_day_features as _bst_append_cross_sectional_day_features,
+    )
+except Exception:
+    _bst_append_cross_sectional_day_features = None
+
+
+def _resolve_payout_mode_safe(explicit_mode: Optional[str] = None) -> str:
+    """Resolve active payout mode via evolutionary_gym SSoT with safe 'offline' fallback.
+    (Xác định chế độ bảng giá qua SSoT evolutionary_gym, fallback an toàn về 'offline'.)
+    """
+    try:
+        from src.strategy.evolutionary_gym import resolve_payout_mode
+        return resolve_payout_mode(explicit_mode=explicit_mode)
+    except Exception:
+        if isinstance(explicit_mode, str) and explicit_mode.strip().lower() in ("offline", "online"):
+            return explicit_mode.strip().lower()
+        return "offline"
+
+
+def _extract_booster_feature_names(booster: Any) -> Optional[List[str]]:
+    """Safely extract feature names from Booster, sklearn estimator, DailyRanker, or wrapper."""
+    import numpy as np
+    for owner in (booster, getattr(booster, "macro_model", None)):
+        if owner is None:
+            continue
+        for attr in ("feature_names", "feature_names_in_"):
+            val = getattr(owner, attr, None)
+            if isinstance(val, (list, tuple, np.ndarray)) and len(val) > 0:
+                return [str(c) for c in val]
+    if hasattr(booster, "get_booster"):
+        try:
+            inner = booster.get_booster()
+            val = getattr(inner, "feature_names", None)
+            if isinstance(val, (list, tuple, np.ndarray)) and len(val) > 0:
+                return [str(c) for c in val]
+        except Exception:
+            pass
+    return None
+
+
+def _append_cross_sectional_day_features_safe(
+    df,
+    expected_cs_cols: Optional[List[str]] = None,
+):
+    """Compute within-day cross-sectional z-score features (cs_z_*) consistently with Train.
+    (Tính đặc trưng z-score nội ngày cs_z_* đồng bộ với Train.)
+    """
+    import numpy as np
+    import pandas as pd
+
+    if df is None or df.empty:
+        return df
+
+    out = df.copy()
+    if _bst_append_cross_sectional_day_features is not None:
+        try:
+            res = _bst_append_cross_sectional_day_features(out, out)
+            if isinstance(res, pd.DataFrame):
+                out = res
+        except Exception as _cs_err:
+            logger.debug(f"[CS-Z] Fallback local cs_z_* computation: {_cs_err}")
+
+    cs_targets = [str(c) for c in (expected_cs_cols or []) if str(c).startswith("cs_z_")]
+    if not cs_targets:
+        return out
+
+    date_groups = (
+        out["date"].astype(str)
+        if "date" in out.columns
+        else pd.Series("eval_day", index=out.index)
+    )
+    new_cols: Dict[str, Any] = {}
+    for cs_col in cs_targets:
+        if cs_col in out.columns:
+            continue
+        base_col = cs_col[len("cs_z_"):]
+        if base_col not in out.columns:
+            continue
+        vals = pd.to_numeric(out[base_col], errors="coerce").fillna(0.0).astype(np.float64)
+        grp = vals.groupby(date_groups, sort=False)
+        means = grp.transform("mean")
+        stds = grp.transform(lambda s: float(np.std(s.values, ddof=0)))
+        z = np.where(stds.values > 1e-9, (vals.values - means.values) / (stds.values + 1e-9), 0.0)
+        new_cols[cs_col] = np.asarray(z, dtype=np.float32)
+
+    if new_cols:
+        out = pd.concat([out, pd.DataFrame(new_cols, index=out.index)], axis=1)
+    return out
 
 def _compute_sha256_str(content: str) -> str:
     """Tính SHA256 cho chuỗi UTF-8."""
@@ -56,8 +150,24 @@ class ModelArtifactMissingError(Exception):
 PRODUCTION_ELIGIBLE_MODES = {
     "REAL_XGBOOST",
     "REAL_XGBOOST_ONNX_INT8",  # H2 fix: thêm mode mới cho ONNX quantized serving
+    "REAL_XGBOOST_COMBO_META",  # F2-01: ComboMeta 8-feature native sandbox backtest
     "PORTFOLIO_ALLOCATOR",
     "TRADE_LOG",
+}
+
+COMBO_META_FEATURE_NAMES = {
+    "mean_score_a",
+    "mean_score_b",
+    "mean_pair",
+    "min_pair",
+    "max_pair",
+    "co_occur_30d",
+    "sum_mod_10",
+    "is_double_head",
+    "sum_score",
+    "prod_score",
+    "diff_score",
+    "co_occur_90d",
 }
 # SYNTHESIZED_PLACEHOLDER TUYỆT ĐỐI KHÔNG có mặt trong set này
 
@@ -102,41 +212,56 @@ class RealityGapEvaluator:
         self.staging_dir = staging_dir
         self.db_path = db_path
         self.bankroll_vnd = 10_000_000.0
-        self.payout_config = self._load_payout_config()
+        self.payout_mode = _resolve_payout_mode_safe()
+        self.payout_config = self._load_payout_config(payout_mode=self.payout_mode)
 
     # ------------------------------------------------------------------
     # SECTION 1: CONFIG HELPERS
     # ------------------------------------------------------------------
 
-    def _load_payout_config(self) -> Dict[str, Any]:
-        """Tải cấu hình Payout Offline chuẩn hóa từ payout_config.json."""
+    def _load_payout_config(self, payout_mode: Optional[str] = None) -> Dict[str, Any]:
+        """Tải cấu hình Payout chuẩn hóa theo resolve_payout_mode() từ payout_config.json."""
+        mode = _resolve_payout_mode_safe(payout_mode)
         payout_file = "payout_config.json"
         if os.path.exists(payout_file):
             try:
                 with open(payout_file, "r", encoding="utf-8") as f:
                     data = json.load(f)
-                    return data.get("offline", data)
+                    return data.get(mode, data.get("offline", data))
             except Exception as e:
                 logger.warning(f"Lỗi đọc payout_config.json: {e}")
-        # Fallback offline defaults (Standard Bet Contracts: Match 5đ x 23k, Combo 50k, Top 10k)
+        try:
+            from src.strategy.evolutionary_gym import get_payout_config
+            return {
+                r: get_payout_config(r, bookmaker=mode)
+                for r in ("MB", "MT", "MN")
+            }
+        except Exception:
+            pass
+        is_online = (mode == "online")
         return {
             "MB": {
-                "top2_cost": 10.0, "top2_payout": 700.0,
-                "top3_cost": 10.0, "top3_payout": 4000.0,
-                "center_top3_cost": 10.0, "center_top3_payout": 4000.0,
-                "match2_cost": 115.0, "match2_payout": 400.0,
-                "match3_cost": 115.0, "match3_payout": 2000.0,
-                "center_match3_cost": 115.0, "center_match3_payout": 2000.0,
-                "combo2_cost": 50.0, "combo2_payout": 800.0,
-                "combo3_cost": 50.0, "combo3_payout": 3650.0,
+                "top2_cost": 10.0, "top2_payout": 990.0 if is_online else 700.0,
+                "top3_cost": 10.0, "top3_payout": 9700.0 if is_online else 4000.0,
+                "center_top3_cost": 10.0, "center_top3_payout": 95.0 if is_online else 90.0,
+                "match2_cost": 135.0 if is_online else 115.0, "match2_payout": 495.0 if is_online else 400.0,
+                "match3_cost": 115.0, "match3_payout": 4850.0 if is_online else 2000.0,
+                "center_match3_cost": 10.0, "center_match3_payout": 38.0 if is_online else 35.0,
+                "combo2_cost": 50.0, "combo2_payout": 850.0 if is_online else 500.0,
+                "combo3_cost": 50.0, "combo3_payout": 3700.0 if is_online else 2000.0,
                 "combo4_cost": 50.0, "combo4_payout": 10000.0,
             }
         }
 
-    def _get_stream_payout(self, region: str, stream: str) -> tuple:
+    def _get_stream_payout(self, region: str, stream: str, payout_mode: Optional[str] = None) -> tuple:
         """Trích xuất (cost, payout) cho từng stream theo vùng theo hợp đồng Allocate tối thiểu chuẩn.
         Đơn vị: k VND (cần nhân × 1000 khi hiển thị ra VNĐ)."""
-        r_cfg = self.payout_config.get(region, self.payout_config.get("MB", {}))
+        cfg_source = (
+            self._load_payout_config(payout_mode=payout_mode)
+            if payout_mode and _resolve_payout_mode_safe(payout_mode) != getattr(self, "payout_mode", "offline")
+            else self.payout_config
+        )
+        r_cfg = cfg_source.get(region, cfg_source.get("MB", {}))
         s_clean = stream.lower()
         if "combo4" in s_clean:
             return float(r_cfg.get("combo4_cost", 50.0)), float(r_cfg.get("combo4_payout", 10000.0))
@@ -144,11 +269,15 @@ class RealityGapEvaluator:
             return float(r_cfg.get("combo3_cost", 50.0)), float(r_cfg.get("combo3_payout", 3650.0))
         elif "combo2" in s_clean or "cb2" in s_clean:
             return float(r_cfg.get("combo2_cost", 50.0)), float(r_cfg.get("combo2_payout", 800.0))
-        elif "match3" in s_clean or "center_match3" in s_clean:
+        elif "center_match3" in s_clean:
+            return float(r_cfg.get("center_match3_cost", 10.0)), float(r_cfg.get("center_match3_payout", 35.0))
+        elif "match3" in s_clean:
             return float(r_cfg.get("match3_cost", 115.0)), float(r_cfg.get("match3_payout", 2000.0))
         elif "match2" in s_clean:
             return float(r_cfg.get("match2_cost", 115.0)), float(r_cfg.get("match2_payout", 400.0))
-        elif "top3" in s_clean or "center_top3" in s_clean:
+        elif "center_top3" in s_clean:
+            return float(r_cfg.get("center_top3_cost", 10.0)), float(r_cfg.get("center_top3_payout", 90.0))
+        elif "top3" in s_clean:
             return float(r_cfg.get("top3_cost", 10.0)), float(r_cfg.get("top3_payout", 4000.0))
         else:  # top2
             return float(r_cfg.get("top2_cost", 10.0)), float(r_cfg.get("top2_payout", 700.0))
@@ -205,7 +334,16 @@ class RealityGapEvaluator:
             else:
                 p_contract = PrizeContract.parse_flat_tokens(row.get("date", ""), region=region, flat_tokens=[])
 
-            numbers_2d = set(p_contract.prize_set_2d)
+            # Giữ nguyên toàn bộ 27 giải (multi-hit multiplicity) từ prize_list_2d (KHÔNG dùng set())
+            raw_list_2d = list(getattr(p_contract, "prize_list_2d", ()) or ())
+            if not raw_list_2d:
+                raw_list_2d = [
+                    str(p).strip()[-2:].zfill(2)
+                    for p_list in (getattr(p_contract, "prizes_by_rank", None) or {}).values()
+                    if isinstance(p_list, (list, tuple))
+                    for p in p_list
+                    if len(str(p).strip()) >= 2
+                ]
 
             # Đặc biệt: 2 chữ số cuối giải đặc biệt
             special_raw = str(row.get("special_prize", "") or "")
@@ -214,7 +352,7 @@ class RealityGapEvaluator:
 
             result.append({
                 "date": row.get("date", ""),
-                "numbers": sorted(numbers_2d),
+                "numbers": raw_list_2d,
                 "special_2d": special_2d,
                 "special_prize": special_raw,
                 "first_prize": first_raw,
@@ -276,32 +414,46 @@ class RealityGapEvaluator:
         raise ModelArtifactMissingError(f"{base_name}: thiếu file booster thật.")
 
     def _load_xgb_booster(self, model_path: str):
-        """Nạp XGBoost Booster từ file .json native, .joblib hoặc .pkl format."""
+        """Nạp XGBoost Booster hoặc MultiFamilyModelAdapter từ .json native, .joblib hoặc .pkl format."""
+        def _attach_sibling_router(m_obj):
+            try:
+                router_path = os.path.splitext(model_path)[0] + "_element_router.joblib"
+                if os.path.exists(router_path):
+                    from src.strategy.trainers.m2_element_router import M2ElementRouter
+                    m_obj._element_router = M2ElementRouter.load(router_path)
+            except Exception as _re:
+                logger.debug(f"[INFERENCE] Bỏ qua load sibling element_router cho {model_path}: {_re}")
+            return m_obj
+
         try:
             import xgboost as xgb
             if model_path.endswith(('.joblib', '.pkl')):
                 import joblib
                 loaded = joblib.load(model_path)
+                if hasattr(loaded, "predict_raw") or (hasattr(loaded, "predict_proba") and not hasattr(loaded, "get_booster")):
+                    return _attach_sibling_router(loaded)
+                if hasattr(loaded, "predict_proba") and hasattr(loaded, "ranker_"):
+                    return _attach_sibling_router(loaded)
                 if isinstance(loaded, dict) and "macro_model" in loaded and "micro_models" in loaded:
                     from src.strategy.trainers.hierarchical_trainer import HierarchicalWrapper
-                    return HierarchicalWrapper(
+                    return _attach_sibling_router(HierarchicalWrapper(
                         macro_model=loaded["macro_model"],
                         micro_models=loaded["micro_models"],
                         stream_name=loaded.get("stream_name", "match2"),
                         original_df=None,
-                    )
+                    ))
                 if hasattr(loaded, "get_booster"):
-                    return loaded.get_booster()
+                    return _attach_sibling_router(loaded.get_booster())
                 elif isinstance(loaded, xgb.Booster):
-                    return loaded
+                    return _attach_sibling_router(loaded)
                 elif hasattr(loaded, "_Booster"):
-                    return loaded._Booster
-                return loaded
+                    return _attach_sibling_router(loaded._Booster)
+                return _attach_sibling_router(loaded)
 
             booster = xgb.Booster()
             booster.load_model(model_path)
             logger.info(f"[INFERENCE] Loaded XGBoost model: {model_path}")
-            return booster
+            return _attach_sibling_router(booster)
         except ImportError:
             logger.error("[INFERENCE] xgboost không được cài đặt. Không thể chạy Real Inference.")
             return None
@@ -337,18 +489,21 @@ class RealityGapEvaluator:
         # Bước 1: Thử load parquet cache
         df = self._try_load_feature_cache(region, start_date, end_date)
 
-        # Bước 2: Load qua FeatureEngineer nếu chưa có cache parquet
+        # Bước 2: Load qua FeatureEngineer nếu chưa có cache parquet (thêm 120d lookback warmup cho chỉ số rolling/Markov)
         if df is None or df.empty:
             try:
                 from src.strategy.feature_engineer import FeatureEngineer
-                logger.info(f"[INFERENCE] Trích xuất Feature Matrix từ FeatureEngineer ({region}, {start_date}→{end_date})...")
+                warmup_start = (pd.Timestamp(start_date) - pd.Timedelta(days=120)).strftime("%Y-%m-%d")
+                logger.info(f"[INFERENCE] Trích xuất Feature Matrix từ FeatureEngineer ({region}, warmup={warmup_start}, target={start_date}→{end_date})...")
                 df = FeatureEngineer.build_dataset(
-                    start_date=start_date,
+                    start_date=warmup_start,
                     end_date=end_date,
                     region_code=region,
                     mode="train",
                     use_cache=True,
                 )
+                if df is not None and not df.empty and "date" in df.columns:
+                    df = df[df["date"].astype(str).str.slice(0, 10) >= start_date].copy()
             except Exception as fe_err:
                 logger.warning(f"[INFERENCE] FeatureEngineer.build_dataset gặp lỗi: {fe_err}")
 
@@ -477,6 +632,203 @@ class RealityGapEvaluator:
                 df[col] = df[col].astype(str).map(val_map).fillna(-1)
         return df
 
+    @staticmethod
+    def _resolve_strict_oos_cutoff_with_ref(
+        gene_data: Optional[Dict[str, Any]],
+        model_path: Optional[str] = None,
+    ) -> Tuple[Optional[str], str]:
+        """Resolve pure-OOS cutoff date prioritizing Tier-1 data-split keys over Tier-2 timestamps.
+        (Ưu tiên khóa cắt dữ liệu Tier-1 thay vì trained_at=hôm nay để diệt bẫy STRICT_OOS_ZERO_DAYS;
+        hỗ trợ Tier-1 Rescue bảo thủ max(design_cutoff_date, get_vault_cutoff_date) cho bundle Sprint 60.1.)
+        """
+        gd = gene_data if isinstance(gene_data, dict) else {}
+        sources = [("root", gd)]
+        for nested_k in ("best_gene", "gene", "meta", "lineage"):
+            nested_v = gd.get(nested_k)
+            if isinstance(nested_v, dict):
+                sources.append((nested_k, nested_v))
+
+        # Tier 1: Explicit data-split cutoff keys
+        tier1_candidates: List[Tuple[str, str]] = []
+        for src_name, src_dict in sources:
+            for key in ("vault_cutoff_date", "train_end", "train_end_date", "cutoff_date"):
+                val = src_dict.get(key)
+                if not val:
+                    continue
+                s_val = str(val).strip()[:10]
+                try:
+                    datetime.strptime(s_val, "%Y-%m-%d")
+                    tier1_candidates.append((s_val, f"metadata:{src_name}.{key}"))
+                except ValueError:
+                    continue
+
+        if tier1_candidates:
+            max_date = max(d for d, _ in tier1_candidates)
+            refs = "+".join(sorted({r for d, r in tier1_candidates if d == max_date}))
+            return max_date, refs
+
+        # Tier 1 Rescue (D1 + R1-3): Sprint 60.1 bundle with design_cutoff_date in promotion_evidence
+        prom_ev = gd.get("promotion_evidence")
+        if isinstance(prom_ev, dict) and prom_ev.get("design_cutoff_date"):
+            d_cut = str(prom_ev.get("design_cutoff_date", "")).strip()[:10]
+            try:
+                datetime.strptime(d_cut, "%Y-%m-%d")
+                manifest_cut = None
+                try:
+                    from src.data.partition_loader import get_vault_cutoff_date
+                    m_raw = str(get_vault_cutoff_date() or "").strip()[:10]
+                    datetime.strptime(m_raw, "%Y-%m-%d")
+                    manifest_cut = m_raw
+                except Exception:
+                    manifest_cut = None
+                conservative = max(d_cut, manifest_cut) if manifest_cut else d_cut
+                return conservative, "metadata:legacy_vault_manifest"
+            except ValueError:
+                pass
+
+        # Tier 2: Legacy fallback ONLY when Tier 1 & Rescue are absent
+        tier2_candidates: List[Tuple[str, str]] = []
+        for src_name, src_dict in sources:
+            for key in ("trained_at", "harvested_at"):
+                val = src_dict.get(key)
+                if not val:
+                    continue
+                s_val = str(val).strip()[:10]
+                try:
+                    datetime.strptime(s_val, "%Y-%m-%d")
+                    tier2_candidates.append((s_val, f"metadata:{src_name}.{key}"))
+                except ValueError:
+                    continue
+
+        if model_path and os.path.exists(model_path):
+            try:
+                mtime_date = datetime.fromtimestamp(os.path.getmtime(model_path)).strftime("%Y-%m-%d")
+                today_str = datetime.now().strftime("%Y-%m-%d")
+                if not tier2_candidates:
+                    tier2_candidates.append((mtime_date, "model_mtime"))
+                elif mtime_date < today_str:
+                    tier2_candidates.append((mtime_date, "model_mtime"))
+            except Exception:
+                pass
+
+        if not tier2_candidates:
+            return None, "none"
+
+        max_date = max(d for d, _ in tier2_candidates)
+        refs = "+".join(sorted({r for d, r in tier2_candidates if d == max_date}))
+        return max_date, refs
+
+    @staticmethod
+    def _compute_downside_win_rate_drift(lab_win_rate: float, live_sim_win_rate: float) -> float:
+        """Compute downside-only win-rate drift so sandbox outperformance never causes false FAIL (D4)."""
+        return round(max(0.0, float(lab_win_rate) - float(live_sim_win_rate)), 2)
+
+    @staticmethod
+    def _resolve_holdout_daily_series(
+        base_name: str,
+        gene_data: Optional[Dict[str, Any]] = None,
+        search_dirs: Optional[List[str]] = None,
+    ) -> Dict[str, Any]:
+        """Resolve holdout daily PnLs & Kelly-invariant turnover ROIs without inventing fake series (R1-2)."""
+        gd = gene_data if isinstance(gene_data, dict) else {}
+        dirs = [d for d in (search_dirs or ["models_staging", "models_champion", "models"]) if d]
+
+        # Priority 1: pre-Kelly flat-bet daily arrays in *_threshold.json
+        raw_pnls = gd.get("oos_daily_pnls")
+        raw_rois = gd.get("oos_daily_turnover_rois")
+        if isinstance(raw_pnls, list) and len(raw_pnls) > 0:
+            daily_pnls = [float(x) for x in raw_pnls if x is not None and math.isfinite(float(x))]
+            if isinstance(raw_rois, list) and len(raw_rois) == len(daily_pnls):
+                daily_rois = [float(x) for x in raw_rois if x is not None and math.isfinite(float(x))]
+            else:
+                daily_rois = []
+            if daily_pnls:
+                return {"daily_pnls": daily_pnls, "daily_turnover_rois": daily_rois, "source": "oos_daily_pnls"}
+
+        # Priority 2: {base_name}_equity_curve.json consecutive diffs
+        for d in dirs:
+            eq_path = os.path.join(d, f"{base_name}_equity_curve.json")
+            if os.path.isfile(eq_path):
+                try:
+                    with open(eq_path, "r", encoding="utf-8") as ef:
+                        eq_rows = json.load(ef)
+                    if isinstance(eq_rows, list) and len(eq_rows) > 0:
+                        eq_sorted = sorted(
+                            [r for r in eq_rows if isinstance(r, dict) and r.get("cumulative_pnl") is not None],
+                            key=lambda r: str(r.get("date", "")),
+                        )
+                        daily_pnls = []
+                        daily_rois = []
+                        prev_pnl = 0.0
+                        prev_cost = 0.0
+                        for r in eq_sorted:
+                            cur_pnl = float(r.get("cumulative_pnl", 0.0))
+                            cur_cost = float(r.get("cumulative_cost", 0.0))
+                            dp = cur_pnl - prev_pnl
+                            dc = cur_cost - prev_cost
+                            if math.isfinite(dp):
+                                daily_pnls.append(round(dp, 4))
+                                if dc > 0 and math.isfinite(dc):
+                                    daily_rois.append(round(dp / dc, 6))
+                            prev_pnl = cur_pnl
+                            prev_cost = cur_cost
+                        if daily_pnls:
+                            return {
+                                "daily_pnls": daily_pnls,
+                                "daily_turnover_rois": daily_rois,
+                                "source": "equity_curve",
+                            }
+                except Exception:
+                    pass
+
+        # Priority 3: {base_name}_oos_audit.jsonl grouped by date
+        for d in dirs:
+            aud_jl = os.path.join(d, f"{base_name}_oos_audit.jsonl")
+            if os.path.isfile(aud_jl):
+                try:
+                    by_day_pnl: Dict[str, float] = {}
+                    by_day_cost: Dict[str, float] = {}
+                    with open(aud_jl, "r", encoding="utf-8") as jf:
+                        for line in jf:
+                            line = line.strip()
+                            if not line:
+                                continue
+                            rec = json.loads(line)
+                            if not isinstance(rec, dict) or rec.get("_type") == "AUDIT_HEADER":
+                                continue
+                            if not rec.get("allocated", True):
+                                continue
+                            dt = str(rec.get("date", ""))[:10]
+                            if not dt:
+                                continue
+                            p_val = float(rec.get("pnl", 0.0) or 0.0)
+                            c_val = float(rec.get("cost") or abs(p_val) or 115.0)
+                            by_day_pnl[dt] = by_day_pnl.get(dt, 0.0) + p_val
+                            by_day_cost[dt] = by_day_cost.get(dt, 0.0) + max(c_val, 1.0)
+                    if by_day_pnl:
+                        s_days = sorted(by_day_pnl.keys())
+                        daily_pnls = [round(by_day_pnl[dt], 4) for dt in s_days]
+                        daily_rois = [round(by_day_pnl[dt] / max(by_day_cost[dt], 1.0), 6) for dt in s_days]
+                        return {
+                            "daily_pnls": daily_pnls,
+                            "daily_turnover_rois": daily_rois,
+                            "source": "oos_audit_jsonl",
+                        }
+                except Exception:
+                    pass
+
+        return {"daily_pnls": [], "daily_turnover_rois": [], "source": "none"}
+
+    @classmethod
+    def _resolve_strict_oos_cutoff(
+        cls,
+        gene_data: Optional[Dict[str, Any]],
+        model_path: Optional[str] = None,
+    ) -> Optional[str]:
+        """Resolve pure-OOS cutoff date (YYYY-MM-DD) from training metadata or model mtime (F1-08)."""
+        cutoff, _ = cls._resolve_strict_oos_cutoff_with_ref(gene_data, model_path)
+        return cutoff
+
     def _run_real_inference_backtest(
         self,
         booster,
@@ -487,6 +839,7 @@ class RealityGapEvaluator:
         payout: float,
         stream: str,
         gene_data: Dict,
+        preprocessing_data: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """
         Chạy inference XGBoost thực tế trên 90 ngày, match với kết quả mở thưởng.
@@ -494,7 +847,7 @@ class RealityGapEvaluator:
 
         Logic:
         1. Với mỗi ngày: lọc df theo date → predict_proba()
-        2. Kiểm tra Confidence Gate (max_p >= p_abs)
+        2. Kiểm tra Confidence Gate (max_p >= p_abs) & Selective Abstention (min_daily_z_margin)
         3. Chọn các số có P >= percentile(thr_pct)
         4. Match các số đã phát lệnh với numbers Hit của ngày đó trong draws_data
         5. Tính PnL theo flat-bet chuẩn hóa
@@ -502,6 +855,53 @@ class RealityGapEvaluator:
         import pandas as pd
         import numpy as np
         import xgboost as xgb
+
+        pre_data = preprocessing_data if isinstance(preprocessing_data, dict) else {}
+        gd = gene_data if isinstance(gene_data, dict) else {}
+        best_gene = gd.get("best_gene") or gd.get("gene") or {}
+        if not isinstance(best_gene, dict):
+            best_gene = {}
+
+        feature_schema_version = str(
+            pre_data.get("feature_schema_version")
+            or gd.get("feature_schema_version")
+            or (gd.get("lineage") or {}).get("feature_version")
+            or "v2.6_causal"
+        ).strip()
+        selected_features = (
+            pre_data.get("selected_features")
+            or pre_data.get("feature_columns")
+            or gd.get("selected_features")
+            or gd.get("features")
+            or None
+        )
+        if isinstance(selected_features, (list, tuple)):
+            selected_features = [str(c) for c in selected_features]
+        else:
+            selected_features = None
+        date_constant_cols = {
+            str(c)
+            for c in (pre_data.get("date_constant_cols") or gd.get("date_constant_cols") or [])
+        }
+        objective_mode = str(
+            pre_data.get("objective_mode")
+            or gd.get("objective_mode")
+            or best_gene.get("objective_mode")
+            or "binary"
+        ).strip().lower()
+        is_ranking_mode = (
+            objective_mode in ("rank_ndcg", "rank_pairwise")
+            or (type(booster).__name__ == "DailyRankerClassifierAdapter")
+        )
+        raw_z_margin = gd.get("min_daily_z_margin")
+        if raw_z_margin is None:
+            raw_z_margin = best_gene.get("min_daily_z_margin")
+        try:
+            min_daily_z_margin = float(raw_z_margin) if raw_z_margin is not None else 0.0
+        except (ValueError, TypeError):
+            min_daily_z_margin = 0.0
+        if not math.isfinite(min_daily_z_margin) or min_daily_z_margin < 0.0:
+            min_daily_z_margin = 0.0
 
         stream_l = (stream or "").strip().lower()
         is_combo = ("combo" in stream_l) or (stream_l in ("cb2", "cb3", "cb4")) or ("_cb2" in stream_l) or ("_cb3" in stream_l)
@@ -511,14 +911,36 @@ class RealityGapEvaluator:
         # Tạo lookup ngày → draw
         draw_map = {str(d["date"]): d for d in draws_data}
 
+        raw_b_feats = _extract_booster_feature_names(booster)
+        expected_cs_cols = list(dict.fromkeys(
+            c for c in (list(raw_b_feats or []) + list(selected_features or []))
+            if str(c).startswith("cs_z_")
+        ))
+        if expected_cs_cols and df is not None and not df.empty:
+            df = _append_cross_sectional_day_features_safe(df, expected_cs_cols=expected_cs_cols)
+
         # Chuẩn bị feature columns (loại bỏ metadata/label columns)
         EXCLUDE_COLS = {"date", "number", "is_hit", "label", "target",
                         "match2_hit", "top2_hit", "combo2_hit", "combo3_hit",
                         "match3_hit", "is_top_2", "is_top_3"}
-        feature_cols = [c for c in df.columns if c not in EXCLUDE_COLS]
+        if selected_features:
+            feature_cols = [
+                c for c in selected_features
+                if c in df.columns and not (is_ranking_mode and c in date_constant_cols)
+            ]
+        else:
+            feature_cols = [
+                c for c in df.columns
+                if c not in EXCLUDE_COLS and not (is_ranking_mode and c in date_constant_cols)
+            ]
 
         from src.strategy.trainers.base_stream_trainer import resolve_effective_thr_pct
-        raw_thr = gene_data.get("threshold_pct") or gene_data.get("thr_pct") or gene_data.get("gene", {}).get("thr_pct") or 95.0
+        raw_thr = (
+            best_gene.get("thr_pct")
+            or gd.get("thr_pct")
+            or gd.get("threshold_pct")
+            or 95.0
+        )
         thr_pct = float(resolve_effective_thr_pct(raw_thr, stream))
 
         # Sanity Guard: Combo stream thr_pct < 80 nghĩa là chọn quá nhiều số (> 190 cặp/ngày)
@@ -529,8 +951,54 @@ class RealityGapEvaluator:
             )
             thr_pct = 95.0
 
+        gate_mode = str(gd.get("gate_mode") or best_gene.get("gate_mode") or "daily_z").strip().lower()
+        regime_gate_axis = str(
+            gd.get("regime_gate_axis")
+            or best_gene.get("regime_gate_axis")
+            or "legacy_d0_d1"
+        ).strip().lower()
+        gap_threshold = gd.get("gap_threshold", best_gene.get("gap_threshold", 0.0))
+        regime_entropy_threshold = gd.get("regime_entropy_threshold", best_gene.get("regime_entropy_threshold"))
+        regime_shift_threshold = gd.get("regime_shift_threshold", best_gene.get("regime_shift_threshold"))
+        element_router = getattr(booster, "_element_router", None)
+        element_ctx_map = {}
+        if element_router is not None and getattr(element_router, "router_mode", "off") != "off" and df is not None and not df.empty:
+            try:
+                from src.strategy.trainers.m2_element_router import (
+                    extract_daily_element_context,
+                    load_daily_astro_records,
+                )
+                dvecs = {}
+                for dr in draws_data:
+                    d10 = str(dr.get("date", ""))[:10]
+                    vec = np.zeros(100, dtype=np.int32)
+                    for nm in (dr.get("numbers") or []):
+                        try:
+                            n_i = int(nm) % 100
+                            vec[n_i] += 1
+                        except Exception:
+                            pass
+                    dvecs[d10] = vec
+                _unique_days = sorted(df["date"].astype(str).str.slice(0, 10).unique())
+                _region_hint = str((gene_data or {}).get("region", "MB") or "MB")
+                astro_stub = load_daily_astro_records(_unique_days, region=_region_hint)
+                ctx_df = extract_daily_element_context(astro_stub, dvecs, regime_df=df)
+                if ctx_df is not None and not ctx_df.empty:
+                    element_ctx_map = {str(r["date"])[:10]: dict(r) for _, r in ctx_df.iterrows()}
+            except Exception:
+                element_ctx_map = {}
+
+        gate_cfg_l1 = {
+            "gate_mode": gate_mode,
+            "regime_gate_axis": regime_gate_axis,
+            "gap_threshold": gap_threshold,
+            "regime_entropy_threshold": regime_entropy_threshold,
+            "regime_shift_threshold": regime_shift_threshold,
+        }
+
         total_trades = 0
         total_hits = 0
+        binary_hits = 0
         total_pnl_k = 0.0
         total_wagered_k = 0.0
         peak_pnl_k = 0.0
@@ -541,6 +1009,10 @@ class RealityGapEvaluator:
         trade_tickets = []
 
         schema_drift_reason = None
+        max_observed_proba = 0.0
+        p_abs_blocked_days = 0
+        z_margin_blocked_days = 0
+        l1_gate_blocked_days = {}
         dates_in_df = sorted(df["date"].unique()) if "date" in df.columns else []
 
         for date_str in dates_in_df:
@@ -555,19 +1027,23 @@ class RealityGapEvaluator:
             # Giữ lại cột number để map sau khi predict
             numbers_series = day_df.get("number", None)
 
-            # Chuẩn bị DMatrix khớp hoàn hảo với feature_names của Booster (kèm Schema Drift Guard)
+            # Chuẩn bị DMatrix khớp hoàn hảo với feature_names / selected_features của Model (kèm Schema Drift Guard)
             final_cols = []
-            raw_b_feats = getattr(booster, "feature_names", None)
-            if isinstance(raw_b_feats, (list, tuple)) and len(raw_b_feats) > 0:
+            target_feats = raw_b_feats if (isinstance(raw_b_feats, (list, tuple)) and len(raw_b_feats) > 0) else (
+                [c for c in selected_features if not (is_ranking_mode and c in date_constant_cols)]
+                if selected_features
+                else None
+            )
+            if isinstance(target_feats, (list, tuple)) and len(target_feats) > 0:
                 missing_cnt = 0
-                for col in raw_b_feats:
+                for col in target_feats:
                     if col in day_df.columns:
                         col_series = pd.to_numeric(day_df[col], errors='coerce').fillna(0.0)
                         final_cols.append(col_series.astype(float))
                     else:
                         missing_cnt += 1
                         final_cols.append(pd.Series(0.0, index=day_df.index, name=col, dtype=float))
-                missing_ratio = missing_cnt / max(len(raw_b_feats), 1)
+                missing_ratio = missing_cnt / max(len(target_feats), 1)
                 if missing_ratio > 0.25:
                     schema_drift_reason = f"SCHEMA_DRIFT_MISSING_{missing_ratio:.0%}"
                     logger.error(f"[SCHEMA-GUARD] Aborting sandbox backtest ({schema_drift_reason}) for stream={stream}")
@@ -584,6 +1060,8 @@ class RealityGapEvaluator:
                         "days_with_action": 0,
                         "inference_mode": "SCHEMA_DRIFT_ABORTED",
                         "schema_drift_reason": schema_drift_reason,
+                        "feature_schema_version": feature_schema_version,
+                        "z_margin_blocked_days": z_margin_blocked_days,
                         "trade_log": [],
                     }
                 X_day = pd.concat(final_cols, axis=1) if final_cols else pd.DataFrame(index=day_df.index)
@@ -601,6 +1079,9 @@ class RealityGapEvaluator:
                         numbers_arr = day_df.index.values
                     booster.set_predict_context(numbers_arr)
 
+                raw_for_gate = None
+                if hasattr(booster, "predict_raw"):
+                    raw_for_gate = np.asarray(booster.predict_raw(X_day), dtype=np.float64)
                 if hasattr(booster, "predict_proba"):
                     raw_scores = booster.predict_proba(X_day)
                 else:
@@ -615,6 +1096,8 @@ class RealityGapEvaluator:
                 proba = raw_scores[:, 1]
             else:
                 proba = raw_scores
+            if raw_for_gate is None:
+                raw_for_gate = np.asarray(proba, dtype=np.float64)
 
             # Degenerate constant probability guard (Chặn lỗi toàn bộ 100 số cùng xác suất -> chọn cả 100 số)
             if len(proba) > 1 and float(np.std(proba)) < 1e-9:
@@ -622,15 +1105,56 @@ class RealityGapEvaluator:
                 logger.warning(f"[SCHEMA-GUARD] Degenerate constant probabilities on {date_str} for stream={stream} -> skipping day")
                 continue
 
-            # BUG-R4 FIX: Kiểm tra Confidence Gate (max_p >= p_abs) nhất quán 100% với Production Confidence Gate
-            if p_abs and p_abs > 0.0:
-                max_p = float(np.max(proba)) if len(proba) > 0 else 0.0
-                if max_p < p_abs:
-                    # Model không đủ độ tự tin trong ngày này -> Bỏ qua không phát lệnh
-                    continue
+            if numbers_series is not None:
+                numbers_arr = numbers_series.reset_index(drop=True).values
+            else:
+                numbers_arr = day_df.index.values
 
-            # Lấy các số có xác suất >= ngưỡng phân vị thr_pct do Gene quy định (nhất quán 100% với Trainer)
-            day_th = float(np.percentile(proba, thr_pct))
+            day_max_p = float(np.max(proba)) if len(proba) > 0 else 0.0
+            if day_max_p > max_observed_proba:
+                max_observed_proba = day_max_p
+
+            from src.strategy.trainers.base_stream_trainer import (
+                _select_daily_mask_by_thr_pct,
+                evaluate_l1_selective_regime_gate,
+            )
+            scores_for_select = proba
+            if gate_mode in ("raw_gap12", "none"):
+                reg_d0 = float(pd.to_numeric(day_df["regime_dim_0"], errors="coerce").iloc[0]) if "regime_dim_0" in day_df.columns else None
+                reg_d1 = float(pd.to_numeric(day_df["regime_dim_1"], errors="coerce").iloc[0]) if "regime_dim_1" in day_df.columns else None
+                reg_d7 = float(pd.to_numeric(day_df["regime_dim_7"], errors="coerce").iloc[0]) if "regime_dim_7" in day_df.columns else None
+                gate_res = evaluate_l1_selective_regime_gate(
+                    raw_scores=raw_for_gate,
+                    gate_cfg=gate_cfg_l1,
+                    regime_dim_0=reg_d0,
+                    regime_dim_1=reg_d1,
+                    regime_dim_7=reg_d7,
+                    element_router=element_router,
+                    element_ctx_row=element_ctx_map.get(str(date_str)[:10]),
+                    numbers_arr=numbers_arr,
+                )
+                if not gate_res.get("allowed", True):
+                    r_key = str(gate_res.get("reason", "L1_GATE_BLOCKED"))
+                    l1_gate_blocked_days[r_key] = l1_gate_blocked_days.get(r_key, 0) + 1
+                    continue
+                if element_router is not None and getattr(element_router, "router_mode", "off") in ("soft_boost", "hard_filter"):
+                    scores_for_select = gate_res.get("scores", proba)
+            else:
+                # BUG-R4 FIX: Kiểm tra Confidence Gate (max_p >= p_abs) nhất quán 100% với Production Confidence Gate
+                if p_abs and p_abs > 0.0:
+                    if day_max_p < p_abs:
+                        p_abs_blocked_days += 1
+                        continue
+
+                # Selective Abstention Gate (min_daily_z_margin)
+                if min_daily_z_margin > 0.0 and len(proba) > 0:
+                    daily_z = float((np.max(proba) - np.median(proba)) / (np.std(proba) + 1e-9))
+                    if daily_z < min_daily_z_margin:
+                        z_margin_blocked_days += 1
+                        continue
+
+            # Lấy các số có xác suất >= ngưỡng phân vị thr_pct do Gene quy định (nhất quán 100% với Trainer qua _select_daily_mask_by_thr_pct)
+            _sel_mask, day_th = _select_daily_mask_by_thr_pct(scores_for_select, thr_pct, min_z_margin=0.0)
 
             if numbers_series is not None:
                 numbers_arr = numbers_series.reset_index(drop=True).values
@@ -638,11 +1162,10 @@ class RealityGapEvaluator:
                 numbers_arr = day_df.index.values
 
             selected_numbers = []
-            for idx, p in enumerate(proba):
-                if p >= day_th:
-                    num = numbers_arr[idx] if idx < len(numbers_arr) else None
-                    if num is not None:
-                        selected_numbers.append(f"{int(num):02d}")
+            for idx in np.flatnonzero(_sel_mask):
+                num = numbers_arr[idx] if idx < len(numbers_arr) else None
+                if num is not None:
+                    selected_numbers.append(f"{int(num):02d}")
 
             if not selected_numbers:
                 continue
@@ -688,6 +1211,7 @@ class RealityGapEvaluator:
 
                 day_payout_k = day_hits * payout
                 day_pnl_k = day_payout_k - day_cost_k
+                day_binary_hits = day_hits
 
             elif is_top:
                 # Top: đặt từng số, Hit nếu số nằm trong 2 (hoặc 3) số đầu
@@ -725,18 +1249,24 @@ class RealityGapEvaluator:
                     })
                 day_payout_k = day_hits * payout
                 day_pnl_k = day_payout_k - day_cost_k
+                day_binary_hits = day_hits
 
             else:
-                # Match2: đặt từng số, Hit nếu số nằm trong bộ hit
-                day_bets = len(selected_numbers)
-                day_cost_k = day_bets * cost
-                day_hits = 0
+                # Match2: đặt từng số, chấm multi-hit theo số lần xuất hiện trong bộ kết quả (F1-04)
+                _hit_counts_map = Counter(str(x).strip().zfill(2) for x in (draw.get("numbers") or []) if str(x).strip())
+                _m2_settle = settle_match2_day(selected_numbers, draw.get("numbers") or [], payout, cost)
+                day_bets = int(_m2_settle["bets"])
+                day_cost_k = float(_m2_settle["cost"])
+                day_hits = int(_m2_settle["hits"])
+                day_binary_hits = 0
                 for n_str in selected_numbers:
-                    hit = (n_str in hit_numbers)
+                    _n_norm = str(n_str).strip().zfill(2)
+                    n_hits = int(_hit_counts_map.get(_n_norm, 0))
+                    hit = n_hits > 0
                     if hit:
-                        day_hits += 1
+                        day_binary_hits += 1
                     t_cost_vnd = cost * _K_VND_TO_VND
-                    t_payout_vnd = (payout * _K_VND_TO_VND) if hit else 0.0
+                    t_payout_vnd = float(n_hits * payout * _K_VND_TO_VND)
                     t_pnl_vnd = t_payout_vnd - t_cost_vnd
                     p_val = 0.5
                     try:
@@ -750,15 +1280,17 @@ class RealityGapEvaluator:
                         "pair": [n_str],
                         "proba": round(p_val, 4),
                         "hit": hit,
+                        "raw_hit_count": n_hits,
                         "cost_vnd": t_cost_vnd,
                         "payout_vnd": t_payout_vnd,
                         "pnl_vnd": t_pnl_vnd,
                     })
-                day_payout_k = day_hits * payout
-                day_pnl_k = day_payout_k - day_cost_k
+                day_payout_k = float(_m2_settle["payout"])
+                day_pnl_k = float(_m2_settle["net_pnl"])
 
             total_trades += day_bets
             total_hits += day_hits
+            binary_hits += day_binary_hits
             total_wagered_k += day_cost_k
             total_pnl_k += day_pnl_k
             cum_pnl_k += day_pnl_k
@@ -769,9 +1301,25 @@ class RealityGapEvaluator:
             if dd > max_dd_k:
                 max_dd_k = dd
 
-            day_pnl_log.append({"date": date_str, "bets": day_bets, "hits": day_hits, "pnl_k": day_pnl_k})
+            day_pnl_log.append({
+                "date": date_str,
+                "bets": day_bets,
+                "hits": day_hits,
+                "binary_hits": day_binary_hits,
+                "cost_k": day_cost_k,
+                "pnl_k": day_pnl_k,
+            })
 
-        win_rate = round(total_hits / max(total_trades, 1) * 100.0, 2)
+        win_rate = round(binary_hits / max(total_trades, 1) * 100.0, 2)
+        multi_hit_rate_pct = round(total_hits / max(total_trades, 1) * 100.0, 2)
+
+        stale_p_abs_blocked = bool(
+            total_trades == 0
+            and p_abs
+            and p_abs > 0.0
+            and max_observed_proba > 0.0
+            and p_abs > max_observed_proba
+        )
 
         return {
             "trades": total_trades,
@@ -779,13 +1327,22 @@ class RealityGapEvaluator:
             "pnl_kvnd": round(total_pnl_k, 4),            # k VND (đơn vị nội bộ)
             "pnl_vnd": round(total_pnl_k * _K_VND_TO_VND, 0),   # VNĐ thực (để hiển thị)
             "win_rate": win_rate,
+            "multi_hit_rate_pct": multi_hit_rate_pct,
             "max_drawdown_kvnd": round(max_dd_k, 4),
             "max_drawdown_vnd": round(max_dd_k * _K_VND_TO_VND, 0),
             "total_wagered_kvnd": round(total_wagered_k, 4),
             "total_wagered_vnd": round(total_wagered_k * _K_VND_TO_VND, 0),
             "days_with_action": days_with_action,
+            "day_pnl_log": day_pnl_log,
             "inference_mode": "REAL_XGBOOST",
             "schema_drift_reason": schema_drift_reason,
+            "stale_p_abs_blocked": stale_p_abs_blocked,
+            "max_observed_proba": round(max_observed_proba, 4),
+            "p_abs_blocked_days": p_abs_blocked_days,
+            "z_margin_blocked_days": z_margin_blocked_days,
+            "min_daily_z_margin": min_daily_z_margin,
+            "feature_schema_version": feature_schema_version,
+            "objective_mode": objective_mode,
             "trade_log": trade_tickets,
         }
 
@@ -923,15 +1480,18 @@ class RealityGapEvaluator:
 
         trainer = AllocatorTrainerV2(bankroll_vnd=self.bankroll_vnd)
         
-        # PolicyGene từ gene_data
+        # PolicyGene từ gene_data (ưu tiên best_gene / gene trước root fallback)
+        _ag = gene_data.get("best_gene") or gene_data.get("gene") or {}
+        if not isinstance(_ag, dict):
+            _ag = {}
         gene = PolicyGene(
-            threshold_pct=int(gene_data.get("threshold_pct", gene_data.get("thr_pct", 45))),
-            base_kelly_fraction=float(gene_data.get("base_kelly_fraction", gene_data.get("kelly_fraction", 0.05))),
-            leverage_cap=float(gene_data.get("leverage_cap", 1.5)),
-            divergence_gate=float(gene_data.get("divergence_gate", 0.35)),
-            regime_gate=float(gene_data.get("regime_gate", 0.50)),
-            synergy_boost_weight=float(gene_data.get("synergy_boost_weight", 0.15)),
-            anti_sniper_gate=float(gene_data.get("anti_sniper_gate", 0.30)),
+            threshold_pct=int(_ag.get("threshold_pct", _ag.get("thr_pct", gene_data.get("threshold_pct", gene_data.get("thr_pct", 45))))),
+            base_kelly_fraction=float(_ag.get("base_kelly_fraction", _ag.get("kelly_fraction", gene_data.get("base_kelly_fraction", gene_data.get("kelly_fraction", 0.05))))),
+            leverage_cap=float(_ag.get("leverage_cap", gene_data.get("leverage_cap", 1.5))),
+            divergence_gate=float(_ag.get("divergence_gate", gene_data.get("divergence_gate", 0.35))),
+            regime_gate=float(_ag.get("regime_gate", gene_data.get("regime_gate", 0.50))),
+            synergy_boost_weight=float(_ag.get("synergy_boost_weight", gene_data.get("synergy_boost_weight", 0.15))),
+            anti_sniper_gate=float(_ag.get("anti_sniper_gate", gene_data.get("anti_sniper_gate", 0.30))),
         )
 
         draw_map = {}
@@ -1016,7 +1576,9 @@ class RealityGapEvaluator:
                 model_predictions=preds,
                 actual_draw=actual,
                 gene=gene,
-                bankroll_vnd=bankroll
+                bankroll_vnd=bankroll,
+                recent_drawdown_pct=curr_dd_pct,
+                stake_frac=stake_frac,
             )
 
             pnl = float(res.get("realized_pnl", 0.0))
@@ -1068,6 +1630,120 @@ class RealityGapEvaluator:
             "trade_log": allocator_tickets,
         }
 
+    def _run_combo_meta_backtest(
+        self,
+        booster,
+        module_name: str,
+        region: str,
+        recent_draws: List[Dict[str, Any]],
+        cost: float,
+        payout: float,
+        gene_data: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        """F2-01: Thực thi sandbox 90d native cho mô hình ComboMeta 8-feature trên dữ liệu cặp thực."""
+        import numpy as np
+        import pandas as pd
+        import xgboost as xgb
+        from src.strategy.combo_feature_engineer import ComboFeatureEngineer
+        from src.strategy.combo_pnl_evaluator import evaluate_combo_pnl
+
+        window_start = str(recent_draws[0].get("date", ""))[:10] if recent_draws else None
+        window_end = str(recent_draws[-1].get("date", ""))[:10] if recent_draws else None
+
+        cb2_df = ComboFeatureEngineer(region=region).build_cb2_dataset(
+            module_name=module_name,
+            start_date=window_start,
+            end_date=window_end,
+        )
+        valid_dates = {str(d.get("date", ""))[:10] for d in recent_draws if d.get("date")}
+        if cb2_df is not None and not cb2_df.empty and valid_dates and "date" in cb2_df.columns:
+            cb2_df = cb2_df[cb2_df["date"].astype(str).str[:10].isin(valid_dates)].copy()
+        if cb2_df is None or cb2_df.empty:
+            return {
+                "trades": 0,
+                "hits": 0,
+                "pnl_kvnd": 0.0,
+                "pnl_vnd": 0.0,
+                "win_rate": 0.0,
+                "max_drawdown_kvnd": 0.0,
+                "max_drawdown_vnd": 0.0,
+                "total_wagered_kvnd": 0.0,
+                "total_wagered_vnd": 0.0,
+                "days_with_action": 0,
+                "inference_mode": "REAL_XGBOOST_COMBO_META",
+                "simulation_source": "combo_meta_native_v1",
+                "trade_log": [],
+            }
+
+        default_feats = [
+            "mean_score_a", "mean_score_b", "mean_pair", "min_pair",
+            "max_pair", "co_occur_30d", "sum_mod_10", "is_double_head",
+        ]
+        booster_feats = getattr(booster, "feature_names", None)
+        feat_cols = list(booster_feats) if booster_feats else [c for c in default_feats if c in cb2_df.columns]
+        X_cb = cb2_df.reindex(columns=feat_cols, fill_value=0.0).apply(pd.to_numeric, errors="coerce").fillna(0.0).astype(float)
+        preds = np.asarray(booster.predict(xgb.DMatrix(X_cb)), dtype=float).ravel()
+
+        top_k = max(1, int(gene_data.get("n_combos_target") or gene_data.get("top_k") or 2))
+        pair_indices = list(zip(cb2_df["num_a"].values, cb2_df["num_b"].values))
+        res = evaluate_combo_pnl(
+            val_preds=preds,
+            pair_labels=cb2_df["cb2_won"].values.astype(int),
+            val_dates=cb2_df["date"].values,
+            pair_indices=pair_indices,
+            top_k=top_k,
+            cost_per_ticket=float(cost),
+            win_payout=float(payout),
+        )
+
+        curr_k = 0.0
+        peak_k = 0.0
+        max_dd_k = 0.0
+        for _, dpnl in sorted(res.get("daily_pnl", {}).items()):
+            curr_k += float(dpnl)
+            if curr_k > peak_k:
+                peak_k = curr_k
+            dd_k = peak_k - curr_k
+            if dd_k > max_dd_k:
+                max_dd_k = dd_k
+
+        trade_log = []
+        active_dates = set()
+        for t in res.get("trades", []):
+            is_hit = bool(t.get("hit"))
+            c_vnd = round(float(cost) * _K_VND_TO_VND, 0)
+            p_vnd = round(float(payout) * _K_VND_TO_VND, 0) if is_hit else 0.0
+            pnl_vnd_item = round(float(t.get("pnl", 0.0)) * _K_VND_TO_VND, 0)
+            if t.get("date"):
+                active_dates.add(str(t.get("date")))
+            trade_log.append({
+                "date": t.get("date"),
+                "pair": t.get("pair"),
+                "proba": float(t.get("proba", 0.0)),
+                "hit": is_hit,
+                "cost_vnd": c_vnd,
+                "payout_vnd": p_vnd,
+                "pnl_vnd": pnl_vnd_item,
+            })
+
+        total_wagered_vnd = float(sum(t["cost_vnd"] for t in trade_log))
+        total_pnl_vnd = float(sum(t["pnl_vnd"] for t in trade_log))
+        return {
+            "trades": int(res.get("n_bets", 0)),
+            "hits": int(res.get("n_wins", 0)),
+            "pnl_kvnd": round(total_pnl_vnd / _K_VND_TO_VND, 4),
+            "pnl_vnd": round(total_pnl_vnd, 0),
+            "win_rate": float(res.get("win_rate", 0.0)),
+            "max_drawdown_kvnd": round(max_dd_k, 4),
+            "max_drawdown_vnd": round(max_dd_k * _K_VND_TO_VND, 0),
+            "total_wagered_kvnd": round(total_wagered_vnd / _K_VND_TO_VND, 4),
+            "total_wagered_vnd": round(total_wagered_vnd, 0),
+            "days_with_action": len(active_dates),
+            "inference_mode": "REAL_XGBOOST_COMBO_META",
+            "simulation_source": "combo_meta_native_v1",
+            "trade_log": trade_log,
+        }
+
     # ------------------------------------------------------------------
     # SECTION 5: MAIN EVALUATION ENTRY POINT
     # ------------------------------------------------------------------
@@ -1113,7 +1789,7 @@ class RealityGapEvaluator:
                 if threshold_file:
                     break
 
-        # --- Đọc gene/threshold data ---
+        # --- Đọc gene/threshold data & preprocessing manifest ---
         gene_data = {}
         if threshold_file and os.path.exists(threshold_file):
             try:
@@ -1122,9 +1798,66 @@ class RealityGapEvaluator:
             except Exception as e:
                 logger.warning(f"Không thể đọc threshold file {threshold_file}: {e}")
 
+        pre_data = {}
+        _pre_cand_dir = os.path.dirname(threshold_file) if threshold_file else self.staging_dir
+        for _p_dir in [_pre_cand_dir, self.staging_dir, "models_champion", "models"]:
+            if not _p_dir:
+                continue
+            _p_file = os.path.join(_p_dir, f"{base_name}_preprocessing.json")
+            if os.path.exists(_p_file):
+                try:
+                    with open(_p_file, "r", encoding="utf-8") as pf:
+                        _loaded_pre = json.load(pf)
+                    if isinstance(_loaded_pre, dict):
+                        pre_data = _loaded_pre
+                    break
+                except Exception as pe:
+                    logger.warning(f"Không thể đọc preprocessing file {_p_file}: {pe}")
+
         stream = gene_data.get("stream", "match2")
         region = gene_data.get("region", "MB")
-        cost, payout = self._get_stream_payout(region, stream)
+        effective_payout_mode = _resolve_payout_mode_safe(gene_data.get("payout_mode"))
+        cost, payout = self._get_stream_payout(region, stream, payout_mode=effective_payout_mode)
+
+        feature_schema_version = str(
+            pre_data.get("feature_schema_version")
+            or gene_data.get("feature_schema_version")
+            or (gene_data.get("lineage") or {}).get("feature_version")
+            or "v2.6_causal"
+        ).strip()
+        selected_features = (
+            pre_data.get("selected_features")
+            or pre_data.get("feature_columns")
+            or gene_data.get("selected_features")
+            or gene_data.get("features")
+            or None
+        )
+        if isinstance(selected_features, (list, tuple)):
+            selected_features = [str(c) for c in selected_features]
+        else:
+            selected_features = None
+        date_constant_cols = [
+            str(c)
+            for c in (pre_data.get("date_constant_cols") or gene_data.get("date_constant_cols") or [])
+        ]
+        _bg_meta = gene_data.get("best_gene") or gene_data.get("gene") or {}
+        if not isinstance(_bg_meta, dict):
+            _bg_meta = {}
+        objective_mode = str(
+            pre_data.get("objective_mode")
+            or gene_data.get("objective_mode")
+            or _bg_meta.get("objective_mode")
+            or "binary"
+        ).strip().lower()
+        _raw_zm = gene_data.get("min_daily_z_margin")
+        if _raw_zm is None:
+            _raw_zm = _bg_meta.get("min_daily_z_margin")
+        try:
+            min_daily_z_margin = float(_raw_zm) if _raw_zm is not None else 0.0
+        except (ValueError, TypeError):
+            min_daily_z_margin = 0.0
+        if not math.isfinite(min_daily_z_margin) or min_daily_z_margin < 0.0:
+            min_daily_z_margin = 0.0
 
         # --- Lab Metrics từ gene (chỉ dùng WinRate/Trades, không dùng Kelly PnL) ---
         is_combo_stream = "combo" in stream.lower() or "cb" in stream.lower() or gene_data.get("is_combo", False)
@@ -1153,6 +1886,34 @@ class RealityGapEvaluator:
 
         # --- Đọc 90 ngày draws (hỗ trợ as_of để pin snapshot) ---
         recent_draws = self._load_draws_for_inference(region, days, as_of=as_of)
+        _is_alloc_hint = "a_allocator" in stream.lower() or "allocator" in base_name.lower()
+        _model_path_hint = None
+        if not _is_alloc_hint:
+            try:
+                _model_path_hint, _ = self._find_model_files(base_name)
+            except Exception:
+                _model_path_hint = None
+        cutoff_date_val, oos_cutoff_ref = self._resolve_strict_oos_cutoff_with_ref(gene_data, _model_path_hint)
+        in_sample_overlap_days = 0
+        strict_oos_start = None
+        _strict_zero_oos = False
+        if recent_draws:
+            _max_draw_date = max((str(d.get("date", ""))[:10] for d in recent_draws if d.get("date")), default="")
+            _apply_cutoff = bool(
+                cutoff_date_val
+                and (
+                    oos_cutoff_ref.startswith("metadata:")
+                    or (_max_draw_date and cutoff_date_val <= _max_draw_date)
+                )
+            )
+            if _apply_cutoff:
+                _orig_draws_count = len(recent_draws)
+                recent_draws = [
+                    d for d in recent_draws if str(d.get("date", ""))[:10] > cutoff_date_val
+                ]
+                if _orig_draws_count > 0 and not recent_draws:
+                    _strict_zero_oos = True
+            strict_oos_start = str(recent_draws[0].get("date", ""))[:10] if recent_draws else None
         n_days_active = len(recent_draws)
 
         # --- Bước 1: Thử tìm trade log file (_oos_audit.jsonl) làm fallback nếu cần ---
@@ -1223,55 +1984,151 @@ class RealityGapEvaluator:
                         pass
 
                 if booster is not None and recent_draws:
-                    df_features = self._build_feature_matrix_90d(region, recent_draws, encode_maps, stream)
-
-                    # Nạp PCA Encoder đi kèm nếu model sử dụng pca_dim_* (Model-specific PCA Guard — no cross-model glob)
-                    pca_encoder = None
-                    search_dirs = [cand_dir, self.staging_dir, "models_champion", "models"]
-                    for s_dir in search_dirs:
-                        if not s_dir:
-                            continue
-                        pca_file = os.path.join(s_dir, f"{base_name}_pca_encoder.pkl")
-                        if os.path.exists(pca_file):
-                            try:
-                                import joblib
-                                pca_encoder = joblib.load(pca_file)
-                                logger.info(f"[INFERENCE] Đã nạp PCA Encoder đi kèm: {pca_file}")
-                                break
-                            except Exception as pe_err:
-                                logger.warning(f"Lỗi nạp PCA Encoder {pca_file}: {pe_err}")
-
-                    booster_features = getattr(booster, "feature_names", None)
-                    has_pca_cols = (
+                    booster_features = _extract_booster_feature_names(booster)
+                    _is_combo_meta_feats = (
                         isinstance(booster_features, (list, tuple))
-                        and any(str(c).startswith("pca_dim_") for c in booster_features)
+                        and len(booster_features) > 0
+                        and set(str(c) for c in booster_features).issubset(COMBO_META_FEATURE_NAMES)
                     )
-                    if has_pca_cols:
-                        if pca_encoder is not None and df_features is not None and not df_features.empty:
-                            import pandas as pd
-                            raw_feats = [c for c in booster_features if not str(c).startswith("pca_dim_")]
-                            missing_raw = [c for c in raw_feats if c not in df_features.columns]
-                            if not missing_raw:
-                                X_raw = df_features[raw_feats].apply(pd.to_numeric, errors='coerce').fillna(0.0).astype(float)
-                                pca_vals = pca_encoder.transform(X_raw.values)
-                                n_comps = pca_vals.shape[1]
-                                for i in range(n_comps):
-                                    df_features[f"pca_dim_{i}"] = pca_vals[:, i]
-                                logger.info(f"[INFERENCE] Đã biến đổi và gán {n_comps} chiều PCA vào feature matrix.")
-                            else:
-                                pca_missing_issue = f"MISSING_MODEL_PCA_ENCODER: missing raw PCA input columns ({len(missing_raw)})"
-                                logger.warning(f"[INFERENCE] {pca_missing_issue}")
-                        else:
-                            pca_missing_issue = f"MISSING_MODEL_PCA_ENCODER: {base_name} requires pca_dim_* but sibling _pca_encoder.pkl missing"
-                            logger.warning(f"[INFERENCE] {pca_missing_issue}")
-
-                    if df_features is not None and not df_features.empty:
-                        sandbox_result = self._run_real_inference_backtest(
-                            booster, df_features, recent_draws,
-                            p_abs, cost, payout, stream, gene_data
+                    if gene_data.get("architecture") == "ComboMeta" or _is_combo_meta_feats:
+                        _mod_name = str(gene_data.get("module") or "").strip()
+                        if not _mod_name:
+                            for _tok in str(base_name).lower().split("_"):
+                                if _tok in {"m1", "m2", "m3", "m4", "m8"}:
+                                    _mod_name = _tok
+                                    break
+                        _mod_name = _mod_name or "m1"
+                        sandbox_result = self._run_combo_meta_backtest(
+                            booster=booster,
+                            module_name=_mod_name,
+                            region=region,
+                            recent_draws=recent_draws,
+                            cost=cost,
+                            payout=payout,
+                            gene_data=gene_data,
                         )
-                        inference_mode = "REAL_XGBOOST"
-                        logger.info(f"[INFERENCE] ✅ Real XGBoost Backtest hoàn tất: {base_name} → PnL={sandbox_result['pnl_vnd']:,.0f} VNĐ")
+                        inference_mode = sandbox_result.get("inference_mode", "REAL_XGBOOST_COMBO_META")
+                        logger.info(
+                            f"[INFERENCE] ✅ ComboMeta Native Backtest hoàn tất: {base_name} → PnL={sandbox_result['pnl_vnd']:,.0f} VNĐ"
+                        )
+                    else:
+                        df_features = self._build_feature_matrix_90d(region, recent_draws, encode_maps, stream)
+
+                        # Cross-sectional cs_z_* parity before PCA and inference
+                        _expected_cs = list(dict.fromkeys(
+                            c for c in (
+                                list(pre_data.get("feature_columns") or [])
+                                + list(selected_features or [])
+                                + list(booster_features or [])
+                            )
+                            if str(c).startswith("cs_z_")
+                        ))
+                        if _expected_cs and df_features is not None and not df_features.empty:
+                            df_features = _append_cross_sectional_day_features_safe(df_features, expected_cs_cols=_expected_cs)
+
+                        # Nạp PCA Encoder đi kèm nếu model sử dụng pca_dim_* (Model-specific PCA Guard — no cross-model glob)
+                        pca_encoder = None
+                        search_dirs = [cand_dir, self.staging_dir, "models_champion", "models"]
+                        for s_dir in search_dirs:
+                            if not s_dir:
+                                continue
+                            pca_file = os.path.join(s_dir, f"{base_name}_pca_encoder.pkl")
+                            if os.path.exists(pca_file):
+                                try:
+                                    import joblib
+                                    pca_encoder = joblib.load(pca_file)
+                                    logger.info(f"[INFERENCE] Đã nạp PCA Encoder đi kèm: {pca_file}")
+                                    break
+                                except Exception as pe_err:
+                                    logger.warning(f"Lỗi nạp PCA Encoder {pca_file}: {pe_err}")
+
+                        has_pca_cols = (
+                            isinstance(booster_features, (list, tuple))
+                            and any(str(c).startswith("pca_dim_") for c in booster_features)
+                        )
+                        if has_pca_cols:
+                            if pca_encoder is not None and df_features is not None and not df_features.empty:
+                                import pandas as pd
+                                import numpy as np
+                                _pre_feat_cols = pre_data.get("feature_columns")
+                                if isinstance(_pre_feat_cols, list) and _pre_feat_cols:
+                                    raw_feats = [str(c) for c in _pre_feat_cols if not str(c).startswith("pca_dim_")]
+                                else:
+                                    raw_feats = [c for c in booster_features if not str(c).startswith("pca_dim_")]
+
+                                # Transparent VectorGeneEncoder dimension & scaler handling (new scaled vs legacy unscaled .pkl)
+                                _scaler_obj = getattr(pca_encoder, "scaler", None)
+                                _pca_obj = getattr(pca_encoder, "pca", None)
+                                exp_n = None
+                                for _dim_src in (pca_encoder, _scaler_obj, _pca_obj):
+                                    if _dim_src is None:
+                                        continue
+                                    _cand_n = getattr(_dim_src, "n_features_in_", None)
+                                    if isinstance(_cand_n, (int, np.integer)) and not isinstance(_cand_n, bool):
+                                        exp_n = int(_cand_n)
+                                        break
+                                if exp_n is not None and len(raw_feats) != exp_n:
+                                    _fallback_b = [c for c in booster_features if not str(c).startswith("pca_dim_") and c in df_features.columns]
+                                    if len(_fallback_b) == exp_n:
+                                        raw_feats = _fallback_b
+                                    elif len(raw_feats) > exp_n:
+                                        raw_feats = raw_feats[:exp_n]
+
+                                missing_raw = [c for c in raw_feats if c not in df_features.columns]
+                                if not missing_raw:
+                                    X_raw = df_features[raw_feats].apply(pd.to_numeric, errors='coerce').fillna(0.0).astype(float)
+                                    if hasattr(pca_encoder, "transform"):
+                                        if not hasattr(pca_encoder, "scaler"):
+                                            # Very old pickled VectorGeneEncoder without scaler attribute
+                                            pca_vals = _pca_obj.transform(X_raw.values) if _pca_obj is not None else np.zeros((len(X_raw), 5))
+                                        else:
+                                            pca_vals = pca_encoder.transform(X_raw.values)
+                                    elif _pca_obj is not None:
+                                        if _scaler_obj is not None:
+                                            _scaled = np.clip(_scaler_obj.transform(X_raw.values), -10.0, 10.0)
+                                            pca_vals = _pca_obj.transform(_scaled)
+                                        else:
+                                            pca_vals = _pca_obj.transform(X_raw.values)
+                                    else:
+                                        pca_vals = np.zeros((len(X_raw), 5))
+                                    n_comps = pca_vals.shape[1]
+                                    for i in range(n_comps):
+                                        df_features[f"pca_dim_{i}"] = pca_vals[:, i]
+                                    logger.info(
+                                        f"[INFERENCE] Đã biến đổi và gán {n_comps} chiều PCA vào feature matrix "
+                                        f"(scaler={'scaled' if _scaler_obj is not None else 'legacy_unscaled'})."
+                                    )
+                                else:
+                                    pca_missing_issue = f"MISSING_MODEL_PCA_ENCODER: missing raw PCA input columns ({len(missing_raw)})"
+                                    logger.warning(f"[INFERENCE] {pca_missing_issue}")
+                            else:
+                                # Allow snapshotted legacy models (SHA-256 verified in config/ml_legacy_champions.json)
+                                # to run consistent zero-filled PCA parity; keep strict fail-closed for all new bundles.
+                                # (Cho phép model legacy đã khóa hash SHA-256 chạy nhất quán; vẫn khóa cứng với mọi bundle mới)
+                                _is_snapshotted_legacy = False
+                                try:
+                                    from src.mlops.preprocessing_bundle import validate_live_preprocessing
+                                    _ok_leg, _reason_leg = validate_live_preprocessing(model_path)
+                                    _is_snapshotted_legacy = bool(_ok_leg and _reason_leg == "snapshotted legacy model")
+                                except Exception:
+                                    _is_snapshotted_legacy = False
+                                if _is_snapshotted_legacy:
+                                    logger.info(
+                                        f"[INFERENCE] Snapshotted legacy model {base_name} has no sibling _pca_encoder.pkl; "
+                                        f"using deterministic zero-filled pca_dim_* parity."
+                                    )
+                                else:
+                                    pca_missing_issue = f"MISSING_MODEL_PCA_ENCODER: {base_name} requires pca_dim_* but sibling _pca_encoder.pkl missing"
+                                    logger.warning(f"[INFERENCE] {pca_missing_issue}")
+
+                        if df_features is not None and not df_features.empty:
+                            sandbox_result = self._run_real_inference_backtest(
+                                booster, df_features, recent_draws,
+                                p_abs, cost, payout, stream, gene_data,
+                                preprocessing_data=pre_data,
+                            )
+                            inference_mode = "REAL_XGBOOST"
+                            logger.info(f"[INFERENCE] ✅ Real XGBoost Backtest hoàn tất: {base_name} → PnL={sandbox_result['pnl_vnd']:,.0f} VNĐ")
 
             # PATH A: Parse trade log (Fallback khi không chạy được Real XGBoost hoặc dùng cho legacy)
             if sandbox_result is None and trade_log_file and os.path.exists(trade_log_file):
@@ -1397,6 +2254,7 @@ class RealityGapEvaluator:
         total_wagered_vnd = sandbox_result["total_wagered_vnd"]
 
         # Chỉ số tài chính (tính theo VNĐ thực)
+        upside_wr_warn = None
         if live_sim_pnl_vnd is not None:
             required_capital_vnd = round(max(float(max_drawdown_vnd) * 1.2, float(cost * _K_VND_TO_VND * 10), 1_000_000.0), 0)
             turnover_roi_pct = round((live_sim_pnl_vnd / max(total_wagered_vnd, 1.0)) * 100.0, 2)
@@ -1405,7 +2263,12 @@ class RealityGapEvaluator:
             if is_combo:
                 delta_win_rate_pct = 0.0
             else:
-                delta_win_rate_pct = round(abs(lab_win_rate - live_sim_win_rate), 2)
+                delta_win_rate_pct = self._compute_downside_win_rate_drift(lab_win_rate, live_sim_win_rate)
+                if (live_sim_win_rate - lab_win_rate) > 35.0:
+                    upside_wr_warn = (
+                        f"WARN_UPSIDE_WINRATE_DRIFT: Sandbox WinRate ({live_sim_win_rate}%) "
+                        f"vượt Lab ({lab_win_rate}%) > 35%"
+                    )
             lab_roi_pct = lab_flatbet_roi_pct
 
             if is_combo:
@@ -1417,9 +2280,20 @@ class RealityGapEvaluator:
             else:
                 delta_roi_pct = 0.0
             delta_pnl_pct = delta_roi_pct
-            participation_drift_pct = round(
-                abs(lab_trades - live_sim_trades) / (abs(lab_trades) + 1e-6) * 100.0, 2
-            ) if lab_trades != 0 else 0.0
+            _lab_days = len(gene_data.get("oos_daily_pnls") or [])
+            if _lab_days <= 0 and isinstance(gene_data.get("promotion_evidence"), dict):
+                try:
+                    _lab_days = int(gene_data["promotion_evidence"].get("n_active_days") or 0)
+                except (ValueError, TypeError):
+                    _lab_days = 0
+            if _lab_days > 0 and n_days_active > 0 and lab_trades > 0:
+                lab_tpd = float(lab_trades) / float(_lab_days)
+                live_tpd = float(live_sim_trades) / float(n_days_active)
+                participation_drift_pct = round(abs(lab_tpd - live_tpd) / max(lab_tpd, 1e-6) * 100.0, 2)
+            else:
+                participation_drift_pct = round(
+                    abs(lab_trades - live_sim_trades) / (abs(lab_trades) + 1e-6) * 100.0, 2
+                ) if lab_trades != 0 else 0.0
         else:
             required_capital_vnd = 0.0
             turnover_roi_pct = 0.0
@@ -1434,6 +2308,8 @@ class RealityGapEvaluator:
             live_sim_trades // max(n_days_active, 1), stream
         ) if live_sim_trades > 0 else []
         issues = list(breadth_warnings)
+        if upside_wr_warn:
+            issues.append(upside_wr_warn)
         if pca_missing_issue:
             issues.append(pca_missing_issue)
         if isinstance(sandbox_result, dict) and sandbox_result.get("schema_drift_reason"):
@@ -1445,11 +2321,24 @@ class RealityGapEvaluator:
             issues.append("⚠️ MISSING_MODEL_WEIGHTS: Ứng viên chỉ có thông số Gene, không có file trọng số model (.json/.joblib/.pkl) — Chưa thể chạy Sandbox thực chiến!")
             status = "UNCHECKED"
             production_ready = False
+        elif "_strict_zero_oos" in locals() and _strict_zero_oos:
+            issues.append(f"STRICT_OOS_ZERO_DAYS: Không có ngày OOS nào sau cutoff {cutoff_date_val} ({oos_cutoff_ref})")
+            status = "FAIL"
+            production_ready = False
         elif inference_mode == "PORTFOLIO_ALLOCATOR":
             status = "PASS" if (live_sim_pnl_vnd and live_sim_pnl_vnd > 0) else "FAIL"
             if status == "FAIL":
                 issues.append(f"A_Allocator PnL không đạt dương: {live_sim_pnl_vnd:,.0f} VNĐ")
             production_ready = (status == "PASS")
+        elif isinstance(sandbox_result, dict) and sandbox_result.get("stale_p_abs_blocked"):
+            # Zero trades caused by stale p_abs exceeding model's observed proba range -> INCONCLUSIVE (not FAIL/auto-quarantine)
+            # (0 lệnh do p_abs lỗi thời vượt quá phân phối xác suất thực -> INCONCLUSIVE, không quy lỗi cho weights)
+            status = "INCONCLUSIVE"
+            issues.append(
+                f"STALE_P_ABS_ZERO_TRADES: p_abs vượt quá max_observed_proba "
+                f"({sandbox_result.get('max_observed_proba', 0.0):.4f}) dẫn tới 0 lệnh trong Sandbox — cần hiệu chỉnh lại p_abs."
+            )
+            production_ready = False
         else:
             if delta_win_rate_pct > 25.0:
                 status = "FAIL"
@@ -1544,12 +2433,13 @@ class RealityGapEvaluator:
             status = "FAIL"
             production_ready = False
 
+        _resolved_sv = settlement_version_for_stream(stream or base_name)
         ledger = {
             "total_pnl": total_pnl_vnd_val,
             "total_cost": total_cost_vnd_val,
             "total_payout": total_payout_vnd_val,
             "trades_count": int(live_sim_trades or 0),
-            "settlement_version": "ONCE_PER_DAY",
+            "settlement_version": _resolved_sv,
             "tickets": _tickets,  # P0.5: per-ticket log để tái lập snapshot
         }
 
@@ -1562,14 +2452,60 @@ class RealityGapEvaluator:
         except Exception as _bh_err:
             logger.debug(f"[AUDIT] Cannot compute PromotionGate bundle_hash for {base_name}: {_bh_err}")
 
+        # Daily PnLs & Kelly-invariant ROIs for Stage 4 Horizon Alignment (T-61-02 / R1-2)
+        _sb_daily_pnls: List[float] = []
+        _sb_daily_rois: List[float] = []
+        _day_log = sandbox_result.get("day_pnl_log") if isinstance(sandbox_result, dict) else None
+        if isinstance(_day_log, list) and _day_log:
+            for _dl in sorted(_day_log, key=lambda r: str(r.get("date", ""))):
+                _dp_vnd = float(_dl.get("pnl_k", 0.0) or 0.0) * _K_VND_TO_VND
+                _dc_vnd = float(_dl.get("cost_k", 0.0) or 0.0) * _K_VND_TO_VND
+                _sb_daily_pnls.append(round(_dp_vnd, 2))
+                if _dc_vnd > 0:
+                    _sb_daily_rois.append(round(_dp_vnd / _dc_vnd, 6))
+        elif _tickets:
+            _by_d_p: Dict[str, float] = {}
+            _by_d_c: Dict[str, float] = {}
+            for _tk in _tickets:
+                _d10 = str(_tk.get("date") or "")[:10]
+                if not _d10:
+                    continue
+                _by_d_p[_d10] = _by_d_p.get(_d10, 0.0) + float(_tk.get("pnl_vnd") or 0.0)
+                _by_d_c[_d10] = _by_d_c.get(_d10, 0.0) + float(_tk.get("cost_vnd") or 0.0)
+            for _d10 in sorted(_by_d_p.keys()):
+                _sb_daily_pnls.append(round(_by_d_p[_d10], 2))
+                if _by_d_c[_d10] > 0:
+                    _sb_daily_rois.append(round(_by_d_p[_d10] / _by_d_c[_d10], 6))
+
+        _holdout_resolved = self._resolve_holdout_daily_series(
+            base_name=base_name,
+            gene_data=gene_data,
+            search_dirs=[cand_dir, self.staging_dir, "models_champion", "models"],
+        )
+
         audit_payload = {
             "candidate_id": base_name,
             "model_name": base_name,
             "bundle_hash": bundle_hash_val,
             "audit_version": "v2",
-            "settlement_version": "ONCE_PER_DAY",
+            "settlement_version": _resolved_sv,
+            "strict_oos_start": strict_oos_start if "strict_oos_start" in locals() else (window_start or None),
+            "in_sample_overlap_days": int(in_sample_overlap_days) if "in_sample_overlap_days" in locals() else 0,
+            "oos_cutoff_reference": oos_cutoff_ref if "oos_cutoff_ref" in locals() else "none",
+            "oos_cutoff_date": cutoff_date_val if "cutoff_date_val" in locals() else None,
+            "strict_oos_cutoff": cutoff_date_val if "cutoff_date_val" in locals() else None,
+            "strict_oos_cutoff_source": oos_cutoff_ref if "oos_cutoff_ref" in locals() else "none",
+            "sandbox_daily_pnls": _sb_daily_pnls,
+            "sandbox_daily_turnover_rois": _sb_daily_rois,
+            "daily_pnls": _holdout_resolved["daily_pnls"],
+            "holdout_daily_turnover_rois": _holdout_resolved["daily_turnover_rois"],
+            "daily_pnls_source": _holdout_resolved["source"],
             "parser_version": "v2.0.0",
             "feature_version": "v2.0",
+            "feature_schema_version": feature_schema_version,
+            "objective_mode": objective_mode,
+            "min_daily_z_margin": min_daily_z_margin,
+            "payout_mode": effective_payout_mode,
             "target_version": "v2.0",
             "payout_config_hash": payout_config_hash,
             "model_hash": model_hash,
@@ -1607,6 +2543,7 @@ class RealityGapEvaluator:
                 "pnl": live_sim_pnl_vnd,
                 "pnl_kvnd": live_sim_pnl_k,
                 "win_rate": live_sim_win_rate,
+                "multi_hit_rate_pct": sandbox_result.get("multi_hit_rate_pct", live_sim_win_rate) if isinstance(sandbox_result, dict) else live_sim_win_rate,
                 "trades": live_sim_trades,
                 "days_with_action": sandbox_result.get("days_with_action", 0),
                 "max_drawdown_vnd": max_drawdown_vnd,

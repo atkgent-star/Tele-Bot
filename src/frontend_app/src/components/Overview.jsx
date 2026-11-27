@@ -100,6 +100,26 @@ export default function Overview() {
   const passModels = Object.entries(confidenceData.today_gate_status || {})
     .filter(([_, v]) => v.status === 'PASS');
 
+  // Graduated Throttle & Unified Drift Telemetry (v5.3)
+  const throttle = defenses?.graduated_throttle || confidenceData?.graduated_throttle || {};
+  const throttleLevel = String(throttle.level || 'GREEN').toUpperCase();
+  const throttleMultiplier = throttle.multiplier !== undefined
+    ? Number(throttle.multiplier)
+    : (throttleLevel === 'RED' ? 0 : throttleLevel === 'YELLOW' ? 0.5 : 1.0);
+  const throttleLabel = throttleLevel === 'RED'
+    ? 'RED 0x SHADOW'
+    : throttleLevel === 'YELLOW'
+      ? `YELLOW ${throttleMultiplier}x`
+      : `GREEN ${throttleMultiplier.toFixed(1)}x`;
+  const payoutMode = String(defenses?.payout_mode || confidenceData?.payout_mode || 'offline').toUpperCase();
+  const primaryVehicle = defenses?.primary_vehicle || confidenceData?.primary_vehicle || 'PF_MB_pa3';
+  const unifiedDrift = defenses?.unified_drift || confidenceData?.unified_drift || {};
+  const driftZLive = unifiedDrift.z_live !== undefined && unifiedDrift.z_live !== null
+    ? Number(unifiedDrift.z_live).toFixed(2)
+    : '--';
+  const driftSamples = unifiedDrift.n_samples ?? 0;
+  const regimeSummary = unifiedDrift.regime_state || defenses?.b1?.state || 'Nominal';
+
   // Helper để lấy cấu hình hiển thị phân hệ đẹp và nhất quán
   const getModelCardStyle = (modelName = '') => {
     const name = modelName.toLowerCase();
@@ -228,6 +248,44 @@ export default function Overview() {
               </div>
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* Graduated Throttle & Unified Drift Status Bar */}
+      <div className="bg-[#18181f] border border-[#2e2e36] rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Graduated Throttle</span>
+          <span className={`px-2.5 py-1 rounded-full text-xs font-bold border ${
+            throttleLevel === 'RED'
+              ? 'bg-red-500/15 text-red-400 border-red-500/40'
+              : throttleLevel === 'YELLOW'
+                ? 'bg-amber-500/15 text-amber-300 border-amber-500/40'
+                : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/40'
+          }`}>
+            {throttleLabel}
+          </span>
+          <span className="px-2 py-0.5 rounded bg-blue-500/10 text-blue-300 border border-blue-500/30 text-xs font-mono font-semibold">
+            {payoutMode}
+          </span>
+          <span className="px-2 py-0.5 rounded bg-purple-500/10 text-purple-300 border border-purple-500/30 text-xs font-mono font-semibold">
+            {primaryVehicle}
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-3 text-xs text-gray-400">
+          <span>
+            Drift z_live: <strong className="font-mono text-gray-200">{driftZLive}</strong>
+          </span>
+          <span>
+            Mẫu: <strong className="font-mono text-gray-200">{driftSamples}</strong>
+          </span>
+          <span>
+            Regime: <strong className="text-gray-200">{regimeSummary}</strong>
+          </span>
+          {throttle.reason && (
+            <span className="hidden xl:inline text-[11px] text-gray-500 truncate max-w-xs" title={throttle.reason}>
+              {throttle.reason}
+            </span>
+          )}
         </div>
       </div>
 

@@ -17,6 +17,10 @@ logger = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parent.parent.parent
 STATE_DIR = os.environ.get("PIPELINE_STATE_DIR", str(ROOT / ".abi_cache" / "tmp" / "pipeline_states"))
 STAGES = ["holdout_refresh", "audit", "onnx_export", "cio_update", "quarantine_check", "activation_verify"]
+AUTONOMOUS_STAGES = [
+    "train", "staging_ingestion", "reality_gap_sandbox", "financial_audit",
+    "unified_report", "telegram_alert", "promotion_gate", "live_inference",
+]
 
 
 def _atomic_write(path: str, data: dict):
@@ -78,25 +82,32 @@ def _hash_to_model_name(champion_hash: str, root_dir: str = None) -> str:
     raise ValueError(f"Không tìm thấy model với champion_hash='{champion_hash}' trong models_champion/")
 
 
-def _state_path(champion_hash: str) -> str:
+def _state_path(champion_hash: str, namespace: str = "post_promote") -> str:
     os.makedirs(STATE_DIR, exist_ok=True)
-    return os.path.join(STATE_DIR, f"{champion_hash}.json")
+    safe_ns = re.sub(r"[^a-zA-Z0-9_-]", "_", str(namespace or "post_promote"))
+    return os.path.join(STATE_DIR, f"{safe_ns}_{champion_hash}.json")
 
 
-def load_state(champion_hash: str) -> dict:
-    """Tải trạng thái pipeline. Nếu chưa có -> khởi tạo tất cả stages là 'pending'."""
-    path = _state_path(champion_hash)
-    if os.path.exists(path):
-        try:
-            with open(path, encoding="utf-8") as f:
-                return json.load(f)
-        except Exception:
-            pass  # File corrupt -> tạo lại
+def load_state(champion_hash: str, namespace: str = "post_promote") -> dict:
+    """Tải trạng thái pipeline theo namespace ('post_promote' hoặc 'autonomous')."""
+    path = _state_path(champion_hash, namespace=namespace)
+    legacy_path = os.path.join(STATE_DIR, f"{champion_hash}.json")
+    for cand_path in (path, legacy_path):
+        if os.path.exists(cand_path):
+            try:
+                with open(cand_path, encoding="utf-8") as f:
+                    data = json.load(f)
+                if isinstance(data, dict):
+                    return data
+            except Exception:
+                pass  # File corrupt -> tạo lại
+    stage_seed = AUTONOMOUS_STAGES if namespace == "autonomous" else STAGES
     return {
         "champion_hash": champion_hash,
+        "namespace": namespace,
         "created_at": datetime.now().isoformat(),
         "updated_at": datetime.now().isoformat(),
-        "stages": {s: "pending" for s in STAGES},
+        "stages": {s: "pending" for s in stage_seed},
     }
 
 
@@ -107,39 +118,41 @@ VALID_STAGE_STATUSES = {
 }
 
 
-def mark_stage(champion_hash: str, stage: str, status: str):
+def mark_stage(champion_hash: str, stage: str, status: str, namespace: str | None = None):
     """
     Cập nhật status cho 1 stage: pending | running | done | failed | waiting_approval | etc.
-    Idempotent: gọi nhiều lần với cùng status -> không corrupt.
+    Idempotent & namespaced ('autonomous' vs 'post_promote') tránh đụng độ schema.
     """
     assert status in VALID_STAGE_STATUSES, f"Invalid status: {status}"
-    state = load_state(champion_hash)
-    state["stages"][stage] = status
+    ns = namespace or ("autonomous" if stage in AUTONOMOUS_STAGES else "post_promote")
+    state = load_state(champion_hash, namespace=ns)
+    state["namespace"] = ns
+    state.setdefault("stages", {})[stage] = status
     state["updated_at"] = datetime.now().isoformat()
-    _atomic_write(_state_path(champion_hash), state)
+    _atomic_write(_state_path(champion_hash, namespace=ns), state)
 
 
-def next_pending_stage(champion_hash: str) -> str | None:
+def next_pending_stage(champion_hash: str, namespace: str = "post_promote") -> str | None:
     """Trả về stage đầu tiên chưa done, None nếu tất cả done."""
-    state = load_state(champion_hash)
-    for s in STAGES:
-        if state["stages"].get(s) != "done":
+    state = load_state(champion_hash, namespace=namespace)
+    stage_list = AUTONOMOUS_STAGES if namespace == "autonomous" else STAGES
+    for s in stage_list:
+        if state.get("stages", {}).get(s) != "done":
             return s
     return None
 
 
-def is_champion_trade_ready(champion_hash: str) -> bool:
+def is_champion_trade_ready(champion_hash: str, namespace: str = "post_promote") -> bool:
     """
     True khi TẤT CẢ stages đều done -> model an toàn vào trade.
     False (default-safe) khi pipeline chưa hoàn tất hoặc state không tồn tại.
     """
-    path = _state_path(champion_hash)
-    if not os.path.exists(path):
-        # Nếu chưa từng có pipeline state nào ghi nhận (vd model cũ từ trước), 
-        # kiểm tra xem có phải model hợp lệ không. Nhưng đối với candidate mới thì False.
+    path = _state_path(champion_hash, namespace=namespace)
+    legacy_path = os.path.join(STATE_DIR, f"{champion_hash}.json")
+    if not os.path.exists(path) and not os.path.exists(legacy_path):
         return False
-    state = load_state(champion_hash)
-    return all(state["stages"].get(s) == "done" for s in STAGES)
+    state = load_state(champion_hash, namespace=namespace)
+    return all(state.get("stages", {}).get(s) == "done" for s in STAGES)
 
 
 # Aliases

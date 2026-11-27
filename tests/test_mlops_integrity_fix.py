@@ -66,10 +66,14 @@ def test_sanity_guard_reality_gap_evaluator():
 
 def test_champion_threshold_patched_fields():
     """Test các file champion combo2 hiện tại đã có đầy đủ 3 fields mới và số liệu hợp lệ."""
+    champ_names = [
+        "MB_m1_combo2_win_0_0012_m1_combo2_threshold.json",
+        "MB_m2_combo2_win_1410_0318_m2_combo2_threshold.json",
+        "MB_m3_combo2_win_0_0037_m3_combo2_threshold.json",
+    ]
     champ_files = [
-        "models_champion/MB_m1_combo2_win_0_0012_m1_combo2_threshold.json",
-        "models_champion/MB_m2_combo2_win_1410_0318_m2_combo2_threshold.json",
-        "models_champion/MB_m3_combo2_win_0_0037_m3_combo2_threshold.json"
+        next((p for p in (f"models_champion/{n}", f"models_champion/quarantine/{n}") if os.path.exists(p)), f"models_champion/{n}")
+        for n in champ_names
     ]
     for cf in champ_files:
         assert os.path.exists(cf), f"Champion threshold file not found: {cf}"
@@ -324,7 +328,7 @@ def test_model_registry_live_gate_fail_closed_and_shadow_allow():
         with open(os.path.join(tmp_dir, "MB_m3_match2_win_300_m3_match2_audit.json"), "w", encoding="utf-8") as f:
             json.dump({
                 "audit_version": "v3",
-                "settlement_version": "ONCE_PER_DAY",
+                "settlement_version": "MULTI_HIT_PER_NUMBER",
                 "as_of": "2026-09-27",
                 "production_safe": True,
                 "status": "PASS",
@@ -338,14 +342,14 @@ def test_model_registry_live_gate_fail_closed_and_shadow_allow():
             shadow_v3 = registry.load_latest_model("MB", "m3_match2", allow_shadow=True)
             assert shadow_v3 is not None, "Model with audit_version='v3' is allowed in shadow mode"
 
-        # Model v2 đầy đủ: audit_version v2, as_of tươi, ONCE_PER_DAY
+        # Model v2 đầy đủ: audit_version v2, as_of tươi, MULTI_HIT_PER_NUMBER
         v2_model = os.path.join(tmp_dir, "MB_m2_match2_win_200_m2_match2.json")
         with open(v2_model, "w", encoding="utf-8") as f:
             json.dump({"dummy": 2}, f)
         with open(os.path.join(tmp_dir, "MB_m2_match2_win_200_m2_match2_audit.json"), "w", encoding="utf-8") as f:
             json.dump({
                 "audit_version": "v2",
-                "settlement_version": "ONCE_PER_DAY",
+                "settlement_version": "MULTI_HIT_PER_NUMBER",
                 "as_of": "2026-09-27",
                 "production_safe": True,
                 "status": "PASS",

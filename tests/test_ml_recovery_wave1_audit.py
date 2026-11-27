@@ -200,7 +200,7 @@ def test_reality_gap_dry_run_and_v2_bundle_hash_provenance(tmp_path):
 
     assert (staging / f"{cand_id}_audit.json").exists()
     assert res_live["audit_version"] == "v2"
-    assert res_live["settlement_version"] == "ONCE_PER_DAY"
+    assert res_live["settlement_version"] == "MULTI_HIT_PER_NUMBER"
     assert res_live["units"] == "VND"
     assert res_live["candidate_id"] == cand_id
     assert res_live["bundle_hash"] == expected_manifest.bundle_hash

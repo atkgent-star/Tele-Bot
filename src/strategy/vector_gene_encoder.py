@@ -10,6 +10,7 @@ import numpy as np
 import itertools
 from typing import Dict, List, Tuple, Optional, Any
 from sklearn.decomposition import PCA
+from sklearn.preprocessing import StandardScaler
 
 
 class VectorGeneEncoder:
@@ -19,6 +20,7 @@ class VectorGeneEncoder:
     """
     def __init__(self, n_components: int = 5):
         self.n_components = n_components
+        self.scaler = None
         self.pca = None
         self.actual_components = n_components
 
@@ -35,8 +37,15 @@ class VectorGeneEncoder:
         if self.actual_components <= 0:
             return np.zeros((n_samples, self.n_components))
             
+        # Standardize & clip outliers before PCA (Chuẩn hóa và cắt ngưỡng ngoại lai trước khi PCA)
+        self.scaler = StandardScaler()
+        scaled = np.clip(
+            self.scaler.fit_transform(np.asarray(tensor_matrix, dtype=float)),
+            -10.0,
+            10.0,
+        )
         self.pca = PCA(n_components=self.actual_components)
-        transformed = self.pca.fit_transform(tensor_matrix)
+        transformed = self.pca.fit_transform(scaled)
         
         # Auto-pad với 0 nếu actual_components < n_components
         if self.actual_components < self.n_components:
@@ -57,7 +66,17 @@ class VectorGeneEncoder:
         if self.pca is None:
             return np.zeros((n_samples, self.n_components))
             
-        transformed = self.pca.transform(tensor_matrix)
+        # Backward-compatible with legacy .pkl bundles without scaler (Tương thích ngược file .pkl cũ chưa có scaler)
+        scaler = getattr(self, "scaler", None)
+        if scaler is not None:
+            matrix_in = np.clip(
+                scaler.transform(np.asarray(tensor_matrix, dtype=float)),
+                -10.0,
+                10.0,
+            )
+            transformed = self.pca.transform(matrix_in)
+        else:
+            transformed = self.pca.transform(tensor_matrix)
         
         if self.actual_components < self.n_components:
             pad_width = self.n_components - self.actual_components

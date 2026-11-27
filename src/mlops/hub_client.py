@@ -10,6 +10,7 @@ import threading
 import stat
 import hashlib
 import re
+import tempfile
 import uuid
 from datetime import datetime
 from filelock import FileLock, Timeout
@@ -27,7 +28,7 @@ HUB_URL        = os.getenv("CGH_HUB_URL",        "http://127.0.0.1:8090")
 API_KEY        = os.getenv("CGH_API_KEY",        "secret_key_123")
 if not API_KEY:
     raise RuntimeError("CGH_API_KEY chưa được set — không cho phép chạy với key mặc định.")
-WEBHOOK_URL    = os.getenv("CGH_WEBHOOK_URL",     "http://127.0.0.1:8000/api/dinhso/training-callback")
+WEBHOOK_URL    = os.getenv("CGH_WEBHOOK_URL",     "http://127.0.0.1:8888/api/dinhso/training-callback")
 WEBHOOK_SECRET = os.getenv("CGH_WEBHOOK_SECRET",  "my_super_secret")
 
 
@@ -82,176 +83,249 @@ def _safe_rmtree(path: str):
 # ============================================================
 # BƯỚC 1: Đóng gói dữ liệu thành ZIP (Trách nhiệm duy nhất của DS)
 # ============================================================
+MAX_CLOUD_ZIP_BYTES = 500 * 1024 * 1024  # 500 MB CGH hard limit (Giới hạn kích thước gói Cloud)
+
+
+def _validate_packaged_zip(zip_path: str, required_paths: list) -> None:
+    """Validate integrity, required files, and forbidden leak rules of Cloud ZIP.
+    (Kiểm tra toàn vẹn CRC, file bắt buộc và chống lọt rác cho gói ZIP gửi Cloud.)
+    """
+    if not os.path.exists(zip_path):
+        raise RuntimeError(f"Gói Cloud ZIP không tồn tại sau khi nén (missing ZIP): {zip_path}")
+
+    zip_size = os.path.getsize(zip_path)
+    if zip_size >= MAX_CLOUD_ZIP_BYTES:
+        raise RuntimeError(
+            f"Gói Cloud ZIP vượt giới hạn CGH 500MB ({zip_size / 1024 / 1024:.1f} MB)."
+        )
+
+    with zipfile.ZipFile(zip_path, "r") as zf:
+        bad_entry = zf.testzip()
+        if bad_entry is not None:
+            raise RuntimeError(f"Gói Cloud ZIP bị hỏng CRC tại entry: {bad_entry}")
+
+        names = set(zf.namelist())
+        normalized_reqs = [req.replace("\\", "/") for req in required_paths]
+        missing = [req for req in normalized_reqs if req not in names]
+        if missing:
+            raise RuntimeError(
+                f"Gói Cloud ZIP bị thiếu file bắt buộc (missing required entries): {missing}"
+            )
+
+        leaked = [
+            name
+            for name in names
+            if name.lower().endswith(".bak")
+            or "/db_backups/" in f"/{name}"
+            or (name.startswith("models_champion/") and name.lower().endswith(".jsonl"))
+        ]
+        if leaked:
+            raise RuntimeError(
+                f"Gói Cloud ZIP bị lọt file cấm/rác (forbidden files leaked): {leaked[:5]}"
+            )
+
+
 def _package_dataset() -> str:
     """
-    Đóng gói dinhso.db + src/ + cache/ thành dinhso_core.zip.
+    Đóng gói dinhso.db + src/ + cache/ thành dinhso_core.zip với FileLock & staging cô lập.
     Trả về đường dẫn thư mục export_to_kaggle/ chứa file ZIP.
     CGH sẽ đọc ZIP này từ local_dataset_path rồi TỰ sync lên Kaggle.
     """
     os.makedirs(EXPORT_DIR, exist_ok=True)
-    _safe_rmtree(STAGING_DIR)
-    os.makedirs(STAGING_DIR, exist_ok=True)
-    logger.info("📦 Đang đóng gói dữ liệu OFFLINE ra staging...")
+    package_lock = FileLock(os.path.join(EXPORT_DIR, ".package.lock"), timeout=300)
 
-    # --- Copy và VACUUM dinhso.db ---
-    if os.path.exists("dinhso.db"):
-        dest_db = os.path.join(STAGING_DIR, "dinhso.db")
-        shutil.copy2("dinhso.db", dest_db)
+    with package_lock:
+        staging_parent = os.path.abspath(os.path.join(".abi_cache", "tmp"))
+        os.makedirs(staging_parent, exist_ok=True)
+        staging_dir = tempfile.mkdtemp(prefix="export_to_kaggle_staging_", dir=staging_parent)
+        tmp_zip_base = os.path.join(EXPORT_DIR, f"dinhso_core.{os.getpid()}.{uuid.uuid4().hex[:8]}.tmp")
+        tmp_zip_path = f"{tmp_zip_base}.zip"
+        final_zip_path = os.path.join(EXPORT_DIR, "dinhso_core.zip")
+        logger.info("📦 Đang đóng gói dữ liệu OFFLINE ra staging cô lập...")
+
         try:
-            logger.info("🧹 Đang VACUUM dinhso.db (Export Version)...")
-            conn = sqlite3.connect(dest_db)
-            try:
-                cur = conn.cursor()
-                for tbl in _TABLES_TO_CLEAN:
-                    try:
-                        cur.execute(f"DELETE FROM {tbl};")
-                    except sqlite3.OperationalError:
-                        pass
-                conn.commit()
-                conn.isolation_level = None  # Tắt auto-transaction để VACUUM chạy được
-                conn.execute("VACUUM;")
-            finally:
-                conn.close()
-            logger.info("✅ VACUUM hoàn tất!")
-        except Exception as e:
-            logger.warning(f"⚠️ Không thể VACUUM dinhso.db: {e}")
-
-    # --- Copy payout_config.json (BẮT BUỘC để Cloud Train chạy đúng bảng Payout Offline) ---
-    if os.path.exists("payout_config.json"):
-        shutil.copy2("payout_config.json", os.path.join(STAGING_DIR, "payout_config.json"))
-        logger.info("✅ [PAYOUT GUARD] Đã copy payout_config.json vào staging.")
-
-    # --- Copy config/ (evolution_engine.yaml & trade_champions.json cho Cloud Train) ---
-    config_dest = os.path.join(STAGING_DIR, "config")
-    _safe_rmtree(config_dest)
-    if os.path.exists("config"):
-        shutil.copytree("config", config_dest, dirs_exist_ok=True, ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
-        logger.info("✅ [CONFIG GUARD] Đã copy config/ (evolution_engine.yaml) vào staging.")
-
-    # --- Copy src/ (bỏ qua node_modules, frontend, __pycache__) ---
-    src_dest = os.path.join(STAGING_DIR, "src")
-    _safe_rmtree(src_dest)
-    if os.path.exists("src"):
-        shutil.copytree("src", src_dest, dirs_exist_ok=True, ignore=shutil.ignore_patterns(
-            'node_modules', 'frontend_app', '__pycache__', '__tests__', '__*__', '*.pyc'
-        ))
-
-    # --- Copy cache/ (SPRINT-50 FIX: Include regime_stats_*.parquet, ignore heavy features/ caches and huge cemetery logs) ---
-    cache_dest = os.path.join(STAGING_DIR, "cache")
-    _safe_rmtree(cache_dest)
-    if os.path.exists("cache"):
-        shutil.copytree("cache", cache_dest, dirs_exist_ok=True, ignore=shutil.ignore_patterns(
-            '*.pkl', '*.jsonl', '*.db', '*.sqlite', 'evolution_cemetery*', 'features', 'feature_matrix*', 'swarm_predictions*', 'swarm_subchampions*'
-        ))
-
-    # --- Copy docs/data/ (REQUIRED for Parquet files) ---
-    docs_data_dest = os.path.join(STAGING_DIR, "docs", "data")
-    _safe_rmtree(docs_data_dest)
-    if os.path.exists(os.path.join("docs", "data")):
-        shutil.copytree(os.path.join("docs", "data"), docs_data_dest, dirs_exist_ok=True)
-
-    # --- Copy models/ (GAP-9 FIX: Bỏ .jsonl, .db Optuna và folder con lớn để tránh upload gigabyte data) ---
-    models_dest = os.path.join(STAGING_DIR, "models")
-    _safe_rmtree(models_dest)
-    if os.path.exists("models"):
-        shutil.copytree("models", models_dest, dirs_exist_ok=True, ignore=shutil.ignore_patterns('*.db', '*.sqlite', '*.jsonl', 'cloud_artifacts', 'Model_bk', 'nhatot_9h'))
-
-    # ============================================================
-    # CLOUD TRAIN PAYLOAD GUARDRAIL — ĐỌC TRƯỚC KHI SỬA CODE NÀY
-    # ============================================================
-    # BUG ĐÃ TÁI PHÁT NHIỀU LẦN: Copy toàn bộ models_champion/ lên Cloud
-    # khiến Payload > 2.5GB → Kaggle API từ chối (REJECTED / HTTP 408).
-    #
-    # NGUYÊN NHÂN: models_champion/ tích lũy file OOS Audit JSONL hàng trăm MB
-    # cho mỗi Champion (do Optuna không xóa Champion cũ, chỉ thêm mới).
-    #
-    # QUY TẮC BẤT DI BẤT DỊCH (Không được vi phạm):
-    #  1. TUYỆT ĐỐI KHÔNG copy *.jsonl (OOS Audit) lên Cloud — quá lớn (100–315MB/file)
-    #  2. TUYỆT ĐỐI KHÔNG copy *.db vào models_champion_staging
-    #  3. Chỉ copy *.json (threshold/gene) và *.joblib (model) cho Champion MỚI NHẤT
-    #  4. Giới hạn cứng: Bất kỳ file nào > 50MB → BỎ QUA, log cảnh báo
-    # ============================================================
-
-    models_champion_dest = os.path.join(STAGING_DIR, "models_champion")
-    _safe_rmtree(models_champion_dest)
-    os.makedirs(models_champion_dest, exist_ok=True)
-
-    if os.path.exists("models_champion"):
-        # Sử dụng constants cấp module: ALLOWED_EXTENSIONS, FORBIDDEN_EXTENSIONS, MAX_FILE_SIZE_BYTES
-        copied_count = 0
-        skipped_count = 0
-        for fname in os.listdir("models_champion"):
-            src_path = os.path.join("models_champion", fname)
-            if not os.path.isfile(src_path):
-                continue
-
-            ext = os.path.splitext(fname)[1].lower()
-
-            # Rule 1: Bỏ qua extension bị cấm
-            if ext in FORBIDDEN_EXTENSIONS:
-                skipped_count += 1
-                continue
-
-            # Rule 2: Chỉ lấy extension được phép
-            if ext not in ALLOWED_EXTENSIONS:
-                skipped_count += 1
-                continue
-
-            # Rule 3: Hard cap 50MB — bất kỳ file nào vượt ngưỡng đều bị loại
-            file_size = os.path.getsize(src_path)
-            if file_size > MAX_FILE_SIZE_BYTES:
-                logger.warning(
-                    f"⚠️ [PAYLOAD GUARD] Bỏ qua '{fname}' "
-                    f"({file_size / 1024 / 1024:.1f}MB > 50MB limit). "
-                    "Không được upload file lớn lên Cloud!"
-                )
-                skipped_count += 1
-                continue
-
-            shutil.copy2(src_path, os.path.join(models_champion_dest, fname))
-            copied_count += 1
-
-        logger.info(
-            f"✅ [PAYLOAD GUARD] models_champion: "
-            f"copy {copied_count} files, bỏ qua {skipped_count} files "
-            f"(*.jsonl / *.db / file > 50MB)."
-        )
-
-
-    # --- Ghi metadata build_version.json với timestamp mới để ép SHA256 khác biệt ---
-    with open(os.path.join(STAGING_DIR, "build_version.json"), "w") as f:
-        json.dump({"built_at": datetime.utcnow().isoformat()}, f, indent=2)
-
-    # --- Nén thành ZIP ---
-    logger.info("🗜️ Đang nén thành dinhso_core.zip...")
-    # Add a small delay to allow Windows Defender / background indexers to release locks on newly copied files
-    time.sleep(1)
-    
-    zip_base = os.path.join(EXPORT_DIR, "dinhso_core")
-    try:
-        shutil.make_archive(zip_base, 'zip', STAGING_DIR)
-    except Exception as e:
-        logger.error(f"❌ Lỗi khi nén ZIP (có thể do kẹt file lock): {e}")
-        # Thử lại lần 2
-        time.sleep(2)
-        shutil.make_archive(zip_base, 'zip', STAGING_DIR)
-
-    # --- Dọn sạch export_dir, chỉ giữ ZIP + metadata ---
-    for item in os.listdir(EXPORT_DIR):
-        if item not in ["dataset-metadata.json", "dinhso_core.zip"]:
-            p = os.path.join(EXPORT_DIR, item)
-            if os.path.isdir(p):
-                _safe_rmtree(p)
-            else:
+            # --- Copy và VACUUM dinhso.db ---
+            if os.path.exists("dinhso.db"):
+                dest_db = os.path.join(staging_dir, "dinhso.db")
+                shutil.copy2("dinhso.db", dest_db)
                 try:
-                    os.chmod(p, stat.S_IWRITE)
-                    os.remove(p)
+                    logger.info("🧹 Đang VACUUM dinhso.db (Export Version)...")
+                    conn = sqlite3.connect(dest_db)
+                    try:
+                        cur = conn.cursor()
+                        for tbl in _TABLES_TO_CLEAN:
+                            try:
+                                cur.execute(f"DELETE FROM {tbl};")
+                            except sqlite3.OperationalError:
+                                pass
+                        conn.commit()
+                        conn.isolation_level = None  # Tắt auto-transaction để VACUUM chạy được
+                        conn.execute("VACUUM;")
+                    finally:
+                        conn.close()
+                    logger.info("✅ VACUUM hoàn tất!")
+                except Exception as e:
+                    logger.warning(f"⚠️ Không thể VACUUM dinhso.db: {e}")
+
+            # --- Copy payout_config.json (BẮT BUỘC để Cloud Train chạy đúng bảng Payout Offline) ---
+            if os.path.exists("payout_config.json"):
+                shutil.copy2("payout_config.json", os.path.join(staging_dir, "payout_config.json"))
+                logger.info("✅ [PAYOUT GUARD] Đã copy payout_config.json vào staging.")
+
+            # --- Copy config/ (evolution_engine.yaml & trade_champions.json cho Cloud Train) ---
+            config_dest = os.path.join(staging_dir, "config")
+            _safe_rmtree(config_dest)
+            if os.path.exists("config"):
+                shutil.copytree("config", config_dest, dirs_exist_ok=True, ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
+                logger.info("✅ [CONFIG GUARD] Đã copy config/ (evolution_engine.yaml) vào staging.")
+
+            # --- Copy src/ (bỏ qua node_modules, frontend, __pycache__) ---
+            src_dest = os.path.join(staging_dir, "src")
+            _safe_rmtree(src_dest)
+            if os.path.exists("src"):
+                shutil.copytree("src", src_dest, dirs_exist_ok=True, ignore=shutil.ignore_patterns(
+                    'node_modules', 'frontend_app', '__pycache__', '__tests__', '__*__', '*.pyc', '*.db', '*.sqlite', '*.jsonl'
+                ))
+
+            # --- Copy cache/ (loại bỏ db_backups/*.bak, features cache, cemetery log & file tạm) ---
+            cache_dest = os.path.join(staging_dir, "cache")
+            _safe_rmtree(cache_dest)
+            if os.path.exists("cache"):
+                shutil.copytree("cache", cache_dest, dirs_exist_ok=True, ignore=shutil.ignore_patterns(
+                    'db_backups', '*.bak', '*.tmp', '*.pkl', '*.jsonl', '*.db', '*.sqlite',
+                    'evolution_cemetery*', 'features', 'feature_matrix*', 'swarm_predictions*', 'swarm_subchampions*'
+                ))
+                # Enforce <5MB cap for compact calibrated OOS summary parquet (Chặn file summary > 5MB)
+                oos_summary_dest = os.path.join(cache_dest, "oos_audit_summary.parquet")
+                if os.path.exists(oos_summary_dest):
+                    summary_bytes = os.path.getsize(oos_summary_dest)
+                    if summary_bytes >= 5 * 1024 * 1024:
+                        os.remove(oos_summary_dest)
+                        logger.warning(
+                            f"⚠️ [PAYLOAD GUARD] Xóa cache/oos_audit_summary.parquet khỏi staging vì vượt ngưỡng 5MB ({summary_bytes / (1024*1024):.2f}MB)"
+                        )
+
+            # --- Copy docs/data/ (REQUIRED for Parquet files) ---
+            docs_data_dest = os.path.join(staging_dir, "docs", "data")
+            _safe_rmtree(docs_data_dest)
+            if os.path.exists(os.path.join("docs", "data")):
+                shutil.copytree(os.path.join("docs", "data"), docs_data_dest, dirs_exist_ok=True)
+
+            # --- Copy models/ (GAP-9 FIX: Bỏ .jsonl, .db Optuna và folder con lớn để tránh upload gigabyte data) ---
+            models_dest = os.path.join(staging_dir, "models")
+            _safe_rmtree(models_dest)
+            if os.path.exists("models"):
+                shutil.copytree("models", models_dest, dirs_exist_ok=True, ignore=shutil.ignore_patterns('*.db', '*.sqlite', '*.jsonl', 'cloud_artifacts', 'Model_bk', 'nhatot_9h'))
+
+            # ============================================================
+            # CLOUD TRAIN PAYLOAD GUARDRAIL — ĐỌC TRƯỚC KHI SỬA CODE NÀY
+            # ============================================================
+            # BUG ĐÃ TÁI PHÁT NHIỀU LẦN: Copy toàn bộ models_champion/ lên Cloud
+            # khiến Payload > 2.5GB → Kaggle API từ chối (REJECTED / HTTP 408).
+            #
+            # NGUYÊN NHÂN: models_champion/ tích lũy file OOS Audit JSONL hàng trăm MB
+            # cho mỗi Champion (do Optuna không xóa Champion cũ, chỉ thêm mới).
+            #
+            # QUY TẮC BẤT DI BẤT DỊCH (Không được vi phạm):
+            #  1. TUYỆT ĐỐI KHÔNG copy *.jsonl (OOS Audit) lên Cloud — quá lớn (100–315MB/file)
+            #  2. TUYỆT ĐỐI KHÔNG copy *.db vào models_champion_staging
+            #  3. Chỉ copy *.json (threshold/gene) và *.joblib (model) cho Champion MỚI NHẤT
+            #  4. Giới hạn cứng: Bất kỳ file nào > 50MB → BỎ QUA, log cảnh báo
+            # ============================================================
+
+            models_champion_dest = os.path.join(staging_dir, "models_champion")
+            _safe_rmtree(models_champion_dest)
+            os.makedirs(models_champion_dest, exist_ok=True)
+
+            if os.path.exists("models_champion"):
+                # Sử dụng constants cấp module: ALLOWED_EXTENSIONS, FORBIDDEN_EXTENSIONS, MAX_FILE_SIZE_BYTES
+                copied_count = 0
+                skipped_count = 0
+                for fname in os.listdir("models_champion"):
+                    src_path = os.path.join("models_champion", fname)
+                    if not os.path.isfile(src_path):
+                        continue
+
+                    ext = os.path.splitext(fname)[1].lower()
+
+                    # Rule 1: Bỏ qua extension bị cấm
+                    if ext in FORBIDDEN_EXTENSIONS:
+                        skipped_count += 1
+                        continue
+
+                    # Rule 2: Chỉ lấy extension được phép
+                    if ext not in ALLOWED_EXTENSIONS:
+                        skipped_count += 1
+                        continue
+
+                    # Rule 3: Hard cap 50MB — bất kỳ file nào vượt ngưỡng đều bị loại
+                    file_size = os.path.getsize(src_path)
+                    if file_size > MAX_FILE_SIZE_BYTES:
+                        logger.warning(
+                            f"⚠️ [PAYLOAD GUARD] Bỏ qua '{fname}' "
+                            f"({file_size / 1024 / 1024:.1f}MB > 50MB limit). "
+                            "Không được upload file lớn lên Cloud!"
+                        )
+                        skipped_count += 1
+                        continue
+
+                    shutil.copy2(src_path, os.path.join(models_champion_dest, fname))
+                    copied_count += 1
+
+                logger.info(
+                    f"✅ [PAYLOAD GUARD] models_champion: "
+                    f"copy {copied_count} files, bỏ qua {skipped_count} files "
+                    f"(*.jsonl / *.db / file > 50MB)."
+                )
+
+            # --- Ghi metadata build_version.json với timestamp mới để ép SHA256 khác biệt ---
+            with open(os.path.join(staging_dir, "build_version.json"), "w") as f:
+                json.dump({"built_at": datetime.utcnow().isoformat()}, f, indent=2)
+
+            # --- Nén thành ZIP tạm rồi kiểm tra toàn vẹn trước khi atomic swap ---
+            logger.info("🗜️ Đang nén thành dinhso_core.zip (atomic)...")
+            time.sleep(0.5)
+            try:
+                shutil.make_archive(tmp_zip_base, 'zip', staging_dir)
+            except Exception as e:
+                logger.error(f"❌ Lỗi khi nén ZIP (có thể do kẹt file lock): {e}")
+                time.sleep(1.5)
+                shutil.make_archive(tmp_zip_base, 'zip', staging_dir)
+
+            required_paths = [
+                req for req in (
+                    "dinhso.db",
+                    "payout_config.json",
+                    "config/evolution_engine.yaml",
+                    "src/strategy/trainers/base_stream_trainer.py",
+                )
+                if os.path.exists(req)
+            ]
+            _validate_packaged_zip(tmp_zip_path, required_paths)
+            os.replace(tmp_zip_path, final_zip_path)
+
+            # --- Dọn sạch export_dir, chỉ giữ ZIP + metadata + lock ---
+            for item in os.listdir(EXPORT_DIR):
+                if item not in ["dataset-metadata.json", "dinhso_core.zip", ".package.lock"]:
+                    p = os.path.join(EXPORT_DIR, item)
+                    if os.path.isdir(p):
+                        _safe_rmtree(p)
+                    else:
+                        try:
+                            os.chmod(p, stat.S_IWRITE)
+                            os.remove(p)
+                        except Exception:
+                            pass
+
+            logger.info(f"✅ Đóng gói & kiểm tra toàn vẹn xong: {EXPORT_DIR}/dinhso_core.zip")
+            return EXPORT_DIR
+        finally:
+            if os.path.exists(tmp_zip_path):
+                try:
+                    os.remove(tmp_zip_path)
                 except Exception:
                     pass
-
-    _safe_rmtree(STAGING_DIR)
-    logger.info(f"✅ Đóng gói xong: {EXPORT_DIR}/dinhso_core.zip")
-    return EXPORT_DIR
+            _safe_rmtree(staging_dir)
 
 
 # ============================================================
@@ -307,12 +381,11 @@ def _sync_template_to_cgh(template_id: str = "xgboost_optuna_wfo_v1"):
     # Đường dẫn notebook của DS
     notebook_src = os.path.abspath("cloud_train_pipeline.ipynb")
 
-    # Đường dẫn registry của CGH — đọc từ env nếu CGH ở thư mục khác
-    cgh_registry = os.getenv(
-        "CGH_PENDING_TEMPLATES_DIR",
-        os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "..",
-                                     "Cloud GPU Hub", "registry", "templates_pending"))
-    )
+    # Đường dẫn registry của CGH — tìm thư mục templates thực tế trong sibling dir
+    cgh_base = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "Cloud GPU Hub"))
+    default_templates_dir = os.path.join(cgh_base, "registry", "templates")
+    pending_templates_dir = os.path.join(cgh_base, "registry", "templates_pending")
+    cgh_registry = os.getenv("CGH_PENDING_TEMPLATES_DIR") or (pending_templates_dir if os.path.isdir(pending_templates_dir) else default_templates_dir)
     template_dest = os.path.join(cgh_registry, f"{template_id}.ipynb")
 
     if not os.path.exists(notebook_src):
@@ -352,16 +425,14 @@ STAGE1_BASE_MODELS = [
     'm3_combo3',        # Nặng: M3 Combo 3 (2.5)
     'm3_top2',          # Siêu Nhẹ: M3 Top giải ĐB (0.6)
 
-    # Shard 4 (Acc 4): Tải = 4.0 + 2.5 + 1.2 + 1.2 = 8.9 điểm
-    'm3_center_match3', # Siêu Nặng: M3 Tâm Center_Digit Combo 27 giải (4.0)
+    # Shard 4 (Acc 4): Tải = 2.5 + 1.2 + 1.2 = 4.9 điểm (m3_center_match3 hoãn sang R3)
     'm1_top3',          # Nặng: M1 3 Center_Digit Top (2.5)
     'm1_match2',        # Nhẹ: M1 Combo 2 số (1.2)
     'm2_match2',        # Nhẹ: M2 Combo 2 số (1.2)
 
-    # Shard 5 (Acc 5): Tải = 2.5 + 2.5 + 2.5 + 1.2 = 8.7 điểm
+    # Shard 5 (Acc 5): Tải = 2.5 + 2.5 + 1.2 = 6.2 điểm (m3_center_top3 hoãn sang R3)
     'm2_top3',          # Nặng: M2 3 Center_Digit Top (2.5)
     'm3_top3',          # Nặng: M3 3 Center_Digit Top (2.5)
-    'm3_center_top3',   # Nặng: M3 Tâm Center_Digit Top (2.5)
     'm3_match2'         # Nhẹ: M3 Combo 2 số (1.2)
 ]
 
@@ -370,6 +441,13 @@ STAGE2_META_MODELS = [
     'm8_consensus',
     'a_allocator',
 ]
+
+DEFAULT_CLOUD_MODELS = [
+    "m1_match2",
+    "m2_match2",
+    "m3_match2",
+]
+
 
 # ============================================================
 # PUBLIC API — Hàm chính được gọi từ dinhso_engine.py
@@ -383,9 +461,11 @@ def submit_ml_job(notebook_path: str = None, n_trials: int = 500, project_name: 
     notebook_path không còn dùng (giữ để tương thích chữ ký hàm cũ).
     Trả về dict: {"job_id", "shards": [...], "master_job_id"} để engine lưu toàn bộ đội hình.
     """
-    if not selected_models:
-        selected_models = STAGE1_BASE_MODELS.copy()
-        logger.info(f"🎯 Tự động chia bài Stage 1 Swarm 20 Base Models cho 5 Accounts: {selected_models}")
+    if selected_models is not None and len(selected_models) == 0:
+        raise ValueError("Chưa chọn model nào cho Cloud Train")
+    if selected_models is None:
+        selected_models = DEFAULT_CLOUD_MODELS.copy()
+        logger.info(f"🎯 Sử dụng danh sách Cloud Train mặc định: {selected_models}")
 
     logger.info(f"🚀 Kích hoạt Cloud Train cho dự án {project_name} (n_trials={n_trials}, total_models={len(selected_models)})")
 
@@ -543,6 +623,8 @@ BUNDLE_SIDECAR_SUFFIXES = (
     "_xai_importance.png",
     "_pca_encoder.pkl",
     "_regime_scaler.pkl",
+    "_element_router.joblib",
+    "_element_router.pkl",
 )
 MODEL_WEIGHT_EXTS = (".joblib", ".ubj", ".json", ".pkl")
 
@@ -556,9 +638,17 @@ def collect_candidate_prefixes(directory: str) -> dict:
         "onnx_export_status.json", "package-lock.json", "partition_manifest.json",
         "system_state.json", "today_confidence_status.json", "access_token",
         "build_version.json", "dinhso.json", "dinhso_core.json", "dinhso_runtime.json",
-        "latest_champion_marker.json"
+        "latest_champion_marker.json", "a_allocator_latest.json",
+        "payout_config.json", "trade_champions.json", "autotrain_config.json",
+        "cloud_job_state.json", "heal_state.json", "telegram_config.json",
+        "b1_regime_state.json", "b3_circuit_breaker_state.json", "top2_sniper_drift_report.json",
     }
-    for root, _, files in os.walk(directory):
+    NON_MODEL_DIRS = {
+        ".kaggle", "dataset_meta_wrapper", "src", "config", "cache", "docs", "__pycache__"
+    }
+    for root, dirs, files in os.walk(directory):
+        # Bỏ qua thư mục mã nguồn/cấu hình/cache không chứa model candidates (Skip non-model dirs)
+        dirs[:] = [d for d in dirs if d not in NON_MODEL_DIRS]
         for fname in files:
             if (
                 "artifact" in fname.lower()
@@ -718,12 +808,57 @@ def download_and_promote(job_id: str) -> str:
             pipe_mode = _resolve_cloud_job_mode(job_id)
             auto_promote = (pipe_mode == "auto")
 
-            # Gom nhóm theo prefix — nhận diện tất cả model candidates trong artifact ZIP
+            # R1-OPS-01 FIX: Đọc latest_champion_marker.json để chỉ ingest đúng candidate mới sinh,
+            # không kéo ngược champion cũ trong artifact_extract_dir/models_champion/ gây collision.
+            marker_data = None
+            marker_path = os.path.join(artifact_extract_dir, "latest_champion_marker.json")
+            if not os.path.exists(marker_path):
+                for _mr, _, _mfs in os.walk(artifact_extract_dir):
+                    if "latest_champion_marker.json" in _mfs:
+                        marker_path = os.path.join(_mr, "latest_champion_marker.json")
+                        break
+            if os.path.exists(marker_path):
+                try:
+                    with open(marker_path, "r", encoding="utf-8") as _mf:
+                        marker_data = json.load(_mf)
+                except Exception as _me:
+                    logger.warning(f"⚠️ Không đọc được latest_champion_marker.json: {_me}")
+
+            harvested_prefixes = collect_candidate_prefixes(job_staging_dir) if os.path.exists(job_staging_dir) else {}
+            allowed_extract_bases = None
+            if isinstance(marker_data, dict):
+                marker_status = str(marker_data.get("status", "")).strip().upper()
+                if marker_status == "NO_CANDIDATE" and not harvested_prefixes:
+                    logger.info(f"ℹ️ [CLOUD-NO-CHAMP] Job {job_id} hoàn tất với status=NO_CANDIDATE — bỏ qua staging legacy.")
+                    _record_processed_job(job_id, "NO_CANDIDATE")
+                    return ""
+                allowed_extract_bases = set()
+                for _cf in marker_data.get("champion_files", []) or []:
+                    _cf_base = os.path.basename(str(_cf).replace("\\", "/"))
+                    if _cf_base.endswith("_threshold.json"):
+                        allowed_extract_bases.add(_cf_base[:-len("_threshold.json")])
+                    elif _cf_base:
+                        allowed_extract_bases.add(os.path.splitext(_cf_base)[0])
+
+            # Gom nhóm theo prefix — chỉ thu nhận candidate mới sinh & deduplicate theo basename
             prefixes = {}
-            for d in (artifact_extract_dir, job_staging_dir):
-                if os.path.exists(d):
-                    for base_k, paths in collect_candidate_prefixes(d).items():
-                        prefixes.setdefault(base_k, []).extend(paths)
+            seen_names_per_base = {}
+            extract_prefixes = collect_candidate_prefixes(artifact_extract_dir) if os.path.exists(artifact_extract_dir) else {}
+            for _src_idx, d_prefixes in enumerate((harvested_prefixes, extract_prefixes)):
+                for base_k, paths in d_prefixes.items():
+                    if _src_idx == 1 and allowed_extract_bases is not None and base_k not in allowed_extract_bases:
+                        continue
+                    bucket = prefixes.setdefault(base_k, [])
+                    seen_fnames = seen_names_per_base.setdefault(base_k, set())
+                    ordered_paths = sorted(
+                        paths,
+                        key=lambda p: (0 if os.path.dirname(p) == artifact_extract_dir else 1, len(p)),
+                    )
+                    for p in ordered_paths:
+                        bn = os.path.basename(p)
+                        if bn not in seen_fnames:
+                            seen_fnames.add(bn)
+                            bucket.append(p)
 
             staged_candidate_bases = []
             for base, file_paths in prefixes.items():

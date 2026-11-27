@@ -13,12 +13,46 @@ class Module1Allocator:
         self.scanner = ExpertDivergenceScanner()
         self.anti_sniper = DynamicAntiSniper()
         
-    def calculate_final_kelly_multiplier(self, proba_m1: float, proba_m2: float, proba_m3: float, stream_name: str = "match2") -> float:
+    def calculate_final_kelly_multiplier(
+        self,
+        proba_m1: float,
+        proba_m2: float,
+        proba_m3: float,
+        stream_name: str = "match2",
+        active_modules: list = None,
+    ) -> float:
         """
         COMP-D: Áp dụng Kelly Multiplier (0.0 -> 2.0).
+        Only evaluates divergence and Anti-Sniper penalties across participating active experts
+        so disabled/unloaded modules (proba=0.0) never cause false 1.4142 divergence veto.
+        (Chỉ tính phân kỳ & phạt Anti-Sniper trên các mô hình thực sự tham gia dự đoán.)
         """
-        # 1. Đo lường sự bất đồng
-        divergence = self.scanner.compute_divergence_score(proba_m1, proba_m2, proba_m3)
+        if active_modules is None:
+            active_mods = [
+                m for m, p in (("m1", proba_m1), ("m2", proba_m2), ("m3", proba_m3)) if float(p or 0.0) > 0.0
+            ]
+            if not active_mods:
+                active_mods = ["m1", "m2", "m3"]
+        else:
+            active_mods = [m for m in active_modules if m in ("m1", "m2", "m3")]
+
+        w = self.scanner.weights
+        if len(active_mods) <= 1:
+            # Single active module: neutral 1.0x divergence factor (no multi-expert bonus or veto)
+            # (Chỉ có 1 chuyên gia chạy -> hệ số phân kỳ trung tính 1.0x, không thưởng/phạt ảo)
+            multiplier = 1.0
+            avg_penalty = (
+                self.anti_sniper.get_repricing_multiplier(f"{active_mods[0]}_{stream_name}")
+                if active_mods else 1.0
+            )
+            final_multiplier = multiplier * avg_penalty
+            logger.info(f"Single active expert {active_mods} -> Neutral Multiplier=1.0, Penalty={avg_penalty:.4f} -> Final={final_multiplier:.4f}")
+            return final_multiplier
+
+        # 1. Đo lường sự bất đồng giữa các mô hình đang active
+        divergence = self.scanner.compute_divergence_score(
+            proba_m1, proba_m2, proba_m3, active_modules=active_mods
+        )
         logger.info(f"Divergence Score = {divergence:.4f}")
         
         multiplier = 1.0
@@ -35,17 +69,18 @@ class Module1Allocator:
             # Khi đồng ý cao, thưởng vốn lên tối đa 1.5x
             multiplier = min(1.5, 1.0 + (0.1 - divergence) * 5)
             
-        # 4. Áp dụng Anti-Sniper Penalty
-        # Vì M1, M2, M3 kết hợp nên ta tính Penalty tổng hợp theo trọng số của Model
-        m1_penalty = self.anti_sniper.get_repricing_multiplier(f"m1_{stream_name}")
-        m2_penalty = self.anti_sniper.get_repricing_multiplier(f"m2_{stream_name}")
-        m3_penalty = self.anti_sniper.get_repricing_multiplier(f"m3_{stream_name}")
-        
-        # Trọng số của từng Model
-        w = self.scanner.weights
-        avg_penalty = (w.get("m1", 0.33) * m1_penalty + 
-                       w.get("m2", 0.33) * m2_penalty + 
-                       w.get("m3", 0.33) * m3_penalty)
+        # 4. Áp dụng Anti-Sniper Penalty trên các mô hình active
+        penalties = {m: self.anti_sniper.get_repricing_multiplier(f"{m}_{stream_name}") for m in active_mods}
+        if len(active_mods) == 3:
+            avg_penalty = (
+                w.get("m1", 0.33) * penalties["m1"]
+                + w.get("m2", 0.33) * penalties["m2"]
+                + w.get("m3", 0.33) * penalties["m3"]
+            )
+        else:
+            raw_weights = [float(w.get(m, 0.33)) for m in active_mods]
+            w_sum = sum(raw_weights) or float(len(active_mods))
+            avg_penalty = sum((rw / w_sum) * penalties[m] for rw, m in zip(raw_weights, active_mods))
                        
         final_multiplier = multiplier * avg_penalty
         logger.info(f"Anti-Sniper Avg Penalty: {avg_penalty:.4f} -> Final Kelly Multiplier: {final_multiplier:.4f}")
@@ -144,6 +179,10 @@ def run_kelly_allocation(proba_dict: dict) -> tuple:
         drawdown_warnings = {}
 
         for stream in streams:
+            active_mods = [m for m in ("m1", "m2", "m3") if proba_dict.get(f"{m}_{stream}")]
+            if not active_mods:
+                continue
+
             p_m1 = max(proba_dict.get(f"m1_{stream}", {}).values(), default=0.0)
             p_m2 = max(proba_dict.get(f"m2_{stream}", {}).values(), default=0.0)
             p_m3 = max(proba_dict.get(f"m3_{stream}", {}).values(), default=0.0)
@@ -151,7 +190,9 @@ def run_kelly_allocation(proba_dict: dict) -> tuple:
             if p_m1 + p_m2 + p_m3 == 0.0:
                 continue
 
-            multiplier = allocator.calculate_final_kelly_multiplier(p_m1, p_m2, p_m3, stream)
+            multiplier = allocator.calculate_final_kelly_multiplier(
+                p_m1, p_m2, p_m3, stream, active_modules=active_mods
+            )
             base_kelly = _get_active_champion_kelly(stream)  # [REFAC] Đọc chuẩn xác từ Gene Champion
             final_kelly = base_kelly * multiplier
             kelly_allocations[stream] = round(final_kelly, 4)

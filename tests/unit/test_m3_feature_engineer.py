@@ -89,31 +89,27 @@ class TestM3FeatureEngineer:
                         m3_col_curr = "m3_NUM_BatQuai_current"
                         m3_col_l1 = "m3_NUM_BatQuai_lag1"
 
-                        assert m3_col in df.columns, f"{m3_col} should be in columns"
+                        assert m3_col not in df.columns, f"Duplicate raw {m3_col} must be removed in F1-06"
                         assert m3_col_curr in df.columns, f"{m3_col_curr} should be in columns"
                         assert m3_col_l1 in df.columns, f"{m3_col_l1} should be in columns"
 
                         # On 2026-11-02:
                         # Number 42 is in current signals -> should be 1
                         row_42 = df[df["number"] == 42].iloc[0]
-                        assert row_42[m3_col] == 1
                         assert row_42[m3_col_curr] == 1
                         # Number 42 was also in 2026-11-01 signals -> lag1 should be 1
                         assert row_42[m3_col_l1] == 1
 
                         # Number 88 is in current signals (2026-11-02) but not in 2026-11-01
                         row_88 = df[df["number"] == 88].iloc[0]
-                        assert row_88[m3_col] == 1
                         assert row_88[m3_col_curr] == 1
                         assert row_88[m3_col_l1] == 0
 
                         # Number 05 was in 2026-11-01 (lag1) but NOT in 2026-11-02 (current)
                         row_05 = df[df["number"] == 5].iloc[0]
-                        assert row_05[m3_col] == 0
                         assert row_05[m3_col_curr] == 0
                         assert row_05[m3_col_l1] == 1
 
                         # Number 99 was only in MT region -> should NOT be in MB signals
                         row_99 = df[df["number"] == 99].iloc[0]
-                        assert row_99[m3_col] == 0
                         assert row_99[m3_col_curr] == 0

@@ -69,8 +69,8 @@ class CloudDispatchCoordinator:
     Điều phối viên điều phối Cloud Train duy nhất (SSoT cho Cloud Dispatch).
     """
 
-    # Fallback in-process lock khi FileLock không khả dụng (Google Drive path)
-    _THREADING_LOCK_FALLBACK = threading.Lock()
+    # Fallback in-process lock khi FileLock không khả dụng (Google Drive path) — RLock chống re-entrant deadlock
+    _THREADING_LOCK_FALLBACK = threading.RLock()
     _USING_FALLBACK_LOCK = False
 
     def __init__(
@@ -222,10 +222,18 @@ class CloudDispatchCoordinator:
                         logger.info(f"[CloudDispatch] ✅ Đã tự động giải phóng stale intent {dispatch_status} → COMPLETE.")
                         return True
 
-                # Case 3 (BUG-D1 FIX): Kẹt RUNNING / PENDING quá max_hours + 2h hoặc Hub báo terminal
+                # Case 3 (BUG-D1 FIX + T-61-07): Kẹt RUNNING / PENDING quá timeout + 2h hoặc mọi shard đã terminal
                 if dispatch_status in ("RUNNING", "PENDING"):
                     last_at_str = state.get("last_dispatched_at", "")
-                    max_hours = float(state.get("max_hours", 9.0) or 9.0)
+                    _intent_obj = state.get("active_intent") if isinstance(state.get("active_intent"), dict) else {}
+                    _payload_timeout = (_intent_obj.get("payload") or {}).get("timeout_seconds") if isinstance(_intent_obj, dict) else None
+                    try:
+                        if _payload_timeout not in (None, "") and float(_payload_timeout) > 0:
+                            max_hours = float(_payload_timeout) / 3600.0
+                        else:
+                            max_hours = float(state.get("max_hours", 9.0) or 9.0)
+                    except (ValueError, TypeError):
+                        max_hours = 9.0
                     stale_ttl_hours = max(max_hours + 2.0, 12.0)
                     try:
                         age_hours = (datetime.now() - datetime.fromisoformat(last_at_str)).total_seconds() / 3600.0
@@ -240,14 +248,20 @@ class CloudDispatchCoordinator:
                     if all_shards_terminal or age_hours >= stale_ttl_hours:
                         reason = "ALL_SHARDS_TERMINAL" if all_shards_terminal else f"STALE_RUNNING_{age_hours:.1f}H"
                         logger.warning(f"[CloudDispatch] Recovering stuck {dispatch_status} job ({reason}) -> COMPLETE")
-                        state["status"] = "PARTIAL_COMPLETED" if all_shards_terminal else "EXPIRED"
+                        _success_states = {"COMPLETED", "COMPLETED_NEW_CHAMP", "COMPLETED_NO_CHAMP", "AUDIT_QUEUED", "DONE"}
+                        any_succeeded = any(str(v).upper() in _success_states for v in shards_map.values())
+                        if all_shards_terminal:
+                            state["status"] = "PARTIAL_COMPLETED" if any_succeeded else "FAILED"
+                        else:
+                            state["status"] = "EXPIRED"
+                        if isinstance(_intent_obj, dict) and _intent_obj:
+                            _intent_obj["shards"] = dict(shards_map)
                         state["dispatch_status"] = "COMPLETE"
                         state["active_intent"] = None
                         state["recovered_reason"] = reason
-                        tmp_p = f"{self.state_file}.tmp"
-                        with open(tmp_p, "w", encoding="utf-8") as f:
-                            json.dump(state, f, indent=2, ensure_ascii=False)
-                        os.replace(tmp_p, self.state_file)
+                        state["updated_at"] = datetime.now().isoformat()
+                        self._prune_state_history(state)
+                        self._atomic_write_json(self.state_file, state)
                         return True
 
                 return False
@@ -271,6 +285,11 @@ class CloudDispatchCoordinator:
             state["dispatch_status"] = CloudDispatchStatus.COMPLETE.value
             if state.get("status") in ACTIVE_DISPATCH_STATUSES:
                 state["status"] = "COMPLETED_NO_CHAMP"
+            shards = state.get("shards", {})
+            for sid in list(shards.keys()):
+                if shards[sid] not in TERMINAL_DISPATCH_STATUSES:
+                    shards[sid] = "CANCELLED"
+            state["shards"] = shards
             state["active_intent"] = None
             state["error"] = None
 
@@ -365,6 +384,40 @@ class CloudDispatchCoordinator:
             migrated["status"] = "NEEDS_RECONCILIATION"
         return migrated
 
+    @staticmethod
+    def _atomic_write_json(path: str, data: dict) -> None:
+        tmp_p = f"{path}.tmp"
+        with open(tmp_p, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
+        os.replace(tmp_p, path)
+
+    @staticmethod
+    def _prune_state_history(state: dict, max_entries: int = 100) -> dict:
+        """Bound historical job/status maps to prevent unbounded state JSON growth (T-61-07)."""
+        pj = state.get("processed_jobs")
+        if isinstance(pj, list) and len(pj) > max_entries:
+            state["processed_jobs"] = pj[-max_entries:]
+        for dict_key in ("processed_outcomes", "hub_status", "artifact_status"):
+            m = state.get(dict_key)
+            if isinstance(m, dict) and len(m) > max_entries:
+                kept_keys = list(m.keys())[-max_entries:]
+                state[dict_key] = {k: m[k] for k in kept_keys}
+        return state
+
+    def abort_reserved_intent(self, intent_id: str, error_msg: str) -> dict:
+        """Safely abort a RESERVED intent (e.g. worker spawn failure) and release lock (T-61-07)."""
+        with self.lock:
+            state = self.load_state()
+            now_str = datetime.now().isoformat()
+            state["dispatch_status"] = CloudDispatchStatus.RETRYABLE_FAILED.value
+            state["status"] = "FAILED"
+            state["error"] = str(error_msg)
+            state["active_intent"] = None
+            state["updated_at"] = now_str
+            self.save_state(state)
+            logger.warning(f"⚠️ [CloudDispatch] abort_reserved_intent({intent_id}): {error_msg}")
+            return state
+
     def save_state(self, state: dict) -> None:
         """Ghi atomic state v2 ra disk."""
         with self.lock:
@@ -384,6 +437,7 @@ class CloudDispatchCoordinator:
                     pass
 
             state["schema_version"] = 2
+            self._prune_state_history(state)
             tmp_p = f"{self.state_file}.tmp"
             try:
                 with open(tmp_p, "w", encoding="utf-8") as f:
@@ -464,6 +518,8 @@ class CloudDispatchCoordinator:
             state["dispatch_status"] = CloudDispatchStatus.RESERVED.value
             state["active_intent"] = intent_dict
             state["error"] = None
+            state["recovered_reason"] = None
+            state["updated_at"] = now_str
             self.save_state(state)
 
             logger.info(f"📋 [CLOUD-DISPATCH-RESERVED] Đã đặt chỗ intent {intent_id} cho slot {slot_key}")
@@ -569,6 +625,8 @@ class CloudDispatchCoordinator:
             state["error"] = None
             state["last_dispatched_date"] = today_str
             state["last_dispatched_at"] = now_str
+            state["recovered_reason"] = None
+            state["updated_at"] = now_str
             state["active_intent"] = active_intent
 
             self.save_state(state)

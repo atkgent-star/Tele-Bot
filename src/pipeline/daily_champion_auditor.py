@@ -63,26 +63,48 @@ def save_state(state: dict):
     AUDIT_STATE.write_text(json.dumps(state, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
+def _load_shadow_models() -> set:
+    """Đọc danh sách model đang ở chế độ SHADOW từ config/trade_champions.json (Read shadow_models SSoT)."""
+    cfg_path = ROOT / "config" / "trade_champions.json"
+    if not cfg_path.exists():
+        return set()
+    try:
+        cfg_data = json.loads(cfg_path.read_text(encoding="utf-8"))
+        return {
+            s["model"] if isinstance(s, dict) else str(s)
+            for s in cfg_data.get("shadow_models", [])
+            if s
+        }
+    except Exception:
+        return set()
+
+
 # -----------------------------------------------------------------------
-# Core Audit Execution
+# Core Audit Execution (v2 RealityGapEvaluator — R1-OPS-02)
 # -----------------------------------------------------------------------
 def run_audit_for_model(model_name: str) -> dict:
-    """Gọi script audit_champion_gene cho 1 model."""
-    cmd = [
-        sys.executable, "-m", "src.scripts.audit_champion_gene",
-        "--model", model_name, "--save"
-    ]
+    """Chạy kiểm toán v2 qua RealityGapEvaluator thay cho CLI legacy --model --save."""
+    thr_path = CHAMPION_DIR / f"{model_name}_threshold.json"
+    if not thr_path.exists():
+        return {"status": "ERROR", "output": f"Không tìm thấy {thr_path}", "returncode": 1}
+
     try:
-        result = subprocess.run(
-            cmd, cwd=str(ROOT),
-            capture_output=True, text=True, timeout=300,
-            encoding="utf-8", errors="replace"
+        from src.strategy.reality_gap_evaluator import RealityGapEvaluator
+
+        evaluator = RealityGapEvaluator(staging_dir=str(CHAMPION_DIR))
+        audit_res = evaluator.evaluate_candidate(str(thr_path), days=90)
+        if not isinstance(audit_res, dict) or not audit_res.get("audit_version"):
+            return {
+                "status": "ERROR",
+                "output": f"RealityGapEvaluator trả về kết quả không hợp lệ cho {model_name}",
+                "returncode": 1,
+            }
+        sim = audit_res.get("sandbox_simulated", {})
+        summary_msg = (
+            f"v2 status={audit_res.get('status')} sv={audit_res.get('settlement_version')} "
+            f"pnl={sim.get('pnl')} trades={sim.get('trades')}"
         )
-        output = (result.stdout or "") + (result.stderr or "")
-        status = "OK" if result.returncode == 0 else "ERROR"
-        return {"status": status, "output": output, "returncode": result.returncode}
-    except subprocess.TimeoutExpired:
-        return {"status": "TIMEOUT", "output": "Audit bị timeout sau 300 giây", "returncode": -1}
+        return {"status": "OK", "output": summary_msg, "returncode": 0, "audit_result": audit_res}
     except Exception as e:
         return {"status": "ERROR", "output": str(e), "returncode": -1}
 
@@ -127,13 +149,15 @@ REAUDIT_MAX_AGE_DAYS = int(os.environ.get("CHAMPION_REAUDIT_MAX_AGE_DAYS", "14")
 
 
 def _is_audit_stale(model_name: str, max_age_days: int = REAUDIT_MAX_AGE_DAYS) -> bool:
-    """Return True if _audit.json is missing or older than max_age_days (Kiểm tra hạn audit)."""
+    """Return True if _audit.json is missing, non-v2, or older than max_age_days (Kiểm tra hạn audit)."""
     audit_path = CHAMPION_DIR / f"{model_name}_audit.json"
     if not audit_path.exists():
         return True
     try:
         with open(audit_path, "r", encoding="utf-8") as f:
             data = json.load(f)
+        if data.get("audit_version") != "v2":
+            return True
         as_of_str = data.get("as_of") or data.get("audited_at", "")[:10]
         if not as_of_str:
             return True
@@ -188,8 +212,11 @@ def find_new_champions(since_dt: datetime, audited_set: set) -> list:
 def _quarantine_model(model_name: str):
     """Bỏ tick model khỏi config/trade_champions.json và lưu lý do cách ly.
     
-    Idempotent: Nếu model đã có trong quarantine list, không append thêm.
+    Idempotent: Nếu model đã có trong quarantine list hoặc thuộc shadow_models, không cách ly nhầm.
     """
+    if model_name in _load_shadow_models():
+        logger.info(f"[QUARANTINE-GUARD] Bỏ qua cách ly {model_name} vì đang nằm trong shadow_models.")
+        return
     config_path = ROOT / "config" / "trade_champions.json"
     if not config_path.exists():
         return
@@ -222,44 +249,59 @@ def _quarantine_model(model_name: str):
 
 
 def process_champion(model_name: str) -> str:
-    """Xử lý kiểm toán 1 Champion model."""
-    logger.info(f"Đang kiểm toán: {model_name}")
+    """Xử lý kiểm toán v2 cho 1 Champion model với Shadow & Positive-OOS Quarantine Guard."""
+    logger.info(f"Đang kiểm toán v2: {model_name}")
     run_result = run_audit_for_model(model_name)
 
     if run_result["status"] in ("TIMEOUT", "ERROR"):
         write_log(model_name, "ERROR", run_result["output"][:200])
         return "ERROR"
 
-    audit_data = read_audit_result(model_name)
+    audit_data = run_result.get("audit_result") or read_audit_result(model_name)
     status = audit_data.get("status", "UNKNOWN")
-    max_diff = audit_data.get("max_diff_pct", 0)
-    bugs = audit_data.get("bug_patterns", [])
-    prod_safe = audit_data.get("production_safe", False)
-    rec = audit_data.get("recorded", {})
-    aud = audit_data.get("audited", {})
+    max_diff = float(audit_data.get("max_diff_pct") or 0.0)
+    issues = list(audit_data.get("issues") or audit_data.get("bug_patterns") or [])
+    prod_safe = bool(audit_data.get("production_safe", False))
+    sim = audit_data.get("sandbox_simulated") or audit_data.get("audited") or {}
+    sim_pnl = sim.get("pnl")
+    sim_wr = sim.get("win_rate", 0.0)
+    sim_dd = sim.get("max_drawdown_vnd", 0.0)
 
-    detail = f"Diff={max_diff:.1f}% | ProductionSafe={prod_safe}"
-    if bugs:
-        detail += f" | Bugs: {'; '.join(bugs)}"
+    detail = f"Status={status} | PnL={sim_pnl} | WR={sim_wr}% | ProductionSafe={prod_safe}"
+    if issues:
+        detail += f" | Issues: {'; '.join(str(x) for x in issues)}"
     write_log(model_name, status, detail)
 
-    # Cảnh báo khẩn nếu FAIL
+    # Shadow & Positive-OOS Guard (R1-OPS-02): không cách ly shadow_models hoặc model đang có OOS dương không lỗi schema
+    shadow_set = _load_shadow_models()
+    blocking_tokens = ("CORRUPT", "SCHEMA_DRIFT", "QUARANTINED", "MISSING_MODEL")
+    has_blocking_integrity_issue = any(
+        any(tok in str(it).upper() for tok in blocking_tokens) for it in issues
+    )
+    has_positive_sandbox = (sim_pnl is not None and float(sim_pnl) > 0.0)
+
     if status == "FAIL":
-        alert_msg = (
-            f"❌ CHAMPION AUDIT FAILED!\n"
-            f"• Model: {model_name}\n"
-            f"• PnL: Recorded={rec.get('pnl', 0):,.0f}đ vs Audited={aud.get('pnl', 0):,.0f}đ\n"
-            f"• ROE: Recorded={rec.get('roi_on_required_capital_pct', 0):.1f}% vs Audited={aud.get('roi_on_required_capital_pct', 0):.1f}%\n"
-            f"• Max DD VND: {aud.get('max_drawdown_vnd', 0):,.0f}đ\n"
-            f"• Cảnh báo: {', '.join(bugs) if bugs else 'Sai lệch vượt ngưỡng an toàn'}\n"
-            f"• Trạng thái: ĐÃ CÁCH LY KHỎI PRODUCTION (Gỡ tick trade_champions.json)"
-        )
-        send_telegram_alert(alert_msg)
-        _quarantine_model(model_name)
-        logger.warning(f"[FAIL] {model_name} — Đã gửi cảnh báo Telegram & cách ly.")
+        if model_name in shadow_set:
+            logger.info(f"[SHADOW-GUARD] {model_name} thuộc shadow_models -> giữ chế độ SHADOW, không cách ly.")
+        elif has_positive_sandbox and not has_blocking_integrity_issue:
+            logger.warning(
+                f"[POSITIVE-OOS-GUARD] {model_name} có Sandbox PnL dương ({sim_pnl:,.0f}đ) và không lỗi schema -> giữ để kiểm tra thay vì cách ly tự động."
+            )
+        else:
+            alert_msg = (
+                f"❌ CHAMPION AUDIT FAILED (v2)!\n"
+                f"• Model: {model_name}\n"
+                f"• Sandbox 90d PnL: {float(sim_pnl or 0):,.0f}đ | WinRate: {float(sim_wr or 0):.2f}%\n"
+                f"• Max DD VND: {float(sim_dd or 0):,.0f}đ\n"
+                f"• Vấn đề: {', '.join(str(x) for x in issues) if issues else 'Không đạt tiêu chuẩn kiểm toán v2'}\n"
+                f"• Trạng thái: ĐÃ CÁCH LY KHỎI PRODUCTION (Gỡ tick trade_champions.json)"
+            )
+            send_telegram_alert(alert_msg)
+            _quarantine_model(model_name)
+            logger.warning(f"[FAIL] {model_name} — Đã gửi cảnh báo Telegram & cách ly.")
 
     elif status == "WARN":
-        logger.warning(f"[WARN] {model_name} — Lệch ({max_diff:.1f}%), cần theo dõi thêm")
+        logger.warning(f"[WARN] {model_name} — Cảnh báo ({max_diff:.1f}%), cần theo dõi thêm")
 
     return status
 

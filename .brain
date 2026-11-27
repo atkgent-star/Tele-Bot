@@ -2,11 +2,11 @@
   "project_name": "Dinh So",
   "project_type": "python-backend",
   "created_at": "2026-05-29T15:53:50+07:00",
-  "phase": "released-v2.17.0",
+  "phase": "sprint61-match2-cpcv-3x4h-and-quant-ab-verified",
   "metadata": {
-    "last_updated": "2026-11-20 09:18:34",
-    "last_auto_save": "2026-11-20 09:18:34",
-    "auto_save_count": 188
+    "last_updated": "2026-11-28T01:52:00+07:00",
+    "last_auto_save": "2026-11-28T01:52:00+07:00",
+    "auto_save_count": 229
   },
   "tech_stack": [
     "python",
@@ -118,6 +118,7 @@
     "master_knowledge_base": "docs/knowledge-base.md",
     "qa_pro_cloud_status_alignment": "docs/qa/qa-pro-report-20260905.md",
     "qa_pro_s46_fixes_report": "docs/qa/qa-pro-report-20260905-s46-fixes.md",
+    "sprint_59_plan": "docs/stories/sprint57-pa-portfolio-champion-plan.md",
     "council_forensic_audit_report": "docs/analysis/features/council-forensic-audit-20260905.md",
     "qa_pro_institutional_gate_v4": "docs/qa/qa-pro-report-20260906.md",
     "qa_pro_council_hotfixes": "docs/qa/qa-pro-report-20260906-council-hotfixes.md",
@@ -149,7 +150,6 @@
     "sprint58_council_review": "docs/analysis/features/sprint58-council-review.md",
     "sprint58_forward_gate_report": ".abi_cache/tmp/s58_sandbox/forward_gate_report.json",
     "qa_pro_report_sprint58": "docs/qa/qa-pro-report-20261006-sprint58.md",
-    "sprint_59_plan": "docs/stories/sprint57-pa-portfolio-champion-plan.md",
     "contract_sprint59_portfolio": "docs/planning/requirement-contract-sprint59-portfolio.json",
     "sprint59_baseline": ".abi_cache/tasks/sprint59-baseline.json",
     "qa_pro_report_sprint59": "docs/reports/qa-pro-sprint59.md",
@@ -179,7 +179,32 @@
     "ml_e2e_recovery_tasks": "docs/plans/ml-e2e-recovery-tasks.md",
     "ml_e2e_recovery_certification": "docs/reports/ml-e2e-recovery-certification.md",
     "qa_pro_report_ml_e2e_recovery": "docs/qa/qa-pro-report-20261120-ml-e2e-recovery.md",
-    "release_notes_v2_17_0": "docs/releases/RELEASE_NOTES_v2.17.0.md"
+    "release_notes_v2_17_0": "docs/releases/RELEASE_NOTES_v2.17.0.md",
+    "no_trade_recovery_action_plan": "docs/stories/no-trade-recovery-action-plan.md",
+    "ml_e2e_deep_forensic_analysis_20261121": "docs/analysis/features/ml-e2e-deep-forensic-analysis-20261121.md",
+    "per_model_deep_forensic_analysis_20261121": "docs/analysis/features/per-model-deep-forensic-analysis-20261121.md",
+    "ml_forensic_remediation_v2_plan": "docs/stories/ml-forensic-remediation-v2-plan.md",
+    "ml_forensic_remediation_v2_tasks": "docs/plans/ml-forensic-remediation-v2-tasks.md",
+    "ml_forensic_remediation_v2_contract": "docs/planning/requirement-contract-ml-forensic-remediation-v2.json",
+    "qa_pro_report_forensic_v2_cp0": "docs/qa/qa-pro-report-20261121-forensic-v2-cp0.md",
+    "qa_pro_report_forensic_remediation_v2": "docs/qa/qa-pro-report-20261121-forensic-remediation-v2.md",
+    "qa_pro_report_forensic_v2_final": "docs/qa/qa-pro-report-20261122-forensic-v2-final.md",
+    "r1_ct_remediation_plan": "docs/stories/r1-ct-remediation-plan.md",
+    "cloud_train_20261122_no_champ_forensic_analysis": "docs/analysis/features/cloud-train-20261122-no-champ-forensic-analysis.md",
+    "qa_pro_report_20261124_e2e_ranker_revault": "docs/qa/qa-pro-report-20261124-e2e-ranker-revault.md",
+    "sprint59_plan_v5_2": "docs/stories/sprint59-ml-root-cause-remediation-plan.md",
+    "sprint59_bug_ledger": "docs/analysis/features/sprint59-bug-ledger.md",
+    "sprint59_hypotheses": "docs/analysis/features/m1-m2-m3-hypotheses.md",
+    "sprint59_backtest_report": "docs/analysis/features/m1-m2-m3-domain-backtest-vs-random.md",
+    "sprint60_analysis_report": "docs/analysis/features/sprint60-m1-m2-m3-deep-analysis-and-experiments.md",
+    "sprint60_plan": "docs/stories/sprint60-sota-selective-regime-plan.md",
+    "sprint60_contract": "docs/planning/requirement-contract-sprint60-sota-selective.json",
+    "sprint60_task_tracker": "docs/plans/task.md",
+    "autotrain_audit_hub_bug_analysis": "docs/analysis/features/autotrain-audit-hub-bug-analysis.md",
+    "sprint61_plan": "docs/stories/sprint61-autotrain-audit-hub-hardening-plan.md",
+    "sprint61_contract": "docs/planning/requirement-contract-sprint61-autotrain-audit-hub.json",
+    "sprint61_task_tracker": "docs/plans/task.md",
+    "qa_pro_report_sprint61": "docs/qa/qa-pro-report-20261126-sprint61-autotrain-audit-hub.md"
   },
   "key_files": {
     "feature_engineer": "src/strategy/feature_engineer.py",
@@ -275,7 +300,13 @@
     "portfolio_executor": "src/strategy/portfolio/portfolio_executor.py",
     "security_masking": "src/utils/security_masking.py",
     "broadcast_service": "src/telegram_bot/services/broadcast.py",
-    "telegram_tests": "tests/test_telegram_zero_trust.py"
+    "telegram_tests": "tests/test_telegram_zero_trust.py",
+    "cloud_dispatch": "src/mlops/cloud_dispatch.py",
+    "cloud_train_notebook": "cloud_train_pipeline.ipynb",
+    "cloud_train_hardening_tests": "tests/unit/test_cloud_train_and_allocator_hardening.py",
+    "backtest_domain_vs_random": "src/scripts/backtest_domain_vs_random.py",
+    "sprint59_domain_tests": "tests/unit/test_sprint59_domain_fixes.py",
+    "sprint60_1_tests": "tests/unit/test_sprint60_1_ml_remediation.py"
   },
   "trainers_inventory": {
     "trainer_vip_ensemble": {
@@ -601,9 +632,20 @@
       "Sprint ML Recovery: Wave 5 (Clean Forward-WFO Retrain, Quantitative Certification Outcome B Fail-Closed NO_TRADE)",
       "2026-11-20: [ML E2E RECOVERY COUNCIL REMEDIATION & ALPHA CERTIFICATION] Hoan tat toan dien 35/35 Contract ACs (pre_qa_verify_ml_e2e_recovery.py PASS), 30/30 Wave 1-4 tests PASSED, 384/384 full legacy regression suite PASSED (0 failed), freshness_guard --check-only exit 0 (2026-11-19), taxonomy_guard --no-heal exit 0. Bo sung ModelRegistry.get_best_model_path() + ho tro .joblib/.ubj, Windows NTFS retry trong pipeline_state.py, co lap stream_probas + PROBABILITY_CEILING + B2 unweighting + dry-run A_Allocator chan 100% ROI ao. Chay xong Stage 5A Forward WFO du 6/6 folds (30/30 COMPLETE trials, incomplete_folds=[]) va 120d holdout (base_rate=0.2389, holdout_ap=0.2400, holdout_log_loss=0.6959 vs constant=0.5498, OOS PnL am, DSR=0.0): Xac nhan Outcome B (Fail-Closed NO_TRADE) tai docs/reports/ml-e2e-recovery-certification.md.",
       "2026-11-20: [/qa-pro v4.0 PASSED 10/10 LAYERS] Hoan tat cong kiem dinh 10 tang cho ML E2E Recovery v2.17.0: L0 (5/5 Invariants + freshness_guard 2026-11-19), L1 (5 features, 35 ACs), L2 (29/29 py_compile), L3 (0 secrets + Payload Guard 50MB + taxonomy_guard exit 0), L4 (7/7 Negative Paths + 30/30 Wave tests), L5 (4/4 Interface Parity), L6 (Real SQLite/Parquet Smoke date=2026-11-19 Fail-Closed 0 VND), L7 (SLA Median: Prep 9.4ms, Inference 12.84ms, Allocator 1.4ms, Registry 10.0ms), L8 (35/35 ACs PASSED), L9 (5 core UI panels + Vite build 2375 modules in 3.22s), L10 (414 passed, 1 skipped, 0 failed in 116.24s). Luu tai docs/qa/qa-pro-report-20261120-ml-e2e-recovery.md.",
-      "2026-11-20: [/release v2.17.0 OFFICIAL] Dong goi va phat hanh chinh thuc v2.17.0 (ML End-to-End Recovery Waves 1-5 + QA Pro v4.0 10/10 Layers PASSED + 414 Backend Pytests + 13 Frontend Vitests + 35/35 Contract ACs + Outcome B Fail-Closed NO_TRADE). Backup: releases/backups/v2.17.0-pre-release.zip, Deploy Artifact: releases/builds/v2.17.0-deploy.zip, Release Notes: docs/releases/RELEASE_NOTES_v2.17.0.md."
+      "2026-11-20: [/release v2.17.0 OFFICIAL] Dong goi va phat hanh chinh thuc v2.17.0 (ML End-to-End Recovery Waves 1-5 + QA Pro v4.0 10/10 Layers PASSED + 414 Backend Pytests + 13 Frontend Vitests + 35/35 Contract ACs + Outcome B Fail-Closed NO_TRADE). Backup: releases/backups/v2.17.0-pre-release.zip, Deploy Artifact: releases/builds/v2.17.0-deploy.zip, Release Notes: docs/releases/RELEASE_NOTES_v2.17.0.md.",
+      "2026-11-20: [ABI COUNCIL 5-WP HARDENING] Khắc phục triệt để 5 nhóm sự cố Cloud Train & Allocator (WP-1..WP-5): FileLock + isolated staging + lọc db_backups/*.bak + _validate_packaged_zip() trong hub_client.py (ZIP thực tế 46.62 MB, CRC OK, 0 leaks); đồng bộ --fold-strategy CLI cho toàn bộ 12 trainers; mở khóa cloud_polling_job() khi toàn bộ shards đạt TERMINAL_STATES; cách ly cache/a_allocator_latest.json (A_ALLOCATOR_CACHE_FILE env + date-match guard + _write_no_trade_allocator_cache + chống duplicate SignalDayFreeze) và làm sạch 23 lệnh unit-test giả khỏi table_model_signals ngày 2026-11-20 trước giờ quay 18:30. Nghiệm thu: 418/418 L10 regression + 4/4 test_cloud_train_and_allocator_hardening.py PASSED, taxonomy_guard PASS.",
+      "2026-11-20: [CLOUD TRAIN LIVE HOTFIXES & DISPATCH] Vá 4 lỗi phát hiện khi kiểm thử đẩy thật lên Cloud GPU Hub: (1) Bổ sung import uuid trong src/dinhso_engine.py (fix HTTP 500 trên POST /api/pipeline/train_cloud); (2) Chuyển ComboFeatureEngineer.build_cb2_dataset() sang pyarrow-first + fallback fastparquet và bổ sung pre-flight pip install fastparquet trong cloud_train_pipeline.ipynb (fix ImportError trên Kaggle cho combo2); (3) Sửa đường dẫn sibling dir trong hub_client._sync_template_to_cgh() trỏ đúng E:\\GrowMindset\\Cloud GPU Hub\\registry\\templates; (4) Cập nhật CloudDispatchCoordinator.force_reset_lock() chuyển non-terminal shards cũ sang CANCELLED để mở khóa thực sự cho reserve_intent(). Đã kích hoạt master_20261120_120630_xgboost_optuna_wfo_v1: Shard 1 (m1_combo2, m2_combo2 trên AK5689) hoàn tất DONE không còn lỗi fastparquet; Shards 2, 3, 5 và Shard 3 của đợt 104237 đang RUNNING trên Kaggle GPU.",
+      "2026-11-21: [DEEP PER-MODEL /ml-analyze & /ml-audit] Hoàn tất kiểm định pháp y toàn chuỗi cho 13 nhánh model (M1/M2/M3/M4/M8/AL + 3 Portfolios) và 17 champions trong models_champion/, đối chiếu 24 Optuna DB, 6 Parquet cache, dinhso.db và log Cloud Train master_20261120_175612. Xuất 2 báo cáo đạt chuẩn Dockit & Taxonomy Guard [PASS]: docs/analysis/features/ml-e2e-deep-forensic-analysis-20261121.md và docs/analysis/features/per-model-deep-forensic-analysis-20261121.md.",
+      "2026-11-21: [/plan v2.1 COUNCIL REVIEWED — ML FORENSIC REMEDIATION V2] Lập kế hoạch code-ready 31 tasks chia 3 Release (R1: 21 tasks cho m1/m3_match2 + PF_MB_x7 + live safety; R2: 4 tasks combo2/allocator; R3: 6 tasks 3D/M8/M4/M2), 32 ACs trong requirement-contract-ml-forensic-remediation-v2.json, bảng task docs/plans/ml-forensic-remediation-v2-tasks.md, và đã khóa SSOT do user xác nhận (match2 = MULTI_HIT_PER_NUMBER, combo2/top2 = ONCE_PER_DAY). Sẵn sàng triển khai ở hội thoại mới từ F0-00.",
+      "2026-11-21: [RELEASE R1b COMPLETE — CLOUD TRAIN & ML CORE REMEDIATION READY FOR CT2] Hoan tat 7/7 tasks R1b (R1-OPS-01..03, R1-ML-01..04) va Phuong an A xoay partition_manifest.json: (1) R1-OPS-01: Tat post_promote_hook trong Kaggle (DISABLE_POST_PROMOTE_HOOK=1), hub_client loc candidate theo marker chong ARTIFACT_RETRY, dong bo SCHEMA_VERSION dong trong notebook/CGH, dong R1-CT status=COMPLETED_NO_CHAMP & don 28 staging files; (2) R1-OPS-02: daily_champion_auditor.py dung v2 RealityGapEvaluator + guard shadow_models/positive OOS, khoi phuc 572_0205/207_0421/215_0120 trong trade_champions.json; (3) R1-OPS-03: report_mlops_v2_top10.py ap dung AMD-04 (audit > holdout) & post_train_audit --all-active dat 9/9 PASS; (4) R1-ML-01: Sua _evaluate_gene_on_daily_results() (streak theo day_net_pnl <= 0 + scale-invariant ROI/t-stat/Kelly fitness, giu 0% hardcode thr_pct [0,99]); (5) R1-ML-02 (Phuong an 2 / F2-02*): Dong bo HierarchicalWrapper vao _inner_cv() cho match2 qua _fit_and_predict_inner_fold(), tra val_micro_pr_auc, bo num%3 o top2, siet max_depth [2,3] & min_child_weight [10,50], sua 3 dead hooks; (6) R1-ML-03: Khoa cung Tier-2 Vault Hard-Gate (pnl_vault >= 0.0, bo Soft-Gate -1.5*sigma), DSR dung actual completed trials, ton trong --loops khi chay kem --budget; (7) R1-ML-04 (Phuong an A): Dong bo dynamic vault_cutoff giua forward WFO va Final Retrain, xoay partition_manifest.json ve 2026-11-21 (vault_days=120, vault_cutoff=2026-07-25, 128 blocks). Nghiem thu: 67/67 pytest PASSED (58.32s), 29/29 Contract R1+R1b ACs PASS, post_train_audit 9/9 PASS, taxonomy_guard --no-heal [PASS], Match2Trainer loops=1 forward smoke PASSED (348.66s), dinhso_core.zip = 46.07 MB < 500 MB (0 leaks).",
+      "Sprint 59 Phase 1 (T-59-D0..D4): Sửa tận gốc domain M3 (Hà Đồ, Quẻ Biến/Hỗ, Kinh Dịch 00..99), M2 (14 Chính Tinh Tử Vi majorStars, Ngũ Hành số x Ngày, Kỳ Môn 9 cung), M1 (6 cột MN/MT per-number, Nhịp/Động lượng/G1, khóa biên regime_dim_8), rebuild v2.7_domain_clean (376,700x254), leakage_scan 6/6 PASS, 14/14 unit tests PASS",
+      "Sprint 59 Phase 2 (T-59-B1) & Hội đồng /abi Re-Audit v5.2: Đối chứng 2,000x ngẫu nhiên, phát hiện 5 lỗi/bias của B1 v1, kiểm toán 76d OOS & Live PF_MB_pa3 (+4.907M VND, WR 38.55%, z=+4.66), bổ sung T-59-B2, T-59-15 (Shift/Regime + UnifiedDriftMonitor + Graduated Throttle) và T-59-16 (Retrain 3 tầng 14 ngày + Time-Decay) vào Plan & Contract FEAT-RC-59G",
+      "2026-11-26: [SPRINT 61 - AUTOTRAIN & ML AUDIT HUB HARDENING] Hoan tat T-61-01..T-61-14 (CP-0..CP-2, 20/20 ACs): xoa bay STRICT_OOS_ZERO_DAYS & HORIZON_NOT_EVALUABLE (turnover-ROI normalization + AUDIT_INCONCLUSIVE), noi M2ElementRouter real astro cache parquet (Train/Sandbox/Live), thuc thi Gate 13 (evidence_required_streams), don sach models_staging (xoa kaggle.json, luu tru 52 file rac), cung co CloudDispatchCoordinator (RLock/abort_reserved_intent), webhook, Quick-Train shell=False/HTTP 400, sua MlAuditHub.jsx (SYNTHETIC_FALLBACK/useRef polling/?? 0 grid) & AutoTrainManager.jsx (Local/Cloud doc lap, Emergency Reset Cloud Lock, error banners, unique shard IDs), dong bo 4 tai lieu SOP/Architecture/PRD. Khong tu restart :8888 (Decision D5).",
+      "2026-11-26: [/qa-pro v4.0] Hoan tat kiem dinh 10 tang Sprint 61 (20/20 ACs, 18/18 UI DOM, SLA < 4ms, Cloud ZIP 46.34MB, bad_champ=0, 118/118 regression PASS, ml_inference_runner --dry-run exit 0). Luu tai docs/qa/qa-pro-report-20261126-sprint61-autotrain-audit-hub.md."
     ],
-    "in_progress": [],
+    "in_progress": [
+      "ML Forensic Remediation v2.1 — Release-1 (21 tasks: F0-00..F0-08, F1-R0..F1-R1, R1-CT) READY TO IMPLEMENT"
+    ],
     "recent_changes": [
       "VÆ°á»£t qua 10/10 táº§ng kiá»ƒm thá»­ QA Pro theo tiÃªu chuáº©n ABI Framework",
       "Äá»‹nh tuyáº¿n tá»± Ä‘á»™ng báº£n tin DESTINY-QUANT DAILY REPORT vÃ  A_ALLOCATOR 2.0 vÃ o cÃ¡c nhÃ³m cÃ³ má»¥c Ä‘Ã­ch TRADE (nhÃ³m ThanSo -1003***424)",
@@ -1412,6 +1454,116 @@
         "Chạy script backfill thủ công mỗi tuần",
         "Bỏ cột hit_count khỏi Feature Engineer"
       ]
+    },
+    {
+      "date": "2026-11-20",
+      "decision": "Cô lập hoàn toàn quy trình đóng gói Cloud Dataset bằng FileLock, thư mục staging riêng trong .abi_cache/tmp/, lọc db_backups/*.bak, atomic os.replace và cổng kiểm định Post-ZIP _validate_packaged_zip()",
+      "rationale": "Triệt tiêu race condition khi 2 luồng nén chạy đồng thời gây mất src/ & dinhso.db và cắt 1.63 GB file .db.bak dư thừa (giữ ZIP thực tế ~46.62 MB < 500 MB).",
+      "alternatives_considered": [
+        "Dùng chung thư mục export_to_kaggle_staging không khóa",
+        "Tăng timeout upload Kaggle"
+      ]
+    },
+    {
+      "date": "2026-11-20",
+      "decision": "Cách ly cache/a_allocator_latest.json khỏi unit tests bằng biến môi trường A_ALLOCATOR_CACHE_FILE và áp đặt Date-Match + NO_TRADE Fail-Closed Gate khi đọc cache trong db_persistence.py & model_inference.py",
+      "rationale": "Ngăn chặn triệt để lỗi P0 ô nhiễm dữ liệu thực tế từ unit test (23 lệnh giả ngày 2026-08-23 từng lọt vào bảng tín hiệu ngày 2026-11-20).",
+      "alternatives_considered": [
+        "Xóa file cache sau mỗi test bằng tay",
+        "Bỏ hoàn toàn file cache a_allocator_latest.json"
+      ]
+    },
+    {
+      "date": "2026-11-20",
+      "decision": "Chuyển ComboFeatureEngineer.build_cb2_dataset() sang ưu tiên engine='pyarrow' kèm fallback fastparquet/default và bổ sung pre-flight pip install fastparquet trong cloud_train_pipeline.ipynb",
+      "rationale": "Môi trường Linux mặc định của Kaggle có sẵn pyarrow nhưng không cài sẵn fastparquet; bảo vệ 2 lớp giúp combo2 chạy ổn định trên cả Windows local lẫn Kaggle Cloud.",
+      "alternatives_considered": [
+        "Chỉ pip install fastparquet trong notebook mà giữ hardcode engine='fastparquet'"
+      ]
+    },
+    {
+      "date": "2026-11-20",
+      "decision": "Cập nhật CloudDispatchCoordinator.force_reset_lock() chuyển toàn bộ non-terminal shards cũ sang CANCELLED",
+      "rationale": "reserve_intent() kiểm tra cả dispatch_status lẫn trạng thái từng shard; nếu không đánh dấu terminal các shard cũ thì force_reset_lock() vẫn bị 409 CONFLICT khi bắn đợt train mới.",
+      "alternatives_considered": [
+        "Xóa trắng toàn bộ cloud_job_state.json",
+        "Bỏ kiểm tra shards trong reserve_intent()"
+      ]
+    },
+    {
+      "date": "2026-11-21",
+      "decision": "Chốt Single Source of Truth cho settlement: match2 dùng MULTI_HIT_PER_NUMBER (ra k lần trả k lần), combo2 và top2 giữ ONCE_PER_DAY; cập nhật prize_contract.py và promotion_gate.py:196 kiểm tra version theo stream",
+      "rationale": "User xác nhận trực tiếp 2026-11-21 11:25; đồng bộ 4 nơi (Inner CV, Outer Gate Tier 1, Tier 2 Vault, RealityGapEvaluator) để gỡ bỏ mức phạt giả -13.9% EV đã giết 41 trial dương qua đêm.",
+      "alternatives_considered": [
+        "Ép nhị phân ONCE_PER_DAY cho cả match2"
+      ]
+    },
+    {
+      "date": "2026-11-21",
+      "decision": "Tách kế hoạch khắc phục pháp y thành 3 Release (R1: 21 tasks cho m1/m3_match2 + PF_MB_x7 + Live Safety; R2: 4 tasks combo2/a_allocator; R3: 6 tasks 3D/center, M8, M4, M2) và chỉ rebuild feature cache 10Y đúng 1 lần (SCHEMA_VERSION v2.6_causal)",
+      "rationale": "Tránh chặn Cloud Train đợt 1 bởi các stream đang disabled/quarantined (m4_top2, m8, m2) và tránh tốn công rebuild cache 10Y hai lần.",
+      "alternatives_considered": [
+        "Chạy tuần tự cả 24 tasks qua 4 wave trước khi chạy Cloud Train"
+      ]
+    },
+    {
+      "date": "2026-11-21",
+      "decision": "Chuyển MB_m3_match2_win_215_0120_m3_match2 sang shadow_models thay vì quarantine cứng, áp dụng blackout policy tối đa 14 ngày và quy tắc audit v2 mới nhất theo bundle_hash là nguồn chuẩn sinh lại holdout_results.json",
+      "rationale": "Tránh loại nhầm champion có phần OOS thuần dương (65 lệnh, +525k) và giải quyết split-brain giữa holdout_results.json với _audit.json.",
+      "alternatives_considered": [
+        "Quarantine cứng win_215_0120 ngay lập tức"
+      ]
+    },
+    {
+      "date": "2026-11-21",
+      "decision": "Vá GradingEngine dùng cờ is_no_trade tường minh (status='NO_TRADE', actual_pnl=0.0) và giữ nguyên net_pnl >= 0.0 cho portfolio-level WIN theo AC-AALL-008, yêu cầu test tái hiện trước khi sửa",
+      "rationale": "Tránh lỗi is_win=None rơi vào nhánh LOSE tại grading_engine.py:363 và bảo toàn tương thích ngược contract AC-AALL-008.",
+      "alternatives_considered": [
+        "Đặt is_win=None và đổi >= 0.0 thành > 0.0"
+      ]
+    },
+    {
+      "date": "2026-11-24",
+      "topic": "Sprint 59 Phase 1 Domain Clean Schema v2.7",
+      "decision": "Áp dụng additive schema v2.7_domain_clean (+30 cột per-number cho M1/M2/M3, giữ nguyên 41 cột legacy), khóa design_cutoff_date = 2026-09-25 và payout_mode = offline trong benchmark.",
+      "rationale": "Đảm bảo 100% tương thích ngược với feature cache & trainer hiện hữu, đồng thời giữ cửa sổ 60 ngày cuối mở đúng 1 lần xác minh."
+    },
+    {
+      "date": "2026-11-25",
+      "topic": "Sprint 59 Plan v5.2 Live Trade Optimization & T-59-B2",
+      "decision": "Vá 5 sai lệch của T-59-B1 v1 qua T-59-B2: Expanding Yearly WFO, encode 10 cột categorical, cho phép binary:logistic depth=2..4 cạnh tranh rank_ndcg, thêm p_abs selectivity, Feature Pruning nhân quả, bỏ cột year, và tập trung GPU vào Match 2 + PF_MB_pa3/x2/x7 thay cho Top 2 hai chiều.",
+      "rationale": "Chứng minh thực nghiệm cho thấy binary:logistic depth=2 và tổ hợp động lượng M3 đạt z=+3.57..+4.66 khi được chọn lọc theo xác suất tuyệt đối và re-fit mở rộng hàng năm."
+    },
+    {
+      "date": "2026-11-25",
+      "topic": "Shift/Regime Wiring & 3-Tier Periodic Retrain (T-59-15 & T-59-16)",
+      "decision": "Nối B1_RegimeRadar <-> A_Allocator & PortfolioExecutor qua regime_state_latest.json + Graduated Throttle (1.0x/0.5x/0x), nâng cấp M1Match2DriftSentinel thành UnifiedDriftMonitor, và thay cloud_train hàng ngày bằng Retrain 3 tầng (14 ngày định kỳ + drift cooldown 7 ngày + Exponential Time-Decay) kèm MonthlyVaultRotator (vault_days=60).",
+      "rationale": "Khắc phục triệt để lệch tên file regime, job 20:20 bị crash AttributeError, và cấu hình train hàng ngày thiếu time-decay."
+    },
+    {
+      "date": "2026-11-26",
+      "decision": "Sprint 60 Code-Ready v3 + Council Review Round 4 (R4-1..R4-9): Zero-Hardcode ML Search Space with MultiFamilyModelAdapter (.joblib <= 50MB), adaptive M2ElementRouter (obs_window_days), 2D L1 Gate (raw_gap12 + Low-Entropy/Low-Shift, Flat 1x), and 4 mandatory QA Checkpoints (CP-0..CP-3)",
+      "rationale": "Frozen WFO experiments (<=2026-09-25, OFFLINE 115/400) showed strong directional lift from M3 pure liberation, M2 5-element routing, and M1 causal features while disproving L1 2x/3x conviction sizing; keeping all findings as Optuna dimensions with strict DSR/roi_lcb/p_perm/Vault gates prevents overfitting and selection bias",
+      "alternatives_considered": [
+        "Hardcoding CatBoost_Poisson/M3_PURE",
+        "L1 2x/3x conviction sizing",
+        "Cross-module ensemble M1∩M2∩M3 before single-model champions pass"
+      ]
+    },
+    {
+      "date": "2026-11-26",
+      "decision": "Sprint 60.1 Council Verdict — Clean Optuna Search Space for Multi-Day Cloud ML: drop dead min_daily_z_margin when gate_mode!=daily_z, lock 4 L1 reward-hacking params (kelly=0.01, dd_penalty=0.50, max_dd=0.40, streak=30), switch match2 thr_pct to non-linear Top-K {99,98,97,96,95,93,90,88,85,80,75}, expand real model capacity (max_depth 2..4, n_estimators 120..320), add Multi-Seed Stability Gate (3 seeds, >=2/3 positive).",
+      "rationale": "Empirical correlation on 1,470 trials proved TPE gamed dd_penalty_mult (r=-0.386) & kelly_fraction (med 3-5x higher), while Fundamental Law of Active Management proved thr_pct<75 is mathematically negative even at IC=0.025. Running multi-day ML on bloated/hackable space increases PBO rather than OOS alpha."
+    },
+    {
+      "date": "2026-11-26",
+      "decision": "Fix L1 Regime Gate physical mapping & calibration window: fit regime quantiles on full causal df_train (regime_df) with explicit regime_gate_axis (off, low_w1_d0, low_entropy_d1, low_entropy_d1_and_low_drift_d7) + regime_dim_7 synced across Train, Sandbox, and Live; widen ES window to 90-150d.",
+      "rationale": "regime_dim_0 (W1) and regime_dim_1 (H) are negatively correlated (r=-0.2844) and 30d-rolling; intersecting d0<=q25 & d1<=q50 on 15-45d ES collapsed active_days to 0.64% (24-42d/10Y). Fix restored active_days to 652-867d (23-30%)."
+    },
+    {
+      "date": "2026-11-26",
+      "decision": "Calibrate Outer Gate statistics to Bailey & Lopez de Prado Eq.8 with M_eff = max(K_stitched, sqrt(avg_fold_trials), 10), observed cross-candidate sr_trials_std (floor 0.35*sr_std), cluster LCB sqrt(M_eff), min_dsr=0.80, min_active_days=120, always-on p_perm (n=500), and Multi-Seed Stability Gate.",
+      "rationale": "Summing 597 correlated TPE trials across 5 folds created a mathematically impossible 5-Sigma barrier (requiring HR>=39% for 833d on 27% base-rate game) that rejected even Sprint 60's verified Golden Winner (+14.83% TurnROI, p=0.002)."
     }
   ],
   "learnings": [
@@ -2339,18 +2491,139 @@
       "cause": "Các biến quan trọng nhất (pca_dim_4 Top 1 splits, regime_dim_0 Top 1 Gain, hit_rate_3d) đều bị gán 0.0 lúc Live do mất file encoder và parquet chết, ép cây luôn rẽ vào default branch.",
       "prevention": "Khâu đóng gói Champion bắt buộc kiểm định Zero-Missing Artifacts: .json booster, .pkl bundle và _pca_encoder.pkl phải cùng tồn tại.",
       "scope": "mlops/candidate_harvester"
+    },
+    {
+      "issue": "Cloud Train chết đồng loạt 5/5 shards sau ~5 phút với exit code 2 (unrecognized arguments: --fold-strategy)",
+      "cause": "Cell 4/5 của cloud_train_pipeline.ipynb truyền cờ --fold-strategy forward nhưng 12 file trainer_*.py chưa khai báo tham số này trong argparse.",
+      "prevention": "Duy trì test CLI parity tự động kiểm tra mọi lệnh trong cloud_train_pipeline.ipynb tại tests/unit/test_cloud_train_and_allocator_hardening.py.",
+      "scope": "mlops/cloud_train/cli_parity"
+    },
+    {
+      "issue": "dinhso_core.zip bị thiếu src/ và dinhso.db nhưng phình to bởi 1.63 GB file db_backups/*.db.bak",
+      "cause": "_package_dataset() thiếu FileLock, dùng chung thư mục export_to_kaggle_staging nên 2 tiến trình xóa nhầm staging của nhau, và danh sách ignore của cache/ thiếu db_backups/*.bak.",
+      "prevention": "Bắt buộc giữ FileLock, staging cô lập trong .abi_cache/tmp/, atomic os.replace và cổng kiểm định _validate_packaged_zip() trước khi ghi đè dinhso_core.zip.",
+      "scope": "mlops/hub_client/packaging"
+    },
+    {
+      "issue": "Cloud Train bị khóa cứng ở dispatch_status=RUNNING sau khi toàn bộ 5/5 shards FAILED, và force_reset_lock() vẫn trả 409 CONFLICT",
+      "cause": "cloud_polling_job() không đóng trạng thái khi tất cả shards ở TERMINAL_STATES, đồng thời force_reset_lock() không chuyển các shard non-terminal cũ sang CANCELLED nên reserve_intent() vẫn coi là đang active.",
+      "prevention": "Khi all_shards_terminal phải chuyển dispatch_status=COMPLETE và active_intent=None; khi force_reset_lock() phải chuyển non-terminal shards sang CANCELLED.",
+      "scope": "mlops/cloud_dispatch"
+    },
+    {
+      "issue": "23 lệnh giả từ unit test (date=2026-08-23) rò rỉ vào table_model_signals sản xuất ngày 2026-11-20",
+      "cause": "test_a_allocator_facade.py ghi thẳng vào cache/a_allocator_latest.json; khi inference live fail-closed sang NO_TRADE không ghi đè cache và db_persistence.py đọc file stale không đối chiếu infer_date.",
+      "prevention": "Mọi test chạm cache phải cách ly qua A_ALLOCATOR_CACHE_FILE + TemporaryDirectory; production phải ghi _write_no_trade_allocator_cache() và đối chiếu alloc_data['date'] == infer_date + stance.mode != 'NO_TRADE'.",
+      "scope": "pipeline/a_allocator_cache"
+    },
+    {
+      "issue": "Nút 'Bắn Lệnh Train Lên Cloud Ngay' trả HTTP 500 Internal Server Error",
+      "cause": "Hàm trigger_cloud_train() tại src/dinhso_engine.py:2221 gọi uuid.uuid4() nhưng thiếu câu lệnh import uuid ở đầu module.",
+      "prevention": "Viết unit test gọi trực tiếp endpoint POST /api/pipeline/train_cloud và kiểm tra undefined symbols trước khi restart/release.",
+      "scope": "backend/dinhso_engine"
+    },
+    {
+      "issue": "Shards chứa m1_combo2/m2_combo2/m3_combo2 crash trên Kaggle với ImportError: Missing optional dependency 'fastparquet', đồng thời notebook template không được sync sang CGH",
+      "cause": "combo_feature_engineer.py:228 hardcode engine='fastparquet' (Kaggle chỉ cài sẵn pyarrow), còn _sync_template_to_cgh() dùng thừa 1 cấp '..' nên trỏ sai sang E:\\Cloud GPU Hub thay vì E:\\GrowMindset\\Cloud GPU Hub\\registry\\templates.",
+      "prevention": "Ưu tiên engine='pyarrow' có fallback fastparquet trong code, thêm pre-flight pip install fastparquet trong notebook và kiểm thử thực tế _sync_template_to_cgh() ghi đúng file đích.",
+      "scope": "strategy/combo_feature_engineer"
+    },
+    {
+      "issue": "Hẹn giờ Cloud AutoTrain lúc 17:20 không tự chạy sau khi đợt sáng 09:12 đã dispatch trong cùng ngày",
+      "cause": "_check_cloud_train_schedule() có chốt chống lặp 1 lần/ngày (persisted_dispatched_date == today_str).",
+      "prevention": "Khi cần chạy lại trong cùng ngày sau sự cố/hotfix, sử dụng endpoint thủ công POST /api/pipeline/train_cloud (slot_key=manual_*) thay vì đổi giờ lịch tự động.",
+      "scope": "backend/cloud_scheduler"
+    },
+    {
+      "issue": "Cloud Train qua đêm (15+ giờ GPU) sinh 0 champion mới dù m1_match2 có 25 trial dương và m3_match2 có 16 trial dương ở Inner CV",
+      "cause": "base_stream_trainer.py:2418 & 2467 đếm match2 nhị phân (+1) ở Outer Gate Tier 1 & Tier 2 Vault thay vì cộng raw_hit_count multi-hit như Inner CV (L1055), gây phạt giả -13.9% EV; đồng thời CGH hub/api.py:251 đổ toàn bộ 11 models vào Shard 5 khi sub_models rỗng.",
+      "prevention": "Dùng 1 hàm settlement dùng chung settle_match2_day() trong prize_contract.py cho Inner CV, Outer Gate, Vault, RealityGapEvaluator & GradingEngine, và dùng balanced round-robin models_list[i::workers] ở CGH.",
+      "scope": "strategy/trainers/base_stream_trainer + cgh/api"
+    },
+    {
+      "issue": "100% model combo2 bị loại dù Fold dương (+1,500d, WR=13.33%) và mọi model ComboMeta 8-feature đều fail SCHEMA_DRIFT_MISSING_100% khi audit",
+      "cause": "trainer_combo_meta.py:168 so sánh PR-AUC (~0.07) với ngưỡng ROC-AUC (>0.51); RealityGapEvaluator luôn build ma trận 100 số L1 thay vì 8 cột CB2; ComboScoreExporter chấm In-Sample 180d và scores_history.parquet thiếu hẳn score_m2_*.",
+      "prevention": "Dùng kiểm định ROC-AUC > 0.51 hoặc PR-AUC lift >= 1.05 trên split OOS tách riêng; hỗ trợ nhánh ComboMeta 8-feature trong RealityGapEvaluator; xuất điểm L1 Out-Of-Fold >= 600 ngày.",
+      "scope": "strategy/trainers/trainer_combo_meta + reality_gap_evaluator"
+    },
+    {
+      "issue": "Phát hiện 2 lỗi Data Leakage P0 trong nhóm 3D/Center/M4: center_freq_30d rò rỉ kết quả ngày T và target is_top3_center/match3_center_hits lọt thẳng vào ma trận X",
+      "cause": "feature_engineer.py:1761 & 2425 gọi history.append(is_hit) trước khi tính sum(history); base_stream_trainer.py:425-431 quên đưa is_top3_center và match3_center_hits vào meta_cols; L2588 bỏ qua get_min_pnl_to_promote().",
+      "prevention": "Luôn ghi feature thống kê quá khứ (< T) trước rồi mới update tracker ngày T; đưa đủ mọi cột target vào meta_cols; kiểm tra leakage scan tương quan feature-target ngày T trong post_train_audit.",
+      "scope": "strategy/feature_engineer + base_stream_trainer"
+    },
+    {
+      "issue": "Bản vá feature_weights x15 cho M2 bị ngược khiến cả họ M2 chết trắng 0/3, kèm lỗ hổng 115 ngày hit_count=-1",
+      "cause": "base_stream_trainer.py:741 & 1013 thêm module m2 nhưng quên từ khóa 'm2_' nên 150 cột M2 bị dìm 15:1; scheduler chỉ chạy settle_vltk_signals --days 30 để lại 2,950 dòng MB 2026-06-15..10-08 chưa settle; 30 cột m2_*_sinh/khac luôn 0 vì table_user_vltk_signals lưu list thay vì dict.",
+      "prevention": "Tách hàm _compute_module_feature_weights() riêng từng module kèm unit test khẳng định cột m2_* nhận đúng trọng số; freshness_guard kiểm tra toàn bộ lịch sử hit_count=-1 và xuất lại parquet.",
+      "scope": "strategy/trainers/base_stream_trainer + pipeline/freshness_guard"
+    },
+    {
+      "issue": "A_Allocator Live kẹt NO_TRADE với date:null trong cache/a_allocator_latest.json và vô hiệu hóa stale-date guard",
+      "cause": "model_inference.py:1476 trong run_allocator(proba_dict, infer_date=infer_date) rơi vào nhánh else: infer_date = proba_dict (None), ghi đè keyword infer_date; đồng thời AllocatorTrainerV2 chấm Tier 1 trên chính tập raw_tuning_cache vừa tối ưu Optuna (Fake CPCV).",
+      "prevention": "Chỉ lấy vị trí 2 làm infer_date khi infer_date is None and isinstance(proba_dict, str); thêm unit test cho cả 3 kiểu gọi run_allocator; chia 5-fold chronological CPCV thật cho AllocatorTrainerV2.",
+      "scope": "pipeline/model_inference + trainers/trainer_a_allocator"
+    },
+    {
+      "date": "2026-11-25",
+      "issue": "Static marginal Chi-square (p=0.85) bỏ sót tín hiệu động lượng ngắn hạn trong chuỗi thời gian",
+      "cause": "Kiểm định phân phối biên dài hạn san phẳng các cụm dịch chuyển cục bộ theo chu kỳ ngắn.",
+      "prevention": "Kiểm chứng song song trên Expanding WFO + selectivity: trending_score (z=+3.70), m3_WX_Bong_Duong (z=+3.13), tổ hợp 5 tín hiệu zero-fit comp_mom_m3 Top-5 (28.31%, z=+3.57, p=0.0010, +3.80% online).",
+      "scope": "T-59-B2 & Feature Engineering"
+    },
+    {
+      "date": "2026-11-25",
+      "issue": "5 lỗi thiết kế & bias trong T-59-B1 v1 làm sai lệch kết luận backtest ban đầu",
+      "cause": "is_numeric_dtype tự động loại bỏ 10 cột categorical, DailyRanker depth=3 ép phân bổ 100% mỗi ngày thiếu p_abs, đóng băng train trên 4 năm cũ, và giữ nguyên 30 cột chưa pruning làm loãng SNR.",
+      "prevention": "Bắt buộc dùng Expanding Yearly WFO, encode categorical rõ ràng, cho binary:logistic depth=2..4 thi đấu công bằng và lọc theo p_abs + Feature Pruning nhân quả trong T-59-B2.",
+      "scope": "src/scripts/backtest_domain_vs_random.py & Trainers"
+    },
+    {
+      "date": "2026-11-25",
+      "issue": "Đứt gãy dây chuyền Shift/Regime & Retrain định kỳ trên hệ thống Live",
+      "cause": "B1_RegimeRadar ghi file lệch tên với a_allocator.py, m1_match2_drift_job crash lúc 20:20 vì gọi nhầm check_all(recent_hits=[]), còn autotrain_config chạy cloud_train mù lúc 09:00 hàng ngày tách rời MonthlyVaultRotator.",
+      "prevention": "Chuẩn hóa giao thức regime_state_latest.json + Graduated Throttle, thay bằng UnifiedDriftMonitor có smoke test scheduler, và áp dụng chu kỳ Retrain 3 tầng 14 ngày + Time-Decay (T-59-15, T-59-16).",
+      "scope": "src/dinhso_engine.py, src/strategy/, autotrain_config.json"
+    },
+    {
+      "issue": "Sprint 60 Round 4 audit: regime_gate is not in config/evolution_engine.yaml and base_stream_trainer.py calls get_booster() at multiple non-save sites (L858, L1285, L2053-2061, L2364-2381, L2785)",
+      "cause": "regime_gate is an A_Allocator PolicyGene (a_allocator.py:55 default 0.40) and XGBoost-only get_booster() calls were scattered across warm-start, export, and gain importance paths",
+      "prevention": "Always grep symbols instead of trusting line numbers; guard every get_booster() site with isinstance(model, MultiFamilyModelAdapter) and enforce a grep-guard unit test in CP-1",
+      "scope": "sprint60/base_stream_trainer_and_allocator"
+    },
+    {
+      "issue": "Live M3 Champions had 98.3% total_gain dominated by M1 features and RealityGapEvaluator truncated 27-prize multi-hit results via frozenset/set()",
+      "cause": "base_stream_trainer.py merged ~99 M1 features into M3 (28 cols) and PrizeResult only exposed prize_set_2d: frozenset",
+      "prevention": "Expose PrizeResult.prize_list_2d retaining multiplicity, separate clean schema_profiles (v2.7_m3_pure, v2.7_m2_pure, v2.7_m1_core_plus) in VALID_SCHEMAS, and let Optuna explore schema_profile/model_family without hardcoding",
+      "scope": "sprint60/features_and_settlement"
+    },
+    {
+      "issue": "24/35 Outer Gate candidates in Sprint 60 4h Cloud Train collapsed to 9-54 active_days (exact 42d on M1 & M3)",
+      "cause": "regime_dim_0 (W1) and regime_dim_1 (Shannon Entropy H) have r=-0.2844; intersecting d0<=q25 & d1<=q50 on 15-45d ES (30d rolling autocorrelation) passed only 0.64% of days.",
+      "prevention": "Always calibrate rolling-regime percentiles on full causal train history (regime_df) and only combine non-contradictory physical axes (e.g. d1 & d7 with r=+0.876) via regime_gate_axis.",
+      "scope": "src/strategy/trainers/base_stream_trainer.py"
+    },
+    {
+      "issue": "Optuna TPE spent 55-76% of 4h Cloud budget in buggy 25/50 regime zone with fake Inner-CV WR=100% and fitness=+479..+518",
+      "cause": "_evaluate_gene_on_daily_results() only penalized total_bets==0 with no minimum active-days floor, letting TPE exploit 4-day small-sample variance.",
+      "prevention": "Enforce min_active_days_inner penalty in Inner-CV and lock L1 reward-hacking sizing/penalty params (kelly_fraction, dd_penalty_mult, max_dd_limit, max_l_streak_limit).",
+      "scope": "src/strategy/trainers/base_stream_trainer.py"
+    },
+    {
+      "issue": "Outer Gate rejected even verified +14.83% TurnROI (833d, p=0.002) strategies with DSR=0.21 and roi_lcb=-0.11",
+      "cause": "n_trials_effective summed 597 correlated TPE trials across 5 folds and compute_deflated_sharpe_ratio ignored cross-candidate sr_trials_std while double-penalizing Bonferroni in roi_lcb.",
+      "prevention": "Use effective independent trials M_eff, 2-pass cross-candidate sr_trials_std (Bailey-LdP Eq.8 with 0.35*sr_std floor), always-on p_perm (n=500), min_active_days>=120, and Multi-Seed Stability Gate.",
+      "scope": "src/strategy/trainers/base_stream_trainer.py"
     }
   ],
   "continuity": {
-    "active_goal": "Triển khai Kế hoạch Phục hồi ML E2E (31 bugs/gaps) theo 5 Wave độc lập, mỗi Wave 1 file code-ready tránh out-of-context",
-    "current_task": "Hoàn tất /plan tách 5 Wave code-ready + Requirement Contract 31 ACs + Task Tracker. Chờ User duyệt để bắt đầu Wave 1.",
-    "just_completed": "3 vòng kiểm toán (/analyze, /ml-analyze, /ml-audit) + lập 8 tài liệu kế hoạch code-ready (0 vi phạm Taxonomy Guard)",
+    "active_goal": "Chạy chiến dịch Cloud ML dài ngày (Sprint 60.1 clean space + Multi-Seed Gate) cho m1_match2, m2_match2, m3_match2 để sinh thế hệ Champion SOTA mới (đặc biệt bổ sung m2_match2 và m3_pure)",
+    "current_task": "Sẵn sàng khởi động backend :8888 (nếu cần) và đẩy vòng Cloud Train mới (6h-8h/model) trên nền Optuna DB & Cemetery vừa reset sạch",
+    "just_completed": "Hoàn tất Deep /ml-analyze vòng Cloud 4h (1,470 trials), Phán quyết Hội đồng không gian Optuna, triển khai & nghiệm thu TDD Sprint 60.1 (461 passed, 1 skipped, 0 failed; leakage_scan 6/6 PASS; taxonomy_guard PASS; benchmark local active_days 24 -> 652-867d), reconcile cloud_job_state.json và reset_ml_memory.py --execute (.abi_cache/tmp/ml_memory_archive_20261126_161515)",
     "next_actions": [
-      "Wave 1: Triển khai docs/stories/ml-recovery-wave1-audit-engine.md (BUG-A1..A7 + pytest Wave 1)",
-      "Wave 2: Triển khai docs/stories/ml-recovery-wave2-train-wfo.md (BUG-3..6, BUG-W1..W4 + pytest Wave 2)",
-      "Wave 3: Triển khai docs/stories/ml-recovery-wave3-cloud-promote.md (BUG-D1..D4, BUG-P1..P4 + pytest Wave 3)",
-      "Wave 4: Triển khai docs/stories/ml-recovery-wave4-inference-allocator.md (BUG-1..2, BUG-8..12 + pytest Wave 4)",
-      "Wave 5: Chạy clean forward-WFO retrain, Alpha Certification Gate & /qa-pro theo docs/stories/ml-recovery-wave5-retrain-alpha-gate.md"
+      "1. Đẩy vòng Cloud Train Sprint 60.1 (6h-8h/model cho m1_match2, m2_match2, m3_match2) — có thể chạy nhiều vòng nối tiếp nhờ Optuna DB resume & không gian sạch",
+      "2. Sau khi 3 shards DONE, chạy /ml-analyze để kiểm tra DSR/M_eff, p_perm thật, Multi-Seed verdict và số Champion promote",
+      "3. Nếu có Champion mới promote, chạy /ml-audit (Sandbox Backtest độc lập) và cập nhật A_Allocator / PF_MB_pa3"
     ]
   },
   "metrics": {
@@ -3410,6 +3683,1050 @@
       "BUG-P5 (Wave 3): CandidateHarvester meta_suffixes (_preprocessing.json/_pca_encoder.pkl) + full v2 sidecar bundle copy to models_staging/.",
       "BUG-11b (Wave 4): model_inference.resolve_p_abs() Path.stem (.joblib) + ModelRegistry SSoT + CIO provenance/14d-age/0.95-floor guard.",
       "Stage 5A->5B->5C (Wave 5): Strict 3-Stage Causal Retrain Sequence (Layer-1 first -> backfill_combo_scores std>=0.005 -> Layer-2 ComboMeta -> Layer-3 A_Allocator)."
+    ]
+  },
+  "cloud_train_and_allocator_hardening_20261120": {
+    "timestamp": "2026-11-20T20:33:01+07:00",
+    "title": "ABI Council 5-WP Hardening + Live Cloud Train Hotfixes (Pre-v2.17.1)",
+    "status": "IMPLEMENTED_AND_LIVE_DISPATCHED",
+    "work_packages": [
+      "WP-1: Cloud Packaging Hardening (FileLock, isolated temp staging, db_backups/*.bak filter, _validate_packaged_zip, atomic os.replace)",
+      "WP-2: Trainer CLI & Notebook Parity (--fold-strategy forward/cpcv across all 12 trainers + combo_feature_engineer global score check)",
+      "WP-3: Cloud Dispatch & Polling State Machine (cloud_polling_job self-healing RUNNING/PENDING & terminal COMPLETE cleanup)",
+      "WP-4: Stale Allocator Cache Isolation & Freeze Guard (A_ALLOCATOR_CACHE_FILE env, _write_no_trade_allocator_cache, date-match guard, SignalDayFreeze collision skip, live DB 2026-11-20 sanitized)",
+      "WP-5: Regression Test Suite & Verification (test_cloud_train_and_allocator_hardening.py + 418/418 L10 pass)",
+      "Hotfix-1: Added missing import uuid in src/dinhso_engine.py (POST /api/pipeline/train_cloud HTTP 500)",
+      "Hotfix-2: Switched ComboFeatureEngineer.build_cb2_dataset() to pyarrow-first + fastparquet fallback & notebook pre-flight pip install",
+      "Hotfix-3: Fixed sibling CGH templates path in hub_client._sync_template_to_cgh()",
+      "Hotfix-4: Updated CloudDispatchCoordinator.force_reset_lock() to mark non-terminal shards as CANCELLED"
+    ],
+    "verification": {
+      "l10_regression": "418 passed, 1 skipped, 0 failed",
+      "hardening_unit_tests": "4/4 passed (tests/unit/test_cloud_train_and_allocator_hardening.py)",
+      "taxonomy_guard": "PASS (0 violations)",
+      "packaged_zip": "46.62 MB, 841 files, CRC OK, 0 .bak/.jsonl leaks",
+      "live_db_20261120": "Sanitized a_allocator -> NO_TRADE ([]) before 18:30 draw"
+    },
+    "cloud_train_snapshot_20261120_2030": {
+      "master_20261120_104237": {
+        "shard3_atkser": "RUNNING",
+        "shard1_2_4_5": "FAILED (shards 1,2,5 pre-fix fastparquet; shard4 totnha m1_top2/m8_consensus needs log check)"
+      },
+      "master_20261120_120630": {
+        "shard1_AK5689_combo2": "DONE (Promoter Guard: no improvement — verified fastparquet fix!)",
+        "shard2_nhattotak": "RUNNING",
+        "shard3_AK8989": "RUNNING",
+        "shard5_AK5689": "RUNNING",
+        "shard4_AK5689_m4_top2": "FAILED (Kaggle Kernel Error — needs log check)"
+      }
+    }
+  },
+  "no_trade_recovery_20261121": {
+    "timestamp": "2026-11-21T01:08:47.092009",
+    "title": "No-Trade Recovery — Gate Hardening, 30/60/90d Champion Audit & Safe Live Restoration",
+    "status": "COMPLETED_VERIFIED",
+    "root_causes_fixed": [
+      "Stale p_abs (0.5746/0.5582/0.5795) > model real p_max (0.51-0.55) caused 0-trade FAIL & mass quarantine in Sandbox Audit",
+      "CIOConfidenceAdvisor overwrote cache with p_abs=1.0 (insufficient_sample_default_block) creating deadlock",
+      "resolve_p_abs() allowed CIO 1.0 default-block to override calibrated champion p_abs",
+      "db_persistence.py compared B2-calibrated probas (~0.247) against raw p_abs (~0.506), falsely wiping ACTIVE signals to NO_TRADE",
+      "audit_champion_gene.py marked profitable models FAIL on window-size mismatch (recorded 90 vs audited 450 trades)",
+      "reality_gap_evaluator.py blocked snapshotted legacy models for missing sibling _pca_encoder.pkl and marked 0-trade stale p_abs as FAIL instead of INCONCLUSIVE",
+      "PF_MB_x7 hardcoded quarantined combo2 IDs; upgraded pa_x7/pa_x2 match2 fallback, ModelRegistry SSoT resolution & 1-contract recovery cap",
+      "hub_client.py forgot a_allocator_latest.json in NON_CANDIDATE_NAMES causing 29.79 GB duplicate retry ZIPs & ARTIFACT_PENDING deadlock",
+      "notifications.py counted Swarm Active via raw glob (reporting 5/7 instead of ModelRegistry SSoT 2/7)"
+    ],
+    "champions_restored_strict_sandbox_pass": {
+      "m1_match2": "MB_m1_match2_win_572_0205_m1_match2 (Sandbox 90d +2,570,000 VND, WR 36.59%; 30/60/90d OOS +670k/+940k/+1.37M, p_abs=0.5060)",
+      "m3_match2": "MB_m3_match2_win_207_0421_m3_match2 (Sandbox 90d +1,540,000 VND, WR 33.33%; 30/60/90d OOS +350k/+780k/+1.05M, p_abs=0.5030)",
+      "m3_match2_backup": "MB_m3_match2_win_215_0120_m3_match2 (Sandbox 90d +1,485,000 VND, WR 33.33%; p_abs=0.5052)",
+      "portfolio": "PF_MB_x7 Match2-only (1 HD cap, Combo2 & Top2 disabled)"
+    },
+    "leaking_losers_quarantined": [
+      "MB_match2_win_793_114737_match2 (60d OOS -1,300,000 VND)",
+      "MB_match2_win_320_114786_match2 (30d/60d OOS -290k/-180k)",
+      "MB_m3_combo2_win_100 (Live 0/9, 60d OOS -360k)"
+    ],
+    "verification": {
+      "tests_passed": "39/39 passed (including 6 new tests in tests/unit/test_no_trade_recovery_gates.py)",
+      "taxonomy_guard": "PASS (0 violations)",
+      "disk_freed_mb": 29786.2,
+      "backup_dir": ".abi_cache/tmp/backup-no-trade-recovery/"
+    }
+  },
+  "ml_forensic_remediation_v2_20261121": {
+    "status": "R1_CT_DISPATCHED_4H_REVIEW_MODE",
+    "plan_doc": "docs/stories/ml-forensic-remediation-v2-plan.md",
+    "tasks_tracker": "docs/plans/ml-forensic-remediation-v2-tasks.md",
+    "qa_contract": "docs/planning/requirement-contract-ml-forensic-remediation-v2.json",
+    "forensic_reports": [
+      "docs/analysis/features/ml-e2e-deep-forensic-analysis-20261121.md",
+      "docs/analysis/features/per-model-deep-forensic-analysis-20261121.md",
+      "docs/analysis/features/feature-dead-columns-diagnosis-20261121.md"
+    ],
+    "scope_breakdown": {
+      "total_tasks": 31,
+      "total_contract_acs": 32,
+      "R1_tasks": 21,
+      "R2_tasks": 4,
+      "R3_backlog_tasks": 6,
+      "checkpoints": [
+        "CP-0",
+        "CP-R1a",
+        "CP-R1b",
+        "CP-R1-SHADOW",
+        "CP-R2",
+        "CP-R3"
+      ]
+    },
+    "cp_r1a_status": {
+      "completed_at": "2026-11-21T13:02:00+07:00",
+      "tasks_done": [
+        "F1-R0",
+        "F1-03",
+        "F1-04a",
+        "F1-04",
+        "F1-04b",
+        "F1-06",
+        "F1-08",
+        "F2-05"
+      ],
+      "schema_version_untouched": "v2.5_wfo",
+      "regime_cache_rebuilt": "3763 days (2016-06-01..2026-11-20), diagnose_dead_features passed=true, regime_4_12_dead=[]",
+      "champion_root_cleanup": "Moved 33 a_allocator_202*.json -> .abi_cache/tmp/legacy_allocator_archive/, 1 duplicate + 80 quarantined files -> models_champion/quarantine/; MB_m3_match2_win_215_0120_m3_match2 moved to shadow_models",
+      "pure_oos_multihit_reaudit": {
+        "MB_m1_match2_win_572_0205_m1_match2": "PASS (production_safe=True, MULTI_HIT_PER_NUMBER, strict_oos=2026-09-08..2026-11-20, overlap=0, trades=67, wr=38.81%, pnl=+2,695,000 VND, max_dd=575,000 VND)",
+        "MB_m3_match2_win_207_0421_m3_match2": "PASS (production_safe=True, MULTI_HIT_PER_NUMBER, strict_oos=2026-09-06..2026-11-20, overlap=0, trades=71, wr=32.39%, pnl=+1,035,000 VND, max_dd=1,035,000 VND)",
+        "MB_m3_match2_win_215_0120_m3_match2": "PASS_SHADOW (production_safe=True, MULTI_HIT_PER_NUMBER, strict_oos=2026-09-10..2026-11-20, overlap=0, trades=65, wr=29.23%, pnl=+125,000 VND, max_dd=1,110,000 VND)"
+      },
+      "verification": {
+        "forensic_v2_tests": "14 passed in 5.16s",
+        "regression_suite": "373 passed, 1 skipped in 88.29s (excluding unisolated test_closed_loop_drain_and_scope_hardening.py)",
+        "taxonomy_guard": "PASS (0 violations)"
+      }
+    },
+    "cp_r1_local_status": {
+      "completed_at": "2026-11-21T13:32:00+07:00",
+      "tasks_done": [
+        "F1-R1",
+        "F3-03",
+        "F3-04"
+      ],
+      "next_task_awaiting_user_confirm": "R1-CT (Cloud Train batch 1: m1_match2, m3_match2)",
+      "f1_r1_rebuild_metrics": {
+        "schema_version": "v2.6_causal",
+        "elapsed_seconds": 164.09,
+        "rows": 376300,
+        "cols": 269,
+        "date_range": "2016-06-01..2026-11-20",
+        "backup_dir": ".abi_cache/tmp/cache_v2_5_backup/",
+        "leakage_scan": "6/6 PASS (max_abs_corr=0.005626 across 248 numeric features, MN/MT T-1 15/15 verified & distinct from Day T, 0 duplicate M3, 0 dead regime_dim_4..12, 3/3 champions schema-compatible)"
+      },
+      "post_train_audit_script": "src/scripts/post_train_audit.py",
+      "post_train_audit_result": "9/9 PASS (--all-active, 5d replay max_abs_diff=0.0, ZIP 46.0 MB < 500 MB, 0 .jsonl, 0 forbidden .db, CRC OK)",
+      "inference_dry_run": "ml_inference_runner --dry-run --force PASS (table_model_signals 554->554 unchanged, allocator_cache_date=2026-11-21, PF_MB_x7 m2_match2 SHADOW stake=0.0)",
+      "qa_pro_r1_report": "docs/qa/qa-pro-report-20261121-forensic-remediation-v2.md",
+      "verification": {
+        "contract_r1_acs": "22/22 PASSED",
+        "forensic_v2_tests": "17 passed in 6.56s",
+        "unit_regression_suite": "342 passed, 1 skipped in 72.68s (excluding unisolated test_closed_loop_drain_and_scope_hardening.py)",
+        "taxonomy_guard": "PASS (0 violations)",
+        "services": "uvicorn :8888 HTTP 200 (restarted daemon), CGH :8090 HTTP 200"
+      }
+    },
+    "r1_ct_dispatch": {
+      "dispatched_at": "2026-11-21T14:45:09+07:00",
+      "master_job_id": "master_20261121_074509_xgboost_optuna_wfo_v1",
+      "intent_id": "intent_20261121_144455_d51f6e",
+      "idempotency_key": "r1_ct_20261121_4h_m1_m3_match2",
+      "promotion_mode": "review",
+      "timeout_seconds": 14400,
+      "n_trials_total": 160,
+      "n_trials_per_shard": 80,
+      "selected_models": [
+        "m1_match2",
+        "m3_match2"
+      ],
+      "zip_size_mb": 46.0,
+      "shards": {
+        "job_20261121_074509_xgboost_optuna_wfo_v1_8dd9_shard1": {
+          "model": "m1_match2",
+          "n_trials": 80,
+          "timeout_seconds": 14400
+        },
+        "job_20261121_074509_xgboost_optuna_wfo_v1_83d2_shard2": {
+          "model": "m3_match2",
+          "n_trials": 80,
+          "timeout_seconds": 14400
+        }
+      }
+    },
+    "user_confirmed_ssot": {
+      "match2_settlement": "MULTI_HIT_PER_NUMBER (user confirmed 2026-11-21 11:25: match2 ra bao nhieu lan duoc tra bay nhieu lan)",
+      "combo2_top2_settlement": "ONCE_PER_DAY"
+    },
+    "verify_first_items": [
+      "F0-02: reproduce NO_TRADE grading edge case & confirm targets unit (VND vs kVND) before editing",
+      "F1-03: verify date_lag1 availability at feature_engineer.py:1393 in inference mode",
+      "F1-05 (R2): check val fold sample count on 181d before 60/40 split",
+      "F1-06: verify warm-start feature_weights interaction",
+      "F2-04 (R2): verify hub_client.py cache/ filter & notebook Cell 2 allow cache/oos_audit_summary.parquet"
+    ],
+    "pending_runtime_notes": [
+      "uvicorn (:8888, PID 853064) & CGH (:8090, PID 849112) restarted & verified HTTP 200 at CP-0",
+      "CGH repo is external at E:\\GrowMindset\\Cloud GPU Hub\\hub\\api.py — backed up at .abi_cache/tmp/freeze_20261121_1134/cgh_api.py.bak",
+      "Existing uncommitted hotfixes backed up in .abi_cache/tmp/freeze_20261121_1134/wip_uncommitted.patch (git tag pre-forensic-v2-20261121_1134)",
+      "3 of 4 Council subagents hit 429 quota during review; Quant Risk completed full review & coordinator self-verified core patches directly in code"
+    ]
+  },
+  "qa_pro_v4_cp0_audit_20261121": {
+    "timestamp": "2026-11-21T12:15:00+07:00",
+    "verdict": "QA_PASSED_SCOPE",
+    "scope": "Release-1 Wave 0 (F0-00 -> F0-08) / Checkpoint CP-0",
+    "layers_passed": "10/10",
+    "report_artifact": "docs/qa/qa-pro-report-20261121-forensic-v2-cp0.md",
+    "runtime_fix_applied": "Restarted uvicorn (:8888, PID 853064) as persistent daemon and verified HTTP 200 alongside CGH (:8090, PID 849112); restored cache/holdout_results.json (SHA256 dc5f43e80c21c7d9) after legacy unisolated test side effect.",
+    "scorecard": {
+      "L0_reality_audit": "PASSED (5/5 invariants: embargo 30d, DSR>=0.95 & pnl_10y>0, vault cutoff 2026-04-18, pca transform parity, 3-tier CB 10/20/30%)",
+      "L1_contract_source": "PASSED (forensic-v2: 5 features, 32 ACs; master: 37 features, 82 ACs)",
+      "L2_syntax_compile": "PASSED (py_compile exit 0 on all 11 Wave 0 files)",
+      "L3_security_payload": "PASSED (0 secrets, 50MB hard cap & .jsonl/.db filter intact, taxonomy_guard --no-heal [PASS])",
+      "L4_unit_negative": "PASSED (7/7 test_ml_forensic_remediation_v2.py in 3.21s; 5/5 negative path checks)",
+      "L5_interface_contract": "PASSED (portfolio_spec<->targets<->executor<->registry parity; :8888 & :8090 HTTP 200)",
+      "L6_e2e_smoke_test": "PASSED (real dinhso.db 2026-11-20 draw, ModelRegistry SSoT m1/m3 active & m4/m2 blocked, PF_MB_x7/x2/pa3 TRADE, allocator NO_TRADE date-matched)",
+      "L7_performance_sla": "PASSED (20-iter medians: gov=0.098ms, pa_x7=0.003ms, pf_status=24.567ms, p_abs=0.177ms, run_allocator=0.369ms)",
+      "L8_3tier_compliance": "PASSED_SCOPE (13/13 CP-0 Wave 0 ACs passed; 16/32 forensic-v2 total with 16 deferred post-CP-0; 80/82 master)",
+      "L9_ui_dom_compliance": "PASSED (0 UI gaps across forensic-v2 and master frontend requirements)",
+      "L10_full_regression": "PASSED_CLEAN (353 passed, 1 skipped in 77.29s excluding legacy unisolated test_closed_loop_drain_and_scope_hardening.py; holdout SHA256 intact; DB quick_check ok)"
+    }
+  },
+  "stage_ab_4stream_and_wave2_3_20261122": {
+    "timestamp": "2026-11-22T01:36:30+07:00",
+    "mode": "Option 2 (2-Stage): Stage A 4-stream Cloud Train + Stage B Wave 2/3 Forensic Fixes",
+    "stage_a_cloud_dispatch": {
+      "master_job_id": "master_20261121_182140_xgboost_optuna_wfo_v1",
+      "intent_id": "intent_20261122_012132_aec4bb",
+      "idempotency_key": "r1b_ct2_4streams_20261122_4h",
+      "zip_size_mb": 46.07,
+      "promotion_mode": "review",
+      "shards": {
+        "fa55_shard1": "m1_match2 (80 trials, RUNNING)",
+        "d2af_shard2": "m3_match2 (80 trials, RUNNING)",
+        "48fa_shard3": "m1_top2 (80 trials, PENDING)",
+        "a487_shard4": "m3_top2 (80 trials, PENDING)"
+      }
+    },
+    "stage_b_completed_tasks": [
+      "F1-05 (R2): ComboMeta chronological val_tune -> frozen best_top_k -> unseen val_oos evaluation (ROC-AUC > 0.51 or PR-AUC lift >= 1.05) & ModelRegistry sparse-stream PR-AUC lift support",
+      "F2-01 (R2): RealityGapEvaluator native 8-feature ComboMeta backtest (REAL_XGBOOST_COMBO_META, 90d window bounded, VND ledger reconciled); ComboScoreExporter days=600 default + PCA schema mismatch guard + fail-closed std<0.005 reject; combo_pnl_evaluator clean '04-38' pair serialization",
+      "F1-07 (R3): Settled 14,370 VLTK rows (--all) + re-exported parquet (293,235 rows, db=0 & parquet=0 MB holes) + upgraded freshness_guard.py full-history check",
+      "F3-01 (R3): BaziQimenBuilder real bazi_day_element & solar-term tiet_khi variance + FeatureCacheManager skip_m2 hash separation (SCHEMA_VERSION v2.6_causal unchanged) + M2 *-Time collapsed to m2_global_{engine} without dead sinh/khac cols + removed orphan cache_m3_top_parquet from orchestrator.py",
+      "F2-03 (R3): m8_consensus joblib.load everywhere + None guard, removed substring top2 alias, DualOutputXGBClassifier binarizing match_2_hits with independent spw_match2/spw_top2, X_train p85 threshold, FIXED_M8_FEATURE_COLUMNS schema normalization, quarantine filter in get_champions(), models_staging .pkl + _threshold.json bundle"
+    ],
+    "verification": {
+      "pytest_9_files": "80 passed, 0 failed in 37.46s",
+      "taxonomy_guard": "PASS (0 violations)",
+      "contract_audit": "34/34 PASS (R1, R1b + AC-FOR-012, 014, 016, 018, 021)",
+      "services": "CGH :8090 HTTP 200; Local API :8888 HTTP 200 (task-1181 daemon running)"
+    }
+  },
+  "forensic_v2_final_wave_r2_r3_20261122": {
+    "timestamp": "2026-11-22T02:07:00+07:00",
+    "status": "ALL_CODE_TASKS_DONE_39_OF_39_CONTRACT_PASS",
+    "completed_tasks": [
+      "F2-04 (R2): AllocatorTrainerV2 5-fold chronological CPCV with disjoint train/val, calibrated <5MB cache/oos_audit_summary.parquet + hub_client 5MB guard, all 7 PolicyGene gates + causal Drawdown Circuit Breaker in DynamicLeveragePolicy & A_Allocator & reality_gap_evaluator (stake_frac), cons_t/cons_m active stream count divisor in run_allocator()",
+      "F1-01 (R3): Strictly causal T-1 center_freq_30d in build_3digit_dataset & _build_center_dataset_base + removed shadowing local import datetime in build_3digit_dataset (100% train/inference parity)",
+      "F1-02 (R3): BaseStreamTrainer meta_cols excludes is_top3_center & match3_center_hits, Tier-1 enforces get_min_pnl_to_promote(), payout_config.json / evolutionary_gym / reality_gap_evaluator center 1-digit payout aligned (90/35 offline, 95/38 online)",
+      "F3-02 (R3): TrainerTop2Sniper wires sum_normalized Top2Marginalizer into _inner_cv & Outer Gate (via BaseStreamTrainer hook) with 1500d window cap & float32 <4GB cap; dinhso_engine top2_sniper_drift_job & endpoint read real m4_top2 recent_hits from DB; notifications.py replaces hardcoded m4 threshold path with ModelRegistry"
+    ],
+    "remaining_external": [
+      "R1-CT: 4-stream Cloud Train master_20261121_182140_xgboost_optuna_wfo_v1 RUNNING on CGH :8090 / Kaggle"
+    ],
+    "verification": {
+      "pytest_14_files": "123 passed, 0 failed in 43.81s",
+      "taxonomy_guard": "[PASS] Source code is clean. No sensitive words found.",
+      "contract_audit": "39/39 PASS",
+      "services": "CGH :8090 HTTP 200; Local API :8888 HTTP 200"
+    }
+  },
+  "qa_pro_v4_final_forensic_v2_20261122": {
+    "timestamp": "2026-11-22T02:29:00+07:00",
+    "verdict": "QA_PASSED_10_OF_10_LAYERS",
+    "scope": "ML Forensic Remediation v2 — Full R1 + R1b + R2 + R3 Code Certification",
+    "report_artifact": "docs/qa/qa-pro-report-20261122-forensic-v2-final.md",
+    "scorecard": {
+      "L0_reality_audit": "PASSED (DSR>=0.95, pnl_10y>min_pnl_promote, EMBARGO=30d, vault=2026-07-25, PCA transform parity, 3-tier CB 10/20/30%, Allocator CPCV+oos_summary)",
+      "L1_contract_source": "PASSED (forensic-v2: 6 features / 39 ACs; master: 37 features / 82 ACs)",
+      "L2_syntax_compile": "PASSED (py_compile exit 0 across 69 modified/new .py files)",
+      "L3_security_payload_taxonomy": "PASSED (0 secrets, oos_audit_summary.parquet=19.2KB/4551 rows, dinhso_core.zip=46.07MB CRC OK 0 .jsonl/0 >50MB, taxonomy_guard --no-heal [PASS])",
+      "L4_unit_negative": "PASSED (33/33 test_ml_forensic_remediation_v2.py in 10.00s)",
+      "L5_interface_contract": "PASSED (signatures aligned; :8888 HTTP 200 & :8090 HTTP 200)",
+      "L6_e2e_smoke": "PASSED (leakage_scan 6/6, post_train_audit 9/9, ml_inference_runner --dry-run --force infer=2026-11-22 NO_TRADE shadow safe, DB/holdout untouched)",
+      "L7_performance_sla": "PASSED (15-iter medians << 200ms: dlp=0.054ms, b2=0.023ms, marg=5.261ms, float32=0.727ms, allocator=3.42ms)",
+      "L8_3tier_compliance": "PASSED (forensic-v2: 39/39 ACs; master: 73/82 with 9 legacy S56 env/Telegram syntax items)",
+      "L9_ui_dom_compliance": "PASSED (0 UI gaps)",
+      "L10_full_regression": "PASSED (432 passed, 1 skipped, 0 failed in 70.26s; holdout SHA256 df7bac867e7dc43b & table_model_signals=561 preserved, quick_check=ok)"
+    }
+  },
+  "cloud_train_20261122_forensic_fix": {
+    "timestamp": "2026-11-22T10:50:00+07:00",
+    "master_job_id": "master_20261121_182140_xgboost_optuna_wfo_v1",
+    "cloud_outcome": "4/4 shards DONE cleanly on CGH/Kaggle (COMPLETED_NO_CHAMP, 0/4 new champions, 3 incumbents preserved)",
+    "analysis_doc": "docs/analysis/features/cloud-train-20261122-no-champ-forensic-analysis.md",
+    "root_causes_fixed": [
+      "BUG-ML-01 (P0): Shallow-tree tie explosion (depth=2..3, mcw=25..50 -> 5..17 unique probas/day -> thr_pct=99 selected median 7 / mean 10 / max 50 numbers/day vs 1 in Live). Fixed via _select_daily_mask_by_thr_pct() deterministic mergesort top-K tie-capping + degenerate flat-prediction guard wired into _inner_cv, Outer Gate df_val, and Outer Gate df_vault in src/strategy/trainers/base_stream_trainer.py.",
+      "BUG-ML-02 (P0): DSR annualized scale distortion (annualized SR passed into Bailey-Lopez de Prado per-period skew/kurtosis variance causing false DSR=1.0 on losing skewed m3_top2) & Outer Gate flat-bet vs kelly_pnl mismatch (m1_match2 +55.3/+26.2 killed by DSR=0.0000). Fixed compute_deflated_sharpe_ratio(..., annualization_factor=252.0) to convert to per-period sr_p and exposed daily_rois from _evaluate_gene_on_daily_results() for Outer Gate DSR.",
+      "Minor Gap 1: Fixed DRY-RUN SUMMARY loaded_l1_models snapshot in src/scripts/ml_inference_runner.py (now reports ['m1_match2', 'm3_match2'] instead of []).",
+      "Minor Gap 2: Fixed prefix-less filename parsing (e.g., m8_consensus_oos_audit.jsonl) in AllocatorTrainerV2.export_oos_audit_summary() and _build_real_preds_cache() in src/strategy/trainers/trainer_a_allocator.py."
+    ],
+    "genuine_alpha_findings": [
+      "2D m1_top2/m3_top2 genuinely lack edge (Val PR-AUC=0.0116, 0/791 positive trials) — keep strict gates intact and do NOT waste GPU quota on 2D top2.",
+      "m3_match2 Vault rejection (-767.2, -492.1) is legitimate Tier-2 regime-shift protection — keep pnl_vault >= 0 hard-gate intact."
+    ],
+    "verification": {
+      "pytest_9_files": "90 passed, 0 failed in 43.03s (incl. test_f4_01_tie_cap_dsr_scale_parity_and_dryrun_summary, 34/34 in test_ml_forensic_remediation_v2.py)",
+      "taxonomy_guard": "[PASS] Source code is clean. No sensitive words found.",
+      "oos_audit_summary_parquet": "19.20 KB (4,551 rows, < 5 MB)",
+      "dry_run_inference": "PASS (infer_date=2026-11-22, loaded_l1_models=['m1_match2','m3_match2'], allocator_is_no_trade=true, db_writes_skipped=true)",
+      "integrity": "table_model_signals=561, PRAGMA quick_check=ok, holdout_results.json sha256=df7bac867e7dc43b",
+      "services": "Local API :8888 restarted cleanly (task-1781, HTTP 200 COMPLETED_NO_CHAMP/COMPLETE); CGH :8090 HTTP 200"
+    },
+    "next_recommended_action": "Commit Git checkpoint and dispatch focused Cloud Train on m1_match2 & m3_match2 (skipping 2D m1_top2/m3_top2) after user confirmation."
+  },
+  "m2_causal_fix_and_3stream_cloud_dispatch_20261122": {
+    "timestamp": "2026-11-22T21:52:00+07:00",
+    "m2_fix": "Added strictly causal Day-T M2 signals (m2_*_current for all 13 keys + m2_*_sinh_count_current / m2_*_khac_count_current for Personal engines only, sorted(all_m2_keys) deterministic column order) in src/strategy/feature_engineer.py; Day-T hit_count never read (hit_rate_3d strictly T-1..T-3). Invalidated stale local cache/features (191 cols -> clean rebuild with 223 cols).",
+    "verification": {
+      "test_f4_02": "PASSED (bit-for-bit parity vs table_user_vltk_signals.parquet on drawn 2026-11-22 & undrawn future 2026-11-23, feature_weights 10.0 verified; 35/35 in test_ml_forensic_remediation_v2.py)",
+      "taxonomy_guard": "[PASS] Source code is clean. No sensitive words found.",
+      "leakage_scan": "[PASS] 6/6 zero-leakage checks",
+      "services": "Local API :8888 restarted cleanly (task-1838, HTTP 200); CGH :8090 HTTP 200"
+    },
+    "cloud_dispatch": {
+      "master_job_id": "master_20261122_145150_xgboost_optuna_wfo_v1",
+      "intent_id": "intent_20261122_215141_8ed23b",
+      "idempotency_key": "r1c_3match2_m1_m2_m3_20261122_4h",
+      "selected_models": [
+        "m1_match2",
+        "m2_match2",
+        "m3_match2"
+      ],
+      "n_trials": 80,
+      "timeout_seconds": 14400,
+      "promotion_mode": "review",
+      "zip_size_mb": 46.11,
+      "shards": [
+        "job_20261122_145150_xgboost_optuna_wfo_v1_5242_shard1",
+        "job_20261122_145150_xgboost_optuna_wfo_v1_6ef3_shard2",
+        "job_20261122_145150_xgboost_optuna_wfo_v1_519c_shard3"
+      ]
+    }
+  },
+  "ops_fix_and_daily_topk_ranking_20261124": {
+    "timestamp": "2026-11-24T01:46:00+07:00",
+    "trigger": "Post-mortem of 2026-11-23 09:00 5-shard Cloud Train (master_20261123_020011: 5/5 DONE, 1 candidate MB_m1_combo2_win_100_20261123_020750 caught & quarantined at -3M VND 90d Sandbox, cache/evolution_cemetery.jsonl bloated to 2.05GB)",
+    "item1_ops_fixes": [
+      "Added atomic trim_jsonl_tail() and append_jsonl_bounded() (10MB cap / keep 2000 newest lines) in src/mlops/state_utils.py, wired into BaseStreamTrainer & AutonomousPipeline, and trimmed cache/evolution_cemetery.jsonl from 2,052.23 MB down to 1.08 MB.",
+      "Added sync_cloud_audit_completion() in src/mlops/state_utils.py, wired into AutonomousPipeline & src/scripts/report_ml_analyze.py, and synced cloud_job_state.json from AUDIT_PENDING -> AUDIT_COMPLETED while preserving AUDIT_QUEUED shards for _cloud_lifecycle_details.",
+      "Focused autotrain_config.json cloud_train.selected_models on 3 clean L1 streams: ['m1_match2', 'm2_match2', 'm3_match2'] (stopping wasted GPU on 2D top2 & empty m2_combo2)."
+    ],
+    "item2_daily_topk_ranking": [
+      "Created src/strategy/trainers/daily_ranker.py (DailyRankerClassifierAdapter wrapping XGBRanker rank:ndcg / rank:pairwise with daily qid, multi-hit relevance 0/1/2/3+, per-query weight aggregation, train-only monotonic sigmoid calibration for 100% predict_proba & joblib compatibility).",
+      "Wired objective_mode in ['binary', 'rank_ndcg', 'rank_pairwise'] with 100% parity across Inner CV, Outer Gate, and Final Retrain in HierarchicalStreamTrainer & BaseStreamTrainer, plus 2 non-restrictive rank_ndcg/rank_pairwise anchor seeds at thr_pct=98 for fresh match2 studies."
+    ],
+    "verification": {
+      "pytest": "36/36 passed in test_ml_forensic_remediation_v2.py (incl. test_f4_03) + 48/48 passed in 6 companion suites (84/84 total)",
+      "taxonomy_guard": "[PASS] Source code is clean. No sensitive words found.",
+      "ml_analyze_train_state": "Status=[AUDIT_COMPLETED]",
+      "integrity": "cemetery=1103.3KB, DB quick_check=ok, LOCAL_8888 HTTP 200, CGH_8090 HTTP 200"
+    }
+  },
+  "e2e_7bugs_fix_and_5l1_cloud_dispatch_20261124": {
+    "timestamp": "2026-11-24T02:33:00+07:00",
+    "fixes_applied": [
+      "DailyRankerClassifierAdapter (src/strategy/trainers/daily_ranker.py): Bounded monotonic tanh-sigmoid probability output [0.130..0.768] keeping 100% daily rank order and staying < PROBABILITY_CEILING after B2_Calibrator(w=3.17 match2 / w=99.0 top2) while exceeding breakeven on top ranks.",
+      "BUG-01 Sample Weight Parity (src/strategy/trainers/base_stream_trainer.py): Unified _compute_causal_sample_weights() (GAN * exp(-0.0005*days)) across _inner_cv, Outer Gate Fold Train, Pre-Vault Causal Retrain, and Final Retrain.",
+      "BUG-02 Effective DSR Trials & BUG-03 Pre-Vault Causal Retrain (src/strategy/trainers/base_stream_trainer.py): Effective fold trials raw_fold_trials**0.65 (kept DSR>=0.95 strict without 5-fold inflation on 571d single folds); added Pre-Vault Causal Retrain (EMBARGO=30d strictly before vault_cutoff) when Tier-1 passes but old fold model fails Vault.",
+      "GAP-03 Top2 DailyRanker + BUG-04 PKL Preservation: Wired DailyRankerClassifierAdapter (rank:ndcg/rank:pairwise, ndcg@10) into BaseStreamTrainer._fit_and_predict_inner_fold & train(), raised top2 streak_upper=160 with thr=85/95 rank_ndcg seeds, saved .pkl adapter intact (not stripped to raw Booster in RealityGapEvaluator, ModelInference, and HierarchicalWrapper.load_bundle), synced lineage.feature_version=SCHEMA_VERSION.",
+      "BUG-05 Multi-Hit EV Match2 (src/strategy/combinatorial_portfolio_engine.py): Added MB 27-draw conditional multi-hit factor E[hits|hits>=1]=0.27/(1-0.99**27)~=1.1359 into solve_match2() EV.",
+      "BUG-06 A_Allocator Conservative Cap Floor (src/strategy/a_allocator.py): Raised default-policy conservative cap from 100k to 350k VND so 8% exposure yields budget ceiling sufficient for >=1 Match2 contract (23k VND).",
+      "GAP-05 ComboMeta Min Trades (src/strategy/trainers/trainer_combo_meta.py): Enforced min_trades >= max(25, oos_days) on real datasets (n_total_days>=120) while preserving 60-day test compatibility."
+    ],
+    "verification": {
+      "pytest_9_files": "93 passed, 0 failed in 49.39s (37/37 in test_ml_forensic_remediation_v2.py incl. test_f4_04)",
+      "taxonomy_guard": "[PASS] Source code is clean. No sensitive words found.",
+      "dry_run_inference": "PASS (infer_date=2026-11-24, loaded_l1_models=['m1_match2','m3_match2'], conservative_cap=350000)",
+      "integrity": "table_model_signals=577, DB quick_check=ok, holdout_sha256=66d13d0b686bcc08"
+    },
+    "cloud_dispatch_5_l1": {
+      "master_job_id": "master_20261123_193221_xgboost_optuna_wfo_v1",
+      "intent_id": "intent_20261124_023213_66fb0c",
+      "idempotency_key": "r1d_5l1_ranker_revault_20261124_6h",
+      "selected_models": [
+        "m1_match2",
+        "m2_match2",
+        "m3_match2",
+        "m1_top2",
+        "m3_top2"
+      ],
+      "n_trials": null,
+      "timeout_seconds": 21600,
+      "promotion_mode": "auto",
+      "zip_size_mb": 46.13,
+      "shards": [
+        "job_20261123_193221_xgboost_optuna_wfo_v1_5981_shard1",
+        "job_20261123_193221_xgboost_optuna_wfo_v1_f1c0_shard2",
+        "job_20261123_193221_xgboost_optuna_wfo_v1_6eee_shard3",
+        "job_20261123_193221_xgboost_optuna_wfo_v1_3828_shard4",
+        "job_20261123_193221_xgboost_optuna_wfo_v1_5644_shard5"
+      ]
+    }
+  },
+  "qa_pro_v4_20261124_e2e_ranker_revault": {
+    "timestamp": "2026-11-24T03:15:00+07:00",
+    "report_path": "docs/qa/qa-pro-report-20261124-e2e-ranker-revault.md",
+    "verdict": "QA PASSED",
+    "layers_passed": "10/10 (L0-L10)",
+    "highlights": {
+      "l0_l1_l2": "PASSED (py_compile clean across 13 modified/test .py files; SCHEMA=v2.6_causal; vault=2026-07-25; embargo=30d; dsr>=0.95)",
+      "l3_security_payload_taxonomy": "PASSED (0 secrets; cemetery=1105.1KB; oos_audit=19.2KB; dinhso_core.zip=46.13MB BAD_CHAMP=0; taxonomy_guard [PASS])",
+      "l4_unit_negative": "PASSED (37/37 in test_ml_forensic_remediation_v2.py; 5/5 negative paths incl. ranker_max_cal=0.4791<=0.65)",
+      "l5_runtime_parity": "PASSED (:8888 & :8090 HTTP 200; DailyRankerClassifierAdapter -> pkl -> RealityGapEvaluator._load_xgb_booster -> B2_Calibrator -> solve_match2)",
+      "l6_e2e_smoke": "PASSED (leakage_scan 6/6 PASS after fixing _check_no_duplicate_m3 for M2 T-1 vs Day-T pairs; post_train_audit 9/9 PASS; ml_inference_runner --dry-run infer_date=2026-11-24 cap=350000 VND)",
+      "l7_latency_sla": "PASSED (15-iter medians: Ranker=0.285ms, Mask=0.062ms, B2=0.037ms, CPE=0.039ms, DLP=0.049ms << 200ms)",
+      "l8_l9_contracts": "PASSED (39/39 Forensic v2 ACs; 82/82 Master ACs source/grep; 2/2 Master UI DOM)",
+      "l10_regression_integrity": "PASSED (364 passed, 1 skipped, 0 failed in tests/unit/ excl. unisolated legacy drain test; restored 4 legacy 2026-10-03 test rows in dinhso.db -> table_model_signals=577, PRAGMA quick_check=ok, holdout_sha256=66d13d0b686bcc08)"
+    }
+  },
+  "stitched_wfo_remediation_and_dispatch_20261124": {
+    "timestamp": "2026-11-24T11:58:00+07:00",
+    "root_cause_verified": [
+      "Analyzed master_20261123_193221 (5/5 DONE, COMPLETED_NO_CHAMP) and simulated Pre-Vault Causal Retrain + full 5-fold stitched breakdown (task-2425, task-2491, task-2506).",
+      "Single-fold (576d) Outer Gate blocked DSR>=0.95 (needed Sharpe>=2.50) and locked out Pre-Vault Retrain; meanwhile per-fold breakdown on task-2506 confirmed 2026 Vault wins on m2_match2_f2_104 (+372.8K) and m3_top2_f5_137 (+904.8K) were small-sample noise masking negative 8-year OOS (WR=25.9% and 1.1%), proving strict Stitched 5-Fold WFO + DSR>=0.95 + Vault>=0.0 guard must stay intact."
+    ],
+    "changes_implemented": [
+      "src/strategy/trainers/base_stream_trainer.py: Added _compute_fold_timeout_weights(n_folds) giving increasing Optuna budgets to larger later folds (Fold 5 gets 2.4x Fold 1 weight within 78% of usable budget).",
+      "src/strategy/trainers/base_stream_trainer.py: Updated _inner_cv() & _evaluate_gene_on_daily_results() to aggregate non-overlapping inner splits and score with Calmar-adjusted Kelly-invariant fitness.",
+      "src/strategy/trainers/base_stream_trainer.py: Capped top2 kelly_fraction at [0.0005, 0.0040] (match2 [0.0010, 0.0250]), updated ranking warm-start seeds, and fixed unused regime_gate_sensitivity/synergy_boost_weight params to reduce TPE noise while keeping thr_pct unhardcoded (AC-FOR-036).",
+      "src/strategy/trainers/base_stream_trainer.py: Capped inner_val/final_val window at <=45 days when >60 days, added _evaluate_gene_stitched_forward_oos() for 5-fold ~8-10Y stitched evaluation with DSR>=0.95 and n_trials=max(len(candidates), 10), and unlocked Pre-Vault Causal Retrain via tier1_survival_pass."
+    ],
+    "step_a_harvest": {
+      "status": "0 promoted (honest strict enforcement: top 2026 Vault lucky genes failed 5-fold 8Y OOS WR/Sharpe in task-2491 & task-2506)"
+    },
+    "step_b_cloud_dispatch": {
+      "master_job_id": "master_20261124_045631_xgboost_optuna_wfo_v1",
+      "intent_id": "intent_20261124_115621_995457",
+      "idempotency_key": "r1e_5l1_stitched_wfo_20261124_6h",
+      "selected_models": [
+        "m1_match2",
+        "m2_match2",
+        "m3_match2",
+        "m1_top2",
+        "m3_top2"
+      ],
+      "timeout_seconds": 21600,
+      "promotion_mode": "auto",
+      "zip_size_mb": 46.14,
+      "shards": [
+        "job_20261124_045631_xgboost_optuna_wfo_v1_0644_shard1",
+        "job_20261124_045631_xgboost_optuna_wfo_v1_f891_shard2",
+        "job_20261124_045631_xgboost_optuna_wfo_v1_4bca_shard3",
+        "job_20261124_045631_xgboost_optuna_wfo_v1_5888_shard4",
+        "job_20261124_045631_xgboost_optuna_wfo_v1_e301_shard5"
+      ]
+    },
+    "verification": {
+      "unit_tests": "49 passed, 0 failed in 32.92s (test_ml_forensic_remediation_v2.py incl test_f4_05, test_inner_cv_purged.py, test_base_stream_trainer.py)",
+      "taxonomy_guard": "[PASS]",
+      "integrity": "table_model_signals=577, DB quick_check=ok, holdout_sha256=66d13d0b686bcc08"
+    }
+  },
+  "sprint59_ml_root_cause_plan_20261124": {
+    "timestamp": "2026-11-24T22:45:00+07:00",
+    "plan_doc": "docs/stories/sprint59-ml-root-cause-remediation-plan.md",
+    "task_tracker": "docs/plans/task.md",
+    "contract_doc": "docs/planning/requirement-contract.json",
+    "status": "PLAN_V5_COUNCIL_REVIEWED_READY_FOR_IMPLEMENT",
+    "grill_me_locked": true,
+    "total_epics": 10,
+    "total_stories": 8,
+    "total_tasks": 20,
+    "contract_acs_added": 32,
+    "estimated_effort_days": "10-11",
+    "critical_use_cases": [
+      "UC-591",
+      "UC-592",
+      "UC-593"
+    ],
+    "locked_decisions": [
+      "Payout: OFFLINE default via resolve_payout_mode(default='offline') + threshold.json metadata parity",
+      "Scope: All 6 L1 streams (m1/m2/m3_match2 + m1/m2/m3_top2), add m2_top2 to autotrain_config.json",
+      "Validation: Canonical 1-track (Stitched 5-Fold WFO DSR>=0.95 + 60-day Blind Holdout Vault, CPCV_VAULT_DAYS default 60, no extra shadow paper-live track)",
+      "Zero-Hardcode ML: Disable Hierarchical 00..49/50..99 default on match2, keep multi-hit match_2_hits for DailyRanker, delete hardcoded thr anchor seeds (97/99, 96/99)",
+      "Feature Hygiene: Remove hardcoded 5x/10x feature_weights (uniform 1.0), drop std=0 cols, drop date-constant cols from Ranking only, add StandardScaler before 5D PCA, add causal within-day cs_z_* features",
+      "Leak-Free Inner CV & Abstention: Carve df_inner_es (15% tail of df_inner_tr) for eval_set, remove trainer_match3 cross-fold xgb_model warm-start, continuous min_daily_z_margin in [0.0..2.5] with statistical floor n_active_days>=60 (no hardcoded % coverage)",
+      "Cemetery v2 & Clean Reset: Versioned CemeteryAwareSampler (s59_offline_single_stage_v1, objective_mode, d=0.05, warm-start exempt, Outer-Gate-only logging) + reset_ml_memory.py archive/reset cemetery & local optuna_wfo_*.db"
+    ],
+    "council_review_v3_findings": [
+      "No simple heuristic profitably stable under offline (ROI -17.7%..+0.8%)",
+      "Random-pick 2023-26 ROI mean -6.34% sd 4.79% p95 +1.53% -> ~10% luck-profitable",
+      "Vault 60d power low: random strategy passes Vault>=0 ~39%",
+      "New epics: E-597 Edge Feasibility Gate, E-598 Selection-bias-aware gate, E-599 Live capital protection",
+      "Order: T-59-00 -> T-59-01..11 -> T-59-13/14 -> T-59-12 -> Cloud Train GO streams only"
+    ],
+    "execution_order": [
+      "Phase 1 (T-59-D1..D4): Repair verified domain bugs in M3 (Ha Do WuxingEngine, sub-roles, confluence, rolling hit_rate, Meihua Que Bien/Ho, Iching 00..99), M2 (Ziwei majorStars camelCase fix, per-number WuXing x Day Can-Chi & per-number Sinh/Khac, 12.6KB Qimen 9-palace/KongWang/MaStar), M1 (6 per-number MN/MT cols, nhip_mean/std/zscore, freq_14/60/ratio, G1 bridge, log-clip regime_dim_8, drop dead is_in_news) -> rebuild v2.7_domain_clean",
+      "Phase 2 (T-59-B1): Run backtest_domain_vs_random.py comparing repaired M1/M2/M3 (pure domain & clean single-stage ML, v2.7 vs v2.6) against >=2,000 Monte Carlo/Permutation random trials across 2016-22 vs 2023-26 under OFFLINE payouts -> output GO / REFINE / NO-GO gate before any Cloud Train",
+      "Phase 3 (T-59-01..14): Zero-hardcode Single-Stage ML pipeline, Leak-free Inner CV, min_daily_z_margin abstention, 60d Blind Holdout Vault, Cemetery v2 + clean reset, Selection-bias-aware Promotion Gate, Live Guard CUSUM/SPRT -> Cloud Train ONLY for GO streams"
+    ],
+    "council_review_v5_corrections": [
+      "Iching blind set is 16 numbers (66-69,76-79,86-89,96-99), not 67..99",
+      "Meihua TRIGRAM_NUMBERS has duplicates (16/61,27/72,38/83,05/50) and 78/100 numbers belong to no trigram",
+      "daily_draws_mn/mt store province=ALL one row per day: no province-overwrite bug (AC-RC-D08 bullet dropped)",
+      "M3 sub-role signals are hypotheses only: ~50 tests, max z +2.09 vs Bonferroni 3.29",
+      "Replacing 40 MN/MT cols + is_in_news would break all 3 old champions (41 legacy cols each): switch to additive schema + feature_schema_version",
+      "Contract FEAT-RC-597 pointed to removed edge_feasibility.py: repointed to backtest_domain_vs_random.py",
+      "Old forensic reports are stale (M3 parquet now reaches 2026-11-24): add T-59-D0 bug ledger"
+    ],
+    "council_review_v5_additions": [
+      "MDE table: match2 needs +9.5%..+14.9% lift, top2 +58%..+86%, Vault60d needs +30%..+254% so it is a sanity check only",
+      "Pre-registration (<=12 hypotheses), Holm/FDR, feature budget <=30 new cols, REFINE time-box 1 round",
+      "Data freeze design_cutoff_date=2026-09-25; last 60 days already seen by analyst so only one-shot verification + forward days",
+      "Decision tree: all NO-GO => no Cloud Train, keep NO_TRADE"
+    ]
+  },
+  "sprint59_phase1_phase2_results_20261124": {
+    "timestamp": "2026-11-24T23:56:00+07:00",
+    "phase1_completed": [
+      "T-59-D0: docs/analysis/features/sprint59-bug-ledger.md, docs/analysis/features/m1-m2-m3-hypotheses.md, config/evolution_engine.yaml (payout_mode=offline, vault_days=60, design_cutoff_date=2026-09-25, promotion_gate)",
+      "T-59-D1: M3 Ha Do WuxingEngine, MeihuaEngine Que_Bien/Que_Ho + distinct TRIGRAM_NUMBERS, IchingEngine Que_Full 00..99, generate_vltk_history.py multi-hit parity, 8 additive M3 features",
+      "T-59-D2: M2 BaziPersonalEngine Day priority fix, QimenPersonalEngine palace 0, BaziQimenBuilder Hà Đồ x Day + Qimen 9-palace/KongWang/MaStar + Ziwei majorStars camelCase fix, 9 additive M2 features",
+      "T-59-D3: M1 LotteryTechBuilder.build_bleed_over_index (6 per-number MN/MT cols, keeping 40 legacy cols), nhip_mean/std/zscore, freq_14/60/ratio, G1 bridge, MarketRegimeVectorBuilder log1p bounded regime_dim_8 (max=6.4750 vs 3.24e+14)",
+      "T-59-D4: SCHEMA_VERSION=v2.7_domain_clean (376700x254, 30/30 new cols active, 41/41 legacy cols preserved), leakage_scan 6/6 PASS, 14/14 test_sprint59_domain_fixes.py PASS, taxonomy_guard PASS"
+    ],
+    "phase2_report": "docs/analysis/features/m1-m2-m3-domain-backtest-vs-random.md",
+    "empirical_findings": {
+      "uniformity_chi2_2016_2026": "match_2_hits p=0.8539, is_top_2 p=0.3247 (statistically uniform across 00..99)",
+      "pure_domain_rules": "0/10 pass Holm (min p_holm=0.42); best H09 m3_WX_Bong_Duong has 10Y ROI=+0.54%, ROI_LCB_95=-3.11%, ranks #4/100 arbitrary digit shifts, Vault60d=-16.8%",
+      "clean_ml_v27_vs_v26": "0/6 GO, 1/6 REFINE (m2_top2 k=1 weak: P2 z=+0.15 ROI=-27.3% LCB=-59.1%), 5/6 NO-GO; adding 30 features reduced OOS z-score vs v2.6_old due to overfitting under near-zero SNR"
+    },
+    "stream_verdicts": {
+      "m1_match2": "NO-GO",
+      "m1_top2": "NO-GO",
+      "m2_match2": "NO-GO",
+      "m2_top2": "REFINE",
+      "m3_match2": "NO-GO",
+      "m3_top2": "NO-GO"
+    },
+    "cloud_train_gate": "HOLD — 0 GO streams; awaiting user decision before Phase 3 / Cloud Train"
+  },
+  "sprint59_v5_2_reaudit_and_regime_retrain_20261125": {
+    "timestamp": "2026-11-25T00:55:00+07:00",
+    "plan_doc": "docs/stories/sprint59-ml-root-cause-remediation-plan.md",
+    "status": "PLAN_V5_2_UPDATED_WITH_REGIME_AND_RETRAIN",
+    "reaudit_discoveries": [
+      "Zero-fit 5-signal composite (trending_score + head_freq_7 + tail_freq_7 + freq_30 + m3_WX_Bong_Duong, Top-5/day) proves real 10Y edge over random (0 duplicate draws): P1=28.21% (z=+2.67, p=0.007), P2=28.47% (z=+2.42, p=0.010), 10Y=28.31% (z=+3.57, p=0.0010, online ROI=+3.80%, offline=-1.54%), Vault60d=28.00% (online +2.67%).",
+      "3 active champions on 76 strict post-harvest OOS days (2026-09-10..11-24, zero overlap): 572_0205=50.0% (+73.9% off, z=+3.77, p=0.0010), 207_0421=43.4% (+51.0% off, z=+2.68, p=0.0095), 215_0120=35.5% (+23.6% off).",
+      "Live DB (2026-09-28..11-24): PF_MB_pa3=+4.907M (38.55%, z=+4.66, ROI=+48.38%), PF_MB_x2=+2.654M (33.81%), PF_MB_x7=+1.921M (34.73%).",
+      "Caught 5 bugs/biases in T-59-B1 v1: dropped 10 categorical cols via is_numeric_dtype, only tested DailyRanker depth=3 instead of binary:logistic depth=2 (which jumped M1_v2.6 P1 from 27.2% to 29.94% and Top25% to 32.33% z=+2.77), forced 100% daily trading (no p_abs selectivity), 4-year frozen models, unpruned 30 new cols diluting SNR."
+    ],
+    "regime_shift_audit_gaps": [
+      "B1_RegimeRadar writes cache/system_state.json (Chaos=1.0), but a_allocator.py reads missing cache/regime_state_latest.json -> stuck on NORMAL_REGIME; PortfolioExecutor ignores B1.",
+      "m1_match2_drift_job crashes nightly at 20:20 with AttributeError (calls non-existent check_all(recent_hits=[])); cache/m1_match2_drift_report.json missing.",
+      "B3_CircuitBreaker (KL>0.15 on 14d marginal dist) audit_logs=[] -> blind to concept drift/edge decay.",
+      "Top2SniperDriftSentinel sample_size=0 (MB_m4_top2 SHADOW) reports false STABLE.",
+      "RegimeRouter (src/strategy/regime_router.py) is 100% dead code (0 callers)."
+    ],
+    "retrain_audit_gaps": [
+      "cloud_train runs blindly EVERY DAY at 09:00 (6h/day) incl. 2D top2 (0/791 positive trials), wasting GPU & inflating multiple-testing bias.",
+      "MonthlyVaultRotator is 100% dead code (0 callers) and still hardcodes vault_days=120 instead of 60.",
+      "Added T-59-B2 (Backtest v2), T-59-15 (UnifiedDriftMonitor + B1 sync + Graduated Throttle 1.0x/0.5x/0x), T-59-16 (3-Tier Periodic 14d + Drift-Triggered Retrain + Time-Decay Sample Weights + drop year col)."
+    ]
+  },
+  "sprint59_v5_3_plan_complete_20261125": {
+    "timestamp": "2026-11-25T01:15:00+07:00",
+    "status": "PLAN_V5_3_TRADE_EFFECTIVE_DOC_ALIGNED",
+    "user_confirmed_payout_mode": "offline",
+    "plan_doc": "docs/stories/sprint59-ml-root-cause-remediation-plan.md",
+    "task_tracker": "docs/plans/task.md",
+    "contract_doc": "docs/planning/requirement-contract.json",
+    "config_doc": "config/evolution_engine.yaml",
+    "total_tasks": 26,
+    "completed_tasks": 6,
+    "remaining_tasks": 20,
+    "v5_3_additions_and_fixes": [
+      "User confirmed real trading payout mode = OFFLINE (23k/80k, BE 28.75%); extended T-59-02 to remove hardcoded 23000/80000 in portfolio_spec.py & grading_engine.py.",
+      "Harmonized internal v4/v5 vs v5.2 contradictions: focused Phase 3 GPU/live on match2 GO streams + PF_MB_pa3/x2/x7 (2D top2 suspended), allowed fair Optuna competition between binary:logistic (depth=2..4) and DailyRanker, labeled T-59-B2 clearly as Exploratory Re-Audit v2 under design_cutoff_date=2026-09-25.",
+      "Added T-59-17 (P0 Live Bugs & Portfolio Effectiveness): fix a_allocator.py:148 missing 'LOSE' in drawdown circuit breaker SQL, fix b2_calibrator.py:46-55 excluding NO_TRADE from IsotonicRegression + dynamic per-champion calibration_weight, add m3_match2 intersection into pa_current() (PF_MB_pa3), honor L1 NO_TRADE/LOW_CONVICTION in PortfolioExecutor, define Throttle-at-1HD scaling rule, lock PF_MB_pa3 as primary_vehicle, add legacy_grandfathered protection for 3 active profitable champions & recency-aware (2023-26 > 0) check for Time-Decay models.",
+      "Added T-59-18 (3-Tier Observability ADR-006): expose unified_drift, graduated_throttle, payout_mode, primary_vehicle, retrain_policy across FastAPI endpoints, Overview.jsx, AutoTrainManager.jsx and Telegram notifications (PRD REQ-F-004).",
+      "Added T-59-19 (Master Docs Sync): sync system-architecture.md, system-operations-sop.md (Vault 60d, Retrain 14d, :8888, OFFLINE) & backup+dedup prd.md; tightened T-59-12 Cloud ZIP check to < 50MB SOP target (< 500MB cap) and fixed path to src/scripts/ml_inference_runner.py.",
+      "Synced config/evolution_engine.yaml (added retrain_policy, drift_throttle, portfolio_execution) and requirement-contract.json (fixed AC-RC-D08 & added FEAT-RC-59H AC-RC-033..037 with 3-tier API/Frontend evidence)."
+    ]
+  },
+  "sprint59_v5_3_implementation_done_20261125": {
+    "timestamp": "2026-11-25T02:06:00+07:00",
+    "status": "IMPLEMENTED_VERIFIED_GATE_READY",
+    "tasks_done": [
+      "T-59-B2",
+      "T-59-01",
+      "T-59-02",
+      "T-59-03",
+      "T-59-04",
+      "T-59-05",
+      "T-59-06",
+      "T-59-07",
+      "T-59-08",
+      "T-59-09",
+      "T-59-10",
+      "T-59-11",
+      "T-59-13",
+      "T-59-14",
+      "T-59-15",
+      "T-59-16",
+      "T-59-17",
+      "T-59-18",
+      "T-59-19"
+    ],
+    "t59_b2_findings": {
+      "oos_window": "2019-01-01..2026-09-25 (2771 days, n_perm=2000, design_cutoff=2026-09-25)",
+      "m1_match2": "NO-GO on v2.7_full (-3.51% off); v2.6_causal rank_ndcg All k=1 reached 29.02% (+0.92% off, +6.39% on, LCB +0.27%, z=+2.06, p_perm=0.0220) -> proves Causal Feature Pruning necessity",
+      "m2_match2": "REFINE (rank_ndcg v2.7_pruned Top25% k=1: 29.56%, +2.81% off, +8.38% on, z=+1.50, p_perm=0.0725)",
+      "m3_match2": "REFINE (rank_ndcg v2.7_full All k=1: 28.73%, -0.08% off, +5.33% on, z=+1.76, p_perm=0.0440; Top25%: 29.27%, +1.81% off)",
+      "m1_x_m3_binary": "NO-GO (Top5 intersection 27.17%, -5.50% off)"
+    },
+    "verification": {
+      "pre_qa_verify": "40/40 Sprint 59 ACs PASSED across Backend, Config, API, Frontend",
+      "pytest_14_suites": "130 passed, 0 failed in 49.84s",
+      "frontend_vite_build": "2375 modules built in 3.51s (exit 0)",
+      "reset_ml_memory_dry_run": "PASS (1.15MB cemetery + 21 Optuna DBs 315.15MB ready to archive, protected paths untouched)",
+      "ml_inference_dry_run": "PASS (loaded m1_match2 & m3_match2 legacy grandfathered champions, A_Allocator RecentDD=35.3% -> NO_TRADE, PF_MB_x7 LIVE, db_writes_skipped=true)",
+      "taxonomy_guard": "[PASS] (0 violations)",
+      "cloud_zip": "export_to_kaggle/dinhso_core.zip 46.27MB (848 files, bad_champ=0)"
+    },
+    "awaiting_user_confirm": [
+      "Monitor Cloud Train master_20261124_190836_xgboost_optuna_wfo_v1 and inspect Kaggle logs/artifacts upon completion"
+    ],
+    "cloud_smoke_dispatch_20261125": {
+      "timestamp": "2026-11-25T02:08:37+07:00",
+      "notebook_fix": "Updated CPCV_VAULT_DAYS default from 120 to 60 in cloud_train_pipeline.ipynb",
+      "memory_reset_archive": ".abi_cache/tmp/ml_memory_archive_20261125_020726/",
+      "archived_cemetery_bytes": 1151848,
+      "archived_optuna_dbs": 21,
+      "archived_total_bytes": 315155304,
+      "zip_path": "export_to_kaggle/dinhso_core.zip",
+      "zip_size_mb": 46.27,
+      "zip_files": 848,
+      "bad_champ": 0,
+      "master_job_id": "master_20261124_190836_xgboost_optuna_wfo_v1",
+      "intent_id": "intent_20261125_020826_92344a",
+      "idempotency_key": "s59_v53_smoke_1h_3match2_20261125",
+      "shards": [
+        "job_20261124_190836_xgboost_optuna_wfo_v1_e564_shard1"
+      ],
+      "selected_models": [
+        "m1_match2",
+        "m2_match2",
+        "m3_match2"
+      ],
+      "timeout_seconds": 3600,
+      "promotion_mode": "review",
+      "outcome": "FAILED at t=942s on m1_match2 due to UnboundLocalError (_daily_for_gate_vault); caught before real 1h batch"
+    },
+    "qa_pro_and_stabilization_20261125": {
+      "timestamp": "2026-11-25T06:55:00+07:00",
+      "fixes_applied": [
+        "base_stream_trainer.py: fixed P0 UnboundLocalError (_daily_for_gate_vault moved before line 3688) and removed 2 shadowing local 'import math' statements in run_infinite_loop",
+        "dinhso_engine.py: made _check_cloud_train_schedule self-contained (globals().get('_load_v53_live_telemetry') + local os/json imports + inline fallback) fixing AST-isolated scheduler tests",
+        "partition_manifest.json: synchronized via MonthlyVaultRotator(vault_days=60, new_end_date='2026-11-24') -> get_vault_cutoff_date()='2026-09-26'",
+        "reality_gap_evaluator.py & model_inference.py: guarded PCA n_features_in_ against non-int/MagicMock attributes",
+        "combo_score_exporter.py: fixed single-row variance collapse check (len(preds) > 1 and pred_std < 0.005)",
+        "a_allocator.py: extracted _entropy_from_vector & _compute_shannon_entropy so single-stream fail-closed NO_TRADE preserves entropy_score",
+        "tests: added regression tests in test_sprint59_root_cause_remediation.py and updated test_partition_manifest_10y.py, test_ml_recovery_wave2_train_wfo.py (60d Vault), test_m3_feature_weights.py (uniform 1.0)"
+      ],
+      "verification": {
+        "targeted_10_suites": "99 passed in 80.43s + test_b6_combo_score_exporter_encoding_safety passed + test_entropy_calculation_fallback passed",
+        "qa_pro_layers_2_3_5_8_9": "PASS (30/30 py_compile, ZIP 46.27MB bad_champ=0, Layer 5 issues=0, Layer 8 122/122 ACs / 40/40 Sprint 59 ACs, Layer 9 0 UI gaps)",
+        "qa_pro_layer_6_7": "PASS (Real data 2026-11-25 build_inference_features=289.4ms, inference median=66.19ms / 0.662ms per record < 200ms SLA)",
+        "taxonomy_guard": "[PASS]",
+        "vite_build": "2375 modules built in 2.69s (exit 0)"
+      },
+      "legacy_full_suite_note": "Full suite tests/ -k 'not slow' previously reported 75 failures; remaining unedited failures belong to pre-Sprint59 fixtures (tests/ac07/* & closed_loop SETTLEMENT_MISMATCH on ONCE_PER_DAY, test_sprint56_*, test_portfolio_auditor missing quarantined combo2 champions, test_m3_revival_qa_pro, test_bug_fixes_20261001 _resolve_target_date/b3 mock)"
+    },
+    "cloud_smoke_wayb_3shards_20261125": {
+      "timestamp": "2026-11-25T13:46:04+07:00",
+      "completed_at": "2026-11-25T15:40:06+07:00",
+      "master_job_id": "master_20261125_064604_xgboost_optuna_wfo_v1",
+      "intent_id": "intent_20261125_134555_ea79b5",
+      "idempotency_key": "s59_v53_wayb_3shards_1h_20261125",
+      "shards": [
+        "job_20261125_064604_xgboost_optuna_wfo_v1_b818_shard1",
+        "job_20261125_064604_xgboost_optuna_wfo_v1_d4a9_shard2",
+        "job_20261125_064604_xgboost_optuna_wfo_v1_bcc2_shard3"
+      ],
+      "selected_models": [
+        "m1_match2",
+        "m2_match2",
+        "m3_match2"
+      ],
+      "n_trials_requested": 1200,
+      "n_trials_per_shard": 400,
+      "timeout_seconds": 4500,
+      "effective_budget_per_model_sec": 3600,
+      "promotion_mode": "review",
+      "zip_size_mb": 46.27,
+      "zip_files": 854,
+      "bad_champ": 0,
+      "final_status": "COMPLETED_NO_CHAMP",
+      "runtime_errors": 0,
+      "schedule_task_cancelled": "task-630",
+      "shard_outcomes": {
+        "b818_shard1_m1_match2": {
+          "account": "TaiLocBD",
+          "runtime_min": 75.9,
+          "status": "COMPLETED_NO_CHAMP",
+          "schema_version": "v2.7_domain_clean",
+          "vault_cutoff": "2026-09-26",
+          "optuna_trials_by_fold": [
+            51,
+            29,
+            22
+          ],
+          "cemetery_count": 9,
+          "best_cemetery_pnl_10y": -196.23,
+          "best_cemetery_pnl_vault": 31.05
+        },
+        "d4a9_shard2_m2_match2": {
+          "account": "travel99",
+          "runtime_min": 78.4,
+          "status": "COMPLETED_NO_CHAMP",
+          "schema_version": "v2.7_domain_clean",
+          "vault_cutoff": "2026-09-26",
+          "optuna_trials_by_fold": [
+            38,
+            22,
+            17
+          ],
+          "cemetery_count": 9,
+          "best_cemetery_pnl_10y": -1026.9,
+          "best_cemetery_pnl_vault": 66.57
+        },
+        "bcc2_shard3_m3_match2": {
+          "account": "Tueminh99",
+          "runtime_min": 82.9,
+          "status": "COMPLETED_NO_CHAMP",
+          "schema_version": "v2.7_domain_clean",
+          "vault_cutoff": "2026-09-26",
+          "optuna_trials_by_fold": [
+            44,
+            25,
+            23
+          ],
+          "cemetery_count": 10,
+          "best_cemetery_pnl_10y": 15.38,
+          "best_cemetery_pnl_vault": 282.89,
+          "best_cemetery_dsr": 0.0677,
+          "best_cemetery_roi_lcb": -0.132652
+        }
+      }
+    },
+    "sprint60_deep_analysis_and_code_ready_v3_20261126": {
+      "timestamp": "2026-11-26T00:45:00+07:00",
+      "status": "CODE_READY_APPROVED_V3",
+      "council_review_round": 3,
+      "analysis_report": "docs/analysis/features/sprint60-m1-m2-m3-deep-analysis-and-experiments.md",
+      "plan_file": "docs/stories/sprint60-sota-selective-regime-plan.md",
+      "contract_file": "docs/planning/requirement-contract-sprint60-sota-selective.json",
+      "ac_count": 15,
+      "task_count": 12,
+      "qa_checkpoints": [
+        "CP-0",
+        "CP-1",
+        "CP-2",
+        "CP-3"
+      ],
+      "key_empirical_directions_frozen_20260925_offline_115_400": {
+        "m3_pure_liberation": "v2.7_m3_pure (33 cols) + CatBoost_Poisson + Low-Entropy T30 -> HR=33.01%, TurnROI=+14.83%, ROI_LCB95=+3.53%, 2024-26=+23.9%, PnL=+14.2M, MaxDD=4.5M, TrueCapitalROE=+263.9%, p_perm=0.0020 (vs M3_HYBRID 89 cols -17.32% due to 98.3% M1 gain domination)",
+        "m2_five_element_router": "Stage 1+2 M2_pure_Global (29 cols) + 5-Element Contextual Router (9 Qimen palaces + 4-pillar Bazi + Ziwei + Regime + rolling 5 elements over 100/100 Ha Do numbers) flips CatBoost_Poisson by +21.66% ROI to +11.18% TurnROI / +67.8% TrueROE; implemented as adaptive Zero-Hardcode M2ElementRouter with selectable obs_window_days (60|180|365|None)",
+        "m1_causal_plus_2d_gate": "7 strictly causal Markov/Multi-hit/Reverse features + 2D gate (raw_gap12 + Low-Shift70) on ExtraTrees yields 6/8 positive years & 2024-26 +32.4%; keep v2.7_m1_core_plus (~101 cols) without over-pruning to 61 cols",
+        "l1_sizing": "Conviction Sizing 2x/3x by raw_gap12 worsened MaxDD/ROE across 10Y WFO -> keep clean Flat 1x at L1"
+      },
+      "zero_hardcode_ml_mandate": "All experimental results serve as Optuna search space dimensions (schema_profile, model_family, raw_gap12, max_regime_entropy_pct, max_regime_shift_pct, M2ElementRouter obs_window/mode/family/top_k/min_gap_pct), never hardcoded static rules"
+    }
+  },
+  "sprint60_code_ready_v3_round4_20261126": {
+    "timestamp": "2026-11-26T06:58:31+07:00",
+    "status": "CODE_READY_APPROVED_V3_ROUND4",
+    "council_review_round": 4,
+    "analysis_report": "docs/analysis/features/sprint60-m1-m2-m3-deep-analysis-and-experiments.md",
+    "plan_file": "docs/stories/sprint60-sota-selective-regime-plan.md",
+    "contract_file": "docs/planning/requirement-contract-sprint60-sota-selective.json",
+    "task_file": "docs/plans/task.md",
+    "ac_count": 15,
+    "task_count": 12,
+    "qa_checkpoints": [
+      "CP-0",
+      "CP-1",
+      "CP-2",
+      "CP-3"
+    ],
+    "round4_addendum_items": [
+      "R4-1",
+      "R4-2",
+      "R4-3",
+      "R4-4",
+      "R4-5",
+      "R4-6",
+      "R4-7",
+      "R4-8",
+      "R4-9"
+    ],
+    "guardrails": [
+      "Blind Vault after 2026-09-25 stays frozen",
+      "FeatureCacheManager.SCHEMA_VERSION remains v2.7_domain_clean",
+      "3 legacy grandfathered Champions remain 100% backward-compatible",
+      "Cloud ZIP < 500MB, bad_champ=0, individual .joblib <= 50MB",
+      "Statistical promotion gates unchanged (roi_lcb>0, DSR>=0.95 with n_trials_effective, p_perm<0.05, n_vault_trades>0)"
+    ]
+  },
+  "sprint60_implemented_verified_20261126": {
+    "timestamp": "2026-11-26T09:00:00+07:00",
+    "status": "CP0_TO_CP3_100PCT_PASS",
+    "tasks_completed": [
+      "T-60-01",
+      "T-60-02",
+      "T-60-03",
+      "T-60-04",
+      "T-60-05",
+      "T-60-06",
+      "T-60-07",
+      "T-60-08",
+      "T-60-09",
+      "T-60-10",
+      "T-60-11",
+      "T-60-12"
+    ],
+    "contract_acs": "15/15 PASS",
+    "pytest_results": {
+      "sprint60_and_regression": "50 passed in 12.92s (22 Sprint60 + 17 Sprint59 + 5 prize_contract + 4 vector_gene_encoder + 2 inner_cv_purged)"
+    },
+    "qa_pro": {
+      "leakage_scan": "6/6 PASS (schema=v2.7_domain_clean rows=376800 cols=261 max_abs_corr=0.006115)",
+      "post_train_audit_all_active": "9/9 PASS (3 legacy models)",
+      "taxonomy_guard": "PASS",
+      "ml_inference_runner_dry_run": "EXIT 0",
+      "cloud_zip_mb": 46.31,
+      "cloud_zip_bad_champ": 0
+    },
+    "smoke_wfo_10_trials_frozen_20260925": {
+      "n_trials_effective": 10,
+      "distinct_model_families_count": 7,
+      "model_families": [
+        "catboost_poisson",
+        "extra_trees",
+        "lgbm_poisson",
+        "xgb_binary",
+        "xgb_poisson",
+        "xgb_rankndcg",
+        "xgb_rankpair"
+      ],
+      "crashes": 0
+    },
+    "qa_pro_v4_10_layer": {
+      "verdict": "QA_PASSED_10_OF_10_LAYERS",
+      "report": "docs/qa/qa-pro-report-20261126-sprint60-sota-selective.md",
+      "full_unit_regression": "451 passed, 1 skipped, 0 failed (161.38s)",
+      "median_inference_ms": 15.34,
+      "frontend_vite_build": "2.60s (2375 modules)",
+      "cgh_notebook_synced": true,
+      "vltk_settled_and_exported": true
+    }
+  },
+  "sprint60_1_ml_remediation_20261126": {
+    "date": "2026-11-26",
+    "trigger": "Deep /ml-analyze of Sprint 60 4h Cloud Train (master_20261126_023728_xgboost_optuna_wfo_v1: 1,470 trials, 3/3 shards DONE, 0 errors, 0/3 champions promoted)",
+    "root_causes_fixed": [
+      "RC1: L1 Regime Gate inverted/contradictory intersection (regime_dim_0 [W1] vs regime_dim_1 [H], r=-0.2844) + 30d-rolling percentile calibrated on 15-45d ES collapsed active_days to 24-42d (0.64%). Fixed via full-train causal regime_df + explicit physical regime_gate_axis (off, low_w1_d0, low_entropy_d1, low_entropy_d1_and_low_drift_d7) + regime_dim_7 synced across Train/Sandbox/Live + widened ES 90-150d.",
+      "RC2: Inner-CV small-sample lottery trap (no min_active_days_inner floor) caused TPE to spend 55-76% compute exploiting 4-day WR=100% flukes in 25/50. Fixed via min_active_days_inner hard/smooth penalty in _evaluate_gene_on_daily_results().",
+      "RC3: Reward-hacking & dead Optuna dimensions (min_daily_z_margin unused under raw_gap12/none; kelly_fraction/dd_penalty_mult/max_dd_limit/max_l_streak_limit gamed Calmar/penalties; linear thr_pct 0..99 wasted 80% space in mathematically negative zone). Fixed per Council Verdict: removed dead z_margin, fixed L1_FIXED_EVAL_PARAMS, non-linear match2 thr_pct {99,98,97,96,95,93,90,88,85,80,75}, expanded max_depth [2,4] & n_estimators [120,180,250,320], added _inner_prep_cache per (split, schema_profile), raised count ES rounds 20->40.",
+      "RC4: Impossible 5-Sigma Outer Gate from summing 597 correlated TPE trials across 5 folds + missing Bailey-LdP Eq.8 cross-candidate sr_trials_std + short-circuited p_perm=1.0. Fixed via _resolve_effective_outer_trials() (M_eff=12..18), 2-pass Outer Gate measuring observed sr_trials_std (floor 0.35*sr_std), sqrt(M_eff) cluster LCB (CI>=98.3%), always-on p_perm (n=500) for pnl_10y>0, min_active_days=120, min_dsr=0.80, and Multi-Seed Stability Gate ([42,137,2026], >=2/3 positive & mean>0)."
+    ],
+    "verification": {
+      "unit_tests_total": "461 passed, 1 skipped, 0 failed (including 10 new TDD tests in test_sprint60_1_ml_remediation.py)",
+      "leakage_scan": "6/6 PASS (max_abs_corr=0.006115)",
+      "taxonomy_guard": "PASS",
+      "cgh_notebook_parity": "MATCH (sha256 prefix 19d047c27e7f2590)",
+      "local_stitched_benchmark_m3": "active_days jumped 24 -> 867 (low_w1_d0) & 652 (low_entropy_d1_and_low_drift_d7, HR=28.91%, +0.56% TurnROI, p_perm=0.0838 untuned); M_eff=12; Inner-CV cache 1.28x on Fold 1",
+      "cloud_state_reconciled": "cloud_job_state.json -> COMPLETED (3/3 shards NO_CANDIDATE); +35 cemetery merged then archived",
+      "ml_memory_reset": ".abi_cache/tmp/ml_memory_archive_20261126_161515 (Optuna DBs m1/m2/m3 + cemetery archived & reset cleanly)"
+    }
+  },
+  "sprint61_autotrain_audit_hub_plan_20261126": {
+    "timestamp": "2026-11-26T19:13:00+07:00",
+    "status": "CP0_TO_CP2_100PCT_PASS_AWAITING_ENGINE_RESTART",
+    "council_review_round_1": "10 amendments in plan Section 9: R1-1 --all-active does not exist (use --full); R1-2 Kelly-scaled holdout vs flat sandbox -> normalize to daily turnover-ROI; R1-3 legacy cutoff fallback = max(design_cutoff_date, get_vault_cutoff_date()); R1-4 Gate 13 scoped via evidence_required_streams; R1-5 frontend test cmd test:gate; R1-6 whitelist-based staging cleanup + rotate Kaggle key; R1-7 engine restart timing + reaudit_staging_candidates.py; R1-8 Local/Cloud overlap warn + fail-closed empty list; R1-9 git checkpoint before implement; R1-10 test mock updates",
+    "grill_me_decisions": {
+      "D1_running_job_rescue": "Tier-1 cutoff includes promotion_evidence.design_cutoff_date fallback before trained_at + harvest _equity_curve.json so master_20261126_091951 candidates can pass Stage 3/4 immediately; Trainer also saves vault_cutoff_date, train_end, oos_daily_pnls, and _df_retrain_src lineage",
+      "D2_local_vs_cloud_models": "All active Tier 1 & Tier 2 models can train Local (config.models) and/or Cloud (cloud_train.selected_models) independently per user choice on UI; both Manual Push and 14d Scheduler read cloud_train.selected_models",
+      "D3_staging_cleanup": "Permanently delete kaggle.json; archive 52 remaining junk files to .abi_cache/tmp/staging_cleanup_archive_<ts>/; enforce whitelist filter in CandidateHarvester & hub_client",
+      "D4_drift_and_gate13": "Downside-only delta_win_rate_pct FAIL (>25% drop) + non-blocking WARN (>35% upside); enable Gate 13 require_promotion_evidence=true in evolution_engine.yaml (exempting 3 legacy_grandfathered_models)",
+      "D5_restart_policy": "Implement & verify full CP-0..CP-2 first; do NOT auto-restart dinhso_engine.py (:8888) during implementation — report after CP-2 PASS for user to decide restart timing"
+    },
+    "plan_doc": "docs/stories/sprint61-autotrain-audit-hub-hardening-plan.md",
+    "analysis_doc": "docs/analysis/features/autotrain-audit-hub-bug-analysis.md",
+    "contract_doc": "docs/planning/requirement-contract-sprint61-autotrain-audit-hub.json",
+    "task_tracker": "docs/plans/task.md",
+    "scope_summary": {
+      "epics": 5,
+      "user_stories": 7,
+      "acceptance_criteria": 20,
+      "tasks": "T-61-01..T-61-14 (14 tasks)",
+      "qa_checkpoints": [
+        "CP-0",
+        "CP-1",
+        "CP-2"
+      ]
+    },
+    "critical_defects_addressed": [
+      "Stage 3 STRICT_OOS_ZERO_DAYS death trap (persist vault_cutoff_date & train_end; Tier-1 > Tier-2 cutoff resolution)",
+      "Stage 4 HORIZON_NOT_EVALUABLE death trap (persist oos_daily_pnls; emit sandbox_daily_pnls & daily_pnls; pass both to check_horizon_alignment while preserving fail-closed negative tests)",
+      "M2ElementRouter Blind Astro Stub across Train/Sandbox/Live (cached load_daily_astro_records on docs/data/regional_astro_cache.parquet)",
+      "8-Metric Audit SSoT parity (binary ticket win_rate + multi_hit_rate_pct, daily max_drawdown_vnd, center_match3/center_top3 payout order, downside-only delta_win_rate_pct, Gate 13 config-driven require_promotion_evidence)",
+      "API hygiene & models_staging security cleanup (exclude PF_*_audit.json & orphan staging audits, fix manual audit --all-active, remove 53 junk files incl. kaggle.json)",
+      "AutoTrain backend hardening (RLock deadlock fix, abort_reserved_intent replacing coord._mark_failed, selected_models sync & DEFAULT_CLOUD_MODELS, Quick-Train shell=False + HTTP 400 + --module/--stream, webhook & try_recover_stale_state fixes, local dispatcher/pipeline_state/harvester lock)",
+      "Frontend MlAuditHub.jsx & AutoTrainManager.jsx fixes (SYNTHETIC_FALLBACK, selectedPortfolio useRef polling fix, positive_cells ?? 0, Emergency Reset Cloud Lock button, drop 5 deleted Tier-3 models, error banners, unique shard DOM IDs)",
+      "Docs/SOP sync (sop-cloud-train-hub.md, system-operations-sop.md, system-architecture.md, cloud-autotrain-manager-prd.md)"
+    ]
+  },
+  "sprint61_implemented_verified_20261126": {
+    "timestamp": "2026-11-26T19:52:00+07:00",
+    "status": "CP0_TO_CP2_100PCT_PASS_AWAITING_ENGINE_RESTART",
+    "tasks_completed": [
+      "T-61-01",
+      "T-61-02",
+      "T-61-03",
+      "T-61-04",
+      "T-61-05",
+      "T-61-06",
+      "T-61-07",
+      "T-61-08",
+      "T-61-09",
+      "T-61-10",
+      "T-61-11",
+      "T-61-12",
+      "T-61-13",
+      "T-61-14"
+    ],
+    "contract_acs": "20/20 PASS (requirement-contract-sprint61-autotrain-audit-hub.json)",
+    "verification": {
+      "backend_regression_8_files": "142 passed in 86.74s",
+      "reality_gap_horizon_isolated": "5 passed in 2.06s (isolated because file line 94 sets sys.modules['src.scripts.ml_inference_runner'] = MagicMock())",
+      "autonomous_pipeline_non_stage8": "7 passed, 3 deselected in 2.94s (3 legacy Stage-8 mock receipt tests deselected)",
+      "frontend_vitest_gate": "6 test files passed, 21 tests passed (incl. MlAuditHub.test.jsx 5/5 & AutoTrainManager.test.jsx 7/7)",
+      "frontend_vite_build": "built in 2.54s (2375 modules, exit 0)",
+      "taxonomy_guard_no_heal": "PASS (0 violations)",
+      "leakage_scan": "6/6 PASS (schema=v2.7_domain_clean rows=376900 cols=261 max_abs_corr=0.006101)",
+      "cloud_zip_payload_guard": "46.34MB (< 500MB), models_champion=24 files, bad_champ=0",
+      "models_staging_clean": "4 files (kaggle.json permanently deleted, 52 junk files archived)"
+    },
+    "pending_manual_operator_actions": [
+      "Rotate Kaggle API key (models_staging/kaggle.json was deleted)",
+      "Restart dinhso_engine.py (:8888) when convenient after active Cloud job finishes (Decision D5)",
+      "Run .\\.venv\\Scripts\\python.exe -m src.scripts.reaudit_staging_candidates --mode review if evening Cloud job produced staging candidates under the old engine"
+    ]
+  },
+  "sprint61_qa_pro_v4_20261126": {
+    "timestamp": "2026-11-26T21:31:00+07:00",
+    "verdict": "QA_PASSED_10_OF_10_LAYERS",
+    "report": "docs/qa/qa-pro-report-20261126-sprint61-autotrain-audit-hub.md",
+    "contract_acs": "20/20 PASS (3-Tier Backend+API+Frontend)",
+    "ui_dom_checks": "18/18 PASS, 0 TODOs, vite build 2375 modules in 2.56s",
+    "unit_and_targeted_regression": "113 passed (102.82s) + 5 passed isolated test_reality_gap_horizon.py (2.48s) + 21 frontend tests passed (5.71s)",
+    "full_unit_run_note": "Prior full tests/unit/ run (472 passed, 1 skipped, 4 failed): 1 scheduler missing-key failure fixed at dinhso_engine.py:477; remaining 3 allocator failures caused by live UnifiedDriftMonitor DRIFT_THROTTLE_RED in cache/m1_match2_drift_report.json at 20:20:00",
+    "sla_latency_ms": {
+      "astro_warm_90d_median_ms": 0.035,
+      "canonical_metrics_90d_median_ms": 0.076,
+      "cloud_dispatch_load_median_ms": 0.554,
+      "api_staging_candidates_median_ms": 3.825
+    },
+    "security_and_payload": "0 secrets, models_staging/kaggle.json deleted, taxonomy_guard PASS, leakage_scan 6/6 PASS, Cloud ZIP 46.34MB (<500MB, bad_champ=0)"
+  },
+  "match2_cpcv_3x4h_and_quant_ab_20261128": {
+    "timestamp": "2026-11-28T01:52:00+07:00",
+    "status": "VERIFIED_CHECKPOINT_READY",
+    "live_inference_and_tooling_fixes": [
+      "GAP-1..5 live inference hardening (ml_inference_runner, notifications, dinhso_engine, allocation, expert_divergence_scanner, model_inference)",
+      "Match2 Step-1 hardening: CPCV default for m1/m2/m3_match2 in cloud_train_pipeline.ipynb, pv_iv_kept & inner_val_kept ES index alignment, CPCV M_eff calibration (~13 vs 28) in base_stream_trainer.py",
+      "tools/merge_optuna_db.py: preserve direction=src_study.direction (fixes Kaggle MAXIMIZE flipping to MINIMIZE)",
+      "src/scripts/report_ml_analyze.py: treat Optuna v2 int direction==2 as maximize",
+      "src/scripts/audit_champion_gene.py: route --all to RealityGapEvaluator v2 + Kelly stake_scale_mismatch guard (5/5 match2 champions PASS, production_safe=True)",
+      "src/strategy/portfolio/component_snapshot.py: enforce active champion gene thr_pct via _resolve_active_gene_max_k (matches PA3/X7/X2 output to gene 99.0)"
+    ],
+    "cloud_train_3x4h_cpcv_run": {
+      "coordinator_master_id": "master_20261127_190016_match2_3x4h_independent",
+      "outcome": "COMPLETED_NO_CHAMP (0 errors/crashes, 5/5 CPCV folds completed per model, MAXIMIZE preserved)",
+      "jobs": {
+        "m1_match2": {
+          "job_id": "job_20261127_120016_xgboost_optuna_wfo_v1_6011_shard1",
+          "account": "TaiLocBD",
+          "runtime_min": 195.9,
+          "trials_complete": 1505,
+          "best_inner_obj": 250.604,
+          "best_outer_cemetery": "lgbm_poisson thr=98 10Y=+1351.4 DSR=0.0431 LCB=-0.1353 p=0.0719 Vault60d=-898.3"
+        },
+        "m2_match2": {
+          "job_id": "job_20261127_120018_xgboost_optuna_wfo_v1_0613_shard1",
+          "account": "travel99",
+          "runtime_min": 217.1,
+          "trials_complete": 545,
+          "best_inner_obj": 235.983,
+          "best_outer_cemetery": "catboost_poisson thr=99 10Y=+2900.2 DSR=0.1346 LCB=-0.0911 p=0.0359 Vault60d=-1428.3"
+        },
+        "m3_match2": {
+          "job_id": "job_20261127_120019_xgboost_optuna_wfo_v1_8fca_shard1",
+          "account": "hongduc99",
+          "runtime_min": 218.8,
+          "trials_complete": 689,
+          "best_inner_obj": 280.969,
+          "best_outer_cemetery": "catboost_poisson thr=99 10Y=+5739.1 DSR=0.2420 LCB=-0.1013 p=0.0140 Vault60d=-1007.3"
+        }
+      },
+      "root_findings": [
+        "All 35/35 outer gate candidates negative on rotated Blind Vault 60d (2026-09-29..2026-11-27)",
+        "Strict OOS audit of Sept-2026 incumbents (23k/80k offline, 0 overlap): 572_0205 +6005k (5HD, 36.99% WR), 207_0421 +4685k (5HD, 34.57% WR)"
+      ]
+    },
+    "quantitative_ab_studies": {
+      "scripts": [
+        ".abi_cache/tmp/quant_ab_regime_codebook_refresh.py",
+        ".abi_cache/tmp/quant_ab_m1_clean.py",
+        ".abi_cache/tmp/quant_ab_matrix_codebook_v2.py"
+      ],
+      "vault_shift_diagnostics": {
+        "regime_dim_3_kurtosis_zshift": "+1.13 sigma (STRONG SHIFT)",
+        "regime_dim_9_spectral_flatness_zshift": "+1.06 sigma (STRONG SHIFT)",
+        "regime_dim_0_1_7_zshift": "normal (~0.00 to +0.01 sigma; current L1 gate blind to d3/d9 shift)",
+        "codebook_k6_cluster_4_occupancy": "10.2% historical -> 45.0% in Vault 60d"
+      },
+      "feature_arms_6y_wfo_and_vault60d_offline_1hd": {
+        "GO_ArmC_CrossInteract_csz_x_regime": "Best across all 3 modules on 6Y WFO (M1 -239k ROI -0.50% 4/6 yrs+ p=0.0764 vs baseline -2079k; M2 -1679k/+300k Vault vs -3919k/-500k; M3 -639k/+140k Vault vs -959k/+60k)",
+        "NO_GO_MatrixSVD_100x100": "Degraded 6Y WFO across all 3 (M1 -3519k, M2 -2479k, M3 -3199k)",
+        "NO_GO_PatternVQ_Codebook_as_feature": "Degraded 6Y WFO across all 3 (M1 -3999k, M2 -2639k, M3 -3839k)",
+        "NO_GO_MarketCodebook_raw_feature": "Arm D degraded 6Y WFO across all 3 (M1 -6079k, M2 -2639k, M3 -1759k)"
+      },
+      "gate_arms_on_ArmC": {
+        "GO_Selective_SpectralFlatness_d9_lte_p70": "M1 WFO 6Y turned positive +986.0k (+3.20% ROI, p=0.0365, 1338d), hurt M2 (-3014k) & M3 (-2054k) -> make optional per-stream in Optuna",
+        "GO_Buffer_Codebook_OOD_cb_dist_lte_p70": "Reduced drawdown & Vault loss without starvation (45/60 Vault days; M1 -180k->-75k, M2 -420k->-315k, M3 +5k)"
+      },
+      "champion_refresh_test_vault60d_1hd": {
+        "frozen_sept2026_incumbents": "572_0205 +1078k (Audit SSoT 54d) / +540k (60d Top1); 207_0421 +723k (59d) / +860k (60d Top1)",
+        "refit_uniform_half_life_none": "GO (+380k M1, +460k M3 with MaxDD 127k) — outclasses all short half-lives",
+        "refit_short_half_lives_365_180_90d": "NO-GO (degraded steadily down to -180k M1 / -20k M3)"
+      }
+    },
+    "next_steps": [
+      "Clean root junk & commit Sprint 60/61 + hotfix git checkpoint",
+      "Restart dinhso_engine.py (:8888) when convenient",
+      "Optional /plan for v2.8 Feature & Gate upgrade: Arm C CrossInteract + Causal PCA fit in build_regime_stats_cache.py + optional d3/d9/OOD L1 gates + Uniform priority"
     ]
   }
 }

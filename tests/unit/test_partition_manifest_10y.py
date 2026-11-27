@@ -24,7 +24,8 @@ class TestPartitionManifest10Y(unittest.TestCase):
             
         meta = manifest["metadata"]
         self.assertGreaterEqual(meta["total_blocks"], 120, f"Tổng số blocks {meta['total_blocks']} phải >= 120")
-        self.assertEqual(meta["vault_blocks_count"], 4, f"Vault blocks {meta['vault_blocks_count']} phải bằng 4 (120 ngày)")
+        self.assertEqual(meta["vault_days"], 60, f"Vault days {meta['vault_days']} phải bằng 60 (Sprint 59 SSoT)")
+        self.assertEqual(meta["vault_blocks_count"], 2, f"Vault blocks {meta['vault_blocks_count']} phải bằng 2 (60 ngày)")
         self.assertEqual(meta["block_size_days"], 30)
         self.assertEqual(meta["purge_days"], 7)
         self.assertEqual(meta["group_size_blocks"], 10)
@@ -45,18 +46,19 @@ class TestPartitionManifest10Y(unittest.TestCase):
         assert (train_blocks | holdout_blocks | vault_blocks) == all_blocks
 
     def test_vault_holdout_date_coverage(self):
-        """Xác nhận tập Vault bao phủ chính xác 120 ngày gần nhất của dataset."""
+        """Xác nhận tập Vault bao phủ chính xác 60 ngày gần nhất của dataset."""
         loader = PartitionGuardedLoader()
         vault_blocks = loader.get_vault_blocks()
-        assert len(vault_blocks) == 4
+        assert len(vault_blocks) == 2
         
-        # Ngày kết thúc của block cuối cùng phải là 2026-08-15
+        # Ngày kết thúc của block cuối cùng khớp metadata.time_range của manifest hiện hành
+        expected_end = loader.manifest["metadata"]["time_range"].split(" to ")[1].strip()
         last_block_id = str(len(loader.blocks_definition) - 1)
         assert last_block_id in vault_blocks
-        assert vault_blocks[last_block_id]["end"] == "2026-08-15"
+        assert vault_blocks[last_block_id]["end"] == expected_end
         
-        # Ngày 2026-08-01 phải nằm trong Vault
-        assert loader.is_date_in_vault("2026-08-01") is True
+        # Ngày kết thúc gần nhất phải nằm trong Vault
+        assert loader.is_date_in_vault(expected_end) is True
         # Ngày 2018-01-01 không được nằm trong Vault
         assert loader.is_date_in_vault("2018-01-01") is False
 
@@ -64,8 +66,9 @@ class TestPartitionManifest10Y(unittest.TestCase):
         """Kiểm tra chức năng lọc dữ liệu Train, Holdout, và Vault."""
         loader = PartitionGuardedLoader()
         
-        # Mock DataFrame 10 năm
-        dates = pd.date_range(start="2016-06-01", end="2026-08-15", freq="D").strftime("%Y-%m-%d")
+        # Mock DataFrame bao phủ đúng time_range của manifest hiện hành
+        start_s, end_s = [p.strip() for p in loader.manifest["metadata"]["time_range"].split(" to ")]
+        dates = pd.date_range(start=start_s, end=end_s, freq="D").strftime("%Y-%m-%d")
         df_mock = pd.DataFrame({"date": dates, "val": range(len(dates))})
         
         # 1. Lọc Train Data
@@ -77,7 +80,7 @@ class TestPartitionManifest10Y(unittest.TestCase):
             
         # 2. Lọc Vault Data
         df_vault = loader.filter_vault_data(df_mock)
-        assert len(df_vault) >= 110  # ~120 ngày
+        assert len(df_vault) >= 55  # ~60 ngày (Sprint 59 SSoT)
         for d in df_vault["date"]:
             assert loader.is_date_in_vault(d) is True
 
@@ -87,8 +90,10 @@ class TestPartitionManifest10Y(unittest.TestCase):
         loader = PartitionGuardedLoader()
         loader._ml_mode = True
         
-        # Tạo df chứa ngày Vault (2026-07-01)
-        df_leaked = pd.DataFrame({"date": ["2016-07-01", "2026-07-01"], "val": [1, 2]})
+        # Lấy trực tiếp 1 ngày thuộc block Vault cuối cùng từ manifest
+        last_vault_id = str(max(int(b) for b in loader.vault_blocks))
+        vault_sample_date = loader.blocks_definition[last_vault_id]["end"]
+        df_leaked = pd.DataFrame({"date": ["2016-07-01", vault_sample_date], "val": [1, 2]})
         
         with self.assertRaises(PartitionViolationError) as exc_info:
             loader.validate_dataframe(df_leaked)
@@ -120,7 +125,7 @@ class TestPartitionManifest10Y(unittest.TestCase):
             n_active + n_vault, expected_total,
             f"Tổng block ({n_active + n_vault}) không khớp tổng kỳ vọng ({expected_total})."
         )
-        self.assertEqual(n_active, 121)
-        self.assertEqual(n_vault, 4)
-        self.assertEqual(expected_total, 125)
+        self.assertGreaterEqual(n_active, 121)
+        self.assertEqual(n_vault, 2)
+        self.assertGreaterEqual(expected_total, 125)
 

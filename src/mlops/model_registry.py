@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Optional, Dict, Any, Set
 
 from src.mlops.pnl_resolver import resolve_sandbox_pnl
+from src.data.prize_contract import settlement_version_for_stream
 
 logger = logging.getLogger(__name__)
 
@@ -129,21 +130,22 @@ def is_model_audit_safe(
             logger.warning(f"[ModelRegistry-GOVERNANCE] Model {os.path.basename(model_path)} bị Viện Kiểm Sát từ chối (production_safe: False / FAIL) -> Loại khỏi danh sách Live.")
             return False
 
-        # P0.1-EXT: settlement_version PHẢI là ONCE_PER_DAY nếu là combo stream
+        # F1-04a: Stream-specific settlement_version gate (MULTI_HIT_PER_NUMBER for match2, ONCE_PER_DAY for combo2/top2)
         _sv = audit_data.get("settlement_version") or audit_data.get("ledger", {}).get("settlement_version")
+        _expected_sv = settlement_version_for_stream(stream or basename)
         is_combo = "combo" in stream.lower() or "cb" in stream.lower()
         if is_combo:
-            if _sv != "ONCE_PER_DAY":
+            if _sv != _expected_sv:
                 logger.warning(
-                    f"[ModelRegistry-GOVERNANCE] Combo model {os.path.basename(model_path)} yêu cầu settlement_version='ONCE_PER_DAY' "
+                    f"[ModelRegistry-GOVERNANCE] Combo model {os.path.basename(model_path)} yêu cầu settlement_version='{_expected_sv}' "
                     f"(hiện là '{_sv}') -> Loại khỏi danh sách Live."
                 )
                 return False
         else:
-            if _sv is not None and _sv != "ONCE_PER_DAY":
+            if _sv is not None and _sv != _expected_sv:
                 logger.warning(
                     f"[ModelRegistry-GOVERNANCE] Model {os.path.basename(model_path)} có settlement_version='{_sv}' "
-                    f"(cần ONCE_PER_DAY) -> Loại khỏi danh sách Live."
+                    f"(cần '{_expected_sv}') -> Loại khỏi danh sách Live."
                 )
                 return False
 
@@ -257,15 +259,27 @@ class ModelRegistry:
         except Exception as e:
             logger.error(f"Lỗi ghi Registry: {e}")
 
-    def save_and_promote(self, model, module: str, stream: str, auc_score: float, holdout_pnl: float = None, max_drawdown: float = None) -> bool:
+    def save_and_promote(
+        self,
+        model,
+        module: str,
+        stream: str,
+        auc_score: float,
+        holdout_pnl: float = None,
+        max_drawdown: float = None,
+        pr_auc_lift: Optional[float] = None,
+    ) -> bool:
         """
         Lưu model vào đĩa cứng với version là thời gian hiện tại.
-        Nếu AUC >= MIN_AUC_TO_PROMOTE, sao chép đè lên file 'latest' và ghi danh vào Registry.
+        Nếu AUC >= MIN_AUC_TO_PROMOTE (hoặc sparse stream đạt PR-AUC lift >= 1.05),
+        sao chép đè lên file 'latest' và ghi danh vào Registry.
         Trả về True nếu được Promote, False nếu chỉ lưu nháp.
         """
         # Reject malformed or non-finite gate inputs before writing model files.
         try:
-            if auc_score is None or not all(math.isfinite(float(v)) for v in (auc_score, holdout_pnl, max_drawdown) if v is not None):
+            if auc_score is None or not all(
+                math.isfinite(float(v)) for v in (auc_score, holdout_pnl, max_drawdown, pr_auc_lift) if v is not None
+            ):
                 logger.warning("[%s_%s] NOT PROMOTED: non-finite quality metric", module, stream)
                 return False
         except (ValueError, TypeError):
@@ -278,7 +292,7 @@ class ModelRegistry:
         if max_drawdown is not None and max_drawdown > 0.30:
             logger.warning(f"[{module}_{stream}] NOT PROMOTED: Drawdown = {max_drawdown:.1%} > 30%")
             return False
-        # --- Logic promote cũ giữ nguyên từ đây ---
+        # --- Logic promote ---
         today_str = datetime.now().strftime('%Y%m%d_%H%M%S')
         model_filename = f"{module}_{stream}_{today_str}_auc{auc_score:.3f}.pkl"
         model_path = CACHE_DIR / model_filename
@@ -287,8 +301,14 @@ class ModelRegistry:
         joblib.dump(model, model_path)
         logger.info(f"💾 Đã lưu model: {model_filename}")
 
+        # Sparse streams evaluate calibration/ranking via PR-AUC lift alongside ROC-AUC
+        # (Các stream thưa đánh giá ranking theo PR-AUC lift song song với ROC-AUC)
+        stream_tag = f"{module}_{stream}".lower()
+        is_sparse_stream = any(tok in stream_tag for tok in ("combo", "cb2", "cb3", "top2", "top3", "match3", "sniper"))
+        lift_promoted = bool(is_sparse_stream and pr_auc_lift is not None and float(pr_auc_lift) >= 1.05)
+
         is_promoted = False
-        if auc_score >= MIN_AUC_TO_PROMOTE:
+        if auc_score >= MIN_AUC_TO_PROMOTE or lift_promoted:
             latest_filename = f"{module}_{stream}_latest.pkl"
             latest_path = CACHE_DIR / latest_filename
             
@@ -300,18 +320,27 @@ class ModelRegistry:
             stream_key = f"{module}_{stream}"
             if stream_key not in registry["models"]:
                 registry["models"][stream_key] = []
-                
-            registry["models"][stream_key].append({
+
+            entry = {
                 "filename": model_filename,
                 "auc": auc_score,
-                "promoted_at": datetime.now().isoformat()
-            })
+                "promoted_at": datetime.now().isoformat(),
+            }
+            if pr_auc_lift is not None:
+                entry["pr_auc_lift"] = float(pr_auc_lift)
+            registry["models"][stream_key].append(entry)
             self._save_registry(registry)
             
-            logger.info(f"🚀 [PROMOTED] Model {stream_key} lên bản Production (AUC = {auc_score:.4f})")
+            logger.info(
+                f"🚀 [PROMOTED] Model {stream_key} lên bản Production "
+                f"(AUC = {auc_score:.4f}, PR-AUC Lift = {pr_auc_lift if pr_auc_lift is not None else 'N/A'})"
+            )
             is_promoted = True
         else:
-            logger.warning(f"⚠️ [NOT PROMOTED] Model {module}_{stream} có AUC = {auc_score:.4f} < {MIN_AUC_TO_PROMOTE}")
+            logger.warning(
+                f"⚠️ [NOT PROMOTED] Model {module}_{stream} có AUC = {auc_score:.4f} < {MIN_AUC_TO_PROMOTE} "
+                f"(PR-AUC Lift = {pr_auc_lift})"
+            )
 
         self._cleanup_old_models(module, stream, keep=7)
         return is_promoted
@@ -355,20 +384,54 @@ class ModelRegistry:
         """
         import glob as _glob
 
-        if quarantined_models is None:
-            quarantined_models = set()
-            try:
-                tc_path = "config/trade_champions.json"
-                if os.path.exists(tc_path):
-                    with open(tc_path, "r", encoding="utf-8") as tcf:
-                        tc_data = json.load(tcf)
+        _disabled_models = set()
+        _shadow_models = set()
+        try:
+            tc_path = "config/trade_champions.json"
+            if os.path.exists(tc_path):
+                with open(tc_path, "r", encoding="utf-8") as tcf:
+                    tc_data = json.load(tcf)
+                if quarantined_models is None:
+                    quarantined_models = set()
                     for q in tc_data.get("quarantined", []):
                         if isinstance(q, dict):
                             quarantined_models.add(q.get("model", ""))
                         elif isinstance(q, str):
                             quarantined_models.add(q)
-            except Exception as e:
-                logger.warning(f"[ModelRegistry] Không đọc được trade_champions.json: {e}")
+                raw_disabled = tc_data.get("_disabled_models", {})
+                if isinstance(raw_disabled, dict):
+                    _disabled_models = {str(k).strip().lower() for k in raw_disabled.keys() if k}
+                elif isinstance(raw_disabled, list):
+                    _disabled_models = {str(k).strip().lower() for k in raw_disabled if k}
+                raw_shadow = tc_data.get("shadow_models", [])
+                if isinstance(raw_shadow, dict):
+                    for k, v in raw_shadow.items():
+                        if k:
+                            _shadow_models.add(str(k).strip())
+                        if isinstance(v, str) and v:
+                            _shadow_models.add(v.strip())
+                elif isinstance(raw_shadow, list):
+                    for sm in raw_shadow:
+                        if isinstance(sm, dict):
+                            if sm.get("model"):
+                                _shadow_models.add(str(sm["model"]).strip())
+                        elif isinstance(sm, str) and sm:
+                            _shadow_models.add(sm.strip())
+        except Exception as e:
+            logger.warning(f"[ModelRegistry] Không đọc được trade_champions.json: {e}")
+
+        if quarantined_models is None:
+            quarantined_models = set()
+
+        stream_key_lower = f"{module}_{stream}".lower()
+        if stream_key_lower in _disabled_models and not allow_shadow:
+            logger.info(f"[ModelRegistry-GOVERNANCE] Stream {stream_key_lower} nằm trong _disabled_models -> Bỏ qua Live.")
+            return None
+
+        # Exclude shadow_models from LIVE selection; permit them when allow_shadow=True (Loại shadow_models khỏi Live)
+        effective_excluded = set(quarantined_models)
+        if not allow_shadow and _shadow_models:
+            effective_excluded.update(_shadow_models)
 
         # 1. Tìm champion mới nhất theo module + stream (hỗ trợ .joblib, .json, .ubj và .pkl Hierarchical)
         patterns = [
@@ -401,6 +464,9 @@ class ModelRegistry:
             "_pnl_report.json",
             "_oos_audit.jsonl",
             "_pca_encoder.pkl",
+            "_regime_scaler.pkl",
+            "_element_router.joblib",
+            "_element_router.pkl",
             "_preprocessing.json",
             "_activation.json",
         ]
@@ -423,7 +489,7 @@ class ModelRegistry:
 
         safe_files = [
             f for f in champion_files
-            if is_model_audit_safe(f, stream=stream, allow_shadow=allow_shadow, quarantined_models=quarantined_models)
+            if is_model_audit_safe(f, stream=stream, allow_shadow=allow_shadow, quarantined_models=effective_excluded)
         ]
         if not safe_files:
             logger.warning(f"[ModelRegistry-GOVERNANCE] CẢNH BÁO: Tất cả candidate của {module}_{stream} đều tạch Audit hoặc bị Quarantine! (NO_SAFE_MODEL) -> Dừng, không load trọng số live.")

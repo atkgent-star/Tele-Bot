@@ -113,6 +113,8 @@ def build_inference_features(target_date_str: str = None):
 
         if df_infer is None or df_infer.empty:
             raise ValueError("Polars parquet scan trả về rỗng")
+        if "date" not in df_infer.columns or target_date not in df_infer["date"].astype(str).values:
+            raise ValueError(f"Cache 2D không chứa ngày mục tiêu {target_date}")
 
         # Fast Path cho 3D nếu có cache
         cache_key_3d = f"3digit_MB_inference_{target_date}"

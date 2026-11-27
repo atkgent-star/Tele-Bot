@@ -47,6 +47,7 @@ class PrizeResult:
     source: str                             # "primary" | "fallback_daiphat" | "manual"
     provenance_hash: str                    # SHA256 của raw HTML/JSON nguồn
     is_complete: bool                       # True nếu đủ 27 giải đúng hạng (với MB)
+    prize_list_2d: Tuple[str, ...] = ()     # Tuple 2D suffixes giữ nguyên số lần lặp đa nháy (27 giải MB)
 
 
 class PrizeContract:
@@ -149,9 +150,8 @@ class PrizeContract:
             is_complete = len(all_valid_prizes_list) > 0
 
         # Trích 2 chữ số cuối (2D suffix) từ danh sách các giải hợp lệ
-        suffixes_2d = {
-            p[-2:] for p in all_valid_prizes_list if len(p) >= 2
-        }
+        list_2d = tuple(p[-2:] for p in all_valid_prizes_list if len(p) >= 2)
+        suffixes_2d = set(list_2d)
 
         return PrizeResult(
             date=date_str,
@@ -162,6 +162,7 @@ class PrizeContract:
             source=source,
             provenance_hash=provenance,
             is_complete=is_complete,
+            prize_list_2d=list_2d,
         )
 
     @classmethod
@@ -186,7 +187,8 @@ class PrizeContract:
             if s.isdigit() and len(s) >= 2:
                 valid_tokens.append(s)
 
-        suffixes_2d = {p[-2:] for p in valid_tokens if len(p) >= 2}
+        list_2d = tuple(p[-2:] for p in valid_tokens if len(p) >= 2)
+        suffixes_2d = set(list_2d)
 
         # Nếu không có thông tin rank thì không thể xác thực 100% is_complete cho MB
         is_complete = (len(valid_tokens) == TOTAL_MB_PRIZES) if region == "MB" else len(valid_tokens) > 0
@@ -200,6 +202,7 @@ class PrizeContract:
             source=source,
             provenance_hash=provenance,
             is_complete=is_complete,
+            prize_list_2d=list_2d,
         )
 
 
@@ -239,4 +242,41 @@ def evaluate_combo_settlement(
         "total_revenue": float(total_revenue),
         "net_pnl": float(net_pnl),
         "winning_combos": winning_combos,
+    }
+
+
+# ---------------------------------------------------------------------------
+# F1-04a: Stream-Specific Settlement Single Source of Truth (AMD-01)
+# ---------------------------------------------------------------------------
+SETTLEMENT_MULTI_HIT = "MULTI_HIT_PER_NUMBER"
+SETTLEMENT_ONCE_PER_DAY = "ONCE_PER_DAY"
+
+
+def settlement_version_for_stream(stream: str) -> str:
+    """Return canonical settlement_version for a stream (MULTI_HIT_PER_NUMBER for match2, ONCE_PER_DAY for combo2/top2)."""
+    s = (stream or "").strip().lower()
+    return SETTLEMENT_MULTI_HIT if "match2" in s or "match_2" in s else SETTLEMENT_ONCE_PER_DAY
+
+
+def settle_match2_day(
+    selected: Iterable[Any],
+    draw_numbers: Iterable[Any],
+    payout: float,
+    cost: float,
+) -> Dict[str, Any]:
+    """Settle a single match2 day using multi-hit Counter parity (Chấm điểm 1 ngày match2 theo số lần nổ thực tế)."""
+    from collections import Counter
+
+    selected_list = [str(n).strip().zfill(2) for n in (selected or []) if str(n).strip()]
+    counts = Counter(str(n).strip().zfill(2) for n in (draw_numbers or []) if str(n).strip())
+    hits = sum(int(counts.get(n, 0)) for n in selected_list)
+    total_cost = float(len(selected_list) * float(cost))
+    total_payout = float(hits * float(payout))
+    return {
+        "bets": len(selected_list),
+        "hits": hits,
+        "payout": total_payout,
+        "cost": total_cost,
+        "net_pnl": total_payout - total_cost,
+        "settlement_version": SETTLEMENT_MULTI_HIT,
     }

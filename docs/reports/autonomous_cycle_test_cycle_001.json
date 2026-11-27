@@ -3,7 +3,7 @@
   "mode": "review",
   "job_id": null,
   "candidate_ids": null,
-  "started_at": "2026-10-02T09:00:37.207129",
+  "started_at": "2026-11-26T19:50:34.986177",
   "stages_completed": [
     "1_train",
     "2_staging_ingestion",
@@ -16,7 +16,7 @@
   ],
   "status": "COMPLETED",
   "details": {
-    "harvested_count": 0,
+    "harvested_count": 2,
     "candidates_found": 0,
     "sandbox_evaluations": [],
     "audit_summaries": [],
@@ -26,5 +26,5 @@
     "ghost_blocked": [],
     "live_inference": "SKIPPED_NO_PROMOTION"
   },
-  "completed_at": "2026-10-02T09:00:44.409778"
+  "completed_at": "2026-11-26T19:50:35.114229"
 }

@@ -14,13 +14,13 @@ import pandas as pd
 import xgboost as xgb
 from typing import Tuple
 from datetime import datetime
-from sklearn.metrics import roc_auc_score, log_loss
+from sklearn.metrics import roc_auc_score, log_loss, average_precision_score
 import logging
 
 from src.strategy.trainers.base_stream_trainer import BaseStreamTrainer
 from src.strategy.combo_feature_engineer import ComboFeatureEngineer
 from src.strategy.combo_pnl_evaluator import evaluate_combo_pnl
-from src.strategy.evolutionary_gym import get_payout_config
+from src.strategy.evolutionary_gym import get_payout_config, resolve_payout_mode
 from src.strategy.random_split_validator import PurgedTimeSeriesSplit
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s [%(levelname)s] %(message)s')
@@ -52,8 +52,9 @@ class ComboMetaTrainer(BaseStreamTrainer):
             logger.error("Dataset rỗng.")
             return
             
+        active_payout_mode = resolve_payout_mode()
         try:
-            payout_cfg = get_payout_config("MB", "offline")
+            payout_cfg = get_payout_config("MB", active_payout_mode)
             mapped_stream = "combo2" if self.stream_name == "cb2" else "combo3"
             cost_per_bet = float(payout_cfg.get(f"{mapped_stream}_cost", 1.0))
             win_payout   = float(payout_cfg.get(f"{mapped_stream}_payout", 10.0))
@@ -125,47 +126,110 @@ class ComboMetaTrainer(BaseStreamTrainer):
             logger.info(f"  Train: {len(X_train)} mẫu | Val (OOS): {len(X_val)} mẫu")
 
             metrics = self.train(X_train, y_train, X_val, y_val, loop_id=i)
-            val_auc = metrics.get("val_auc", 0.0)
+            val_auc = 0.0
+            pr_auc = 0.0
+            baseline_pr = 0.0
+            pr_auc_lift = 0.0
 
-            # === PNL EVALUATOR ĐÚNG LUẬT TỔ HỢP ===
-            holdout_pnl = 0
+            # === PNL EVALUATOR ĐÚNG LUẬT TỔ HỢP (Tách Val_Tune vs Unseen Chronological OOS) ===
+            # Chronologically split X_val so top_k is NEVER chosen and scored on the same dates
+            # (Tách nửa đầu val để chọn top_k, đánh giá cuối cùng trên nửa sau OOS chưa từng thấy)
+            holdout_pnl = 0.0
             best_top_k = None
+            best_n_bets = 0
+            best_n_wins = 0
+            best_win_rate = 0.0
+            best_trades = []
+            unique_oos_days_cnt = 0
+
             if self.model is not None:
                 try:
-                    val_preds = self.model.predict_proba(X_val)[:, 1]
-                    
+                    val_dates_arr = np.asarray(val_dates)
+                    unique_val_dates = sorted({str(d) for d in val_dates_arr})
+                    if len(unique_val_dates) < 4:
+                        logger.warning(f"  Fold {fold.fold_id}: chỉ có {len(unique_val_dates)} ngày val (< 4), bỏ qua để tránh trùng tập.")
+                        continue
+
+                    split_pos = max(2, len(unique_val_dates) // 2)
+                    tune_date_set = set(unique_val_dates[:split_pos])
+                    val_date_strs = np.array([str(d) for d in val_dates_arr])
+                    tune_mask = np.isin(val_date_strs, list(tune_date_set))
+                    oos_mask = ~tune_mask
+
+                    X_tune = X_val.iloc[tune_mask]
+                    tune_dates = val_dates_arr[tune_mask]
+                    tune_labels = np.asarray(pair_labels)[tune_mask]
+                    tune_pairs = [p for p, keep in zip(pair_indices, tune_mask) if keep]
+
+                    X_oos = X_val.iloc[oos_mask]
+                    y_oos = np.asarray(y_val)[oos_mask]
+                    oos_dates = val_dates_arr[oos_mask]
+                    oos_labels = np.asarray(pair_labels)[oos_mask]
+                    oos_pairs = [p for p, keep in zip(pair_indices, oos_mask) if keep]
+                    unique_oos_days_cnt = len(set(str(d) for d in oos_dates))
+
+                    if len(X_tune) == 0 or len(X_oos) == 0:
+                        logger.warning(f"  Fold {fold.fold_id}: Val_Tune hoặc Val_OOS rỗng, bỏ qua fold.")
+                        continue
+
+                    tune_preds = self.model.predict_proba(X_tune)[:, 1]
                     candidate_top_k = [1, 2, 3, 5]
-                    best_pnl_scan = float('-inf')
-                    
+                    best_tune_pnl = float('-inf')
+
                     for k in candidate_top_k:
-                        res = evaluate_combo_pnl(
-                            val_preds, pair_labels, val_dates, pair_indices,
+                        res_tune = evaluate_combo_pnl(
+                            tune_preds, tune_labels, tune_dates, tune_pairs,
                             top_k=k, cost_per_ticket=cost_per_bet, win_payout=win_payout
                         )
-                        if res["total_pnl"] > best_pnl_scan:
-                            best_pnl_scan = res["total_pnl"]
+                        if res_tune["total_pnl"] > best_tune_pnl:
+                            best_tune_pnl = res_tune["total_pnl"]
                             best_top_k = k
-                            best_n_bets = res["n_bets"]
-                            best_n_wins = res["n_wins"]
-                            best_win_rate = res["win_rate"]
-                            best_trades = res["trades"]
-                            
-                    if best_top_k is not None and best_pnl_scan > 0:
-                        holdout_pnl = best_pnl_scan
+
+                    if best_top_k is None:
+                        best_top_k = 1
+
+                    # Evaluate ONLY the frozen best_top_k on the unseen chronological OOS slice
+                    oos_preds = self.model.predict_proba(X_oos)[:, 1]
+                    if len(np.unique(y_oos)) >= 2:
+                        val_auc = float(roc_auc_score(y_oos, oos_preds))
+                        pr_auc = float(average_precision_score(y_oos, oos_preds))
+                        baseline_pr = float(np.mean(y_oos))
+                        pr_auc_lift = float(pr_auc / max(baseline_pr, 1e-6))
+
+                    res_oos = evaluate_combo_pnl(
+                        oos_preds, oos_labels, oos_dates, oos_pairs,
+                        top_k=best_top_k, cost_per_ticket=cost_per_bet, win_payout=win_payout
+                    )
+                    holdout_pnl = float(res_oos["total_pnl"])
+                    best_n_bets = int(res_oos["n_bets"])
+                    best_n_wins = int(res_oos["n_wins"])
+                    best_win_rate = float(res_oos["win_rate"])
+                    best_trades = res_oos["trades"]
+
+                    if holdout_pnl > 0:
                         logger.info(
-                            f"  AUC={val_auc:.4f} | PnL(OOS)={holdout_pnl:,}d "
-                            f"| WR={best_win_rate}% | Bet={best_n_bets} "
-                            f"| Top-K={best_top_k} (ML-decided)"
+                            f"  OOS ROC-AUC={val_auc:.4f} | PR-AUC={pr_auc:.4f} (Lift={pr_auc_lift:.2f}x) "
+                            f"| PnL(OOS)={holdout_pnl:,}d | WR={best_win_rate}% | Bet={best_n_bets} "
+                            f"| Top-K={best_top_k} (frozen from val_tune)"
                         )
                     else:
-                        logger.info(f"  AUC={val_auc:.4f} | PnL(OOS)=Không tìm được cấu hình sinh lãi.")
+                        logger.info(
+                            f"  OOS ROC-AUC={val_auc:.4f} | PR-AUC Lift={pr_auc_lift:.2f}x "
+                            f"| PnL(OOS)={holdout_pnl:,}d (Không sinh lãi trên OOS tách riêng)."
+                        )
                 except Exception as e:
                     logger.warning(f"  Không tính được Holdout PnL: {e}")
 
-            min_trades = 30 if n_total_days >= 180 else 10
+            if unique_oos_days_cnt >= 60:
+                min_trades = 30
+            elif n_total_days >= 120:
+                min_trades = max(25, unique_oos_days_cnt)
+            else:
+                min_trades = max(3, min(10, unique_oos_days_cnt))
+            auc_or_lift_pass = (val_auc > 0.51) or (pr_auc_lift >= 1.05)
             if (
                 holdout_pnl > 0
-                and val_auc > 0.51
+                and auc_or_lift_pass
                 and len(best_trades) >= min_trades
                 and holdout_pnl >= best_holdout_pnl
             ):
@@ -225,6 +289,12 @@ class ComboMetaTrainer(BaseStreamTrainer):
                             "holdout_pnl": float(holdout_pnl),
                             "oos_pnl": float(holdout_pnl * 1000.0),
                             "pnl": float(holdout_pnl * 1000.0),
+                            "val_auc": float(val_auc),
+                            "pr_auc": float(pr_auc),
+                            "baseline_pr_auc": float(baseline_pr),
+                            "pr_auc_lift": float(pr_auc_lift),
+                            "top_k_selection_split": "chronological_val_tune",
+                            "eval_split": "unseen_val_oos",
                             "trades": len(best_trades),
                             "n_trades": len(best_trades),
                             "stream": mapped_stream,
@@ -235,6 +305,18 @@ class ComboMetaTrainer(BaseStreamTrainer):
                             "settlement_version": "ONCE_PER_DAY",
                             "metrics_unit": "vnd",
                             "p_abs_oos_p10": p_abs_p10,
+                            "payout_mode": active_payout_mode,
+                            "cost_per_bet": float(cost_per_bet),
+                            "win_payout": float(win_payout),
+                            "gate_metrics": {
+                                "payout_mode": active_payout_mode,
+                                "cost_per_bet": float(cost_per_bet),
+                                "win_payout": float(win_payout),
+                                "holdout_pnl": float(holdout_pnl),
+                                "val_auc": float(val_auc),
+                                "pr_auc": float(pr_auc),
+                                "pr_auc_lift": float(pr_auc_lift),
+                            },
                         }, _tf, indent=2)
                         
                     # Ghi OOS AUDIT LOG CHI TIẾT
@@ -263,6 +345,8 @@ if __name__ == "__main__":
     parser.add_argument("--module", type=str, default="m1")
     parser.add_argument("--stream", type=str, default="cb2")
     parser.add_argument("--budget", type=float, default=0, help="Time budget (giay)")
+    parser.add_argument("--fold-strategy", type=str, default="forward", choices=["forward", "cpcv"],
+                        help="WFO fold strategy (CLI compatibility)")
     args = parser.parse_args()
     
     trainer = ComboMetaTrainer(module_name=args.module, stream_name=args.stream)

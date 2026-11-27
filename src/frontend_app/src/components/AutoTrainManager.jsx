@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import { 
   getAutoTrainConfig, saveAutoTrainConfig, triggerTrain, triggerCloudTrain, stopPipeline, getCloudStatus,
-  getCloudShardsDetail
+  getCloudShardsDetail, resetCloudTrainLock
 } from '../services/api';
 
 const MlAuditHub = React.lazy(() => import('./MlAuditHub'));
@@ -41,17 +41,13 @@ const ALL_MODELS = [
   // Tier 2 — Meta (mặc định ON)
   { id: 'm8_consensus', label: 'M8 Consensus', tier: 2, default: true },
   { id: 'a_allocator',  label: 'A Allocator',  tier: 2, default: true },
-  // Tier 3 — Legacy (mặc định OFF)
-  { id: 'vip_ensemble', label: 'VIP Ensemble', tier: 3, default: false },
-  { id: 'de',           label: 'Top 2 (Legacy)', tier: 3, default: false },
-  { id: 'xien',         label: 'Combo (Legacy)', tier: 3, default: false },
+  // Tier 3 — Special / Khung
   { id: 'l2_khung3',    label: 'Match 2 Khung-3', tier: 3, default: false },
   { id: 'l2_intraday',  label: 'Match 2 Intraday', tier: 3, default: false },
-  { id: 'l3_cang',      label: 'Match 3 Digit', tier: 3, default: false },
-  { id: '3_cang',       label: 'Top 3 Digit', tier: 3, default: false },
 ];
 
-const TIER_LABELS = { 1: 'Core ML (M1·M2·M3)', 2: 'Meta Layer', 3: 'Legacy (Optional)' };
+const DEFAULT_CLOUD_MODELS = ['m1_match2', 'm2_match2', 'm3_match2'];
+const TIER_LABELS = { 1: 'Core ML (M1·M2·M3)', 2: 'Meta Layer', 3: 'Special / Khung' };
 const TIER_CLASSES = {
   1: {
     header: 'text-purple-400',
@@ -93,10 +89,13 @@ const DEFAULT_CONFIG = {
   cloud_train: {
     enabled: false,
     schedule_time: "00:00",
+    cadence_days: 14,
+    drift_triggered: true,
+    drift_cooldown_days: 7,
     n_trials: 300,
     max_hours: 3.0,
     auto_promote_green: null, // Không mặc định Auto khi chưa tải cấu hình
-    selected_models: ["m1_match2", "m2_combo2", "m3_top2", "a_allocator"]
+    selected_models: DEFAULT_CLOUD_MODELS
   },
   models: ALL_MODELS.filter(m => m.default).map(m => m.id),
 };
@@ -105,6 +104,7 @@ export default function AutoTrainManager() {
   const [activeSubTab, setActiveSubTab] = useState('training'); // 'training' | 'audit'
   const [config, setConfig]       = useState(DEFAULT_CONFIG);
   const [selected, setSelected]   = useState(new Set(DEFAULT_CONFIG.models));
+  const [cloudSelected, setCloudSelected] = useState(new Set(DEFAULT_CLOUD_MODELS));
   const [configLoaded, setConfigLoaded] = useState(false);
   const [configError, setConfigError]   = useState(null);
   const [saving, setSaving]       = useState(false);
@@ -112,7 +112,6 @@ export default function AutoTrainManager() {
   const [timePerModel, setTimePerModel] = useState(null);
 
   // Cloud Train State
-  const [cloudConfig, setCloudConfig] = useState({ n_trials: '', hours: '' });
   const [cloudStatus, setCloudStatus] = useState(null);
   const [cloudShards, setCloudShards] = useState(null);
   const [isCloudLoading, setIsCloudLoading] = useState(false);
@@ -161,13 +160,16 @@ export default function AutoTrainManager() {
         if (res.data && res.data.full_train) {
           setConfig(res.data);
           setSelected(new Set(res.data.models || []));
+          const rawCloudModels = res.data.cloud_train?.selected_models;
+          setCloudSelected(new Set(Array.isArray(rawCloudModels) ? rawCloudModels : DEFAULT_CLOUD_MODELS));
           setConfigLoaded(true);
           setConfigError(null);
         }
       })
       .catch((err) => {
         console.error("Lỗi khi tải cấu hình AutoTrain:", err);
-        setConfigError("Không thể tải cấu hình từ máy chủ. Vui lòng tải lại trước khi lưu để tránh ghi đè cấu hình mặc định.");
+        const errDetail = err?.response?.data?.message || err?.message || 'Unknown error';
+        setConfigError(`Không thể tải cấu hình từ máy chủ (${errDetail}). Vui lòng tải lại trước khi lưu để tránh ghi đè cấu hình mặc định.`);
       });
   }, []);
 
@@ -179,10 +181,28 @@ export default function AutoTrainManager() {
     });
   };
 
+  const toggleCloudModel = (id) => {
+    setCloudSelected(prev => {
+      const next = new Set(prev);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+  };
+
   const toggleAll = (tier) => {
     const tierModels = ALL_MODELS.filter(m => m.tier === tier).map(m => m.id);
     const allOn = tierModels.every(id => selected.has(id));
     setSelected(prev => {
+      const next = new Set(prev);
+      tierModels.forEach(id => allOn ? next.delete(id) : next.add(id));
+      return next;
+    });
+  };
+
+  const toggleAllCloud = (tier) => {
+    const tierModels = ALL_MODELS.filter(m => m.tier === tier).map(m => m.id);
+    const allOn = tierModels.every(id => cloudSelected.has(id));
+    setCloudSelected(prev => {
       const next = new Set(prev);
       tierModels.forEach(id => allOn ? next.delete(id) : next.add(id));
       return next;
@@ -221,6 +241,10 @@ export default function AutoTrainManager() {
       const payload = {
         ...config,
         models: Array.from(selected),
+        cloud_train: {
+          ...(config.cloud_train || DEFAULT_CONFIG.cloud_train),
+          selected_models: Array.from(cloudSelected),
+        },
       };
       await saveAutoTrainConfig(payload);
       setStatus('✅ Đã lưu cấu hình AutoTrain & Cloud Scheduler thành công!');
@@ -249,33 +273,43 @@ export default function AutoTrainManager() {
     }
   };
 
+  const handleResetCloudLock = async () => {
+    if (!window.confirm('Xác nhận giải phóng Cloud Dispatch Lock bị kẹt? Chỉ thực hiện khi chắc chắn không còn shard đang chạy ngầm.')) {
+      return;
+    }
+    try {
+      const res = await resetCloudTrainLock();
+      setStatus(`🔓 ${res?.data?.message || 'Đã giải phóng Cloud Dispatch Lock thành công.'}`);
+      try {
+        const statusRes = await getCloudStatus();
+        setCloudStatus(statusRes?.data || null);
+      } catch {
+        setCloudStatus(null);
+      }
+    } catch (err) {
+      setStatus('❌ Lỗi Reset Cloud Lock: ' + (err.response?.data?.message || err.message));
+    }
+  };
+
   const handleCloudTrain = async () => {
     if (cloudPushBlocked) {
       setStatus(`⏳ Chưa thể Push Cloud: ${cloudPushReason}`);
       return;
     }
-    const cloudModels = Array.from(selected).filter(id => {
-      const model = ALL_MODELS.find(m => m.id === id);
-      return model && model.tier <= 2;
-    });
+    const cloudModels = Array.from(cloudSelected).filter(id => ALL_MODELS.some(m => m.id === id));
 
     if (cloudModels.length === 0) {
-      setStatus('❌ Vui lòng chọn ít nhất 1 model hợp lệ (Tier 1 hoặc Tier 2) để train trên Cloud. Nhóm Legacy không được hỗ trợ.');
+      setStatus('❌ Chưa chọn model Cloud nào để huấn luyện.');
       return;
     }
-    
-    // Lấy n_trials và hours từ cloudConfig hoặc từ cấu hình Scheduler hiện tại (ct)
+
     let n_trials = null;
-    if (cloudConfig.n_trials !== '') {
-      n_trials = parseInt(cloudConfig.n_trials);
-    } else if (ct.n_trials !== null && ct.n_trials !== undefined && ct.n_trials !== '') {
+    if (ct.n_trials !== null && ct.n_trials !== undefined && ct.n_trials !== '') {
       n_trials = parseInt(ct.n_trials);
     }
 
     let hours = 10.5;
-    if (cloudConfig.hours !== '') {
-      hours = parseFloat(cloudConfig.hours);
-    } else if (ct.max_hours !== null && ct.max_hours !== undefined && ct.max_hours !== '') {
+    if (ct.max_hours !== null && ct.max_hours !== undefined && ct.max_hours !== '') {
       hours = parseFloat(ct.max_hours);
     }
     
@@ -338,6 +372,7 @@ export default function AutoTrainManager() {
       ? 'trạng thái submit chưa rõ; cần reconcile với Hub'
       : cloudStatus?.reason || `dispatch đang ở trạng thái ${dispatchStatus}`;
 
+  const overlapModels = Array.from(selected).filter(id => cloudSelected.has(id));
   const tierGroups = [1, 2, 3].map(tier => ({
     tier,
     models: ALL_MODELS.filter(m => m.tier === tier),
@@ -363,21 +398,33 @@ export default function AutoTrainManager() {
                 Cloud & Local Scheduler
               </span>
               <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-500/20 text-purple-300 border border-purple-500/40">
-                10Y CPCV (12 Groups / 7d Purge)
+                WFO Rolling + Blind Vault 60d
+              </span>
+              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                v5.3/60.1 • {ALL_MODELS.length} models
               </span>
             </div>
-            <p className="text-xs text-gray-400 mt-0.5">Trung tâm điều khiển huấn luyện mô hình tự động: Lập lịch Local CPU & Phân tán 5 Shards Kaggle GPU</p>
+            <p className="text-xs text-gray-400 mt-0.5">Trung tâm điều khiển huấn luyện mô hình tự động: Lập lịch Local CPU & Phân tán Shards Kaggle GPU</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
           <button
             onClick={handleCloudTrain}
-            disabled={selected.size === 0 || isCloudLoading || cloudPushBlocked}
+            disabled={cloudSelected.size === 0 || isCloudLoading || cloudPushBlocked}
             className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-lg shadow-blue-500/20 transition-all border border-blue-400/30 active:scale-[0.98]"
-            title={cloudPushBlocked ? cloudPushReason : "Kích hoạt phân tán 5 Shards lên Kaggle GPU ngay lập tức"}
+            title={cloudSelected.size === 0 ? 'Chưa chọn model Cloud nào' : (cloudPushBlocked ? cloudPushReason : "Kích hoạt phân tán Cloud GPU ngay lập tức")}
           >
             <CloudLightning size={15} className={isCloudLoading ? 'animate-bounce text-yellow-300' : 'text-yellow-300'} />
             {isCloudLoading ? 'Đang gửi...' : 'Push To Cloud GPU'}
+          </button>
+          <button
+            type="button"
+            onClick={handleResetCloudLock}
+            className="flex items-center gap-1.5 px-3 py-2 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 rounded-xl text-xs font-semibold transition-colors"
+            title="Giải phóng khóa Cloud Dispatch khi state bị kẹt"
+          >
+            <Lock size={13} />
+            Reset Cloud Lock
           </button>
           <button
             onClick={handleStop}
@@ -388,6 +435,20 @@ export default function AutoTrainManager() {
           </button>
         </div>
       </div>
+
+      {/* CONFIG & CLOUD ERROR BANNERS */}
+      {configError && (
+        <div className="p-3 bg-red-500/10 border border-red-500/40 rounded-xl text-xs font-medium text-red-300 flex items-center gap-2">
+          <AlertTriangle size={14} className="shrink-0" />
+          <span>{configError}</span>
+        </div>
+      )}
+      {cloudStatus?.error && (
+        <div className="p-3 bg-rose-500/10 border border-rose-500/40 rounded-xl text-xs font-medium text-rose-300 flex items-center gap-2">
+          <XCircle size={14} className="shrink-0" />
+          <span>Lỗi Cloud Job ({cloudStatus.status || 'ERROR'}): {cloudStatus.error}</span>
+        </div>
+      )}
 
       {/* STATUS BANNER */}
       {status && (
@@ -465,7 +526,7 @@ export default function AutoTrainManager() {
                     )}
                   </h4>
                   <p className="text-[11px] text-gray-400">
-                    Phân bổ cân bằng tải 20 models trên 5 accounts song song. Đồng bộ Genetic Memory về local khi hoàn tất.
+                    Phân bổ cân bằng tải {cloudSelected.size}/{ALL_MODELS.length} models trên Shards song song. Đồng bộ Genetic Memory về local khi hoàn tất.
                   </p>
                 </div>
               </div>
@@ -513,7 +574,8 @@ export default function AutoTrainManager() {
                 return (
                   <div 
                     key={idx} 
-                    id="shard-progress-card"
+                    id={`shard-progress-card-${idx + 1}`}
+                    data-testid="shard-progress-card"
                     className={`p-3 rounded-xl border transition-all ${
                       isRun     ? 'bg-blue-500/5 border-blue-500/40 shadow-lg shadow-blue-500/5' :
                       isNewChamp ? 'bg-emerald-500/5 border-emerald-500/40 shadow-lg shadow-emerald-500/5' :
@@ -632,12 +694,54 @@ export default function AutoTrainManager() {
                     />
                   </div>
 
+                  <div>
+                    <label className="block text-[10px] uppercase text-gray-500 mb-1">
+                      Chu kỳ Retrain định kỳ — ngày
+                    </label>
+                    <input
+                      id="cloud-cadence-days-input"
+                      type="number"
+                      min="1"
+                      max="90"
+                      value={ct.cadence_days ?? 14}
+                      onChange={e => updateCloudScheduler('cadence_days', Math.max(1, Number(e.target.value || 14)))}
+                      className="w-full bg-[#121214] border border-[#2e2e36] rounded-lg px-2 py-1.5 text-xs text-white focus:outline-none focus:border-blue-500 font-mono"
+                    />
+                  </div>
+
+                  <div className="space-y-2 p-2 rounded-lg bg-[#121216] border border-[#262630] text-[11px]">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-gray-300">Tự động Retrain khi Drift RED</span>
+                      <input
+                        id="cloud-drift-triggered-input"
+                        type="checkbox"
+                        checked={ct.drift_triggered !== false}
+                        onChange={e => updateCloudScheduler('drift_triggered', e.target.checked)}
+                        className="rounded accent-blue-500"
+                      />
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <label htmlFor="cloud-drift-cooldown-input" className="text-[10px] uppercase text-gray-500">
+                        Cooldown Drift (ngày)
+                      </label>
+                      <input
+                        id="cloud-drift-cooldown-input"
+                        type="number"
+                        min="1"
+                        max="90"
+                        value={ct.drift_cooldown_days ?? 7}
+                        onChange={e => updateCloudScheduler('drift_cooldown_days', Math.max(1, Number(e.target.value || 7)))}
+                        className="w-20 bg-[#121214] border border-[#2e2e36] rounded-lg px-2 py-1 text-xs text-amber-300 focus:outline-none focus:border-blue-500 font-mono text-right"
+                      />
+                    </div>
+                  </div>
+
                   {/* NÚT BẮN LỆNH TRAIN THỦ CÔNG NGAY LẬP TỨC */}
                   <button
                     type="button"
                     onClick={handleCloudTrain}
-                    disabled={isCloudLoading || selected.size === 0 || cloudPushBlocked}
-                    title={cloudPushBlocked ? cloudPushReason : "Gửi Cloud Train"}
+                    disabled={isCloudLoading || cloudSelected.size === 0 || cloudPushBlocked}
+                    title={cloudSelected.size === 0 ? 'Chưa chọn model Cloud nào' : (cloudPushBlocked ? cloudPushReason : "Gửi Cloud Train")}
                     className="w-full mt-2 py-2.5 px-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 disabled:opacity-50 text-white text-xs font-bold rounded-xl shadow-lg shadow-blue-500/20 transition-all flex items-center justify-center gap-2 border border-blue-400/30 active:scale-[0.98]"
                   >
                     <CloudLightning size={16} className={isCloudLoading ? 'animate-bounce' : 'text-yellow-300'} />
@@ -757,73 +861,130 @@ export default function AutoTrainManager() {
               </button>
             </div>
 
-            {/* RIGHT — Model Selection by Tier */}
+            {/* RIGHT — Model Selection by Tier (Independent Local & Cloud) */}
             <div className="lg:col-span-2 space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between flex-wrap gap-2">
                 <span className="text-xs font-semibold text-gray-300">
-                  Danh Sách Models Huấn Luyện <span className="text-purple-400 font-mono">({selected.size} đang bật)</span>
+                  Danh Sách Models Huấn Luyện{' '}
+                  <span className="text-purple-400 font-mono">({selected.size} Local</span>
+                  <span className="text-gray-500"> • </span>
+                  <span className="text-blue-400 font-mono">{cloudSelected.size} Cloud)</span>
                 </span>
+                {timePerModel !== null && (
+                  <span className="text-[11px] font-mono text-gray-400 flex items-center gap-1">
+                    <Timer size={12} className="text-purple-400" /> ~{timePerModel}m/model
+                  </span>
+                )}
               </div>
+
+              {overlapModels.length > 0 && (
+                <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-300 flex items-center gap-2">
+                  <AlertTriangle size={13} className="shrink-0" />
+                  <span>
+                    Trùng {overlapModels.length} model ở cả Local &amp; Cloud ({overlapModels.join(', ')}) — có thể gây cạnh tranh Champion nếu chạy song song.
+                  </span>
+                </div>
+              )}
 
               {tierGroups.map(({ tier, models }) => {
                 const cls = TIER_CLASSES[tier];
-                const allTierOn = models.every(m => selected.has(m.id));
+                const allTierLocalOn = models.every(m => selected.has(m.id));
+                const allTierCloudOn = models.every(m => cloudSelected.has(m.id));
                 return (
                   <div key={tier} className="bg-[#1a1a1f] p-4 rounded-xl border border-[#2e2e36]">
                     {/* Tier Header */}
-                    <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center justify-between mb-3 gap-2 flex-wrap">
                       <span className={`text-xs font-bold uppercase ${cls.header}`}>
                         Tier {tier} — {TIER_LABELS[tier]}
                       </span>
-                      <button
-                        onClick={() => toggleAll(tier)}
-                        className={`text-[10px] px-2 py-0.5 rounded border transition-colors ${
-                          allTierOn
-                            ? cls.btnActive
-                            : 'border-[#2e2e36] text-gray-500 hover:text-gray-300'
-                        }`}
-                      >
-                        {allTierOn ? 'Bỏ tất cả' : 'Chọn tất cả'}
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => toggleAll(tier)}
+                          className={`text-[10px] px-2 py-0.5 rounded border transition-colors ${
+                            allTierLocalOn
+                              ? cls.btnActive
+                              : 'border-[#2e2e36] text-gray-500 hover:text-gray-300'
+                          }`}
+                        >
+                          {allTierLocalOn ? 'Bỏ Local' : 'Chọn Local'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => toggleAllCloud(tier)}
+                          className={`text-[10px] px-2 py-0.5 rounded border transition-colors ${
+                            allTierCloudOn
+                              ? 'border-blue-500/40 bg-blue-500/15 text-blue-300'
+                              : 'border-[#2e2e36] text-gray-500 hover:text-blue-300'
+                          }`}
+                        >
+                          {allTierCloudOn ? 'Bỏ Cloud' : 'Chọn Cloud'}
+                        </button>
+                      </div>
                     </div>
 
                     {/* Model grid */}
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                       {models.map(m => {
-                        const on = selected.has(m.id);
+                        const localOn = selected.has(m.id);
+                        const cloudOn = cloudSelected.has(m.id);
+                        const anyOn = localOn || cloudOn;
                         return (
                           <div
                             key={m.id}
-                            onClick={() => toggleModel(m.id)}
-                            className={`group flex items-center gap-2 p-2.5 rounded-lg border cursor-pointer transition-all ${
-                              on
+                            className={`group flex flex-col gap-2 p-2.5 rounded-lg border transition-all ${
+                              anyOn
                                 ? cls.itemActive
                                 : 'border-[#2e2e36] text-gray-500 hover:border-gray-600 hover:text-gray-400'
                             }`}
                           >
-                            {on
-                              ? <CheckSquare size={13} className={`${cls.icon} shrink-0`} />
-                              : <Square size={13} className="shrink-0" />
-                            }
-                            <div className="min-w-0">
-                              <p className="text-xs font-medium text-gray-200 truncate">{m.label}</p>
-                              <p className={`text-[10px] truncate ${on ? 'text-gray-400' : 'text-gray-600'}`}>
-                                {m.id}
-                                {m.tier === 3 && (
-                                  <span className="ml-1 text-amber-500/70" title="Không hỗ trợ train trên Cloud">(No Cloud)</span>
-                                )}
-                              </p>
+                            <div className="flex items-center justify-between gap-1.5">
+                              <div className="min-w-0">
+                                <p className="text-xs font-medium text-gray-200 truncate">{m.label}</p>
+                                <p className={`text-[10px] font-mono truncate ${anyOn ? 'text-gray-400' : 'text-gray-600'}`}>
+                                  {m.id}
+                                </p>
+                              </div>
+                              {/* Quick train button */}
+                              {localOn && (
+                                <button
+                                  type="button"
+                                  onClick={e => { e.stopPropagation(); handleTrainOne(m.id); }}
+                                  title="Train thử 1 loop"
+                                  className="shrink-0 opacity-60 hover:opacity-100 text-gray-400 hover:text-purple-400 transition-opacity"
+                                >
+                                  <Play size={10} />
+                                </button>
+                              )}
                             </div>
-                            {/* Quick train button */}
-                            {on && (
+                            <div className="flex items-center gap-1.5">
                               <button
-                                onClick={e => { e.stopPropagation(); handleTrainOne(m.id); }}
-                                title="Train thử 1 loop"
-                                className="ml-auto shrink-0 opacity-0 group-hover:opacity-100 hover:opacity-100 text-gray-600 hover:text-purple-400 transition-opacity"
+                                type="button"
+                                data-testid={`local-toggle-${m.id}`}
+                                onClick={() => toggleModel(m.id)}
+                                className={`flex-1 flex items-center justify-center gap-1 text-[10px] py-0.5 rounded border transition-colors ${
+                                  localOn
+                                    ? 'bg-purple-500/20 border-purple-500/40 text-purple-200 font-semibold'
+                                    : 'bg-[#121216] border-[#262630] text-gray-500 hover:text-gray-300'
+                                }`}
                               >
-                                <Play size={10} />
+                                {localOn ? <CheckSquare size={10} /> : <Square size={10} />}
+                                Local
                               </button>
-                            )}
+                              <button
+                                type="button"
+                                data-testid={`cloud-toggle-${m.id}`}
+                                onClick={() => toggleCloudModel(m.id)}
+                                className={`flex-1 flex items-center justify-center gap-1 text-[10px] py-0.5 rounded border transition-colors ${
+                                  cloudOn
+                                    ? 'bg-blue-500/20 border-blue-500/40 text-blue-200 font-semibold'
+                                    : 'bg-[#121216] border-[#262630] text-gray-500 hover:text-blue-300'
+                                }`}
+                              >
+                                {cloudOn ? <CheckSquare size={10} /> : <Square size={10} />}
+                                Cloud
+                              </button>
+                            </div>
                           </div>
                         );
                       })}

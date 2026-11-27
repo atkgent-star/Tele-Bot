@@ -100,8 +100,7 @@ def run_full_pipeline(mode: str = "daily", process_tracker=None):
 
             run_subprocess(f'"{sys.executable}" -m src.scripts.export_to_parquet', "export_to_parquet", process_tracker)
             PIPELINE_STATUS["progress_pct"] = 60
-            # BƯỚC 2.5: Refresh Parquet Cache cho M3_Top (feature matrix mới nhất)
-            run_subprocess(f'"{sys.executable}" -m src.strategy.cache_m3_top_parquet', "m3_cache_refresh", process_tracker)
+            # BƯỚC 2.5 (F3-01): Đã gỡ script cache M3 legacy vì BaseStreamTrainer/WFO dùng FeatureEngineer V2
             PIPELINE_STATUS["progress_pct"] = 65
 
         if PIPELINE_STATUS.get("current_stage") != "idle":

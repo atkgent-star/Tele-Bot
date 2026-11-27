@@ -61,9 +61,9 @@ def generate_historical_signals():
                     engine_name = res.get("engine")
                     variant = res.get("variant")
                     
-                    # Task 3.3: Tính độ hội tụ (hit_count) bằng cách so khớp với today_2d
-                    # Đếm số lượng tín hiệu dự báo xuất hiện trong bảng draw_result hôm nay
-                    hit_count = sum(1 for s in signals if s in today_2d)
+                    # Task 3.3 + Sprint 59 T-59-D1: Đếm tổng số nháy (multi-hit parity với settle_vltk_signals.py)
+                    sig_keys = list(signals.keys()) if isinstance(signals, dict) else list(signals)
+                    hit_count = sum(today_2d.count(str(s).zfill(2)[-2:]) for s in sig_keys)
                     
                     sig_record = VLTKSignal(
                         date=today,

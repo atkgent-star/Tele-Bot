@@ -9,6 +9,7 @@ Kiểm thử toàn diện:
 import unittest
 import sys
 import os
+import tempfile
 import numpy as np
 
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
@@ -21,6 +22,11 @@ from src.strategy.dynamic_leverage_policy import TradingMode
 
 class TestAAllocatorFacade(unittest.TestCase):
     def setUp(self):
+        # Isolate A_ALLOCATOR_CACHE_FILE so unit tests never overwrite production cache
+        # (Cô lập A_ALLOCATOR_CACHE_FILE để pytest không ghi đè cache thật trên đĩa)
+        self._tmpdir = tempfile.TemporaryDirectory()
+        self._prev_cache_file = os.environ.get("A_ALLOCATOR_CACHE_FILE")
+        os.environ["A_ALLOCATOR_CACHE_FILE"] = os.path.join(self._tmpdir.name, "a_allocator_latest.json")
         self.allocator = A_Allocator(region="MB", mode="offline", bankroll_vnd=10_000_000.0)
         
         np.random.seed(42)
@@ -38,6 +44,13 @@ class TestAAllocatorFacade(unittest.TestCase):
             self.mock_predictions["MB_m2_top2"][idx] = val
         for idx, val in zip(top_nums[:3], [0.015, 0.012, 0.010]):
             self.mock_predictions["MB_m1_top3"][idx] = val
+
+    def tearDown(self):
+        if self._prev_cache_file is None:
+            os.environ.pop("A_ALLOCATOR_CACHE_FILE", None)
+        else:
+            os.environ["A_ALLOCATOR_CACHE_FILE"] = self._prev_cache_file
+        self._tmpdir.cleanup()
 
     def test_version_is_v2(self):
         """Xác nhận version của A_Allocator là 2.0.0."""
@@ -80,7 +93,8 @@ class TestAAllocatorFacade(unittest.TestCase):
             date="2026-08-23",
             bankroll_vnd=10_000_000.0,
             divergence_score=0.10,
-            regime_score=0.85
+            regime_score=0.85,
+            recent_drawdown_pct=0.0
         )
         msg = self.allocator.format_telegram_report(res)
         

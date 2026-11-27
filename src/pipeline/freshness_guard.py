@@ -133,16 +133,15 @@ def check_data_freshness(
                                 cursor.execute(
                                     f"SELECT COUNT(*) FROM {tbl} t "
                                     f"INNER JOIN daily_draws d ON t.date = d.date "
-                                    f"WHERE t.region = 'MB' AND t.date <= ? "
-                                    f"AND t.date >= date(?, '-30 days') AND t.hit_count = -1",
-                                    (latest_draw_date, latest_draw_date),
+                                    f"WHERE t.region = 'MB' AND t.date <= ? AND t.hit_count = -1",
+                                    (latest_draw_date,),
                                 )
                             else:
                                 cursor.execute(
                                     f"SELECT COUNT(*) FROM {tbl} t "
                                     f"INNER JOIN daily_draws d ON t.date = d.date "
-                                    f"WHERE t.date <= ? AND t.date >= date(?, '-30 days') AND t.hit_count = -1",
-                                    (latest_draw_date, latest_draw_date),
+                                    f"WHERE t.date <= ? AND t.hit_count = -1",
+                                    (latest_draw_date,),
                                 )
                         else:
                             if has_region:
@@ -196,9 +195,10 @@ def ensure_pre_inference_freshness(
         # (Sinh VLTK trước rồi mới chạy settle để không bỏ sót dòng hit_count=-1 vừa tạo)
         needs_vltk = any(m in missing for m in ("table_vltk_signals", "vltk_signals", "table_user_vltk_signals", "user_vltk_signals"))
         if needs_vltk:
-            logger.info("[FRESHNESS-GATE] Tự động chạy generate_daily_vltk và settle_vltk_signals...")
+            logger.info("[FRESHNESS-GATE] Tự động chạy generate_daily_vltk, settle_vltk_signals --all và export_to_parquet...")
             subprocess.run([sys.executable, "-m", "src.scripts.generate_daily_vltk", "--days", "7", "--region", "MB"], check=False)
-            subprocess.run([sys.executable, "-m", "src.scripts.settle_vltk_signals", "--days", "30"], check=False)
+            subprocess.run([sys.executable, "-m", "src.scripts.settle_vltk_signals", "--all"], check=False)
+            subprocess.run([sys.executable, "-m", "src.scripts.export_to_parquet"], check=False)
 
         if "regime_stats_12d_MB.parquet" in missing:
             logger.info("[FRESHNESS-GATE] Tự động chạy build_regime_stats_cache...")

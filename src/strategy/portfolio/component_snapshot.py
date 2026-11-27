@@ -80,6 +80,40 @@ class ComponentSnapshotStore:
         return DailyPortfolioSnapshot.model_validate(data)
 
 
+def _resolve_active_gene_max_k(model_name: str) -> Optional[int]:
+    """Resolve Gene top-k cap from the active Champion's *_threshold.json so snapshots respect thr_pct.
+    (Đọc giới hạn k theo thr_pct của Champion đang active để snapshot chỉ lưu số đạt chuẩn Gene, tránh lọt Rank #2/#3 lỗ.)
+    """
+    m_lower = str(model_name or "").lower()
+    if any(tok in m_lower for tok in ("combo", "cb2", "cb3", "cb4", "top3", "match3", "allocator", "consensus")):
+        return None
+    try:
+        from src.mlops.model_registry import ModelRegistry
+        module_name = "m3" if "m3_" in m_lower else ("m2" if "m2_" in m_lower else ("m4" if "m4_" in m_lower else "m1"))
+        stream_name = m_lower.replace(f"{module_name}_", "")
+        active_path = ModelRegistry().get_best_model_path(module_name, stream_name)
+        if not active_path:
+            return None
+        p = Path(active_path)
+        th_path = p.with_name(f"{p.stem}_threshold.json")
+        if not th_path.is_file():
+            return None
+        with open(th_path, "r", encoding="utf-8") as tf:
+            th_data = json.load(tf)
+        gene = th_data.get("best_gene") or th_data.get("gene") or {}
+        if not isinstance(gene, dict):
+            gene = {}
+        raw_thr = gene.get("thr_pct") or th_data.get("thr_pct") or th_data.get("threshold_pct")
+        if raw_thr is None:
+            return None
+        thr_val = float(raw_thr)
+        if 20.0 < thr_val <= 99.9:
+            return max(1, min(5, 100 - int(round(thr_val))))
+    except Exception:
+        return None
+    return None
+
+
 def save_daily_component_snapshot(
     infer_date: str,
     proba_dict: Optional[Dict[str, Dict[str, float]]] = None,
@@ -88,15 +122,17 @@ def save_daily_component_snapshot(
 ) -> Path:
     """
     Tự động xây dựng và lưu DailyPortfolioSnapshot từ proba_dict và table_model_signals.
-    Đảm bảo Portfolio Allocator luôn có snapshot chuẩn xác thay vì fallback sang SQL.
+    Đảm bảo Portfolio Allocator luôn có snapshot chuẩn xác theo bộ lọc Gene thay vì dump 100 số thô.
     """
     import sqlite3
 
     components: Dict[str, ComponentSnapshotRecord] = {}
 
-    # 1. Thêm components từ proba_dict nếu có
+    # 1. Thêm components từ proba_dict nếu có (bỏ qua key nội bộ '_' và áp bộ lọc Gene max_k)
     if proba_dict:
         for model_name, probas in proba_dict.items():
+            if str(model_name).startswith("_"):
+                continue
             if not isinstance(probas, dict):
                 continue
             preds = [
@@ -105,6 +141,10 @@ def save_daily_component_snapshot(
                 if isinstance(p, (int, float))
             ]
             if preds:
+                preds.sort(key=lambda x: x.proba, reverse=True)
+                gene_max_k = _resolve_active_gene_max_k(model_name)
+                if gene_max_k is not None and len(preds) > gene_max_k:
+                    preds = preds[:gene_max_k]
                 components[model_name] = ComponentSnapshotRecord(
                     candidate_id=model_name,
                     stream=model_name,
@@ -118,7 +158,8 @@ def save_daily_component_snapshot(
         try:
             conn = sqlite3.connect(f"file:{db_file.as_posix()}?mode=ro", uri=True)
             rows = conn.execute(
-                "SELECT model_name, predicted_numbers, confidence_score FROM table_model_signals WHERE date = ? ORDER BY id ASC",
+                "SELECT model_name, predicted_numbers, confidence_score FROM table_model_signals "
+                "WHERE date = ? AND UPPER(COALESCE(status, '')) != 'NO_TRADE' ORDER BY id ASC",
                 (infer_date,)
             ).fetchall()
             conn.close()

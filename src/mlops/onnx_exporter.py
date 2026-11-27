@@ -108,6 +108,10 @@ def export_champion_to_onnx(
             logger.warning(f"[ONNX Export] Không ghi được status: {e}")
 
     try:
+        if str(json_path).lower().endswith((".joblib", ".pkl")):
+            _update_status("SKIPPED_NON_XGBOOST", f"Non-XGBoost artifact skipped: {os.path.basename(json_path)}")
+            logger.info(f"[ONNX Export] SKIPPED_NON_XGBOOST: {os.path.basename(json_path)}")
+            return False
         if not os.path.exists(json_path):
             raise FileNotFoundError(f"Model JSON không tồn tại: {json_path}")
 

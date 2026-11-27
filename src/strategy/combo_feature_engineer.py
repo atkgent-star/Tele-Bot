@@ -138,15 +138,21 @@ class ComboFeatureEngineer:
         for d in dates:
             if d not in hit_df.index:
                 hit_df.loc[d] = np.zeros(100, dtype=int)
-        score_cols = [c for c in scores_df.columns if c.startswith("score_")]
-        
-        if module_name:
-            score_cols = [c for c in score_cols if c.startswith(f"score_{module_name}_")]
-            logger.info(f"Filtered {len(score_cols)} score columns for module {module_name}")
-        
-        if not score_cols:
+        all_score_cols = [c for c in scores_df.columns if c.startswith("score_")]
+        if not all_score_cols:
             logger.error("❌ scores_df không có cột score_* nào! Vui lòng chạy lại ComboScoreExporter để tạo dữ liệu chuẩn.")
             return pd.DataFrame()
+
+        score_cols = all_score_cols
+        if module_name:
+            score_cols = [c for c in all_score_cols if c.startswith(f"score_{module_name}_")]
+            logger.info(f"Filtered {len(score_cols)} score columns for module {module_name}")
+            if not score_cols:
+                logger.warning(
+                    f"⚠️ Không có cột score_{module_name}_* nào trong scores_df "
+                    f"(chưa có L1 base model active cho module {module_name}) -> Bỏ qua build CB2."
+                )
+                return pd.DataFrame()
             
         # Tính mean L1 cho toàn bộ dataframe một lần duy nhất để tối ưu tốc độ
         scores_df["mean_L1"] = scores_df[score_cols].mean(axis=1)
@@ -218,8 +224,14 @@ class ComboFeatureEngineer:
         suffix = f"_{module_name}" if module_name else ""
         out_path = os.path.join(self.cache_dir, f"cb2_dataset{suffix}.parquet")
         
-        # Sử dụng fastparquet để tránh lỗi pyarrow backend
-        cb2_df.to_parquet(out_path, index=False, engine="fastparquet")
+        # Lưu parquet với fallback an toàn giữa pyarrow và fastparquet (tương thích Kaggle)
+        try:
+            cb2_df.to_parquet(out_path, index=False, engine="pyarrow")
+        except Exception:
+            try:
+                cb2_df.to_parquet(out_path, index=False, engine="fastparquet")
+            except Exception:
+                cb2_df.to_parquet(out_path, index=False)
         
         logger.info(f"Hoàn tất CB2 dataset: {out_path}")
         return cb2_df

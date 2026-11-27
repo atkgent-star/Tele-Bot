@@ -15,6 +15,7 @@ import logging
 from logging.handlers import RotatingFileHandler
 import subprocess
 import threading
+import uuid
 
 from src.utils.security_masking import SensitiveDataLogFilter, redact_sensitive_text, mask_token, mask_chat_id
 
@@ -74,8 +75,6 @@ class TradeChampionsSettings(BaseModel):
     quarantined: List[dict] = []
 
 
-from src.strategy.vltk.meta_learner import MetaLearner
-from datetime import datetime, timedelta
 import psutil
 
 
@@ -128,19 +127,33 @@ TRAINER_SCRIPT_MAP = {
 # Thêm biến lưu các tiến trình đang chạy để có thể KILL tận gốc
 RUNNING_PROCESSES = []
 
-def is_trainer_running(script_path: str) -> bool:
-    """Kiểm tra xem script trainer có đang chạy trong danh sách RUNNING_PROCESSES không.
-    Check if a trainer script is currently running (via RUNNING_PROCESSES list).
+def is_trainer_running(script_path: str, model_id: Optional[str] = None) -> bool:
+    """Check if a trainer script is currently running via RUNNING_PROCESSES, matching --module/--stream when provided.
+    (Kiểm tra tiến trình trainer đang chạy khớp đúng script và --module m1/m2/m3 hoặc --stream cb2/cb3.)
     """
     normalized = script_path.replace('/', os.sep).replace('\\', os.sep)
+    mod_token = normalized.replace(os.sep, '.').replace('.py', '')
+    req_module = None
+    req_stream = None
+    if model_id:
+        parts = str(model_id).split("_")
+        if parts[0] in ("m1", "m2", "m3"):
+            req_module = parts[0]
+        if "combo3" in model_id:
+            req_stream = "cb3"
+        elif "combo2" in model_id or "combo" in model_id:
+            req_stream = "cb2"
     for p in RUNNING_PROCESSES:
         try:
             if p.poll() is None:  # Process còn sống
-                # Kiểm tra cmdline (check cmdline)
                 import psutil as _pu
                 proc = _pu.Process(p.pid)
                 cmdline = " ".join(proc.cmdline())
-                if normalized.replace(os.sep, '.').replace('.py', '') in cmdline or script_path in cmdline:
+                if mod_token in cmdline or script_path in cmdline:
+                    if req_module and f"--module {req_module}" not in cmdline:
+                        continue
+                    if req_stream and f"--stream {req_stream}" not in cmdline:
+                        continue
                     return True
         except Exception:
             pass
@@ -235,9 +248,104 @@ LAST_INFERENCE_DATE = None
 LAST_CLOUD_TRAIN_DATE = None
 CLOUD_DISPATCH_IN_PROGRESS = False
 
+
+def _load_v53_live_telemetry() -> dict:
+    """Nạp telemetry v5.3 (payout_mode, primary_vehicle, retrain_policy, unified_drift, graduated_throttle)."""
+    evo_cfg = {}
+    evo_path = "config/evolution_engine.yaml"
+    if os.path.exists(evo_path):
+        try:
+            import yaml
+            with open(evo_path, "r", encoding="utf-8") as f:
+                evo_cfg = yaml.safe_load(f) or {}
+        except Exception as exc:
+            logger.debug(f"[Telemetry] Không đọc được {evo_path}: {exc}")
+
+    env_payout = os.environ.get("DINHSO_PAYOUT_MODE", "").strip().lower()
+    raw_payout = env_payout or str(evo_cfg.get("payout_mode", "offline")).strip().lower()
+    payout_mode = raw_payout if raw_payout in ("offline", "online") else "offline"
+
+    rp_raw = evo_cfg.get("retrain_policy") if isinstance(evo_cfg.get("retrain_policy"), dict) else {}
+    retrain_policy = {
+        "cadence_days": int(rp_raw.get("cadence_days", 14) or 14),
+        "drift_triggered": bool(rp_raw.get("drift_triggered", True)),
+        "drift_cooldown_days": int(rp_raw.get("drift_cooldown_days", 7) or 7),
+        "vault_rotation_days": int(rp_raw.get("vault_rotation_days", 60) or 60),
+    }
+
+    pe_raw = evo_cfg.get("portfolio_execution") if isinstance(evo_cfg.get("portfolio_execution"), dict) else {}
+    primary_vehicle = str(pe_raw.get("primary_vehicle", "PF_MB_pa3") or "PF_MB_pa3")
+
+    drift_report = {}
+    drift_path = "cache/m1_match2_drift_report.json"
+    if os.path.exists(drift_path):
+        try:
+            with open(drift_path, "r", encoding="utf-8") as f:
+                drift_report = json.load(f) or {}
+        except Exception as exc:
+            logger.debug(f"[Telemetry] Không đọc được {drift_path}: {exc}")
+
+    regime_state = {}
+    regime_path = "cache/regime_state_latest.json"
+    if os.path.exists(regime_path):
+        try:
+            with open(regime_path, "r", encoding="utf-8") as f:
+                regime_state = json.load(f) or {}
+        except Exception as exc:
+            logger.debug(f"[Telemetry] Không đọc được {regime_path}: {exc}")
+
+    from src.strategy.m1_match2_drift_sentinel import resolve_stream_throttle
+
+    graduated_throttle = resolve_stream_throttle(drift_report, primary_vehicle=primary_vehicle)
+    if graduated_throttle is None:
+        graduated_throttle = resolve_stream_throttle(regime_state, primary_vehicle=primary_vehicle)
+    if graduated_throttle is None:
+        graduated_throttle = {
+            "level": "GREEN",
+            "multiplier": 1.0,
+            "retrain_recommended": False,
+            "reason": "Within nominal baseline thresholds",
+        }
+
+    unified_drift = {
+        "drift_status": (
+            graduated_throttle.get("level", "GREEN")
+            if isinstance(drift_report.get("streams"), dict) and primary_vehicle in drift_report.get("streams", {})
+            else drift_report.get("drift_status", graduated_throttle.get("level", "GREEN"))
+        ),
+        "n_samples": drift_report.get("n_samples", 0),
+        "k_hits": drift_report.get("k_hits", 0),
+        "win_rate": drift_report.get("win_rate", 0.0),
+        "sprt_llr": drift_report.get("sprt_llr", 0.0),
+        "cusum_stat": drift_report.get("cusum_stat", 0.0),
+        "z_live": drift_report.get("z_live", 0.0),
+        "psi_proba": drift_report.get("psi_proba", 0.0),
+        "max_cum_dd_vnd": drift_report.get("max_cum_dd_vnd", 0.0),
+        "losing_streak": drift_report.get("losing_streak", 0),
+        "b1_chaos_consecutive_days": drift_report.get(
+            "b1_chaos_consecutive_days",
+            regime_state.get("chaos_consecutive_days", 0),
+        ),
+        "trigger_retrain": bool(drift_report.get("trigger_retrain", False)),
+        "regime_state": regime_state.get("regime_state") or regime_state.get("state") or "Unknown",
+        "updated_at": drift_report.get("updated_at") or regime_state.get("updated_at"),
+        "streams": drift_report.get("streams", {}),
+    }
+
+    return {
+        "payout_mode": payout_mode,
+        "primary_vehicle": primary_vehicle,
+        "retrain_policy": retrain_policy,
+        "unified_drift": unified_drift,
+        "graduated_throttle": graduated_throttle,
+    }
+
+
 def _check_cloud_train_schedule(config: dict):
     """Đặt intent bền vững trước khi gửi Cloud; scheduler và API dùng chung coordinator."""
     global LAST_CLOUD_TRAIN_DATE, CLOUD_DISPATCH_IN_PROGRESS
+    import os
+    import json
     ct_cfg = config.get("cloud_train", {})
     if not ct_cfg.get("enabled", False):
         return
@@ -252,15 +360,105 @@ def _check_cloud_train_schedule(config: dict):
         LAST_CLOUD_TRAIN_DATE = today_str
         return
 
+    # Resolve telemetry defensively so AST-isolated test harnesses without module helpers keep working
+    # (Nạp telemetry an toàn ngay cả khi chạy hàm cô lập trong unit test AST)
+    _tel_loader = globals().get("_load_v53_live_telemetry")
+    if callable(_tel_loader):
+        telemetry = _tel_loader()
+    else:
+        telemetry = {
+            "retrain_policy": {"cadence_days": 14, "drift_triggered": True, "drift_cooldown_days": 7},
+            "graduated_throttle": {"level": "GREEN"},
+        }
+        try:
+            if os.path.exists("config/evolution_engine.yaml"):
+                import yaml
+                with open("config/evolution_engine.yaml", "r", encoding="utf-8") as _ef:
+                    _evo = yaml.safe_load(_ef) or {}
+                if isinstance(_evo.get("retrain_policy"), dict):
+                    telemetry["retrain_policy"].update(_evo["retrain_policy"])
+            if os.path.exists("cache/m1_match2_drift_report.json"):
+                with open("cache/m1_match2_drift_report.json", "r", encoding="utf-8") as _df:
+                    _dr = json.load(_df) or {}
+                if isinstance(_dr.get("graduated_throttle"), dict):
+                    telemetry["graduated_throttle"] = _dr["graduated_throttle"]
+        except Exception:
+            pass
+    policy = telemetry.get("retrain_policy", {})
+    try:
+        cadence_days = max(
+            1,
+            int(
+                ct_cfg.get("cadence_days")
+                if ct_cfg.get("cadence_days") not in (None, "")
+                else policy.get("cadence_days", 14)
+            ),
+        )
+    except (ValueError, TypeError):
+        cadence_days = 14
+    drift_triggered_enabled = bool(
+        ct_cfg.get("drift_triggered")
+        if ct_cfg.get("drift_triggered") is not None
+        else policy.get("drift_triggered", True)
+    )
+    try:
+        drift_cooldown_days = max(
+            1,
+            int(
+                ct_cfg.get("drift_cooldown_days")
+                if ct_cfg.get("drift_cooldown_days") not in (None, "")
+                else policy.get("drift_cooldown_days", 7)
+            ),
+        )
+    except (ValueError, TypeError):
+        drift_cooldown_days = 7
+
+    from datetime import timedelta as _timedelta
+    now = datetime.now()
+    days_since_last = None
+    if persisted_dispatched_date:
+        try:
+            last_dt = datetime.strptime(str(persisted_dispatched_date)[:10], "%Y-%m-%d").date()
+            days_since_last = (now.date() - last_dt).days
+        except Exception:
+            days_since_last = None
+
+    drift_trigger_flag = False
+    drift_trigger_file = "cache/drift_retrain_trigger.json"
+    if os.path.exists(drift_trigger_file):
+        try:
+            with open(drift_trigger_file, "r", encoding="utf-8") as _df:
+                _dflag = json.load(_df) or {}
+            drift_trigger_flag = bool(_dflag.get("triggered", False))
+        except Exception:
+            drift_trigger_flag = False
+    throttle_level = str((telemetry.get("graduated_throttle") or {}).get("level", "")).upper()
+    has_red_drift = drift_trigger_flag or (throttle_level == "RED")
+
+    cadence_due = (days_since_last is None) or (days_since_last >= cadence_days)
+    drift_due = (
+        drift_triggered_enabled
+        and has_red_drift
+        and ((days_since_last is None) or (days_since_last >= drift_cooldown_days))
+    )
+    if not (cadence_due or drift_due):
+        return
+
     sched_time_str = ct_cfg.get("schedule_time", "23:00")
     try:
         sh, sm = [int(x) for x in sched_time_str.split(":", 1)]
     except Exception:
         sh, sm = 23, 0
 
-    now = datetime.now()
+    yesterday_str = (now - _timedelta(days=1)).strftime("%Y-%m-%d")
     is_scheduled_time = (now.hour > sh or (now.hour == sh and now.minute >= sm))
-    is_early_morning_catchup = (now.hour < 5 and persisted_dispatched_date != today_str)
+    # Only catch up early morning (00:00-04:59) for evening schedules (>= 18:00) missed yesterday
+    # (Chỉ chạy bù rạng sáng 00:00-04:59 cho các lịch buổi tối >= 18:00 bị lỡ hôm qua)
+    is_early_morning_catchup = (
+        sh >= 18
+        and now.hour < 5
+        and persisted_dispatched_date not in (today_str, yesterday_str)
+    )
     if not (is_scheduled_time or is_early_morning_catchup):
         return
 
@@ -272,6 +470,15 @@ def _check_cloud_train_schedule(config: dict):
             raise ValueError("n_trials và max_hours phải dương")
     except (ValueError, TypeError) as exc:
         logger.error(f"[Cloud Scheduler] Cấu hình Cloud Train không hợp lệ: {exc}")
+        return
+
+    if "selected_models" in ct_cfg:
+        ct_selected = ct_cfg.get("selected_models") or []
+    else:
+        from src.mlops.hub_client import DEFAULT_CLOUD_MODELS
+        ct_selected = list(DEFAULT_CLOUD_MODELS)
+    if not ct_selected:
+        logger.warning("[Cloud Scheduler] cloud_train.selected_models rỗng — bỏ qua Cloud dispatch (fail-closed R1-8).")
         return
 
     slot_key = f"scheduled_{today_str}_{sched_time_str}"
@@ -286,6 +493,14 @@ def _check_cloud_train_schedule(config: dict):
     # Reservation cùng key có thể được trả lại sau timeout/crash: tuyệt đối không submit lại.
     if coord.load_state().get("dispatch_status") != "RESERVED":
         return
+
+    # Trượt cửa sổ The Vault 60d trước khi dispatch Cloud Train (non-fatal)
+    try:
+        from src.data.vault_rotator import MonthlyVaultRotator
+        MonthlyVaultRotator().shift_manifest_window(vault_days=60)
+    except Exception as _vr_err:
+        logger.warning(f"[Cloud Scheduler] Không thể trượt Vault manifest window (non-fatal): {_vr_err}")
+
     CLOUD_DISPATCH_IN_PROGRESS = True
 
     def _async_dispatch():
@@ -302,6 +517,11 @@ def _check_cloud_train_schedule(config: dict):
                 ),
             )
             LAST_CLOUD_TRAIN_DATE = today_str
+            if drift_due and os.path.exists(drift_trigger_file):
+                try:
+                    os.remove(drift_trigger_file)
+                except Exception:
+                    pass
         except CloudDispatchConflictError:
             logger.info("[Cloud Scheduler] Intent đã được worker khác claim; bỏ qua gửi trùng.")
         except Exception as exc:
@@ -313,7 +533,7 @@ def _check_cloud_train_schedule(config: dict):
         _threading.Thread(target=_async_dispatch, daemon=True).start()
     except Exception:
         CLOUD_DISPATCH_IN_PROGRESS = False
-        coord._mark_failed(intent.intent_id, "Không khởi tạo được dispatch worker")
+        coord.abort_reserved_intent(intent.intent_id, "Không khởi tạo được dispatch worker")
         raise
 
 def master_dispatcher_job():
@@ -364,25 +584,27 @@ def master_dispatcher_job():
             except Exception:
                 pass
 
-    # --- FIX BUG 2: Dynamic Inference Trigger (cuối window) ---
+    # --- FIX BUG 2 + T-61-09: Dynamic Inference Trigger (chỉ bắn sau khi full_train hoàn tất) ---
     global LAST_INFERENCE_DATE
     from datetime import time as _dtime
     today_str = datetime.now().strftime("%Y-%m-%d")
     if LAST_INFERENCE_DATE != today_str:
         ft_cfg = config.get("full_train", {})
         if ft_cfg.get("enabled", False):
-            # Lấy giờ kết thúc full_train + 5 phút buffer
-            _end_h = ft_cfg.get("end_hour", 17)
-            _end_m = ft_cfg.get("end_minute", 30)
+            _start_t = _dtime(int(ft_cfg.get("start_hour", 3)), int(ft_cfg.get("start_minute", 2)))
+            _end_h = int(ft_cfg.get("end_hour", 17))
+            _end_m = int(ft_cfg.get("end_minute", 30))
             _total_m = _end_h * 60 + _end_m + 5
             pt_time = _dtime(_total_m // 60 % 24, _total_m % 60)
-            
-            # Nếu thời gian hiện tại >= giờ inference -> Kích hoạt!
-            if datetime.now().time() >= pt_time:
+            now_t = datetime.now().time()
+            is_overnight_window = _start_t > pt_time
+            past_end_safe = (pt_time <= now_t < _start_t) if is_overnight_window else (now_t >= pt_time)
+            no_active_trainer = (RR_CURRENT_PROCESS is None or RR_CURRENT_PROCESS.poll() is not None)
+
+            if past_end_safe and no_active_trainer:
                 logger.info(f"⏰ [Dynamic Trigger] Kích hoạt Post-Train Inference cho ngày {today_str} lúc {pt_time}")
-                LAST_INFERENCE_DATE = today_str # Đánh dấu đã chạy hôm nay
-                # Gọi async (không block dispatcher)
-                _threading.Thread(target=post_train_inference_job, kwargs={"send_telegram": True}).start()
+                LAST_INFERENCE_DATE = today_str
+                _threading.Thread(target=post_train_inference_job, kwargs={"send_telegram": True}, daemon=True).start()
     # --------------------------------------------
 
 
@@ -433,7 +655,6 @@ def master_dispatcher_job():
                 return
 
     # --- Kiểm tra RAM khả dụng trước khi spawn (RAM Guard) ---
-    max_ram_mb = config.get(_mode.lower() + "_train" if _mode != "FULL" else "full_train", {}).get("max_ram_mb", 2048)
     _bg_cfg_key = "background_train" if _mode == "BACKGROUND" else "full_train"
     max_ram_mb = config.get(_bg_cfg_key, {}).get("max_ram_mb", 2048 if _mode == "BACKGROUND" else 4096)
     free_ram = _get_free_ram_mb()
@@ -456,7 +677,8 @@ def master_dispatcher_job():
 
     # Trích xuất --module flag cho M1/M2/M3 (Extract module flag for trainers shared across modules)
     module_name = script_path.replace('.py', '').replace('/', '.').replace('\\', '.')
-    budget_secs = int(TIME_PER_MODEL_MINUTES * 60)
+    effective_budget_min = 45.0 if ("a_allocator" in model_id or "m3_center" in model_id) else TIME_PER_MODEL_MINUTES
+    budget_secs = int(effective_budget_min * 60)
     cmd_args = [sys.executable, "-m", module_name, "--budget", str(budget_secs)]
     module_flag_str = ""
     parts = model_id.split("_")
@@ -533,18 +755,8 @@ def master_dispatcher_job():
 # Khởi tạo Global VLTK Learner (Tự động load model khi có request)
 vltk_learner = MetaLearner()
 
-# Cấu hình Logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s [%(levelname)s] %(message)s',
-    handlers=[
-        logging.StreamHandler(),
-        logging.FileHandler("dinhso_engine.log", encoding="utf-8")
-    ]
-)
-logger = logging.getLogger("DinhSo-API")
+# Logging already configured cleanly above at startup; adjust apscheduler noise only
 logging.getLogger('apscheduler').setLevel(logging.WARNING)
-print(f"\n\n[DEBUG] LOADING DINHSO_ENGINE FROM: {__file__} !!!\n\n")
 
 # Khởi tạo Scheduler Bất đồng bộ (AsyncIOScheduler) để chạy nền trong FastAPI
 scheduler = AsyncIOScheduler(timezone="Asia/Ho_Chi_Minh")
@@ -629,7 +841,7 @@ def post_train_inference_job(send_telegram: bool = True):
             return
 
         # Bước 3: Chạy inference tất cả modules & B2 Calibration trước A_Allocator (REC-27)
-        proba_dict = run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_3d, day_data_numbers_3d)
+        proba_dict = run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_3d, day_data_numbers_3d, infer_date=infer_date)
         try:
             from src.strategy.b2_calibrator import B2_Calibrator
             _b2 = B2_Calibrator()
@@ -654,19 +866,42 @@ def post_train_inference_job(send_telegram: bool = True):
         try:
             combo_results = run_combo_meta_inference(infer_date)
             if isinstance(combo_results, dict):
-                combo_written = {k for k, v in combo_results.items() if v}
+                # F0-03: Preserve ALL keys handled by run_combo_meta_inference including NO_TRADE (Giữ mọi key kể cả NO_TRADE)
+                combo_written = set(combo_results.keys())
             elif combo_results:
-                combo_written = {f"{r.get('module')}_{r.get('stream')}" for r in combo_results if r.get('module') and r.get('stream')}
+                combo_written = {
+                    f"{r.get('module')}_{r.get('stream')}"
+                    for r in combo_results
+                    if isinstance(r, dict) and r.get("module") and r.get("stream")
+                }
         except Exception as combo_err:
             logger.warning(f"[POST-TRAIN] Combo inference that bai (khong anh huong cac buoc khac): {combo_err}")
 
         # Bước 4: Lưu xuống DB → Dashboard có dữ liệu mới (skip combo2 nếu Meta-Learner đã ghi)
         save_all_signals_to_db(proba_dict, m3_allocation, infer_date, skip_models=combo_written)
         
+        # F0-05: Gate run_m8_phase by selected_models & artifact existence (Chỉ chạy M8 khi nằm trong selected_models)
         try:
-            run_m8_phase(df_infer, day_data_numbers, infer_date)
+            from src.pipeline.model_inference import get_active_trade_models as _get_active_trade_models
+            from src.config.m8_constants import M8_MODEL_PATH as _M8_MODEL_PATH
+            if "m8_consensus" in _get_active_trade_models() and os.path.exists(_M8_MODEL_PATH):
+                run_m8_phase(df_infer, day_data_numbers, infer_date)
+            else:
+                logger.info("ℹ️ [POST-TRAIN][M8-GATE] Bỏ qua run_m8_phase (m8_consensus không nằm trong selected_models).")
         except Exception as m8_err:
             logger.warning(f"[POST-TRAIN] M8 phase that bai (khong anh huong cac buoc khac): {m8_err}")
+
+        # Bước 4.45: Lưu Daily Component Snapshot trước khi chạy Portfolio Champions (F0-04 / BUG-ENGINE-SNAP)
+        try:
+            from src.strategy.portfolio.component_snapshot import save_daily_component_snapshot
+            snap_path = save_daily_component_snapshot(
+                infer_date=infer_date,
+                proba_dict=proba_dict,
+                db_path="dinhso.db",
+            )
+            logger.info(f"📸 [POST-TRAIN] Đã lưu Daily Component Snapshot: {snap_path}")
+        except Exception as snap_err:
+            logger.warning(f"[POST-TRAIN] Lưu Component Snapshot thất bại (fallback SQL): {snap_err}")
 
         # Bước 4.5: Portfolio Champions (PF_MB_x7, PF_MB_x2, PF_MB_pa3)
         try:
@@ -686,12 +921,34 @@ def post_train_inference_job(send_telegram: bool = True):
         # Bước 6: Gửi Telegram
         if send_telegram:
             send_formatted_telegram_report(proba_dict, m3_allocation, infer_date, kelly_allocations, drawdown_warnings)
-            allocator_cache_file = "cache/a_allocator_latest.json"
-            if os.path.exists(allocator_cache_file):
+            allocator_cache_file = os.environ.get("A_ALLOCATOR_CACHE_FILE", "cache/a_allocator_latest.json")
+            if not proba_dict.get("is_no_trade") and os.path.exists(allocator_cache_file):
                 try:
                     with open(allocator_cache_file, "r", encoding="utf-8") as af:
                         alloc_data = json.load(af)
-                    if alloc_data and alloc_data.get("success"):
+                    alloc_date = alloc_data.get("date")
+                    stance_mode = str((alloc_data.get("stance") or {}).get("mode", "")).upper()
+                    date_ok = (not alloc_date) or (not infer_date) or (str(alloc_date) == str(infer_date))
+                    already_frozen = False
+                    try:
+                        from src.data.database import SessionLocal, SignalDayFreeze
+                        _fz_db = SessionLocal()
+                        try:
+                            existing_fz = _fz_db.query(SignalDayFreeze).filter_by(
+                                stream="a_allocator", date=infer_date
+                            ).first()
+                            already_frozen = bool(existing_fz and existing_fz.frozen_by == "TELEGRAM_OUTBOX")
+                        finally:
+                            _fz_db.close()
+                    except Exception:
+                        already_frozen = False
+
+                    if already_frozen:
+                        logger.info(
+                            f"ℹ️ [POST-TRAIN] Bỏ qua send_allocator_telegram_report ngày {infer_date} "
+                            "(stream a_allocator đã được TELEGRAM_OUTBOX freeze kèm báo cáo tổng hợp)."
+                        )
+                    elif alloc_data and alloc_data.get("success") and stance_mode != "NO_TRADE" and date_ok:
                         send_allocator_telegram_report(alloc_data, infer_date=infer_date)
                 except Exception as _e:
                     logger.warning(f"Lỗi gửi bản tin Allocator Telegram: {_e}")
@@ -777,8 +1034,10 @@ def cloud_polling_job():
     """
     state = _load_cloud_state()
 
-    # [SELF-HEALING GUARD] Kiểm tra và tự giải phóng nếu state bị kẹt SUBMIT_UNKNOWN / DOWNLOADING
-    if state.get("dispatch_status") in ("SUBMIT_UNKNOWN", "SUBMITTING", "DOWNLOADING", "ARTIFACT_PENDING"):
+    # [SELF-HEALING GUARD] Kiểm tra và tự giải phóng nếu state bị kẹt SUBMIT_UNKNOWN / DOWNLOADING / RUNNING / PENDING
+    if state.get("dispatch_status") in (
+        "SUBMIT_UNKNOWN", "SUBMITTING", "DOWNLOADING", "ARTIFACT_PENDING", "RUNNING", "PENDING"
+    ):
         try:
             from src.mlops.cloud_dispatch import CloudDispatchCoordinator
             coord = CloudDispatchCoordinator(state_file=CLOUD_STATE_FILE)
@@ -843,9 +1102,13 @@ def cloud_polling_job():
                 if not changed:
                     return False
                 current["status"] = _compute_aggregate_cloud_status(latest_shards)
-                current["dispatch_status"] = "DOWNLOADING" if any(
-                    st in ("ARTIFACT_PENDING", "ARTIFACT_RETRY") for st in latest_shards.values()
-                ) else "RUNNING"
+                if latest_shards and all(st in TERMINAL_STATES for st in latest_shards.values()):
+                    current["dispatch_status"] = "COMPLETE"
+                    current["active_intent"] = None
+                elif any(st in ("ARTIFACT_PENDING", "ARTIFACT_RETRY") for st in latest_shards.values()):
+                    current["dispatch_status"] = "DOWNLOADING"
+                else:
+                    current["dispatch_status"] = "RUNNING"
             _update_cloud_state(merge_observations)
         latest = _load_cloud_state()
         for shard_id in to_process:
@@ -874,12 +1137,14 @@ def _process_cloud_artifact(shard_id: str):
         shards[shard_id] = next_status
         state.setdefault("artifact_status", {})[shard_id] = next_status
         state["status"] = _compute_aggregate_cloud_status(shards)
-        state["dispatch_status"] = (
-            "COMPLETE" if all(st in TERMINAL_STATES for st in shards.values())
-            else "DOWNLOADING" if any(st in ("ARTIFACT_PENDING", "ARTIFACT_RETRY")
-                                      for st in shards.values())
-            else "RUNNING"
-        )
+        all_terminal = bool(shards) and all(st in TERMINAL_STATES for st in shards.values())
+        if all_terminal:
+            state["dispatch_status"] = "COMPLETE"
+            state["active_intent"] = None
+        elif any(st in ("ARTIFACT_PENDING", "ARTIFACT_RETRY") for st in shards.values()):
+            state["dispatch_status"] = "DOWNLOADING"
+        else:
+            state["dispatch_status"] = "RUNNING"
         state["error"] = error
     _update_cloud_state(persist)
 
@@ -1286,17 +1551,56 @@ async def _startup_auto_heal_check():
             pass
 
 
+def _load_top2_sniper_recent_hits(lookback_days: int = 120, db_path: str = "dinhso.db") -> List[int]:
+    """Load real settled recent hits for m4_top2 from DB table_model_signals in read-only mode.
+    (Đọc chuỗi thắng/thua thực tế gần đây của m4_top2 từ DB để cấp cho Drift Sentinel.)
+    """
+    import sqlite3
+    from pathlib import Path
+
+    db_file = Path(db_path)
+    if not db_file.exists():
+        return []
+    conn = None
+    try:
+        conn = sqlite3.connect(f"{db_file.resolve().as_uri()}?mode=ro", uri=True)
+        rows = conn.execute(
+            """
+            SELECT date, status, actual_pnl
+            FROM table_model_signals
+            WHERE (model_name IN ('m4_top2', 'MB_m4_top2') OR model_name LIKE '%m4_top2%')
+              AND status IN ('WIN', 'LOSS', 'HIT', 'MISS')
+            ORDER BY date DESC, id DESC
+            LIMIT ?
+            """,
+            (int(lookback_days),),
+        ).fetchall()
+        hits = []
+        for _d, status_val, pnl_val in reversed(rows):
+            is_win = str(status_val).upper() in ("WIN", "HIT") or float(pnl_val or 0.0) > 0.0
+            hits.append(1 if is_win else 0)
+        return hits
+    except Exception as e:
+        logger.debug(f"[DRIFT-SENTINEL] Không đọc được recent_hits từ DB: {e}")
+        return []
+    finally:
+        if conn is not None:
+            conn.close()
+
+
 def top2_sniper_drift_job():
     """Kiểm tra drift định kỳ 20:15 hàng ngày cho Top2 Sniper (Sprint 58)."""
     try:
         from src.strategy.top2_sniper_drift_sentinel import Top2SniperDriftSentinel
         sentinel = Top2SniperDriftSentinel()
-        report = sentinel.check_all(recent_hits=[])
+        recent_hits = _load_top2_sniper_recent_hits()
+        report = sentinel.check_all(recent_hits=recent_hits)
+        report["sample_size"] = len(recent_hits)
         report_path = "cache/top2_sniper_drift_report.json"
         os.makedirs(os.path.dirname(report_path), exist_ok=True)
         with open(report_path, "w", encoding="utf-8") as f:
             json.dump(report, f, indent=2, ensure_ascii=False)
-        logger.info(f"[DRIFT-SENTINEL] Đã chạy kiểm tra 20:15, trạng thái: {report.get('drift_status')}")
+        logger.info(f"[DRIFT-SENTINEL] Đã chạy kiểm tra 20:15 ({len(recent_hits)} mẫu), trạng thái: {report.get('drift_status')}")
     except Exception as e:
         logger.error(f"[DRIFT-SENTINEL] Lỗi chạy drift check: {e}")
 
@@ -1306,11 +1610,32 @@ def m1_match2_drift_job():
     try:
         from src.strategy.m1_match2_drift_sentinel import M1Match2DriftSentinel
         sentinel = M1Match2DriftSentinel()
-        report = sentinel.check_all(recent_hits=[])
+        report = sentinel.check_all()
         report_path = "cache/m1_match2_drift_report.json"
         os.makedirs(os.path.dirname(report_path), exist_ok=True)
-        with open(report_path, "w", encoding="utf-8") as f:
+        tmp_path = f"{report_path}.tmp"
+        with open(tmp_path, "w", encoding="utf-8") as f:
             json.dump(report, f, indent=2, ensure_ascii=False)
+        os.replace(tmp_path, report_path)
+
+        throttle = report.get("graduated_throttle") or {}
+        if str(throttle.get("level", "")).upper() == "RED":
+            trigger_path = "cache/drift_retrain_trigger.json"
+            trigger_tmp = f"{trigger_path}.tmp"
+            trigger_payload = {
+                "triggered": True,
+                "level": "RED",
+                "reason": throttle.get("reason", ""),
+                "z_live": report.get("z_live"),
+                "sprt_llr": report.get("sprt_llr"),
+                "triggered_at": datetime.now().isoformat(),
+                "source": "m1_match2_drift_job",
+            }
+            with open(trigger_tmp, "w", encoding="utf-8") as tf:
+                json.dump(trigger_payload, tf, indent=2, ensure_ascii=False)
+            os.replace(trigger_tmp, trigger_path)
+            logger.warning(f"[M1-DRIFT-SENTINEL] RED drift detected — đã bật cờ drift_retrain_trigger: {throttle.get('reason')}")
+
         logger.info(f"[M1-DRIFT-SENTINEL] Đã chạy kiểm tra 20:20, trạng thái: {report.get('drift_status')}")
     except Exception as e:
         logger.error(f"[M1-DRIFT-SENTINEL] Lỗi chạy drift check: {e}")
@@ -2096,24 +2421,80 @@ class AutoTrainConfig(BaseModel):
 @app.get("/api/settings/autotrain")
 @app.get("/api/autotrain/config")
 def get_autotrain_config():
+    telemetry = _load_v53_live_telemetry()
+    rp = telemetry.get("retrain_policy", {})
     if os.path.exists(AUTOTRAIN_CONFIG_FILE):
         with open(AUTOTRAIN_CONFIG_FILE, "r", encoding="utf-8") as f:
-            return json.load(f)
-    # Fallback schema v3.1 — background_train tắt mặc định (Default OFF for safety)
-    return {
-        "full_train": {"enabled": True, "start_hour": 3, "start_minute": 2,
-                       "end_hour": 7, "end_minute": 30, "cpu_limit_pct": 70,
-                       "priority_class": "BELOW_NORMAL", "max_ram_mb": 4096},
-        "background_train": {"enabled": False, "cpu_limit_pct": 20, "priority_class": "IDLE", "max_ram_mb": 2048},
-        "cloud_train": {"enabled": False, "schedule_time": "00:00", "n_trials": 300, "max_hours": 3.0, "auto_promote_green": False, "selected_models": []},
-        "models": []
+            data = json.load(f)
+    else:
+        # Fallback schema v3.1 — background_train tắt mặc định (Default OFF for safety)
+        data = {
+            "full_train": {"enabled": True, "start_hour": 3, "start_minute": 2,
+                           "end_hour": 7, "end_minute": 30, "cpu_limit_pct": 70,
+                           "priority_class": "BELOW_NORMAL", "max_ram_mb": 4096},
+            "background_train": {"enabled": False, "cpu_limit_pct": 20, "priority_class": "IDLE", "max_ram_mb": 2048},
+            "cloud_train": {"enabled": False, "schedule_time": "00:00", "n_trials": 300, "max_hours": 3.0, "auto_promote_green": False, "selected_models": []},
+            "models": []
+        }
+
+    ct = data.setdefault("cloud_train", {})
+    ct.setdefault("cadence_days", rp.get("cadence_days", 14))
+    ct.setdefault("drift_triggered", rp.get("drift_triggered", True))
+    ct.setdefault("drift_cooldown_days", rp.get("drift_cooldown_days", 7))
+    data["retrain_policy"] = {
+        "cadence_days": int(ct.get("cadence_days") if ct.get("cadence_days") is not None else rp.get("cadence_days", 14)),
+        "drift_triggered": bool(ct.get("drift_triggered") if ct.get("drift_triggered") is not None else rp.get("drift_triggered", True)),
+        "drift_cooldown_days": int(ct.get("drift_cooldown_days") if ct.get("drift_cooldown_days") is not None else rp.get("drift_cooldown_days", 7)),
+        "vault_rotation_days": int(rp.get("vault_rotation_days", 60)),
     }
+    return data
 
 @app.post("/api/settings/autotrain")
 @app.post("/api/autotrain/config")
 def save_autotrain_config(req: AutoTrainConfig):
-    with open(AUTOTRAIN_CONFIG_FILE, "w", encoding="utf-8") as f:
-        json.dump(req.model_dump(), f, indent=4)
+    payload = req.model_dump()
+    # Validate all selected Local & Cloud model IDs belong to TRAINER_SCRIPT_MAP (R1-8)
+    invalid_local = [m for m in (payload.get("models") or []) if m not in TRAINER_SCRIPT_MAP]
+    ct_raw = payload.get("cloud_train") or {}
+    invalid_cloud = [m for m in (ct_raw.get("selected_models") or []) if m not in TRAINER_SCRIPT_MAP]
+    if invalid_local or invalid_cloud:
+        bad = invalid_local + invalid_cloud
+        raise HTTPException(status_code=400, detail=f"Model ID không hợp lệ: {', '.join(bad)}")
+
+    existing_ct = {}
+    if os.path.exists(AUTOTRAIN_CONFIG_FILE):
+        try:
+            with open(AUTOTRAIN_CONFIG_FILE, "r", encoding="utf-8") as f:
+                existing_ct = (json.load(f) or {}).get("cloud_train") or {}
+        except Exception:
+            existing_ct = {}
+    rp = _load_v53_live_telemetry().get("retrain_policy", {})
+    ct = payload.get("cloud_train")
+    if isinstance(ct, dict):
+        if ct.get("cadence_days") is None:
+            ct["cadence_days"] = existing_ct.get("cadence_days", rp.get("cadence_days", 14))
+        else:
+            ct["cadence_days"] = max(1, int(ct["cadence_days"]))
+        if ct.get("drift_triggered") is None:
+            ct["drift_triggered"] = bool(existing_ct.get("drift_triggered", rp.get("drift_triggered", True)))
+        else:
+            ct["drift_triggered"] = bool(ct["drift_triggered"])
+        if ct.get("drift_cooldown_days") is None:
+            ct["drift_cooldown_days"] = int(existing_ct.get("drift_cooldown_days", rp.get("drift_cooldown_days", 7)))
+        else:
+            ct["drift_cooldown_days"] = max(1, int(ct["drift_cooldown_days"]))
+
+    tmp_cfg = f"{AUTOTRAIN_CONFIG_FILE}.{uuid.uuid4().hex[:6]}.tmp"
+    try:
+        with open(tmp_cfg, "w", encoding="utf-8") as f:
+            json.dump(payload, f, indent=4, ensure_ascii=False)
+        os.replace(tmp_cfg, AUTOTRAIN_CONFIG_FILE)
+    finally:
+        if os.path.exists(tmp_cfg):
+            try:
+                os.remove(tmp_cfg)
+            except Exception:
+                pass
 
     return {"success": True, "message": "Đã lưu cấu hình và đồng bộ lịch Telegram"}
 
@@ -2187,6 +2568,29 @@ def trigger_cloud_train(request: CloudTrainRequest, background_tasks: Background
     coord = CloudDispatchCoordinator(state_file=CLOUD_STATE_FILE)
     from src.mlops.pipeline_state import resolve_auto_promote_policy
     promotion_mode = resolve_auto_promote_policy(explicit_mode=request.promotion_mode)
+
+    import json as _json
+    import os as _os
+
+    # Resolve Cloud target models from request or cloud_train.selected_models (Fail-closed if empty per R1-8)
+    target_models = request.selected_models
+    cfg_file = globals().get("AUTOTRAIN_CONFIG_FILE", _os.path.join("cache", "autotrain_config.json"))
+    if target_models is None and _os.path.exists(cfg_file):
+        try:
+            with open(cfg_file, "r", encoding="utf-8") as _cf:
+                target_models = ((_json.load(_cf) or {}).get("cloud_train") or {}).get("selected_models")
+        except Exception:
+            target_models = None
+    if target_models is None:
+        target_models = []
+    if len(target_models) == 0:
+        return JSONResponse(status_code=400, content={"success": False, "message": "Chưa chọn model Cloud nào để huấn luyện"})
+    trainer_map = globals().get("TRAINER_SCRIPT_MAP")
+    if trainer_map:
+        bad_models = [m for m in target_models if m not in trainer_map]
+        if bad_models:
+            return JSONResponse(status_code=400, content={"success": False, "message": f"Model Cloud không hợp lệ: {', '.join(bad_models)}"})
+
     slot_key = f"manual_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
     idem_key = request.idempotency_key or f"req_{uuid.uuid4().hex[:8]}"
 
@@ -2194,7 +2598,7 @@ def trigger_cloud_train(request: CloudTrainRequest, background_tasks: Background
         intent = coord.reserve_intent(
             slot_key=slot_key,
             idempotency_key=idem_key,
-            payload={**request.model_dump(), "promotion_mode": promotion_mode},
+            payload={**request.model_dump(), "selected_models": list(target_models), "promotion_mode": promotion_mode},
         )
     except CloudDispatchConflictError as ce:
         logger.warning(f"⚠️ [CLOUD-DISPATCH-CONFLICT] {ce}")
@@ -2204,12 +2608,12 @@ def trigger_cloud_train(request: CloudTrainRequest, background_tasks: Background
         )
 
     try:
-        logger.info(f"☁️ Đang bắn lệnh Train lên Cloud GPU Hub (n_trials={request.n_trials}, timeout_seconds={request.timeout_seconds})...")
+        logger.info(f"☁️ Đang bắn lệnh Train lên Cloud GPU Hub (n_trials={request.n_trials}, timeout_seconds={request.timeout_seconds}, models={target_models})...")
         def _do_submit():
             return submit_ml_job(
                 n_trials=request.n_trials,
                 timeout_seconds=request.timeout_seconds,
-                selected_models=request.selected_models,
+                selected_models=list(target_models),
             )
 
         updated_intent = coord.submit_dispatched_job(intent.intent_id, submit_fn=_do_submit)
@@ -2414,12 +2818,16 @@ def get_mlops_pipeline_status():
     audit_reports = []
     seen_models = set()
 
-    # 2a. Đọc từ models_champion/*_audit.json (Sandbox 90d Audit)
+    # 2a. Đọc từ models_champion/*_audit.json (Sandbox 90d Audit — loại trừ Portfolio PF_*_audit.json)
     if os.path.exists("models_champion"):
         for f in glob.glob("models_champion/*_audit.json"):
             try:
+                if os.path.basename(f).startswith("PF_"):
+                    continue
                 with open(f, "r", encoding="utf-8") as jf:
                     data = json.load(jf)
+                if isinstance(data, dict) and data.get("portfolio_id"):
+                    continue
                 model_name = os.path.basename(f).replace("_audit.json", "")
                 data["model_name"] = model_name
                 seen_models.add(model_name)
@@ -2502,15 +2910,23 @@ def get_mlops_pipeline_status():
             item["verdict"] = "FAIL"
             item["production_safe"] = False
 
-    # 4. Reality Gap results from staging or champions (M2 persistence fix)
+    # 4. Reality Gap results from staging or champions (M2 persistence fix — lọc PF_* & orphan staging audit)
     reality_gap_results = []
     seen_rg = set()
     for sdir in ["models_staging", "models_champion"]:
         if os.path.exists(sdir):
             for af in glob.glob(os.path.join(sdir, "*_audit.json")):
                 try:
+                    af_base = os.path.basename(af)
+                    if af_base.startswith("PF_"):
+                        continue
+                    stem = af_base.replace("_audit.json", "")
+                    if sdir == "models_staging" and not os.path.isfile(os.path.join(sdir, f"{stem}_threshold.json")):
+                        continue
                     with open(af, "r", encoding="utf-8") as f:
                         adata = json.load(f)
+                    if isinstance(adata, dict) and adata.get("portfolio_id"):
+                        continue
                     if "reality_gap" in adata and "sandbox_simulated" in adata:
                         m_name = adata.get("model_name") or os.path.basename(af).replace("_audit.json", "")
                         if m_name not in seen_rg:
@@ -2681,11 +3097,17 @@ def get_staging_candidates():
                 except Exception:
                     pass
 
-            # Kiểm tra xem có file weights thực sự hay không
+            # Kiểm tra xem có file weights thực sự hay không (bỏ qua metadata/sidecar/router/scaler)
+            _excluded_weight_suffixes = (
+                '_threshold.json', '_audit.json', '_encode_maps.json', '_calibration.json',
+                '_macro_only.json', '_equity_curve.json', '_xai_importance.json',
+                '_preprocessing.json', '_activation.json', '_pca_encoder.pkl',
+                '_regime_scaler.pkl', '_element_router.joblib', '_element_router.pkl',
+            )
             model_weights = [
                 f for f in glob.glob(os.path.join(staging_dir, f"{base_name}*"))
                 if f.endswith(('.json', '.joblib', '.pkl', '.ubj'))
-                and not f.endswith(('_threshold.json', '_audit.json', '_encode_maps.json', '_calibration.json', '_macro_only.json', '_equity_curve.json', '_xai_importance.json'))
+                and not f.endswith(_excluded_weight_suffixes)
             ]
             has_weights = len(model_weights) > 0 or ("allocator" in base_name.lower())
             # Khi candidate đã promoted, weights nằm trong models_champion/ — vẫn là valid
@@ -2693,9 +3115,7 @@ def get_staging_candidates():
                 champ_weights = [
                     f for f in glob.glob(os.path.join("models_champion", f"{base_name}*"))
                     if f.endswith(('.json', '.joblib', '.pkl', '.ubj'))
-                    and not f.endswith(('_threshold.json', '_audit.json', '_encode_maps.json',
-                                        '_calibration.json', '_macro_only.json', '_equity_curve.json',
-                                        '_xai_importance.json', '_oos_audit.jsonl'))
+                    and not f.endswith(_excluded_weight_suffixes + ('_oos_audit.jsonl',))
                 ]
                 has_weights = len(champ_weights) > 0
             if not has_weights:
@@ -2957,7 +3377,7 @@ def reject_candidate_endpoint(req: CandidateActionRequest):
             content={"success": False, "message": f"Lỗi nội bộ khi từ chối candidate: {e}"}
         )
 
-    # Ghi nhận vào cemetery
+    # Ghi nhận vào cemetery (bounded atomic append)
     try:
         cemetery_file = "cache/evolution_cemetery.jsonl"
         os.makedirs("cache", exist_ok=True)
@@ -2966,8 +3386,8 @@ def reject_candidate_endpoint(req: CandidateActionRequest):
             "rejected_at": datetime.now().isoformat(),
             "reason": req.reason or "Rejected by User in Staging Hub",
         }
-        with open(cemetery_file, "a", encoding="utf-8") as cf:
-            cf.write(json.dumps(cemetery_entry, ensure_ascii=False) + "\n")
+        from src.mlops.state_utils import append_jsonl_bounded
+        append_jsonl_bounded(cemetery_file, cemetery_entry)
     except Exception as _ce_err:
         logger.warning(f"Lỗi ghi nhận cemetery log: {_ce_err}")
 
@@ -2987,7 +3407,7 @@ def delete_champion_endpoint(req: CandidateActionRequest):
     if not matching_files:
         return {"success": False, "message": f"Không tìm thấy champion {req.candidate_id} trong models_champion"}
 
-    # Ghi nhận vào cemetery log
+    # Ghi nhận vào cemetery log (bounded atomic append)
     cemetery_file = "cache/evolution_cemetery.jsonl"
     os.makedirs("cache", exist_ok=True)
     cemetery_entry = {
@@ -2996,8 +3416,8 @@ def delete_champion_endpoint(req: CandidateActionRequest):
         "reason": req.reason or "Deleted by User in Champion Manager",
     }
     try:
-        with open(cemetery_file, "a", encoding="utf-8") as cf:
-            cf.write(json.dumps(cemetery_entry, ensure_ascii=False) + "\n")
+        from src.mlops.state_utils import append_jsonl_bounded
+        append_jsonl_bounded(cemetery_file, cemetery_entry)
     except Exception:
         pass
 
@@ -3122,6 +3542,7 @@ async def training_callback(request: Request):
         logger.info(f"🔔 Nhận Webhook từ Hub cho Shard {job_id}: {status} (promoted={promoted})")
 
         known = [False]
+        artifact_needed = [False]
         def persist_callback(state):
             shards_map = state.setdefault("shards", {})
             if job_id not in shards_map:
@@ -3136,6 +3557,8 @@ async def training_callback(request: Request):
                 return False  # Webhook cũ không được làm lùi artifact/audit state.
             shard_status = "ARTIFACT_PENDING" if status in ("COMPLETED", "DONE", "REJECTED") else status
             shards_map[job_id] = shard_status
+            if isinstance(state.get("active_intent"), dict):
+                state["active_intent"].setdefault("shards", {})[job_id] = shard_status
             state.setdefault("hub_status", {})[job_id] = status
             state.setdefault("artifact_status", {})[job_id] = (
                 "PENDING" if shard_status == "ARTIFACT_PENDING" else "NOT_READY"
@@ -3143,11 +3566,27 @@ async def training_callback(request: Request):
             state["status"] = _compute_aggregate_cloud_status(shards_map)
             if shard_status == "ARTIFACT_PENDING":
                 state["dispatch_status"] = "DOWNLOADING"
+                artifact_needed[0] = True
+            else:
+                all_terminal = bool(shards_map) and all(st in TERMINAL_STATES for st in shards_map.values())
+                if all_terminal:
+                    state["dispatch_status"] = "COMPLETE"
+                    state["active_intent"] = None
+                    if state["status"] == "FAILED" and not state.get("error"):
+                        state["error"] = f"Shard {job_id} terminal failure ({status})"
+            from datetime import datetime as _dt
+            state["updated_at"] = _dt.now().isoformat()
 
         _update_cloud_state(persist_callback)
         if not known[0]:
             logger.warning(f"[WEBHOOK] Nhận webhook cho shard không biết: {job_id}. Bỏ qua.")
             return {"status": "ok"}
+
+        if artifact_needed[0]:
+            _proc = globals().get("_process_cloud_artifact")
+            if callable(_proc):
+                import threading as _threading
+                _threading.Thread(target=_proc, args=(job_id,), daemon=True).start()
 
         if status in ("FAILED", "DEAD_LETTER"):
             logger.error(f"❌ Hub báo Job {job_id} thất bại với status={status}")
@@ -3180,52 +3619,64 @@ def _merge_optuna_from_partial(job_id: str, job_dir: str):
 
 @app.get("/api/pipeline/status")
 def get_pipeline_status():
-    # Cập nhật trạng thái Real-time dựa trên psutil (Gap 2 fixed)
+    # Cập nhật trạng thái Real-time dựa trên psutil + --module/--stream match (T-61-09)
     for model_id, script_path in TRAINER_SCRIPT_MAP.items():
-        if is_trainer_running(script_path):
+        if is_trainer_running(script_path, model_id=model_id):
             ACTIVE_TRAINERS[model_id] = "running"
         else:
             ACTIVE_TRAINERS[model_id] = "idle"
             
     return {"active_trainers": ACTIVE_TRAINERS}
 
+
+def _build_quick_train_cmd(model_id: str, optuna_loops: int = 300) -> list:
+    """Build shell=False list command for POST /api/pipeline/train with --module/--stream parity (T-61-08)."""
+    script_path = TRAINER_SCRIPT_MAP.get(model_id)
+    if not script_path:
+        raise ValueError(f"Unknown model_id: {model_id}")
+    module_name = script_path.replace('.py', '').replace('/', '.').replace('\\', '.')
+    cmd = [sys.executable, "-m", module_name]
+    parts = str(model_id).split("_")
+    if parts[0] in ("m1", "m2", "m3"):
+        cmd.extend(["--module", parts[0]])
+    if "combo" in str(model_id):
+        stream_val = "cb3" if "combo3" in str(model_id) else "cb2"
+        cmd.extend(["--stream", stream_val])
+    if model_id not in ("l2_khung3", "l2_intraday"):
+        cmd.extend(["--loops", str(int(optuna_loops))])
+    return cmd
+
+
 @app.post("/api/pipeline/train")
 def trigger_train(req: TrainRequest, background_tasks: BackgroundTasks):
+    model_id = req.stream
+    if model_id not in TRAINER_SCRIPT_MAP:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Model ID '{model_id}' không hợp lệ hoặc đã ngừng hỗ trợ. Hãy chọn model cụ thể trong TRAINER_SCRIPT_MAP.",
+        )
+
+    cmd = _build_quick_train_cmd(model_id, optuna_loops=req.optuna_loops)
+
     def run_train():
         try:
             PIPELINE_STATUS["current_stage"] = "training"
-            model_id = req.stream
-            if model_id == "ALL":
-                logger.info("Bắt đầu huấn luyện thủ công cho ALL streams...")
-                ACTIVE_TRAINERS["ALL"] = "running"
-                cmd = f'"{sys.executable}" -m src.scripts.train_all_streams'
-                proc = subprocess.Popen(cmd, shell=True)
-                RUNNING_PROCESSES.append(proc)
-                proc.wait() # Chờ tiến trình kết thúc
-            else:
-                script_path = TRAINER_SCRIPT_MAP.get(model_id)
-                if script_path:
-                    logger.info(f"Bắt đầu huấn luyện thủ công cho {model_id} (--loops {req.optuna_loops})...")
-                    ACTIVE_TRAINERS[model_id] = "running"
-                    module_name = script_path.replace('.py', '').replace('/', '.')
-                    cmd = f'"{sys.executable}" -m {module_name} --loops {req.optuna_loops}'
-                    proc = subprocess.Popen(cmd, shell=True)
-                    RUNNING_PROCESSES.append(proc)
-                    proc.wait() # Chờ tiến trình kết thúc
-                else:
-                    logger.error(f"❌ Không tìm thấy script cho model: {model_id}")
+            logger.info(f"Bắt đầu huấn luyện thủ công cho {model_id}: {' '.join(cmd)}")
+            ACTIVE_TRAINERS[model_id] = "running"
+            proc = subprocess.Popen(cmd, shell=False)
+            RUNNING_PROCESSES.append(proc)
+            proc.wait()
             logger.info("🎉 Huấn luyện hoàn tất.")
         except Exception as e:
             logger.error(f"❌ Lỗi trong quá trình huấn luyện: {e}")
         finally:
-            # Đảm bảo reset trạng thái về idle dù có lỗi
-            if req.stream in ACTIVE_TRAINERS:
-                ACTIVE_TRAINERS[req.stream] = "idle"
+            if model_id in ACTIVE_TRAINERS:
+                ACTIVE_TRAINERS[model_id] = "idle"
             if PIPELINE_STATUS.get("current_stage") == "training":
                 PIPELINE_STATUS["current_stage"] = "idle"
 
     background_tasks.add_task(run_train)
-    return {"success": True, "message": f"Tiến trình huấn luyện {req.stream} đã chạy ngầm"}
+    return {"success": True, "message": f"Tiến trình huấn luyện {model_id} đã chạy ngầm"}
 
 @app.websocket("/ws/logs")
 async def websocket_logs(websocket: WebSocket):
@@ -3771,6 +4222,7 @@ def get_system_defenses():
         if "current" in calibrator_raw:
             b2_data = calibrator_raw["current"]
 
+        telemetry = _load_v53_live_telemetry()
         return {
             "b1": b1_data,
             "b2": b2_data,
@@ -3781,11 +4233,24 @@ def get_system_defenses():
                 "lose_streak": lose_streak,
                 "status": b3_raw.get("status", "ACTIVE"),
                 "is_shadow_mode": b3_raw.get("is_shadow_mode", False)
-            }
+            },
+            "unified_drift": telemetry["unified_drift"],
+            "graduated_throttle": telemetry["graduated_throttle"],
+            "payout_mode": telemetry["payout_mode"],
+            "primary_vehicle": telemetry["primary_vehicle"],
         }
     except Exception as e:
         logger.error(f"[get_system_defenses] Error: {e}")
-        return {"b1": {"state": "Unknown"}, "b2": {"lookback_days": 90, "progress_pct": 50}, "b3": {"anomaly_score": 0, "threshold": 0.15, "is_safe": True}}
+        telemetry = _load_v53_live_telemetry()
+        return {
+            "b1": {"state": "Unknown"},
+            "b2": {"lookback_days": 90, "progress_pct": 50},
+            "b3": {"anomaly_score": 0, "threshold": 0.15, "is_safe": True},
+            "unified_drift": telemetry["unified_drift"],
+            "graduated_throttle": telemetry["graduated_throttle"],
+            "payout_mode": telemetry["payout_mode"],
+            "primary_vehicle": telemetry["primary_vehicle"],
+        }
     finally:
         db.close()
 
@@ -4009,12 +4474,29 @@ def get_confidence_status():
         except Exception as e:
             logger.warning(f"Lỗi đọc {cio_cache_file}: {e}")
             
+    telemetry = _load_v53_live_telemetry()
+    l1_gate_summary = {
+        k: {
+            "status": v.get("status"),
+            "l1_gate_reason": v.get("l1_gate_reason") or v.get("reason"),
+            "model_family": v.get("model_family"),
+            "schema_profile": v.get("schema_profile") or v.get("feature_schema_version"),
+            "element_router_mode": v.get("element_router_mode"),
+        }
+        for k, v in today_status.items()
+        if isinstance(v, dict)
+    }
     return {
         "status": "success",
         "today_gate_status": today_status,
+        "l1_gate_summary": l1_gate_summary,
         "cio_advisor_thresholds": cio_advisor,
         "active_models_count": sum(1 for v in today_status.values() if v.get("status") == "ACTIVE"),
         "pass_models_count": sum(1 for v in today_status.values() if v.get("status") == "PASS"),
+        "unified_drift": telemetry["unified_drift"],
+        "graduated_throttle": telemetry["graduated_throttle"],
+        "payout_mode": telemetry["payout_mode"],
+        "primary_vehicle": telemetry["primary_vehicle"],
     }
 
 @app.get("/api/stream/dashboard")
@@ -4065,7 +4547,8 @@ def get_top2_sniper_drift_report():
     try:
         from src.strategy.top2_sniper_drift_sentinel import Top2SniperDriftSentinel
         sentinel = Top2SniperDriftSentinel()
-        return sentinel.check_all(recent_hits=[])
+        recent_hits = _load_top2_sniper_recent_hits()
+        return sentinel.check_all(recent_hits=recent_hits)
     except Exception as e:
         return {"model": "MB_m4_top2", "drift_status": "STABLE", "error": str(e)}
 
@@ -4142,7 +4625,14 @@ def get_portfolio_status_endpoint(portfolio_id: str = "PF_MB_x7"):
     try:
         from src.strategy.portfolio.portfolio_executor import PortfolioExecutor
         executor = PortfolioExecutor()
-        return executor.get_portfolio_status(portfolio_id)
+        status_data = executor.get_portfolio_status(portfolio_id)
+        telemetry = _load_v53_live_telemetry()
+        if isinstance(status_data, dict):
+            status_data.setdefault("unified_drift", telemetry["unified_drift"])
+            status_data.setdefault("graduated_throttle", telemetry["graduated_throttle"])
+            status_data.setdefault("payout_mode", telemetry["payout_mode"])
+            status_data.setdefault("primary_vehicle", telemetry["primary_vehicle"])
+        return status_data
     except Exception as e:
         logger.error(f"Lỗi get_portfolio_status: {e}")
         return JSONResponse(status_code=500, content={"error": str(e)})

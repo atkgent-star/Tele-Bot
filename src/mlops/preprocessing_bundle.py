@@ -49,6 +49,8 @@ def validate_live_preprocessing(model_path: str) -> tuple[bool, str]:
         required = {"model": path, "encode_maps": path.with_name(path.stem + "_encode_maps.json")}
         if meta.get("architecture") != "ComboMeta" and any(f"_{module}_" in path.stem for module in ("m1", "m2", "m3")):
             required["pca_encoder"] = path.with_name(path.stem + "_pca_encoder.pkl")
+        if "element_router" in hashes:
+            required["element_router"] = path.with_name(path.stem + "_element_router.joblib")
         for key, artifact in required.items():
             if artifact.is_symlink() or not artifact.is_file() or hashes.get(key) != _sha256(artifact):
                 return False, f"missing or mismatched {key} artifact"

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { getAuditStatus } from '../utils/auditStatus';
 import { 
   Scale, ShieldAlert, CheckCircle2, AlertTriangle, XCircle, RefreshCw, Play, 
@@ -31,6 +31,8 @@ const formatVND = (val, showSign = false) => {
   return `${prefix}${Math.round(abs).toLocaleString('vi-VN')} ₫`;
 };
 
+const isSyntheticMode = (mode) => mode === 'SYNTHETIC_FALLBACK' || mode === 'SYNTHESIZED_PLACEHOLDER';
+
 export default function MlAuditHub() {
   const [pipelineData, setPipelineData] = useState(null);
   const [candidates, setCandidates] = useState([]);
@@ -41,6 +43,10 @@ export default function MlAuditHub() {
   const [cycleMode, setCycleMode] = useState(null);
   const [driftReport, setDriftReport] = useState(null);
   const [selectedPortfolio, setSelectedPortfolio] = useState('PF_MB_x7');
+  const selectedPortfolioRef = useRef(selectedPortfolio);
+  useEffect(() => {
+    selectedPortfolioRef.current = selectedPortfolio;
+  }, [selectedPortfolio]);
   const [portfolioAudit, setPortfolioAudit] = useState(null);
   const [portfolioSens, setPortfolioSens] = useState(null);
 
@@ -74,7 +80,7 @@ export default function MlAuditHub() {
       }
       if (candRes.data && candRes.data.candidates) setCandidates(candRes.data.candidates);
       if (driftRes?.data) setDriftReport(driftRes.data);
-      fetchPortfolioData(selectedPortfolio);
+      fetchPortfolioData(selectedPortfolioRef.current);
     } catch (err) {
       console.error("Lỗi nạp dữ liệu MlAuditHub:", err);
     } finally {
@@ -193,7 +199,7 @@ export default function MlAuditHub() {
   const handleRunAutonomousCycle = async () => {
     // Khi cycleMode còn null (chưa load policy): ngăn user chạy cycle
     if (!cycleMode) {
-      setActionStatus('⚠️ Chuộc sách policy chưa tải. Hãy chờ hoặc chọn chế độ thủ công.');
+      setActionStatus('⚠️ Chính sách policy chưa tải. Hãy chờ hoặc chọn chế độ thủ công.');
       return;
     }
     setActionStatus(`🚀 Đang kích hoạt chu trình 8 chặng khép kín (Mode: ${cycleMode.toUpperCase()})...`);
@@ -389,7 +395,7 @@ export default function MlAuditHub() {
               <div className="text-base font-bold text-amber-400 mt-1">
                 {(driftReport.breakeven_hitrate * 100).toFixed(2)}%
               </div>
-              <div className="text-[10px] text-gray-500 mt-0.5">Top2 (1 ăn 70)</div>
+              <div className="text-[10px] text-gray-500 mt-0.5">{driftReport?.payout_label || 'Top2 (1 ăn 80 — Miền Bắc)'}</div>
             </div>
 
             <div className="bg-[#15151a] p-3 rounded-xl border border-[#2e2e36]/60">
@@ -486,7 +492,9 @@ export default function MlAuditHub() {
                 {/* OOS 90d Window */}
                 <div className="p-3.5 rounded-lg bg-[#181822] border border-[#2a2a3a]">
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-bold text-blue-300">Cửa Sổ OOS 90d Cuối (2026-06-11 → 2026-09-08)</span>
+                    <span className="text-xs font-bold text-blue-300">
+                      Cửa Sổ OOS 90d Cuối ({portfolioAudit.oos_window || portfolioAudit.oos_metrics?.date_range || 'Rolling 90d OOS'})
+                    </span>
                     <span className="text-[10px] text-gray-400 font-mono">90 Ngày</span>
                   </div>
                   <div className="grid grid-cols-2 gap-2 text-xs">
@@ -584,8 +592,10 @@ export default function MlAuditHub() {
                       Lưới Phân Bố (K_m2: [3,4,5] × Multiplier: [2,3,4] × Top2 Stake: [0, 5K, 10K]):
                     </span>
                     <div className="flex flex-wrap gap-1.5">
-                      {Array.from({ length: portfolioSens.total_cells || 27 }).map((_, idx) => {
-                        const isPos = idx < (portfolioSens.positive_cells || 27);
+                      {Array.from({ length: portfolioSens.total_cells ?? 27 }).map((_, idx) => {
+                        const isPos = Array.isArray(portfolioSens.cells) && portfolioSens.cells[idx]
+                          ? (portfolioSens.cells[idx]?.net_pnl ?? 0) > 0
+                          : idx < (portfolioSens.positive_cells ?? 0);
                         return (
                           <div
                             key={idx}
@@ -716,12 +726,12 @@ export default function MlAuditHub() {
                           }`}>
                             {auditStatus}
                           </span>
-                          {cand.inference_mode === 'SYNTHESIZED_PLACEHOLDER' && (
+                          {isSyntheticMode(cand.inference_mode) && (
                             <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-yellow-500/20 text-yellow-300 border border-yellow-500/40">
                               ⚠️ Dữ liệu tổng hợp — chưa audit thật
                             </span>
                           )}
-                          {cand.has_weights === false && cand.inference_mode !== 'SYNTHESIZED_PLACEHOLDER' && (
+                          {cand.has_weights === false && !isSyntheticMode(cand.inference_mode) && (
                             <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20">
                               Chưa có weights
                             </span>
@@ -768,15 +778,15 @@ export default function MlAuditHub() {
                           ) : (
                             <button
                               id="btn-promote-candidate"
-                              disabled={!isAuditSafe || cand.has_weights === false || cand.inference_mode === 'SYNTHESIZED_PLACEHOLDER'}
+                              disabled={!isAuditSafe || cand.has_weights === false || isSyntheticMode(cand.inference_mode)}
                               onClick={() => handlePromote(cand.candidate_id)}
                               title={
-                                cand.inference_mode === 'SYNTHESIZED_PLACEHOLDER'
+                                isSyntheticMode(cand.inference_mode)
                                   ? "Chặn cứng: Dữ liệu tổng hợp — chưa audit thật!"
                                   : (!isAuditSafe ? "Chưa thể duyệt: Model chưa đạt chuẩn kiểm toán (FAIL/UNCHECKED)" : (!cand.has_weights ? "Chưa có file weights model" : "Phê duyệt thăng hạng"))
                               }
                               className={`flex items-center gap-1 px-2.5 py-1 rounded border font-semibold text-[11px] transition-all ${
-                                isAuditSafe && cand.has_weights !== false && cand.inference_mode !== 'SYNTHESIZED_PLACEHOLDER'
+                                isAuditSafe && cand.has_weights !== false && !isSyntheticMode(cand.inference_mode)
                                   ? 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border-emerald-500/40 cursor-pointer' 
                                   : 'bg-gray-800/40 text-gray-600 border-gray-800 cursor-not-allowed'
                               }`}
@@ -1136,7 +1146,7 @@ export default function MlAuditHub() {
                     selectedCandidate.is_quarantined ||
                     selectedCandidate.staging_status === 'quarantined' ||
                     selectedCandidate.has_weights === false ||
-                    selectedCandidate.inference_mode === 'SYNTHESIZED_PLACEHOLDER'
+                    isSyntheticMode(selectedCandidate.inference_mode)
                   }
                   onClick={() => handlePromote(selectedCandidate.candidate_id)}
                   className={`flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-bold transition-all shadow-lg ${
@@ -1144,7 +1154,7 @@ export default function MlAuditHub() {
                     !selectedCandidate.is_quarantined &&
                     selectedCandidate.staging_status !== 'quarantined' &&
                     selectedCandidate.has_weights !== false &&
-                    selectedCandidate.inference_mode !== 'SYNTHESIZED_PLACEHOLDER'
+                    !isSyntheticMode(selectedCandidate.inference_mode)
                       ? 'bg-gradient-to-r from-emerald-600 to-blue-600 hover:from-emerald-500 hover:to-blue-500 text-white shadow-emerald-500/20 cursor-pointer'
                       : 'bg-gray-800 text-gray-500 border border-gray-700 cursor-not-allowed shadow-none'
                   }`}

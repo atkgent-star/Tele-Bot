@@ -62,7 +62,13 @@ def test_portfolio_spec_100_percent_parity_with_baseline():
 
     def load_model_preds(p):
         d = defaultdict(list)
-        if not p.exists(): return d
+        if not p.exists():
+            # F2-05 moved quarantined historical artifacts to models_champion/quarantine/ (Tìm fallback tại quarantine/)
+            alt = p.parent / "quarantine" / p.name
+            if alt.exists():
+                p = alt
+            else:
+                return d
         with open(p, encoding='utf-8') as fh:
             fh.readline()
             for line in fh:

@@ -91,7 +91,7 @@ class ComboScoreExporter:
         # 1. Lấy Full Dataset
         import datetime
         if start_date is None:
-            lookback_days = days if days is not None else 180
+            lookback_days = days if days is not None else 600
             start_date = (datetime.date.today() - datetime.timedelta(days=lookback_days)).isoformat()
             
         df_full = self.fe.build_dataset(region_code=self.region, start_date=start_date, use_cache=True, mode="all")
@@ -167,20 +167,31 @@ class ComboScoreExporter:
                     if not pd.api.types.is_numeric_dtype(X_model_infer[_col]):
                         X_model_infer[_col] = pd.to_numeric(X_model_infer[_col], errors='coerce').fillna(0.0)
 
-                # Sibling PCA Encoder loading (REC-33 / BUG-13)
+                # Sibling PCA Encoder loading (REC-33 / BUG-13 / F2-01 Schema Check)
                 pca_path = f"{base_model_no_ext}_pca_encoder.pkl"
                 if os.path.exists(pca_path):
                     try:
                         pca = joblib.load(pca_path)
                         if hasattr(pca, "transform"):
-                            num_cols = [c for c in X_model_infer.columns if pd.api.types.is_numeric_dtype(X_model_infer[c])]
-                            X_num = X_model_infer[num_cols].values
-                            pca_feats = pca.transform(X_num)
-                            if hasattr(pca_feats, "shape"):
-                                n_dims = pca_feats.shape[1] if len(pca_feats.shape) > 1 else 1
-                                for dim_idx in range(n_dims):
-                                    col_dim = f"pca_dim_{dim_idx}"
-                                    X_model_infer[col_dim] = pca_feats[:, dim_idx] if len(pca_feats.shape) > 1 else pca_feats
+                            pca_feature_names = getattr(pca, "feature_names_in_", None)
+                            if pca_feature_names is not None:
+                                X_pca_df = X_model_infer.reindex(columns=list(pca_feature_names), fill_value=0.0)
+                                X_num = X_pca_df.apply(pd.to_numeric, errors="coerce").fillna(0.0).values
+                            else:
+                                num_cols = [c for c in X_model_infer.columns if pd.api.types.is_numeric_dtype(X_model_infer[c])]
+                                X_num = X_model_infer[num_cols].values
+                            expected_n = getattr(pca, "n_features_in_", None)
+                            if expected_n is not None and X_num.shape[1] != int(expected_n):
+                                logger.warning(
+                                    f"[COMBO-PCA-SCHEMA-MISMATCH] {col_name}: expected {expected_n} dims, got {X_num.shape[1]}; skipping PCA."
+                                )
+                            else:
+                                pca_feats = pca.transform(X_num)
+                                if hasattr(pca_feats, "shape"):
+                                    n_dims = pca_feats.shape[1] if len(pca_feats.shape) > 1 else 1
+                                    for dim_idx in range(n_dims):
+                                        col_dim = f"pca_dim_{dim_idx}"
+                                        X_model_infer[col_dim] = pca_feats[:, dim_idx] if len(pca_feats.shape) > 1 else pca_feats
                     except Exception as _pca_err:
                         logger.warning(f"Không thể nạp sibling PCA encoder cho {col_name}: {_pca_err}")
 
@@ -232,10 +243,11 @@ class ComboScoreExporter:
                     
                 preds = np.asarray(preds, dtype=float).ravel()
                 pred_std = float(np.std(preds))
-                if pred_std < 0.005:
+                if len(preds) > 1 and pred_std < 0.005:
                     logger.warning(
-                        f"[COMBO-SCORE-COLLAPSE] Variance of predictions for {col_name} collapsed: std={pred_std:.4f} < 0.005"
+                        f"[COMBO-SCORE-COLLAPSE] Variance of predictions for {col_name} collapsed: std={pred_std:.4f} < 0.005 — rejecting flat score column"
                     )
+                    continue
 
                 score_df[f"score_{col_name}"] = preds
             except Exception as e:

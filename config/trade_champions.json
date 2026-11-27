@@ -2,9 +2,7 @@
   "_comment": "STREAM-KEY BASED CONFIG — Chỉ cần liệt kê stream, ModelRegistry tự chọn Champion có Sandbox PnL cao nhất. Khi có Champion mới tốt hơn được train và promote vào holdout_results.json, sẽ tự động được chọn mà KHÔNG cần sửa file này.",
   "selected_models": [
     "m1_match2",
-    "m1_combo2",
     "m3_match2",
-    "m3_combo2",
     "a_allocator"
   ],
   "default_untick_losing_champions": true,
@@ -53,14 +51,9 @@
       "reason": "audit_fail (status=FAIL, safe=False)"
     },
     {
-      "model": "MB_m1_match2_win_538_0202_m1_match2",
-      "quarantined_at": "2026-11-19T19:20:00.917094",
-      "reason": "audit_fail (status=FAIL, safe=False)"
-    },
-    {
       "model": "MB_m1_match2_win_588_0196_m1_match2",
       "quarantined_at": "2026-11-19T19:20:00.917094",
-      "reason": "audit_fail (status=FAIL, safe=False)"
+      "reason": "exact_sha256_duplicate_of_588_0673"
     },
     {
       "model": "MB_m1_match2_win_7_0270_m1_match2",
@@ -78,11 +71,6 @@
       "reason": "audit_fail (status=FAIL, safe=False)"
     },
     {
-      "model": "MB_m2_match2_win_15_0129_m2_match2",
-      "quarantined_at": "2026-11-19T19:20:00.917094",
-      "reason": "audit_fail (status=FAIL, safe=False)"
-    },
-    {
       "model": "MB_m3_combo2_win_0_0037_m3_combo2",
       "quarantined_at": "2026-11-19T19:20:00.917094",
       "reason": "audit_fail (status=FAIL, safe=False)"
@@ -94,11 +82,6 @@
     },
     {
       "model": "MB_m3_match2_win_104_0338_m3_match2",
-      "quarantined_at": "2026-11-19T19:20:00.917094",
-      "reason": "audit_fail (status=FAIL, safe=False)"
-    },
-    {
-      "model": "MB_m3_match2_win_207_0421_m3_match2",
       "quarantined_at": "2026-11-19T19:20:00.917094",
       "reason": "audit_fail (status=FAIL, safe=False)"
     },
@@ -143,11 +126,6 @@
       "reason": "daily_audit_fail"
     },
     {
-      "model": "MB_m3_match2_win_215_0120_m3_match2",
-      "quarantined_at": "2026-11-19T20:31:54.180569",
-      "reason": "daily_audit_fail"
-    },
-    {
       "model": "MB_m3_match2_win_113_0341_m3_match2",
       "quarantined_at": "2026-11-19T20:31:56.326081",
       "reason": "daily_audit_fail"
@@ -155,21 +133,6 @@
     {
       "model": "MB_m1_match2_win_86_0051_m1_match2",
       "quarantined_at": "2026-11-19T20:31:58.441824",
-      "reason": "daily_audit_fail"
-    },
-    {
-      "model": "MB_m1_match2_win_588_0673_m1_match2",
-      "quarantined_at": "2026-11-19T20:32:00.598441",
-      "reason": "daily_audit_fail"
-    },
-    {
-      "model": "MB_m1_match2_win_572_0205_m1_match2",
-      "quarantined_at": "2026-11-19T20:32:02.768959",
-      "reason": "daily_audit_fail"
-    },
-    {
-      "model": "MB_m1_match2_win_42_0097_m1_match2",
-      "quarantined_at": "2026-11-19T20:32:04.908885",
       "reason": "daily_audit_fail"
     },
     {
@@ -181,15 +144,58 @@
       "model": "MB_m1_match2_win_1917_0538_m1_match2",
       "quarantined_at": "2026-11-19T20:32:09.078856",
       "reason": "daily_audit_fail"
+    },
+    {
+      "model": "MB_match2_win_793_114737_match2",
+      "stream": "match2",
+      "reason": "Unseen 60d OOS lỗ nặng (-1,300,000₫, P(>0)=1.9%), Half1/2 đều âm.",
+      "quarantined_at": "2026-11-21T00:56:19.391277"
+    },
+    {
+      "model": "MB_match2_win_320_114786_match2",
+      "stream": "match2",
+      "reason": "Unseen 30d/60d OOS lỗ (-290k / -180k), Half1/2 đều âm.",
+      "quarantined_at": "2026-11-21T00:56:19.391277"
+    },
+    {
+      "model": "MB_m3_combo2_win_100",
+      "stream": "m3_combo2",
+      "reason": "Live 0/9 thua trắng, 60d OOS -360k, mẫu quá nhỏ (n_trades=18).",
+      "quarantined_at": "2026-11-21T00:56:19.391277"
+    },
+    {
+      "model": "MB_m1_match2_win_42_0097_m1_match2",
+      "stream": "m1_match2",
+      "reason": "Strict binary-hit 90d Sandbox PnL âm nhẹ (-230,000₫, WR 28.05%); giữ dự phòng SHADOW.",
+      "quarantined_at": "2026-11-21T00:57:58.234977"
+    },
+    {
+      "model": "MB_m2_match2_win_15_0129_m2_match2",
+      "stream": "m2_match2",
+      "reason": "Strict binary-hit 90d Sandbox PnL âm (-4,410,000₫, WR 26.09%) và Half1 âm; giữ SHADOW.",
+      "quarantined_at": "2026-11-21T00:57:58.234977"
+    },
+    {
+      "model": "MB_m1_combo2_win_1",
+      "quarantined_at": "2026-11-24T03:07:26.990227",
+      "reason": "daily_audit_fail"
     }
   ],
   "_stream_selection_policy": "SANDBOX_PNL_FIRST: ModelRegistry.load_latest_model() tra cuu holdout_results.json -> audit.json -> filename fallback theo thu tu uu tien.",
-  "_last_updated": "2026-11-19T19:20:00.917094",
-  "_update_reason": "BUG-FIX 62-A2: Disabled m4_top2 pending Noisy-OR fix and retrain.",
+  "_last_updated": "2026-11-27T00:40:00",
+  "_update_reason": "Deep /ml-audit & Live Inference Recovery (2026-11-27): Restored 2 wrongly-quarantined p<0.001 M1 Champions (win_538_0202 +6.80M/+73.9% & win_588_0673 +5.60M/+60.9%) alongside active win_572_0205 (+6.40M/+69.6%) & M3 win_207_0421 (+4.57M/+48.5%); kept win_215_0120 on shadow track; fixed 6 live inference/portfolio/drift/CIO bugs.",
   "_disabled_models": {
     "m4_top2": {
       "disabled_at": "2026-11-07",
       "reason": "BUG-FIX 62-A2: M4 Top2 thua 28/28 ngày (WinRate 0%) do Noisy-OR formula inflates proba lên 99.95%. Tạm dừng cho đến khi fix Sprint 65."
     }
-  }
+  },
+  "shadow_models": [
+    {
+      "model": "MB_m3_match2_win_215_0120_m3_match2",
+      "stream": "m3_match2",
+      "reason": "F2-05 Shadow Policy: Keep MB_m3_match2_win_215_0120_m3_match2 on shadow track (excluded from Live) while active winner MB_m3_match2_win_207_0421_m3_match2 handles M3 Match2.",
+      "added_at": "2026-11-21"
+    }
+  ]
 }

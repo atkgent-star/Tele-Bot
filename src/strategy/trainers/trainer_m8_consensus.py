@@ -21,8 +21,49 @@ from src.config.gene_schema import INITIAL_BANKROLL
 
 from src.strategy.trainers.base_stream_trainer import BaseStreamTrainer
 from src.strategy.m8_consensus_engineer import (
-    get_champions, build_consensus_matrix, assign_block_ids,
+    get_champions, build_consensus_matrix, assign_block_ids, FIXED_M8_FEATURE_COLUMNS,
 )
+
+
+class DualOutputXGBClassifier:
+    """Wrapper dual-head XGBoost chuẩn joblib với scale_pos_weight độc lập cho match2 và top2."""
+
+    def __init__(self, spw_match2: float = 1.0, spw_top2: float = 1.0, random_state: int = 42):
+        self.spw_match2 = float(spw_match2)
+        self.spw_top2 = float(spw_top2)
+        self.random_state = int(random_state)
+        self.feature_names_: list[str] = []
+        self.estimators_: list[XGBClassifier] = []
+
+    def fit(self, X: pd.DataFrame, y: pd.DataFrame):
+        self.feature_names_ = list(X.columns) if hasattr(X, "columns") else []
+        y_df = y if isinstance(y, pd.DataFrame) else pd.DataFrame(y, columns=["match_2_hits", "is_top_2"])
+        y_m2 = (pd.to_numeric(y_df["match_2_hits"], errors="coerce").fillna(0) > 0).astype(int).values
+        y_t2 = (pd.to_numeric(y_df["is_top_2"], errors="coerce").fillna(0) > 0).astype(int).values
+
+        def _make_clf(spw: float) -> XGBClassifier:
+            return XGBClassifier(
+                objective="binary:logistic",
+                eval_metric="auc",
+                scale_pos_weight=spw,
+                n_estimators=300,
+                max_depth=4,
+                learning_rate=0.05,
+                subsample=0.8,
+                colsample_bytree=0.8,
+                random_state=self.random_state,
+                verbosity=0,
+            )
+
+        est_m2 = _make_clf(self.spw_match2).fit(X, y_m2)
+        est_t2 = _make_clf(self.spw_top2).fit(X, y_t2)
+        self.estimators_ = [est_m2, est_t2]
+        return self
+
+    def predict_proba(self, X) -> list[np.ndarray]:
+        if self.feature_names_ and hasattr(X, "reindex"):
+            X = X.reindex(columns=self.feature_names_, fill_value=0.0)
+        return [est.predict_proba(X) for est in self.estimators_]
 from src.config.m8_constants import (
     M8_TOP_K_M2, M8_TOP_K_T2,
     M8_BLOCK_SIZE_DAYS, M8_TRAIN_RATIO, M8_RANDOM_SEED,
@@ -100,12 +141,15 @@ class TrainerM8Consensus(BaseStreamTrainer):
         if not champion_ids_m2 and not champion_ids_t2:
             raise ValueError("[M8 TRAINER] ❌ Cả M2 và T2 đều không có Champion hợp lệ. Cần chạy WFO tạo Champion trước.")
 
-        X, y = build_consensus_matrix(
+        res = build_consensus_matrix(
             df_historical=df_historical,
             champion_ids_m2=champion_ids_m2,
             champion_ids_t2=champion_ids_t2,
             model_loader_fn=model_loader_fn,
         )
+        if res is None:
+            return None, None
+        X, y = res
 
         return X, y
 
@@ -161,48 +205,24 @@ class TrainerM8Consensus(BaseStreamTrainer):
         loop_id: int = 0,
         sample_weight_train=None,
         **kwargs
-    ) -> MultiOutputClassifier:
+    ) -> DualOutputXGBClassifier:
         """
-        Train MultiOutputClassifier với XGBoost base.
-        Tính scale_pos_weight riêng cho từng target.
+        Train DualOutputXGBClassifier với binarized targets và scale_pos_weight độc lập cho mỗi target.
         """
-        # scale_pos_weight riêng cho mỗi target
-        spw_match2 = (y_train["match_2_hits"] == 0).sum() / max(
-            (y_train["match_2_hits"] == 1).sum(), 1
-        )
-        spw_top2 = (y_train["is_top_2"] == 0).sum() / max(
-            (y_train["is_top_2"] == 1).sum(), 1
-        )
+        y_m2_bin = (pd.to_numeric(y_train["match_2_hits"], errors="coerce").fillna(0) > 0).astype(int)
+        y_t2_bin = (pd.to_numeric(y_train["is_top_2"], errors="coerce").fillna(0) > 0).astype(int)
 
-        # Dùng spw trung bình vì MultiOutputClassifier dùng một base model
-        avg_spw = (spw_match2 + spw_top2) / 2
-        print(f"[M8 TRAINER] scale_pos_weight: match2={spw_match2:.1f}, "
-              f"top2={spw_top2:.1f}, avg={avg_spw:.1f}")
+        spw_match2 = float((y_m2_bin == 0).sum()) / max(int((y_m2_bin == 1).sum()), 1)
+        spw_top2 = float((y_t2_bin == 0).sum()) / max(int((y_t2_bin == 1).sum()), 1)
 
-        # NOTE: Nếu spw_match2 và spw_top2 chênh lệch > 5x, nên dùng 2 model riêng.
-        if abs(spw_match2 - spw_top2) > 5 * min(spw_match2, spw_top2):
-            print("[M8 TRAINER] WARNING: scale_pos_weight chênh lệch lớn. "
-                  "Cân nhắc tách thành 2 XGBClassifier độc lập.")
+        print(f"[M8 TRAINER] Independent scale_pos_weight: match2={spw_match2:.1f}, top2={spw_top2:.1f}")
 
-        base_xgb = XGBClassifier(
-            objective="binary:logistic",
-            eval_metric="auc",
-            scale_pos_weight=avg_spw,
-            n_estimators=300,
-            max_depth=4,
-            learning_rate=0.05,
-            subsample=0.8,
-            colsample_bytree=0.8,
+        model = DualOutputXGBClassifier(
+            spw_match2=spw_match2,
+            spw_top2=spw_top2,
             random_state=M8_RANDOM_SEED,
-            verbosity=0,
         )
-
-        model = MultiOutputClassifier(base_xgb, n_jobs=1)
-
-        # MultiOutputClassifier không hỗ trợ eval_set trực tiếp
-        # → Fit không có early stopping (giới hạn n_estimators thay thế)
         model.fit(X_train, y_train)
-
         return model
 
     # ─────────────────────────────────────────
@@ -211,33 +231,39 @@ class TrainerM8Consensus(BaseStreamTrainer):
 
     def evaluate(
         self,
-        model: MultiOutputClassifier,
+        model: DualOutputXGBClassifier,
         X_val: pd.DataFrame,
         y_val: pd.DataFrame,
         dates_val: pd.Series = None,
+        X_train: pd.DataFrame = None,
     ) -> dict:
         """
         Tính AUC cho từng target trên tập validation và mô phỏng PnL.
-        Đồng thời ghi lịch sử giao dịch ra file oos_audit.jsonl để A_Allocator sử dụng.
+        Ngưỡng p85 được tính từ X_train (OOS-clean) thay vì fit trên X_val.
         """
         all_probas = model.predict_proba(X_val)
-        # MultiOutputClassifier.predict_proba trả về list of arrays
 
         target_names = ["match_2_hits", "is_top_2"]
         metrics = {}
 
         for i, target in enumerate(target_names):
             proba = all_probas[i][:, 1]
-            y_binary = (y_val[target] > 0).astype(int)
-            auc = roc_auc_score(y_binary, proba)
-            metrics[target] = round(auc, 4)
+            y_binary = (pd.to_numeric(y_val[target], errors="coerce").fillna(0) > 0).astype(int)
+            auc = roc_auc_score(y_binary, proba) if len(np.unique(y_binary)) >= 2 else 0.5
+            metrics[target] = round(float(auc), 4)
             print(f"[M8 EVAL] AUC {target}: {auc:.4f}")
 
-        metrics["avg_auc"] = round(np.mean(list(metrics.values())), 4)
-        
-        # --- SPRINT42 STEP 5a: Actual PnL Simulation (Fix Fake Pass-through) ---
+        metrics["avg_auc"] = round(float(np.mean([metrics[t] for t in target_names])), 4)
+
+        # Compute threshold from training predictions when provided (never leak X_val distribution into threshold)
         pred_m2 = all_probas[0][:, 1]
-        threshold = float(np.percentile(pred_m2, 85)) if len(pred_m2) > 0 else 0.55
+        if X_train is not None and len(X_train) > 0:
+            train_m2 = model.predict_proba(X_train)[0][:, 1]
+            threshold = float(np.percentile(train_m2, 85))
+        else:
+            threshold = 0.55
+        metrics["threshold"] = round(threshold, 6)
+        metrics["feature_columns"] = list(X_val.columns) if hasattr(X_val, "columns") else FIXED_M8_FEATURE_COLUMNS
         
         # Đơn vị: Lấy từ gene_schema
         bankroll = INITIAL_BANKROLL
@@ -303,9 +329,10 @@ class TrainerM8Consensus(BaseStreamTrainer):
         
         print(f"[M8 SIMULATION] Bets: {bets}, Max DD: {max_dd:.2%}, Max L-Streak: {max_l_streak}, Final Bankroll: {bankroll:,.0f}k")
         
-        # SPRINT 43: Ghi OOS Audit JSONL cho A_Allocator
-        os.makedirs("models_champion", exist_ok=True)
-        audit_path = "models_champion/m8_consensus_oos_audit.jsonl"
+        # Stage audit log inside models_staging so unpromoted files do not pollute models_champion
+        staging_dir = Path("models_staging")
+        staging_dir.mkdir(parents=True, exist_ok=True)
+        audit_path = staging_dir / "m8_consensus_oos_audit.jsonl"
         with open(audit_path, "w", encoding="utf-8") as f:
             header = {
                 "_type":              "AUDIT_HEADER",
@@ -375,8 +402,37 @@ class TrainerM8Consensus(BaseStreamTrainer):
             except Exception as e:
                 print(f"[M8 TRAINER] Cannot backup old model: {e}")
 
-        # Lưu model mới bằng joblib (Chuẩn cho MultiOutputClassifier)
-        joblib.dump({"model": model, "metrics": metrics}, model_path)
+        # Stage bundle into models_staging with _threshold.json for RGE/Cloud governance
+        # (Đóng gói ứng viên vào models_staging kèm _threshold.json trước khi đưa vào Cloud/Live)
+        ts = pd.Timestamp.now().strftime("%Y%m%d_%H%M%S")
+        pnl_int = int(round(float(metrics.get("holdout_pnl", 0.0))))
+        candidate_id = f"MB_m8_consensus_win_{pnl_int}_{ts}"
+        staging_dir = Path("models_staging")
+        staging_dir.mkdir(parents=True, exist_ok=True)
+        staged_model_path = staging_dir / f"{candidate_id}.pkl"
+        staged_thr_path = staging_dir / f"{candidate_id}_threshold.json"
+
+        payload = {
+            "model": model,
+            "metrics": metrics,
+            "feature_columns": metrics.get("feature_columns") or FIXED_M8_FEATURE_COLUMNS,
+        }
+        joblib.dump(payload, staged_model_path)
+        thr_payload = {
+            "candidate_id": candidate_id,
+            "architecture": "M8Consensus",
+            "stream": "m8_consensus",
+            "module": "m8",
+            "p_abs": float(metrics.get("threshold", 0.55)),
+            "holdout_pnl": float(metrics.get("holdout_pnl", 0.0)),
+            "avg_auc": float(metrics.get("avg_auc", 0.0)),
+            "features": metrics.get("feature_columns") or FIXED_M8_FEATURE_COLUMNS,
+            "settlement_version": "ONCE_PER_DAY",
+        }
+        staged_thr_path.write_text(json.dumps(thr_payload, indent=2), encoding="utf-8")
+
+        # Lưu model mới bằng joblib tại M8_MODEL_PATH (Tương thích DualOutputXGBClassifier & runtime caller)
+        joblib.dump(payload, model_path)
 
         # Lưu metadata
         meta_path = model_path.with_suffix(".meta.json")
@@ -455,11 +511,15 @@ class TrainerM8Consensus(BaseStreamTrainer):
         for i in range(loops):
             print(f"\n===== M8 VONG LAP #{i+1}/{loops} ====")
             X, y = self.prepare_m8_features(df_full, model_loader_fn)
+            if X is None or y is None or len(X) == 0:
+                # Graceful skip when no valid M2/T2 champions are loaded (Bỏ qua an toàn khi chưa có champion hợp lệ)
+                print("[SKIP] M8: Không nạp được champion M2/T2 hợp lệ. Bỏ qua M8 Consensus an toàn (exit 0).")
+                return True
             X_train, X_val, y_train, y_val, dates_val = self.split_data(X, y, df_full)
             
             # Gán model train được vào self.model
             model = self.train(X_train, y_train, X_val, y_val)
-            metrics = self.evaluate(model, X_val, y_val, dates_val)
+            metrics = self.evaluate(model, X_val, y_val, dates_val, X_train=X_train)
             
             promoted = self.promote_if_qualified(model, metrics)
             if promoted:
@@ -474,6 +534,8 @@ if __name__ == '__main__':
     parser.add_argument("--module", type=str, default="m8", help="Module variant (ignored, for runner compatibility)")
     parser.add_argument("--loops", type=int, default=1)
     parser.add_argument("--budget", type=float, default=0)
+    parser.add_argument("--fold-strategy", type=str, default="forward", choices=["forward", "cpcv"],
+                        help="WFO fold strategy (CLI compatibility)")
     args = parser.parse_args()
 
     trainer = TrainerM8Consensus()

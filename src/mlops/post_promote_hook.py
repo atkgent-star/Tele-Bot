@@ -120,8 +120,21 @@ def _stage_onnx_export(champion_hash: str):
             logger.warning(f"[ONNX-EXPORT] Không tìm thấy model_name cho hash={champion_hash} — bỏ qua")
             return
 
+        onnx_out = str(ROOT / "models_champion" / f"{model_name}.onnx")
         json_path = str(ROOT / "models_champion" / f"{model_name}.json")
         if not os.path.exists(json_path):
+            for _alt_ext in (".joblib", ".pkl"):
+                _alt_path = str(ROOT / "models_champion" / f"{model_name}{_alt_ext}")
+                if os.path.exists(_alt_path):
+                    export_champion_to_onnx(
+                        json_path=_alt_path,
+                        output_path=onnx_out,
+                        n_features=0,
+                        validation_X=None,
+                        validation_y=None,
+                    )
+                    logger.info(f"[ONNX-EXPORT] SKIPPED_NON_XGBOOST cho {model_name}{_alt_ext}")
+                    return
             logger.warning(f"[ONNX-EXPORT] Không tìm thấy {json_path} — bỏ qua ONNX export")
             return
 
@@ -141,7 +154,6 @@ def _stage_onnx_export(champion_hash: str):
 
         # Convention: output ONNX luôn đặt tại models_champion/{model_name}.onnx
         # để _resolve_model_for_audit() tìm được chính xác (BUG-SP56-003 contract)
-        onnx_out = str(ROOT / "models_champion" / f"{model_name}.onnx")
         ok = export_champion_to_onnx(
             json_path=json_path,
             output_path=onnx_out,

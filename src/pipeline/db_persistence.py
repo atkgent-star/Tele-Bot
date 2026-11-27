@@ -220,8 +220,10 @@ def _get_active_champion_threshold(model_name: str) -> tuple:
     try:
         with open(best_file, "r", encoding="utf-8") as f:
             th_data = json.load(f)
-        # BUG-FIX 62-C1: Ưu tiên đúng thứ tự — best_gene.thr_pct (Champion) PHẢI thắng root-level threshold_pct (default)
-        _gene = th_data.get("best_gene", {}) or {}
+        # BUG-FIX 62-C1: Ưu tiên đúng thứ tự — best_gene.thr_pct / gene.thr_pct (Champion) PHẢI thắng root-level threshold_pct
+        _gene = th_data.get("best_gene") or th_data.get("gene") or {}
+        if not isinstance(_gene, dict):
+            _gene = {}
         raw_thr_pct = (
             _gene.get("thr_pct")           # 1st priority: Champion gene thr_pct
             or th_data.get("thr_pct")      # 2nd priority: root thr_pct
@@ -275,13 +277,18 @@ def _detect_flat_probas(probas_vals: list, model_name: str) -> bool:
     Returns:
         True nếu probas bị phẳng → cần cảnh báo.
     """
-    if len(probas_vals) < 2:
+    numeric_vals = [
+        float(v)
+        for v in probas_vals
+        if isinstance(v, (int, float, np.number)) and not isinstance(v, bool)
+    ]
+    if len(numeric_vals) < 2:
         return False
-    variance = float(np.var(probas_vals))
+    variance = float(np.var(numeric_vals))
     if variance < 1e-8:
         print(
-            f"  [⚠️ FLAT_PROBA][{model_name}] Tất cả {len(probas_vals)} probas xấp xỉ bằng nhau "
-            f"(variance={variance:.2e}, mean={np.mean(probas_vals):.4f}). "
+            f"  [⚠️ FLAT_PROBA][{model_name}] Tất cả {len(numeric_vals)} probas xấp xỉ bằng nhau "
+            f"(variance={variance:.2e}, mean={np.mean(numeric_vals):.4f}). "
             f"Model có thể đang bị fallback về macro_model. "
             f"Kiểm tra HierarchicalWrapper.set_predict_context()!"
         )
@@ -318,6 +325,18 @@ def build_signal_rows(proba_dict=None, m3_allocation=None, infer_date=None, skip
 
         # --- XỬ LÝ CHUYÊN BIỆT CHO A_ALLOCATOR 2.0 (SWARM COMMANDER) ---
         if model_name == "a_allocator":
+            if proba_dict.get("is_no_trade"):
+                rows.append({
+                    "date": infer_date,
+                    "region": "MB",
+                    "model_name": "a_allocator",
+                    "predicted_numbers": json.dumps([]),
+                    "confidence_score": 0.0,
+                    "status": "NO_TRADE",
+                    "tag": "[A_ALLOCATOR 2.0 - NO_TRADE]",
+                })
+                continue
+
             allocator_cache_file = os.environ.get("A_ALLOCATOR_CACHE_FILE", "cache/a_allocator_latest.json")
             alloc_data = None
             if os.path.exists(allocator_cache_file):
@@ -326,6 +345,34 @@ def build_signal_rows(proba_dict=None, m3_allocation=None, infer_date=None, skip
                         alloc_data = json.load(_af)
                 except Exception as _e:
                     logger.warning(f"Lỗi đọc cache A_Allocator: {_e}")
+
+            cache_date = alloc_data.get("date") if isinstance(alloc_data, dict) else None
+            if cache_date and infer_date and str(cache_date) != str(infer_date):
+                logger.warning(
+                    f"🛑 [A_ALLOCATOR] Cache A_Allocator lệch ngày ({cache_date} != {infer_date}) -> Chặn dùng cache cũ (NO_TRADE)."
+                )
+                rows.append({
+                    "date": infer_date,
+                    "region": "MB",
+                    "model_name": "a_allocator",
+                    "predicted_numbers": json.dumps([]),
+                    "confidence_score": 0.0,
+                    "status": "NO_TRADE",
+                    "tag": "[A_ALLOCATOR 2.0 - STALE_CACHE_BLOCKED]",
+                })
+                continue
+
+            if isinstance(alloc_data, dict) and str((alloc_data.get("stance") or {}).get("mode", "")).upper() == "NO_TRADE":
+                rows.append({
+                    "date": infer_date,
+                    "region": "MB",
+                    "model_name": "a_allocator",
+                    "predicted_numbers": json.dumps([]),
+                    "confidence_score": 0.0,
+                    "status": "NO_TRADE",
+                    "tag": "[A_ALLOCATOR 2.0 - NO_TRADE]",
+                })
+                continue
 
             if alloc_data and alloc_data.get("success"):
                 stance = alloc_data.get("stance", {})
@@ -397,12 +444,17 @@ def build_signal_rows(proba_dict=None, m3_allocation=None, infer_date=None, skip
             })
             continue
 
-        if isinstance(probas, dict):
-            probas_items = probas
-            probas_vals = list(probas.values())
-        elif isinstance(probas, (list, tuple, np.ndarray)):
-            probas_vals = [float(p) for p in probas]
-            probas_items = {f"{i:02d}": float(p) for i, p in enumerate(probas)}
+        # Use raw probabilities for Confidence Gate (p_abs) comparison when B2 Calibrator compressed proba_dict
+        # (Dùng xác suất gốc _raw_probas khi đối chiếu ngưỡng p_abs vốn định nghĩa ở không gian raw; không ảnh hưởng A_Allocator)
+        _raw_map = proba_dict.get("_raw_probas") if isinstance(proba_dict, dict) else None
+        _eval_probas = _raw_map.get(model_name) if (isinstance(_raw_map, dict) and _raw_map.get(model_name)) else probas
+
+        if isinstance(_eval_probas, dict):
+            probas_items = _eval_probas
+            probas_vals = list(_eval_probas.values())
+        elif isinstance(_eval_probas, (list, tuple, np.ndarray)):
+            probas_vals = [float(p) for p in _eval_probas]
+            probas_items = {f"{i:02d}": float(p) for i, p in enumerate(_eval_probas)}
         else:
             probas_items = {}
             probas_vals = []

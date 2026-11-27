@@ -29,6 +29,7 @@ from src.mlops.pipeline_contracts import (
     AuditEvidence,
 )
 from src.mlops.model_synthesizer import is_policy_gene_candidate
+from src.data.prize_contract import settlement_version_for_stream
 
 
 class CandidateResolutionError(ValueError):
@@ -138,6 +139,73 @@ def resolve_candidate_bundle(staging_dir: str, candidate_id: str) -> CandidateBu
     )
 
 
+def _load_evolution_gate_settings() -> Dict[str, Any]:
+    """Load promotion_gate & legacy_grandfathered_models from config/evolution_engine.yaml.
+    (Đọc cấu hình promotion_gate và danh sách legacy_grandfathered_models từ evolution_engine.yaml.)
+    """
+    defaults: Dict[str, Any] = {
+        "min_roi_lcb": 0.0,
+        "max_p_perm": 0.05,
+        "min_active_days": 60,
+        "require_recent_regime_positive": True,
+        "require_promotion_evidence": False,
+        "evidence_required_streams": ["m1_", "m2_", "m3_"],
+        "legacy_grandfathered_models": [],
+    }
+    cfg_path = os.path.join("config", "evolution_engine.yaml")
+    if not os.path.exists(cfg_path):
+        cfg_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "config", "evolution_engine.yaml")
+    if os.path.exists(cfg_path):
+        try:
+            import yaml
+            with open(cfg_path, "r", encoding="utf-8") as f:
+                data = yaml.safe_load(f) or {}
+            pg = data.get("promotion_gate") or {}
+            for k in (
+                "min_roi_lcb",
+                "max_p_perm",
+                "min_active_days",
+                "require_recent_regime_positive",
+                "require_promotion_evidence",
+                "evidence_required_streams",
+            ):
+                if k in pg and pg[k] is not None:
+                    defaults[k] = pg[k]
+            pe = data.get("portfolio_execution") or {}
+            legacy = pe.get("legacy_grandfathered_models") or []
+            defaults["legacy_grandfathered_models"] = [str(m) for m in legacy if m]
+        except Exception:
+            pass
+    return defaults
+
+
+def _resolve_threshold_data(
+    cand_id: str,
+    threshold_data: Optional[Dict[str, Any]] = None,
+    policy: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Resolve candidate threshold metadata from argument, policy, staging, or champion dir.
+    (Đọc metadata threshold của ứng viên từ tham số, policy hoặc thư mục staging/champion.)
+    """
+    if isinstance(threshold_data, dict):
+        return threshold_data
+    if isinstance(policy, dict) and isinstance(policy.get("threshold_data"), dict):
+        return policy["threshold_data"]
+    search_dirs: List[str] = []
+    if isinstance(policy, dict) and policy.get("staging_dir"):
+        search_dirs.append(str(policy["staging_dir"]))
+    search_dirs.extend(["models_staging", "models_champion"])
+    for base_dir in search_dirs:
+        thr_path = os.path.join(base_dir, f"{cand_id}_threshold.json")
+        if os.path.isfile(thr_path):
+            try:
+                with open(thr_path, "r", encoding="utf-8") as f:
+                    return json.load(f) or {}
+            except Exception:
+                pass
+    return {}
+
+
 class PromotionGate:
     """
     Rào cản kiểm định thăng hạng dùng chung (Shared Promotion Gate Validator).
@@ -152,6 +220,7 @@ class PromotionGate:
         policy: Optional[Dict[str, Any]] = None,
         quarantine: Optional[Union[Set[str], List[str]]] = None,
         now: Optional[datetime] = None,
+        threshold_data: Optional[Dict[str, Any]] = None,
     ) -> PromotionVerdict:
         """
         Thẩm định điều kiện thăng hạng của candidate.
@@ -192,8 +261,10 @@ class PromotionGate:
         if audit_dict.get("audit_version") != "v2":
             return _verdict(False, "BLOCKED", [ReasonCode.AUDIT_VERSION_MISMATCH], a_hash=audit_hash)
 
-        # 5. Settlement version check
-        if audit_dict.get("settlement_version") != "ONCE_PER_DAY":
+        # 5. Settlement version check (F1-04a: stream-specific SSoT)
+        stream_hint = getattr(manifest, "stream", "") or cand_id
+        expected_settlement = settlement_version_for_stream(stream_hint)
+        if audit_dict.get("settlement_version") != expected_settlement:
             return _verdict(False, "BLOCKED", [ReasonCode.SETTLEMENT_MISMATCH], a_hash=audit_hash)
 
         # 6. Units check
@@ -254,6 +325,90 @@ class PromotionGate:
         is_safe = bool(audit_dict.get("production_safe", False))
         if status_val != "PASS" or not is_safe:
             return _verdict(False, "BLOCKED", [ReasonCode.MALFORMED_AUDIT], a_hash=audit_hash)
+
+        # 13. Selection-Bias Promotion Evidence & Legacy Grandfathering (AC-RC-027, AC-RC-035)
+        gate_settings = _load_evolution_gate_settings()
+        resolved_thr = _resolve_threshold_data(cand_id, threshold_data=threshold_data, policy=policy)
+        legacy_set = set(gate_settings.get("legacy_grandfathered_models", [])) | set(
+            policy.get("legacy_grandfathered_models", [])
+        )
+        is_legacy = bool(resolved_thr.get("legacy_grandfathered", False)) or (cand_id in legacy_set)
+
+        if not is_legacy:
+            ev = audit_dict.get("promotion_evidence") or resolved_thr.get("promotion_evidence")
+            if "require_promotion_evidence" in policy:
+                require_ev = bool(policy["require_promotion_evidence"])
+            else:
+                stream_hint_lower = f"{cand_id} {audit_dict.get('stream', resolved_thr.get('stream', ''))}".lower()
+                req_streams = [
+                    str(s).lower()
+                    for s in (
+                        policy.get("evidence_required_streams")
+                        or gate_settings.get("evidence_required_streams")
+                        or ["m1_", "m2_", "m3_"]
+                    )
+                ]
+                stream_requires_ev = any(tok in stream_hint_lower for tok in req_streams)
+                is_wfo_v27_candidate = bool(
+                    resolved_thr.get("wfo_certified") is True
+                    or str(resolved_thr.get("feature_schema_version", "")).startswith("v2.7")
+                    or str(audit_dict.get("feature_schema_version", "")).startswith("v2.7")
+                )
+                require_ev = bool(gate_settings.get("require_promotion_evidence", False)) and stream_requires_ev and is_wfo_v27_candidate
+            if ev is None:
+                if require_ev:
+                    return _verdict(False, "BLOCKED", [ReasonCode.BENCHMARK_UNDERPERFORM], a_hash=audit_hash)
+            elif not isinstance(ev, dict):
+                return _verdict(False, "BLOCKED", [ReasonCode.MALFORMED_AUDIT], a_hash=audit_hash)
+            else:
+                min_roi_lcb = float(policy.get("min_roi_lcb", gate_settings.get("min_roi_lcb", 0.0)))
+                max_p_perm = float(policy.get("max_p_perm", gate_settings.get("max_p_perm", 0.05)))
+                roi_lcb = ev.get("roi_lcb")
+                p_perm = ev.get("p_perm")
+                vault_power = ev.get("vault_power")
+
+                try:
+                    if roi_lcb is None or not math.isfinite(float(roi_lcb)) or float(roi_lcb) <= min_roi_lcb:
+                        return _verdict(False, "BLOCKED", [ReasonCode.BENCHMARK_UNDERPERFORM], a_hash=audit_hash)
+                    if p_perm is None or not math.isfinite(float(p_perm)) or float(p_perm) >= max_p_perm:
+                        return _verdict(False, "BLOCKED", [ReasonCode.BENCHMARK_UNDERPERFORM], a_hash=audit_hash)
+                except (ValueError, TypeError):
+                    return _verdict(False, "BLOCKED", [ReasonCode.NON_FINITE_METRICS], a_hash=audit_hash)
+
+                if vault_power is None:
+                    return _verdict(False, "BLOCKED", [ReasonCode.INSUFFICIENT_SAMPLE_DAYS], a_hash=audit_hash)
+                if isinstance(vault_power, bool):
+                    if not vault_power:
+                        return _verdict(False, "BLOCKED", [ReasonCode.INSUFFICIENT_SAMPLE_DAYS], a_hash=audit_hash)
+                elif isinstance(vault_power, dict):
+                    if (
+                        vault_power.get("passed") is False
+                        or vault_power.get("adequate") is False
+                        or vault_power.get("sufficient") is False
+                    ):
+                        return _verdict(False, "BLOCKED", [ReasonCode.INSUFFICIENT_SAMPLE_DAYS], a_hash=audit_hash)
+                else:
+                    try:
+                        vp_val = float(vault_power)
+                        min_vp = float(policy.get("min_vault_power", 0.0))
+                        if not math.isfinite(vp_val) or vp_val <= min_vp:
+                            return _verdict(False, "BLOCKED", [ReasonCode.INSUFFICIENT_SAMPLE_DAYS], a_hash=audit_hash)
+                    except (ValueError, TypeError):
+                        return _verdict(False, "BLOCKED", [ReasonCode.NON_FINITE_METRICS], a_hash=audit_hash)
+
+                require_recent = bool(
+                    policy.get(
+                        "require_recent_regime_positive",
+                        gate_settings.get("require_recent_regime_positive", True),
+                    )
+                )
+                recent_roi = ev.get("recent_regime_roi", ev.get("roi_offline_recent"))
+                if require_recent and recent_roi is not None:
+                    try:
+                        if not math.isfinite(float(recent_roi)) or float(recent_roi) <= 0.0:
+                            return _verdict(False, "BLOCKED", [ReasonCode.BENCHMARK_UNDERPERFORM], a_hash=audit_hash)
+                    except (ValueError, TypeError):
+                        return _verdict(False, "BLOCKED", [ReasonCode.NON_FINITE_METRICS], a_hash=audit_hash)
 
         # Toàn bộ tiêu chí thỏa mãn
         return _verdict(True, "ELIGIBLE", [ReasonCode.SUCCESS], a_hash=audit_hash)
