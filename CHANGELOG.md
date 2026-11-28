@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.18.0] - 2026-11-29
+
+### Added
+- **Sprint 62 Phase 2 — Regime v2.8 & Shift-Aware Gate Architecture**:
+  - `src/strategy/regime_codebook.py`: Created strictly causal `MarketRegimeCodebook` (`K=6` KMeans + `StandardScaler`, fitted strictly on `date < cutoff_date`), enforced as Gate-Only sensor via `is_forbidden_codebook_tree_col()`, wired across `hub_client.py`, `candidate_harvester.py`, `preprocessing_bundle.py`, and `post_train_audit.py` (`_regime_codebook.joblib`).
+  - `src/strategy/trainers/base_stream_trainer.py`: Added `_append_regime_cross_interactions()` (`Arm C`: `rx_<anchor>_x_d<k>`) prior to `_date_constant_cols` pruning, `_resolve_sprint62_search_choices()`, Optuna `use_regime_cross_interact` toggle, optional L1 gate axes (`low_spectral_flatness_d9`, `low_kurtosis_d3`, `codebook_ood`, `d9_and_codebook_ood`), `exclude_champion_ids` in Diversity Gate, and bumped `CemeteryAwareSampler.CURRENT_RULE_VERSION = "s62_v28_regime_cross_interact"`.
+  - Phase 0 POC-v2 & Allocator Policy POC reports (`docs/analysis/features/sprint62-champion-refresh-poc-v2-report.md`); `E-62A` (`T-62-07`, `T-62-09`, `T-62-10`) kept `DEFERRED (POC-v2 NO-GO)` preserving 5 active Match2 Champions (`KEEP_PARENT`).
+- **Sprint 60/61 Consolidated Enhancements (`3bff2ad`)**:
+  - Multi-family adapters (`lgbm_poisson`, `catboost_poisson`, rankers), `M2ElementRouter`, `AuditHubService`, strict OOS cutoff provenance (`vault_cutoff_date`/`train_end`), horizon alignment (`oos_daily_pnls`), and AutoTrain Hub Cloud Dispatch/Webhook resilience.
+
+### Fixed
+- **Causal 4D PCA & Cache Refresh (`T-62-01`)**: Restored `fit_pca_causal()` + `pca_latest.pkl` sync in `MarketRegimeVectorBuilder`, `build_regime_stats_cache.py`, and `MonthlyVaultRotator`; fixed `FeatureEngineer` to always overwrite stale `regime_dim_*` columns from `cache/regime_stats_12d_{region}.parquet`; expanded `leakage_scan.py` Check 5 to `range(4, 16)` (`nunique >= 15`) and optimized `_check_feature_target_corr()` to column-wise calculation (`< 5 MB` vs `457 MiB` dense block).
+- **4-Way Parity & Safety Hygiene (`T-62-03`, `T-62-08`, `T-62-11`)**: Synced `rx_*` and shift-aware L1 gates across `BaseStreamTrainer`, `RealityGapEvaluator`, `model_inference.py`, `leakage_scan.py`, and `post_train_audit.py`; deprecated `daily_top_k_updater.py`; set `allow_writing_files=False` in CatBoost constructors (`sota_model_adapter.py`, `m2_element_router.py`); isolated `DINHSO_DRIFT_REPORT_PATH` and test DB sessions across unit tests.
+
+### Verified
+- **QA Pro Institutional Gate v4.0 (`docs/qa/qa-pro-report-20261128-sprint62-regime-v28.md`)**: **10/10 Layers PASSED** (`509 passed, 1 skipped, 0 failed` unit tests; `21/21` frontend vitests; `vite build` 2,375 modules exit `0`; `leakage_scan` 6/6 PASS; `taxonomy_guard --no-heal` PASS; Cloud Payload ZIP `46.49 MB < 500 MB`, `bad_champ=0`; `catboost_info/` absent; median latency `8.669 ms`).
+
 ## [2.17.0] - 2026-11-20
 
 ### Added
