@@ -16,6 +16,7 @@ import hashlib
 import pytest
 import shutil
 import zipfile
+from datetime import datetime, timedelta
 from unittest.mock import patch, MagicMock
 
 from src.mlops.pipeline_contracts import PromotionState, ReasonCode
@@ -35,6 +36,10 @@ def _sha256(filepath: str) -> str:
     return h.hexdigest()
 
 
+def _fresh_as_of() -> str:
+    return (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d")
+
+
 @pytest.fixture
 def council_env(tmp_path, monkeypatch):
     staging_dir = tmp_path / "models_staging"
@@ -51,12 +56,24 @@ def council_env(tmp_path, monkeypatch):
     monkeypatch.setenv("TRADE_CHAMPIONS_CONFIG", str(tmp_path / "trade_champions.json"))
     monkeypatch.setenv("CLOUD_STATE_FILE", str(tmp_path / "cloud_job_state.json"))
 
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    import src.data.database as _db_mod
+    tmp_db_path = tmp_path / "council_isolated.db"
+    tmp_engine = create_engine(f"sqlite:///{tmp_db_path}", connect_args={"check_same_thread": False})
+    _db_mod.Base.metadata.create_all(bind=tmp_engine)
+    TmpSession = sessionmaker(autocommit=False, autoflush=False, bind=tmp_engine)
+    monkeypatch.setattr(_db_mod, "SessionLocal", TmpSession)
+
     service = PromotionService(
         staging_dir=str(staging_dir),
         champion_dir=str(champion_dir),
         lock_file=str(cache_dir / "promotion.lock"),
     )
-    return service, staging_dir, champion_dir, cache_dir
+    try:
+        yield service, staging_dir, champion_dir, cache_dir
+    finally:
+        tmp_engine.dispose()
 
 
 # =========================================================================
@@ -118,7 +135,7 @@ def test_promotion_rollback_on_hook_failure_keeps_champion_clean(council_env):
         "status": "PASS",
         "production_safe": True,
         "net_pnl": 1000000,
-        "as_of": "2026-09-30",
+        "as_of": _fresh_as_of(),
     }), encoding="utf-8")
 
     # Hook trả về FAILED
@@ -158,7 +175,7 @@ def test_promotion_gate_rejects_missing_or_empty_bundle_hash_in_audit(council_en
         "status": "PASS",
         "production_safe": True,
         "net_pnl": 500000,
-        "as_of": "2026-09-30",
+        "as_of": _fresh_as_of(),
     }
 
     verdict = PromotionGate.validate(manifest, audit_dict, policy={}, quarantine=set())
@@ -227,7 +244,7 @@ def test_idempotent_retry_preserves_staging_hash(council_env):
         "status": "PASS",
         "production_safe": True,
         "net_pnl": 1000000,
-        "as_of": "2026-09-30",
+        "as_of": _fresh_as_of(),
     }), encoding="utf-8")
 
     verified_receipt = {
@@ -236,7 +253,7 @@ def test_idempotent_retry_preserves_staging_hash(council_env):
         "bundle_hash": manifest_before.bundle_hash,
         "target_predicted": True,
         "run_id": "test_idem",
-        "target_date": "2026-09-30",
+        "target_date": _fresh_as_of(),
         "stream": "match2",
         "signals_count": 2,
     }
@@ -283,7 +300,7 @@ def test_promotion_rollback_on_inference_failure_returns_needs_reconciliation(co
         "status": "PASS",
         "production_safe": True,
         "net_pnl": 1000000,
-        "as_of": "2026-09-30",
+        "as_of": _fresh_as_of(),
     }), encoding="utf-8")
 
     with patch("src.mlops.promotion_service.run_post_promote_hook_locked", return_value={"status": "DONE"}), \

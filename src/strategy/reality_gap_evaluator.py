@@ -31,9 +31,11 @@ logger = logging.getLogger("RealityGapEvaluator")
 try:
     from src.strategy.trainers.base_stream_trainer import (
         _append_cross_sectional_day_features as _bst_append_cross_sectional_day_features,
+        _append_regime_cross_interactions as _bst_append_regime_cross_interactions,
     )
 except Exception:
     _bst_append_cross_sectional_day_features = None
+    _bst_append_regime_cross_interactions = None
 
 
 def _resolve_payout_mode_safe(explicit_mode: Optional[str] = None) -> str:
@@ -423,6 +425,13 @@ class RealityGapEvaluator:
                     m_obj._element_router = M2ElementRouter.load(router_path)
             except Exception as _re:
                 logger.debug(f"[INFERENCE] Bỏ qua load sibling element_router cho {model_path}: {_re}")
+            try:
+                cb_path = os.path.splitext(model_path)[0] + "_regime_codebook.joblib"
+                if os.path.exists(cb_path):
+                    from src.strategy.regime_codebook import MarketRegimeCodebook
+                    m_obj._regime_codebook = MarketRegimeCodebook.load(cb_path)
+            except Exception as _cbe:
+                logger.debug(f"[INFERENCE] Bỏ qua load sibling regime_codebook cho {model_path}: {_cbe}")
             return m_obj
 
         try:
@@ -919,6 +928,16 @@ class RealityGapEvaluator:
         if expected_cs_cols and df is not None and not df.empty:
             df = _append_cross_sectional_day_features_safe(df, expected_cs_cols=expected_cs_cols)
 
+        expected_rx_cols = list(dict.fromkeys(
+            c for c in (list(raw_b_feats or []) + list(selected_features or []))
+            if str(c).startswith("rx_")
+        ))
+        if expected_rx_cols and df is not None and not df.empty and _bst_append_regime_cross_interactions is not None:
+            try:
+                df = _bst_append_regime_cross_interactions(df, df, expected_rx_cols=expected_rx_cols)
+            except Exception as _rx_e:
+                logger.debug(f"[RX-PARITY] Bỏ qua tính rx_* trong RealityGapEvaluator: {_rx_e}")
+
         # Chuẩn bị feature columns (loại bỏ metadata/label columns)
         EXCLUDE_COLS = {"date", "number", "is_hit", "label", "target",
                         "match2_hit", "top2_hit", "combo2_hit", "combo3_hit",
@@ -960,7 +979,11 @@ class RealityGapEvaluator:
         gap_threshold = gd.get("gap_threshold", best_gene.get("gap_threshold", 0.0))
         regime_entropy_threshold = gd.get("regime_entropy_threshold", best_gene.get("regime_entropy_threshold"))
         regime_shift_threshold = gd.get("regime_shift_threshold", best_gene.get("regime_shift_threshold"))
+        regime_spectral_flatness_threshold = gd.get("regime_spectral_flatness_threshold", best_gene.get("regime_spectral_flatness_threshold"))
+        regime_kurtosis_threshold = gd.get("regime_kurtosis_threshold", best_gene.get("regime_kurtosis_threshold"))
+        codebook_ood_threshold = gd.get("codebook_ood_threshold", best_gene.get("codebook_ood_threshold"))
         element_router = getattr(booster, "_element_router", None)
+        regime_codebook = getattr(booster, "_regime_codebook", None)
         element_ctx_map = {}
         if element_router is not None and getattr(element_router, "router_mode", "off") != "off" and df is not None and not df.empty:
             try:
@@ -994,6 +1017,9 @@ class RealityGapEvaluator:
             "gap_threshold": gap_threshold,
             "regime_entropy_threshold": regime_entropy_threshold,
             "regime_shift_threshold": regime_shift_threshold,
+            "regime_spectral_flatness_threshold": regime_spectral_flatness_threshold,
+            "regime_kurtosis_threshold": regime_kurtosis_threshold,
+            "codebook_ood_threshold": codebook_ood_threshold,
         }
 
         total_trades = 0
@@ -1122,13 +1148,26 @@ class RealityGapEvaluator:
             if gate_mode in ("raw_gap12", "none"):
                 reg_d0 = float(pd.to_numeric(day_df["regime_dim_0"], errors="coerce").iloc[0]) if "regime_dim_0" in day_df.columns else None
                 reg_d1 = float(pd.to_numeric(day_df["regime_dim_1"], errors="coerce").iloc[0]) if "regime_dim_1" in day_df.columns else None
+                reg_d3 = float(pd.to_numeric(day_df["regime_dim_3"], errors="coerce").iloc[0]) if "regime_dim_3" in day_df.columns else None
                 reg_d7 = float(pd.to_numeric(day_df["regime_dim_7"], errors="coerce").iloc[0]) if "regime_dim_7" in day_df.columns else None
+                reg_d9 = float(pd.to_numeric(day_df["regime_dim_9"], errors="coerce").iloc[0]) if "regime_dim_9" in day_df.columns else None
+                cb_dist = None
+                if regime_codebook is not None and hasattr(regime_codebook, "transform_distance") and day_df is not None and len(day_df) > 0:
+                    try:
+                        dists = regime_codebook.transform_distance(day_df.iloc[:1])
+                        if len(dists) > 0 and np.isfinite(float(dists[0])):
+                            cb_dist = float(dists[0])
+                    except Exception:
+                        cb_dist = None
                 gate_res = evaluate_l1_selective_regime_gate(
                     raw_scores=raw_for_gate,
                     gate_cfg=gate_cfg_l1,
                     regime_dim_0=reg_d0,
                     regime_dim_1=reg_d1,
+                    regime_dim_3=reg_d3,
                     regime_dim_7=reg_d7,
+                    regime_dim_9=reg_d9,
+                    cb_min_dist=cb_dist,
                     element_router=element_router,
                     element_ctx_row=element_ctx_map.get(str(date_str)[:10]),
                     numbers_arr=numbers_arr,
@@ -2025,6 +2064,20 @@ class RealityGapEvaluator:
                         ))
                         if _expected_cs and df_features is not None and not df_features.empty:
                             df_features = _append_cross_sectional_day_features_safe(df_features, expected_cs_cols=_expected_cs)
+
+                        _expected_rx = list(dict.fromkeys(
+                            c for c in (
+                                list(pre_data.get("feature_columns") or [])
+                                + list(selected_features or [])
+                                + list(booster_features or [])
+                            )
+                            if str(c).startswith("rx_")
+                        ))
+                        if _expected_rx and df_features is not None and not df_features.empty and _bst_append_regime_cross_interactions is not None:
+                            try:
+                                df_features = _bst_append_regime_cross_interactions(df_features, df_features, expected_rx_cols=_expected_rx)
+                            except Exception as _rx_e2:
+                                logger.debug(f"[RX-PARITY] Bỏ qua tính rx_* trong evaluate sandbox: {_rx_e2}")
 
                         # Nạp PCA Encoder đi kèm nếu model sử dụng pca_dim_* (Model-specific PCA Guard — no cross-model glob)
                         pca_encoder = None

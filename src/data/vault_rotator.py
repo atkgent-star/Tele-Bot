@@ -126,6 +126,8 @@ class MonthlyVaultRotator:
             builder.fit_pca(dummy_df)
 
         builder.save_pca_snapshot(snapshot_path)
+        latest_path = os.path.join(snapshot_dir, "pca_latest.pkl")
+        builder.save_pca_snapshot(latest_path)
         return snapshot_path
 
     def run_monthly_rotation(

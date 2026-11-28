@@ -70,6 +70,89 @@ def _append_cross_sectional_day_features(
         X_out[f"cs_z_{col}"] = z_df[col].astype(float)
     return X_out
 
+
+REGIME_CROSS_ANCHORS: Tuple[str, ...] = (
+    "gan_ratio",
+    "freq_last_30d",
+    "freq_30",
+    "nhip_zscore",
+    "freq_last_7d",
+    "freq_7",
+)
+REGIME_CROSS_DIMS: Tuple[str, ...] = (
+    "regime_dim_0",
+    "regime_dim_1",
+    "regime_dim_3",
+    "regime_dim_7",
+    "regime_dim_9",
+)
+
+
+def _append_regime_cross_interactions(
+    df: pd.DataFrame,
+    X: pd.DataFrame,
+    anchors: Optional[List[str]] = None,
+    regime_dims: Optional[List[str]] = None,
+    expected_rx_cols: Optional[List[str]] = None,
+) -> pd.DataFrame:
+    """Append causal within-day cross-interaction features rx_<anchor>_x_d<k> = cs_z_<anchor> * regime_dim_<k>.
+    Because cs_z_<anchor> varies across 00..99 within each day, rx_* survives _date_constant_cols
+    pruning in Poisson and Ranking models (Arm C from Sprint 62 A/B).
+    (Tạo đặc trưng tương tác chéo nội ngày nhân quả để đưa trạng thái thị trường vào mô hình Poisson/Ranking.)
+    """
+    if df is None or X is None or len(X) == 0:
+        return X
+
+    pairs: List[Tuple[str, str, str]] = []
+    if expected_rx_cols:
+        for rx_name in expected_rx_cols:
+            s = str(rx_name)
+            if s.startswith("rx_") and "_x_d" in s:
+                anchor_col, dim_idx = s[3:].rsplit("_x_d", 1)
+                reg_col = f"regime_dim_{dim_idx}"
+                if anchor_col in X.columns and reg_col in X.columns:
+                    pairs.append((anchor_col, reg_col, s))
+    else:
+        avail_anchors = (
+            [c for c in anchors if c in X.columns]
+            if anchors is not None
+            else [c for c in REGIME_CROSS_ANCHORS if c in X.columns][:4]
+        )
+        avail_regs = (
+            [r for r in regime_dims if r in X.columns]
+            if regime_dims is not None
+            else [r for r in REGIME_CROSS_DIMS if r in X.columns]
+        )
+        for ac in avail_anchors:
+            for rc in avail_regs:
+                dim_suffix = rc.replace("regime_dim_", "")
+                pairs.append((ac, rc, f"rx_{ac}_x_d{dim_suffix}"))
+
+    if not pairs:
+        return X
+
+    needed_cs_anchors = list(dict.fromkeys(ac for ac, _, _ in pairs))
+    X_out = _append_cross_sectional_day_features(df, X, cols=needed_cs_anchors)
+    if X_out is X:
+        X_out = X.copy()
+
+    new_rx: Dict[str, np.ndarray] = {}
+    for ac, rc, rx_col in pairs:
+        if rx_col in X_out.columns:
+            continue
+        cs_col = f"cs_z_{ac}"
+        if cs_col in X_out.columns:
+            z_vals = pd.to_numeric(X_out[cs_col], errors="coerce").fillna(0.0).values.astype(float)
+        else:
+            z_vals = np.zeros(len(X_out), dtype=float)
+        r_vals = pd.to_numeric(X_out[rc], errors="coerce").fillna(0.0).values.astype(float)
+        prod = np.nan_to_num(z_vals * r_vals, nan=0.0, posinf=0.0, neginf=0.0).astype(float)
+        new_rx[rx_col] = prod
+
+    if new_rx:
+        X_out = pd.concat([X_out, pd.DataFrame(new_rx, index=X_out.index)], axis=1)
+    return X_out
+
 # =======================================================================
 # COMBO STREAM COMBINATORIAL HELPERS (SPRINT 54 / REFACTOR THR_PCT)
 # =======================================================================
@@ -184,6 +267,8 @@ def calibrate_l1_selective_thresholds(
     max_regime_shift_pct: float = 100.0,
     regime_df: Optional[Any] = None,
     regime_gate_axis: str = "legacy_d0_d1",
+    codebook_model: Any = None,
+    max_codebook_ood_pct: float = 100.0,
 ) -> Dict[str, Any]:
     """Calibrate 2D L1 selective & regime thresholds strictly on causal Train/ES data.
     (Hiệu chỉnh ngưỡng khoảng cách điểm trên ES và ngưỡng phân vị Regime trên toàn bộ lịch sử Train nhân quả.)
@@ -193,10 +278,14 @@ def calibrate_l1_selective_thresholds(
     gap_threshold = 0.0
     reg_ent_thr: Optional[float] = None
     reg_shift_thr: Optional[float] = None
+    reg_spec_flat_thr: Optional[float] = None
+    reg_kurt_thr: Optional[float] = None
+    cb_ood_thr: Optional[float] = None
 
     top_pct = float(select_top_day_pct if select_top_day_pct is not None else 100.0)
     ent_pct = float(max_regime_entropy_pct if max_regime_entropy_pct is not None else 100.0)
     shift_pct = float(max_regime_shift_pct if max_regime_shift_pct is not None else 100.0)
+    cb_pct_in = float(max_codebook_ood_pct if max_codebook_ood_pct is not None else 100.0)
     axis = str(regime_gate_axis or "legacy_d0_d1").strip().lower()
 
     if 0.0 < top_pct < 100.0 and es_dates is not None and es_raw_scores is not None:
@@ -211,34 +300,68 @@ def calibrate_l1_selective_thresholds(
     src_reg_df = regime_df if (regime_df is not None and isinstance(regime_df, _pd.DataFrame) and not regime_df.empty) else es_df
     if axis != "off" and src_reg_df is not None and isinstance(src_reg_df, _pd.DataFrame) and not src_reg_df.empty and "date" in src_reg_df.columns:
         daily_reg = src_reg_df.assign(_d10=src_reg_df["date"].astype(str).str.slice(0, 10)).groupby("_d10", sort=True)
+        daily_first = daily_reg.first()
         if axis == "low_w1_d0":
-            if 0.0 < ent_pct < 100.0 and "regime_dim_0" in src_reg_df.columns:
-                vals = _pd.to_numeric(daily_reg["regime_dim_0"].first(), errors="coerce").dropna().values
+            if 0.0 < ent_pct < 100.0 and "regime_dim_0" in daily_first.columns:
+                vals = _pd.to_numeric(daily_first["regime_dim_0"], errors="coerce").dropna().values
                 if len(vals) > 0:
                     reg_ent_thr = float(np.percentile(vals, ent_pct))
-            reg_shift_thr = None
         elif axis == "low_entropy_d1":
-            if 0.0 < ent_pct < 100.0 and "regime_dim_1" in src_reg_df.columns:
-                vals = _pd.to_numeric(daily_reg["regime_dim_1"].first(), errors="coerce").dropna().values
+            if 0.0 < ent_pct < 100.0 and "regime_dim_1" in daily_first.columns:
+                vals = _pd.to_numeric(daily_first["regime_dim_1"], errors="coerce").dropna().values
                 if len(vals) > 0:
                     reg_ent_thr = float(np.percentile(vals, ent_pct))
-            reg_shift_thr = None
         elif axis == "low_entropy_d1_and_low_drift_d7":
-            if 0.0 < ent_pct < 100.0 and "regime_dim_1" in src_reg_df.columns:
-                vals = _pd.to_numeric(daily_reg["regime_dim_1"].first(), errors="coerce").dropna().values
+            if 0.0 < ent_pct < 100.0 and "regime_dim_1" in daily_first.columns:
+                vals = _pd.to_numeric(daily_first["regime_dim_1"], errors="coerce").dropna().values
                 if len(vals) > 0:
                     reg_ent_thr = float(np.percentile(vals, ent_pct))
-            if 0.0 < shift_pct < 100.0 and "regime_dim_7" in src_reg_df.columns:
-                vals = _pd.to_numeric(daily_reg["regime_dim_7"].first(), errors="coerce").dropna().values
+            if 0.0 < shift_pct < 100.0 and "regime_dim_7" in daily_first.columns:
+                vals = _pd.to_numeric(daily_first["regime_dim_7"], errors="coerce").dropna().values
                 if len(vals) > 0:
                     reg_shift_thr = float(np.percentile(vals, shift_pct))
+        elif axis == "low_spectral_flatness_d9":
+            if 0.0 < ent_pct < 100.0 and "regime_dim_9" in daily_first.columns:
+                vals = _pd.to_numeric(daily_first["regime_dim_9"], errors="coerce").dropna().values
+                if len(vals) > 0:
+                    reg_spec_flat_thr = float(np.percentile(vals, ent_pct))
+        elif axis == "low_kurtosis_d3":
+            if 0.0 < ent_pct < 100.0 and "regime_dim_3" in daily_first.columns:
+                vals = _pd.to_numeric(daily_first["regime_dim_3"], errors="coerce").dropna().values
+                if len(vals) > 0:
+                    reg_kurt_thr = float(np.percentile(vals, ent_pct))
+        elif axis in ("codebook_ood", "d9_and_codebook_ood"):
+            if axis == "d9_and_codebook_ood" and 0.0 < ent_pct < 100.0 and "regime_dim_9" in daily_first.columns:
+                vals = _pd.to_numeric(daily_first["regime_dim_9"], errors="coerce").dropna().values
+                if len(vals) > 0:
+                    reg_spec_flat_thr = float(np.percentile(vals, ent_pct))
+            eff_cb_pct = (
+                cb_pct_in
+                if 0.0 < cb_pct_in < 100.0
+                else (shift_pct if (axis == "d9_and_codebook_ood" and 0.0 < shift_pct < 100.0) else ent_pct)
+            )
+            if 0.0 < eff_cb_pct < 100.0:
+                if codebook_model is not None and hasattr(codebook_model, "transform_distance"):
+                    try:
+                        cb_vals = np.asarray(codebook_model.transform_distance(daily_first), dtype=np.float64)
+                        cb_vals = cb_vals[np.isfinite(cb_vals)]
+                        if len(cb_vals) > 0:
+                            cb_ood_thr = float(np.percentile(cb_vals, eff_cb_pct))
+                        elif getattr(codebook_model, "train_min_dists_", None) is not None:
+                            cb_ood_thr = float(codebook_model.calibrate_ood_threshold(eff_cb_pct))
+                    except Exception:
+                        pass
+                elif "cb_min_dist" in daily_first.columns:
+                    vals = _pd.to_numeric(daily_first["cb_min_dist"], errors="coerce").dropna().values
+                    if len(vals) > 0:
+                        cb_ood_thr = float(np.percentile(vals, eff_cb_pct))
         else:  # legacy_d0_d1 backward-compatible path
-            if 0.0 < ent_pct < 100.0 and "regime_dim_0" in src_reg_df.columns:
-                vals = _pd.to_numeric(daily_reg["regime_dim_0"].first(), errors="coerce").dropna().values
+            if 0.0 < ent_pct < 100.0 and "regime_dim_0" in daily_first.columns:
+                vals = _pd.to_numeric(daily_first["regime_dim_0"], errors="coerce").dropna().values
                 if len(vals) > 0:
                     reg_ent_thr = float(np.percentile(vals, ent_pct))
-            if 0.0 < shift_pct < 100.0 and "regime_dim_1" in src_reg_df.columns:
-                vals = _pd.to_numeric(daily_reg["regime_dim_1"].first(), errors="coerce").dropna().values
+            if 0.0 < shift_pct < 100.0 and "regime_dim_1" in daily_first.columns:
+                vals = _pd.to_numeric(daily_first["regime_dim_1"], errors="coerce").dropna().values
                 if len(vals) > 0:
                     reg_shift_thr = float(np.percentile(vals, shift_pct))
 
@@ -246,8 +369,41 @@ def calibrate_l1_selective_thresholds(
         "gap_threshold": float(gap_threshold),
         "regime_entropy_threshold": reg_ent_thr,
         "regime_shift_threshold": reg_shift_thr,
+        "regime_spectral_flatness_threshold": reg_spec_flat_thr,
+        "regime_kurtosis_threshold": reg_kurt_thr,
+        "codebook_ood_threshold": cb_ood_thr,
         "regime_gate_axis": axis,
     }
+
+
+def _evaluate_upper_regime_threshold(
+    val: Optional[float],
+    thr: Optional[float],
+    reason_code: str,
+    raw_gap12: float,
+    scores: np.ndarray,
+    fail_closed_on_missing: bool = False,
+) -> Optional[Dict[str, Any]]:
+    """Shared upper-bound check for L1 regime gates; fail-closed on NaN/None when required."""
+    if thr is None:
+        return None
+    if val is None:
+        if fail_closed_on_missing:
+            return {"allowed": False, "reason": reason_code, "raw_gap12": float(raw_gap12), "scores": scores}
+        return None
+    try:
+        vf = float(val)
+    except (ValueError, TypeError):
+        if fail_closed_on_missing:
+            return {"allowed": False, "reason": reason_code, "raw_gap12": float(raw_gap12), "scores": scores}
+        return None
+    if not math.isfinite(vf):
+        if fail_closed_on_missing:
+            return {"allowed": False, "reason": reason_code, "raw_gap12": float(raw_gap12), "scores": scores}
+        return None
+    if vf > float(thr):
+        return {"allowed": False, "reason": reason_code, "raw_gap12": float(raw_gap12), "scores": scores}
+    return None
 
 
 def evaluate_l1_selective_regime_gate(
@@ -259,6 +415,9 @@ def evaluate_l1_selective_regime_gate(
     element_ctx_row: Any = None,
     numbers_arr: Optional[Any] = None,
     regime_dim_7: Optional[float] = None,
+    regime_dim_3: Optional[float] = None,
+    regime_dim_9: Optional[float] = None,
+    cb_min_dist: Optional[float] = None,
 ) -> Dict[str, Any]:
     """Shared deterministic 2D L1 Selective & Regime Gate across Train, Sandbox, and Live Inference.
     (Cổng chọn lọc & điều kiện thị trường L1 dùng chung giữa Train, Sandbox và Live.)
@@ -271,47 +430,57 @@ def evaluate_l1_selective_regime_gate(
 
     ent_thr = cfg.get("regime_entropy_threshold")
     shift_thr = cfg.get("regime_shift_threshold")
+    spec_flat_thr = cfg.get("regime_spectral_flatness_threshold")
+    kurt_thr = cfg.get("regime_kurtosis_threshold")
+    cb_ood_thr = cfg.get("codebook_ood_threshold")
 
     if axis != "off":
-        # Map physical regime columns cleanly according to regime_gate_axis (Tránh giao cắt ngược chiều d0/d1)
-        if axis == "low_w1_d0":
-            ent_val = regime_dim_0
-            shift_val = None
-        elif axis == "low_entropy_d1":
-            ent_val = regime_dim_1
-            shift_val = None
-        elif axis == "low_entropy_d1_and_low_drift_d7":
-            ent_val = regime_dim_1
-            shift_val = regime_dim_7
-        else:  # legacy_d0_d1
-            ent_val = regime_dim_0
-            shift_val = regime_dim_1
+        if axis == "low_spectral_flatness_d9":
+            blk = _evaluate_upper_regime_threshold(
+                regime_dim_9, spec_flat_thr, "REGIME_SPECTRAL_FLATNESS_GATE", raw_gap12, scores, fail_closed_on_missing=True
+            )
+            if blk is not None:
+                return blk
+        elif axis == "low_kurtosis_d3":
+            blk = _evaluate_upper_regime_threshold(
+                regime_dim_3, kurt_thr, "REGIME_KURTOSIS_GATE", raw_gap12, scores, fail_closed_on_missing=True
+            )
+            if blk is not None:
+                return blk
+        elif axis == "codebook_ood":
+            blk = _evaluate_upper_regime_threshold(
+                cb_min_dist, cb_ood_thr, "REGIME_CODEBOOK_OOD_GATE", raw_gap12, scores, fail_closed_on_missing=True
+            )
+            if blk is not None:
+                return blk
+        elif axis == "d9_and_codebook_ood":
+            blk_d9 = _evaluate_upper_regime_threshold(
+                regime_dim_9, spec_flat_thr, "REGIME_SPECTRAL_FLATNESS_GATE", raw_gap12, scores, fail_closed_on_missing=True
+            )
+            if blk_d9 is not None:
+                return blk_d9
+            blk_cb = _evaluate_upper_regime_threshold(
+                cb_min_dist, cb_ood_thr, "REGIME_CODEBOOK_OOD_GATE", raw_gap12, scores, fail_closed_on_missing=True
+            )
+            if blk_cb is not None:
+                return blk_cb
+        else:
+            # Map legacy physical regime columns cleanly according to regime_gate_axis
+            if axis == "low_w1_d0":
+                ent_val, shift_val = regime_dim_0, None
+            elif axis == "low_entropy_d1":
+                ent_val, shift_val = regime_dim_1, None
+            elif axis == "low_entropy_d1_and_low_drift_d7":
+                ent_val, shift_val = regime_dim_1, regime_dim_7
+            else:  # legacy_d0_d1
+                ent_val, shift_val = regime_dim_0, regime_dim_1
 
-        if ent_thr is not None and ent_val is not None:
-            try:
-                v0 = float(ent_val)
-                if math.isfinite(v0) and v0 > float(ent_thr):
-                    return {
-                        "allowed": False,
-                        "reason": "REGIME_ENTROPY_GATE",
-                        "raw_gap12": float(raw_gap12),
-                        "scores": scores,
-                    }
-            except (ValueError, TypeError):
-                pass
-
-        if shift_thr is not None and shift_val is not None:
-            try:
-                v1 = float(shift_val)
-                if math.isfinite(v1) and v1 > float(shift_thr):
-                    return {
-                        "allowed": False,
-                        "reason": "REGIME_SHIFT_GATE",
-                        "raw_gap12": float(raw_gap12),
-                        "scores": scores,
-                    }
-            except (ValueError, TypeError):
-                pass
+            blk0 = _evaluate_upper_regime_threshold(ent_val, ent_thr, "REGIME_ENTROPY_GATE", raw_gap12, scores, fail_closed_on_missing=False)
+            if blk0 is not None:
+                return blk0
+            blk1 = _evaluate_upper_regime_threshold(shift_val, shift_thr, "REGIME_SHIFT_GATE", raw_gap12, scores, fail_closed_on_missing=False)
+            if blk1 is not None:
+                return blk1
 
     if gate_mode == "raw_gap12":
         gap_thr = cfg.get("gap_threshold", 0.0)
@@ -399,6 +568,10 @@ DEFAULT_REGIME_GATE_AXIS_CHOICES: Tuple[str, ...] = (
     "low_w1_d0",
     "low_entropy_d1",
     "low_entropy_d1_and_low_drift_d7",
+    "low_spectral_flatness_d9",
+    "low_kurtosis_d3",
+    "codebook_ood",
+    "d9_and_codebook_ood",
 )
 L1_FIXED_EVAL_PARAMS: Dict[str, Any] = {
     "kelly_fraction": 0.01,
@@ -489,6 +662,8 @@ _PURE_BASE_ANCHORS = (
     "nhip_zscore",
     "regime_dim_0",
     "regime_dim_1",
+    "regime_dim_3",
+    "regime_dim_9",
 )
 
 
@@ -541,10 +716,11 @@ def resolve_schema_profile_columns(
         else:
             chosen = []
 
+    from src.strategy.regime_codebook import is_forbidden_codebook_tree_col
     seen = set()
     ordered = []
     for c in chosen:
-        if c not in seen and c not in _META_AND_TARGET_COLS:
+        if c not in seen and c not in _META_AND_TARGET_COLS and not is_forbidden_codebook_tree_col(c):
             seen.add(c)
             ordered.append(c)
     return ordered
@@ -564,6 +740,29 @@ def _resolve_sprint60_gate_search_choices(evolution_cfg: Optional[Dict[str, Any]
         "select_top_day_pct_choices": raw_top_day or [20, 30, 40, 50, 70, 100],
         "max_regime_entropy_pct_choices": raw_ent or [25, 30, 40, 50, 70],
         "max_regime_shift_pct_choices": raw_shift or [60, 70, 85],
+    }
+
+
+def _resolve_sprint62_search_choices(evolution_cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Resolve Sprint 62 Arm C cross-interaction & Codebook L1 search choices."""
+    s62 = (evolution_cfg or {}).get("sprint62", {}) if isinstance(evolution_cfg, dict) else {}
+    if not isinstance(s62, dict):
+        s62 = {}
+    raw_axes = [
+        str(a).strip()
+        for a in (s62.get("regime_gate_axis_allowlist") or [])
+        if str(a).strip() in DEFAULT_REGIME_GATE_AXIS_CHOICES
+    ]
+    raw_cb_pcts = [
+        int(x)
+        for x in (s62.get("codebook_ood_pct_choices") or [70, 80, 100])
+        if 1 <= int(x) <= 100
+    ]
+    return {
+        "enable_regime_cross_interact": bool(s62.get("enable_regime_cross_interact", True)),
+        "regime_gate_axis_allowlist": raw_axes or list(DEFAULT_REGIME_GATE_AXIS_CHOICES),
+        "codebook_n_clusters": int(s62.get("codebook_n_clusters", 6) or 6),
+        "codebook_ood_pct_choices": raw_cb_pcts or [70, 80, 100],
     }
 
 
@@ -642,7 +841,7 @@ class CemeteryAwareSampler(TPESampler):
     - Dùng Min-Max Normalized Euclidean Distance với ngưỡng mặc định 0.05.
     - Miễn trừ trial warm-start khỏi bị cắt tỉa.
     """
-    CURRENT_RULE_VERSION = "s60_v27_sota_selective"
+    CURRENT_RULE_VERSION = "s62_v28_regime_cross_interact"
     GENE_SEARCH_SPACE = {
         "max_depth":        (2, 8),
         "lr":               (0.01, 0.15),
@@ -1235,6 +1434,7 @@ class BaseStreamTrainer(ABC):
         fit_encoders: bool = True,
         drop_date_constant_before_pca: bool = False,
         schema_profile: Optional[str] = None,
+        use_regime_cross_interact: Optional[bool] = None,
     ):
         """Tách X và y, đảm bảo cách ly Fit-on-Train đối với categorical encoders, feature hygiene, cs_z và PCA 5-D."""
         effective_schema = schema_profile or getattr(self, "_active_schema_profile", None)
@@ -1275,6 +1475,17 @@ class BaseStreamTrainer(ABC):
 
         X = X.astype(float)
         X = _append_cross_sectional_day_features(df, X)
+        _use_rx = bool(
+            use_regime_cross_interact
+            if use_regime_cross_interact is not None
+            else getattr(self, "_use_regime_cross_interact", False)
+        )
+        if _use_rx:
+            X = _append_regime_cross_interactions(df, X)
+            if fit_encoders:
+                self._regime_cross_interact_cols = [c for c in X.columns if str(c).startswith("rx_")]
+        elif fit_encoders:
+            self._regime_cross_interact_cols = []
 
         y_raw_series = df[target_col] if target_col in df.columns else pd.Series(0, index=df.index)
         if fit_encoders:
@@ -1328,12 +1539,13 @@ class BaseStreamTrainer(ABC):
         fit_encoders: bool = False,
         drop_date_constant_before_pca: Optional[bool] = None,
         schema_profile: Optional[str] = None,
+        use_regime_cross_interact: Optional[bool] = None,
     ) -> Tuple[pd.DataFrame, pd.Series, pd.Index]:
         """
         Wrapper bắt buộc quanh prepare_data() để giữ nguyên index gốc.
         Mặc định fit_encoders=False khi prepare_data_with_index trên tập Val/Vault.
         """
-        if drop_date_constant_before_pca is None and schema_profile is None:
+        if drop_date_constant_before_pca is None and schema_profile is None and use_regime_cross_interact is None:
             X, y = self.prepare_data(df, target_col, fit_encoders=fit_encoders)
         else:
             prep_kwargs: Dict[str, Any] = {"fit_encoders": fit_encoders}
@@ -1341,6 +1553,8 @@ class BaseStreamTrainer(ABC):
                 prep_kwargs["drop_date_constant_before_pca"] = bool(drop_date_constant_before_pca)
             if schema_profile is not None:
                 prep_kwargs["schema_profile"] = schema_profile
+            if use_regime_cross_interact is not None:
+                prep_kwargs["use_regime_cross_interact"] = bool(use_regime_cross_interact)
             X, y = self.prepare_data(df, target_col, **prep_kwargs)
 
         if not set(X.index).issubset(set(df.index)):
@@ -1921,6 +2135,23 @@ class BaseStreamTrainer(ABC):
             logger.debug(f"[M2ElementRouter] fit fallback: {_er_e}")
             return None
 
+    def _fit_regime_codebook_for_cutoff(self, df_src, cutoff_date: Optional[str], params: Dict[str, Any]):
+        """Fit causal MarketRegimeCodebook (K=6 OOD Gate sensor) strictly on dates < cutoff_date.
+        (Huấn luyện MarketRegimeCodebook nhân quả chỉ trên các ngày < cutoff_date.)
+        """
+        axis = str((params or {}).get("regime_gate_axis", "legacy_d0_d1") or "").strip().lower()
+        if axis not in ("codebook_ood", "d9_and_codebook_ood") or df_src is None or len(df_src) == 0:
+            return None
+        try:
+            from src.strategy.regime_codebook import MarketRegimeCodebook
+            n_clusters = int((params or {}).get("codebook_n_clusters", 6) or 6)
+            cb = MarketRegimeCodebook(n_clusters=n_clusters, random_state=42)
+            cb.fit(df_src, cutoff_date=str(cutoff_date)[:10] if cutoff_date else None)
+            return cb if getattr(cb, "is_fitted_", False) else None
+        except Exception as _cbe:
+            logger.debug(f"[RegimeCodebook] fit fallback: {_cbe}")
+            return None
+
     def _apply_daily_l1_selection(
         self,
         day_preds: np.ndarray,
@@ -1931,20 +2162,35 @@ class BaseStreamTrainer(ABC):
         thr_pct: float,
         element_router=None,
         element_ctx_row=None,
+        codebook_model=None,
     ) -> Tuple[np.ndarray, float]:
         """Unified daily selection combining 2D L1 Gate & top-K quantile mask."""
         gate_mode = str((params or {}).get("gate_mode", "daily_z") or "daily_z").strip().lower()
         if gate_mode in ("raw_gap12", "none"):
             reg_d0 = None
             reg_d1 = None
+            reg_d3 = None
             reg_d7 = None
+            reg_d9 = None
+            cb_dist = None
             if day_df_slice is not None and len(day_df_slice) > 0:
                 if "regime_dim_0" in day_df_slice.columns:
                     reg_d0 = float(pd.to_numeric(day_df_slice["regime_dim_0"], errors="coerce").iloc[0])
                 if "regime_dim_1" in day_df_slice.columns:
                     reg_d1 = float(pd.to_numeric(day_df_slice["regime_dim_1"], errors="coerce").iloc[0])
+                if "regime_dim_3" in day_df_slice.columns:
+                    reg_d3 = float(pd.to_numeric(day_df_slice["regime_dim_3"], errors="coerce").iloc[0])
                 if "regime_dim_7" in day_df_slice.columns:
                     reg_d7 = float(pd.to_numeric(day_df_slice["regime_dim_7"], errors="coerce").iloc[0])
+                if "regime_dim_9" in day_df_slice.columns:
+                    reg_d9 = float(pd.to_numeric(day_df_slice["regime_dim_9"], errors="coerce").iloc[0])
+                if codebook_model is not None and hasattr(codebook_model, "transform_distance"):
+                    try:
+                        dists = codebook_model.transform_distance(day_df_slice.iloc[:1])
+                        if len(dists) > 0 and np.isfinite(float(dists[0])):
+                            cb_dist = float(dists[0])
+                    except Exception:
+                        cb_dist = None
             nums_arr = (
                 day_df_slice["number"].values
                 if (day_df_slice is not None and "number" in day_df_slice.columns)
@@ -1959,13 +2205,19 @@ class BaseStreamTrainer(ABC):
                 "gap_threshold": (gate_thresholds or {}).get("gap_threshold", 0.0),
                 "regime_entropy_threshold": (gate_thresholds or {}).get("regime_entropy_threshold"),
                 "regime_shift_threshold": (gate_thresholds or {}).get("regime_shift_threshold"),
+                "regime_spectral_flatness_threshold": (gate_thresholds or {}).get("regime_spectral_flatness_threshold"),
+                "regime_kurtosis_threshold": (gate_thresholds or {}).get("regime_kurtosis_threshold"),
+                "codebook_ood_threshold": (gate_thresholds or {}).get("codebook_ood_threshold"),
             }
             gate_res = evaluate_l1_selective_regime_gate(
                 raw_scores=day_raw_preds,
                 gate_cfg=gate_cfg,
                 regime_dim_0=reg_d0,
                 regime_dim_1=reg_d1,
+                regime_dim_3=reg_d3,
                 regime_dim_7=reg_d7,
+                regime_dim_9=reg_d9,
+                cb_min_dist=cb_dist,
                 element_router=element_router,
                 element_ctx_row=element_ctx_row,
                 numbers_arr=nums_arr,
@@ -2177,6 +2429,8 @@ class BaseStreamTrainer(ABC):
         _backup_sf = copy.deepcopy(getattr(self, "_selected_features", None))
         _had_m3 = hasattr(self, "_match3_feature_columns")
         _backup_m3 = copy.deepcopy(getattr(self, "_match3_feature_columns", None))
+        _backup_rx_flag = getattr(self, "_use_regime_cross_interact", False)
+        _backup_rx_cols = copy.deepcopy(getattr(self, "_regime_cross_interact_cols", None))
         _orig_hp = self.get_hyperparams
 
         stitched_daily: dict = {}
@@ -2191,6 +2445,7 @@ class BaseStreamTrainer(ABC):
 
         try:
             _schema_prof = gene.get("schema_profile") or getattr(self, "_active_schema_profile", None)
+            self._use_regime_cross_interact = bool(gene.get("use_regime_cross_interact", False))
             def _stitched_hp():
                 hp = _orig_hp()
                 hp.update({
@@ -2263,6 +2518,7 @@ class BaseStreamTrainer(ABC):
 
                 _st_es_raw = self.predict_raw_safe(X_iv) if len(X_iv) > 0 else np.array([])
                 _st_es_dates = df_in_va["date"].astype(str).values[:len(_st_es_raw)] if len(_st_es_raw) == len(df_in_va) else []
+                _st_cb = self._fit_regime_codebook_for_cutoff(df_in_tr, _in_cut, gene)
                 _st_gate_thrs = calibrate_l1_selective_thresholds(
                     es_dates=_st_es_dates,
                     es_raw_scores=_st_es_raw,
@@ -2272,6 +2528,8 @@ class BaseStreamTrainer(ABC):
                     select_top_day_pct=gene.get("select_top_day_pct", 100),
                     max_regime_entropy_pct=gene.get("max_regime_entropy_pct", 100),
                     max_regime_shift_pct=gene.get("max_regime_shift_pct", 100),
+                    codebook_model=_st_cb,
+                    max_codebook_ood_pct=gene.get("max_codebook_ood_pct", 100),
                 )
                 _st_router = self._fit_element_router_for_cutoff(df_full, _in_cut, gene)
                 _st_ctx_map = getattr(self, "_element_ctx_dict_cache", None) or {}
@@ -2290,6 +2548,7 @@ class BaseStreamTrainer(ABC):
                         thr_pct=_thr_pct,
                         element_router=_st_router,
                         element_ctx_row=_st_ctx_map.get(str(ud)[:10]),
+                        codebook_model=_st_cb,
                     )
                     day_thresh_map[str(ud)] = dth
                     val_alloc_mask[dp[sm]] = True
@@ -2338,6 +2597,8 @@ class BaseStreamTrainer(ABC):
                 self._match3_feature_columns = _backup_m3
             elif hasattr(self, "_match3_feature_columns"):
                 del self._match3_feature_columns
+            self._use_regime_cross_interact = _backup_rx_flag
+            self._regime_cross_interact_cols = _backup_rx_cols
 
         return stitched_daily, stitched_log
 
@@ -2359,7 +2620,10 @@ class BaseStreamTrainer(ABC):
         _backup_sf = copy.deepcopy(getattr(self, '_selected_features', None))
         _had_match3_schema = hasattr(self, '_match3_feature_columns')
         _backup_match3_schema = copy.deepcopy(getattr(self, '_match3_feature_columns', None))
+        _backup_rx_flag_cv = getattr(self, "_use_regime_cross_interact", False)
+        _backup_rx_cols_cv = copy.deepcopy(getattr(self, "_regime_cross_interact_cols", None))
         try:
+            self._use_regime_cross_interact = bool(params.get("use_regime_cross_interact", False))
             n_unique_days = len(df_train['date'].unique()) if 'date' in df_train.columns else len(df_train)
             min_tr_days = max(30, int(n_unique_days * 0.35))
             purge_d = 16
@@ -2396,7 +2660,8 @@ class BaseStreamTrainer(ABC):
                         df_inner_es = df_inner_tr[df_inner_tr["date"].astype(str) >= es_cutoff]
 
                 _schema_p = params.get("schema_profile") or getattr(self, "_active_schema_profile", None)
-                _cache_key = (split_idx, str(_schema_p or ""), len(df_inner_fit), len(df_inner_val))
+                _use_rx_cv = bool(params.get("use_regime_cross_interact", False))
+                _cache_key = (split_idx, str(_schema_p or ""), _use_rx_cv, len(df_inner_fit), len(df_inner_val))
                 if isinstance(_inner_prep_cache, dict) and _cache_key in _inner_prep_cache:
                     (
                         X_tr, y_tr, X_es, y_es, es_kept_idx, X_v, y_v, val_kept_idx,
@@ -2495,6 +2760,8 @@ class BaseStreamTrainer(ABC):
                     if (df_inner_es is not None and es_kept_idx is not None and len(es_kept_idx) > 0)
                     else None
                 )
+                _in_cutoff_d = str(min(dates_v))[:10] if len(dates_v) > 0 else None
+                _in_cb = self._fit_regime_codebook_for_cutoff(df_inner_fit, _in_cutoff_d, params)
                 _in_gate_thrs = calibrate_l1_selective_thresholds(
                     es_dates=_in_es_dates,
                     es_raw_scores=_in_es_raw,
@@ -2504,8 +2771,9 @@ class BaseStreamTrainer(ABC):
                     select_top_day_pct=params.get("select_top_day_pct", 100),
                     max_regime_entropy_pct=params.get("max_regime_entropy_pct", 100),
                     max_regime_shift_pct=params.get("max_regime_shift_pct", 100),
+                    codebook_model=_in_cb,
+                    max_codebook_ood_pct=params.get("max_codebook_ood_pct", 100),
                 )
-                _in_cutoff_d = str(min(dates_v))[:10] if len(dates_v) > 0 else None
                 _in_router = self._fit_element_router_for_cutoff(df_train, _in_cutoff_d, params)
                 _in_ctx_map = getattr(self, "_element_ctx_dict_cache", None) or {}
                 df_val_indexed = df_inner_val.loc[val_kept_idx]
@@ -2525,6 +2793,7 @@ class BaseStreamTrainer(ABC):
                         thr_pct=thr_pct,
                         element_router=_in_router,
                         element_ctx_row=_in_ctx_map.get(str(ud)[:10]),
+                        codebook_model=_in_cb,
                     )
                     allocated_mask[day_idx[sub_mask]] = True
 
@@ -2607,6 +2876,8 @@ class BaseStreamTrainer(ABC):
                 self._match3_feature_columns = _backup_match3_schema
             elif hasattr(self, '_match3_feature_columns'):
                 del self._match3_feature_columns
+            self._use_regime_cross_interact = _backup_rx_flag_cv
+            self._regime_cross_interact_cols = _backup_rx_cols_cv
 
     def _evaluate_gene_on_daily_results(
         self,
@@ -2827,7 +3098,7 @@ class BaseStreamTrainer(ABC):
         return kept
 
     def _precompute_existing_champion_predictions(
-        self, diversity_dates: list, X_diversity=None, vault_cutoff_date=None, champ_dir=None
+        self, diversity_dates: list, X_diversity=None, vault_cutoff_date=None, champ_dir=None, exclude_champion_ids=None
     ) -> dict:
         """
         Load và inference tất cả Champion hiện có trên Active Pool window.
@@ -2853,12 +3124,15 @@ class BaseStreamTrainer(ABC):
             return cache
 
         stream_tag = f"{self.module_name}_{self.stream_name}"
+        exclude_set = {str(x).strip() for x in (exclude_champion_ids or []) if str(x).strip()}
 
         for json_file in c_dir.glob("*.json"):
             fname = json_file.name
             if any(k in fname for k in ["_threshold", "_encode_maps", "swarm_correlation", "_audit", "_manifest"]):
                 continue
             if stream_tag not in fname:
+                continue
+            if exclude_set and json_file.stem in exclude_set:
                 continue
 
             try:
@@ -2916,7 +3190,7 @@ class BaseStreamTrainer(ABC):
             self.model.get_booster().save_model(f"{base}.json")
             champion_path = f"{base}.json"
 
-        # Optional sibling M2ElementRouter persistence
+        # Optional sibling M2ElementRouter & MarketRegimeCodebook persistence
         router_obj = getattr(self, "element_router", None)
         router_path = f"{base}_element_router.joblib"
         has_router_saved = False
@@ -2926,6 +3200,16 @@ class BaseStreamTrainer(ABC):
                 has_router_saved = os.path.exists(router_path)
             except Exception as _re_err:
                 logger.warning(f"Lỗi lưu _element_router.joblib: {_re_err}")
+
+        codebook_obj = getattr(self, "regime_codebook", None)
+        codebook_path = f"{base}_regime_codebook.joblib"
+        has_codebook_saved = False
+        if codebook_obj is not None and getattr(codebook_obj, "is_fitted_", False):
+            try:
+                codebook_obj.save(codebook_path)
+                has_codebook_saved = os.path.exists(codebook_path)
+            except Exception as _cbe_err:
+                logger.warning(f"Lỗi lưu _regime_codebook.joblib: {_cbe_err}")
 
         # Persist even an empty map: absence means a broken bundle, while {}
         # explicitly means this model did not require categorical encoding.
@@ -2967,11 +3251,15 @@ class BaseStreamTrainer(ABC):
             or getattr(self, "_active_schema_profile", None)
             or "v2.7_domain_clean"
         )
+        _rx_cols = list(getattr(self, "_regime_cross_interact_cols", []) or [])
+        _rx_enabled = bool(gene.get("use_regime_cross_interact", False)) or bool(_rx_cols)
         _preprocessing = {
             "version": 2,
             "candidate_id": os.path.basename(base),
             "feature_schema_version": _resolved_schema_profile,
             "model_family": _resolved_model_family,
+            "regime_cross_interact_enabled": _rx_enabled,
+            "regime_cross_interact_cols": _rx_cols,
             "feature_columns": _feature_columns,
             "selected_features": _selected_features,
             "date_constant_cols": _date_constant_cols,
@@ -2985,6 +3273,8 @@ class BaseStreamTrainer(ABC):
                    if has_pca_saved else {}),
                 **({"element_router": hashlib.sha256(open(router_path, "rb").read()).hexdigest()}
                    if has_router_saved else {}),
+                **({"regime_codebook": hashlib.sha256(open(codebook_path, "rb").read()).hexdigest()}
+                   if has_codebook_saved else {}),
             },
         }
         with open(f"{base}_preprocessing.json", "w", encoding="utf-8") as f:
@@ -3099,6 +3389,12 @@ class BaseStreamTrainer(ABC):
             "regime_entropy_threshold": _gm.get("regime_entropy_threshold"),
             "max_regime_shift_pct": int(gene.get("max_regime_shift_pct", 100)),
             "regime_shift_threshold": _gm.get("regime_shift_threshold"),
+            "regime_spectral_flatness_threshold": _gm.get("regime_spectral_flatness_threshold"),
+            "regime_kurtosis_threshold": _gm.get("regime_kurtosis_threshold"),
+            "codebook_ood_threshold": _gm.get("codebook_ood_threshold"),
+            "codebook_artifact": os.path.basename(codebook_path) if has_codebook_saved else _gm.get("codebook_artifact"),
+            "regime_cross_interact_enabled": _rx_enabled,
+            "regime_cross_interact_cols": _rx_cols,
             "element_router":  _router_meta,
             "threshold_pct":   round(effective_thr_pct, 2),
             "thr_pct":         gene.get("thr_pct", gene.get("threshold_pct", 85)),
@@ -3981,7 +4277,14 @@ class BaseStreamTrainer(ABC):
             }.get(str(self.module_name).lower(), ["v2.7_domain_clean"])
             _schema_choices = [s for s in _mod_schema_defaults if s in _allowed_schemas] or _allowed_schemas or ["v2.7_domain_clean"]
             _s60_cfg = evolution_cfg.get("sprint60", {}) if isinstance(evolution_cfg, dict) else {}
-            _axis_choices = list(_s60_cfg.get("regime_gate_axis_allowlist") or DEFAULT_REGIME_GATE_AXIS_CHOICES)
+            _s62_search = _resolve_sprint62_search_choices(evolution_cfg)
+            _s62_raw_cfg = evolution_cfg.get("sprint62", {}) if isinstance(evolution_cfg, dict) else {}
+            _axis_choices = list(
+                (_s62_raw_cfg.get("regime_gate_axis_allowlist") if isinstance(_s62_raw_cfg, dict) else None)
+                or _s60_cfg.get("regime_gate_axis_allowlist")
+                or _s62_search.get("regime_gate_axis_allowlist")
+                or DEFAULT_REGIME_GATE_AXIS_CHOICES
+            )
             _match2_thr_choices = [int(x) for x in (_s60_cfg.get("match2_thr_pct_choices") or DEFAULT_MATCH2_THR_PCT_CHOICES)]
 
             from src.strategy.trainers.sota_model_adapter import objective_mode_for_family
@@ -4068,10 +4371,21 @@ class BaseStreamTrainer(ABC):
                     else 100
                 )
                 _shift_choices = _gate_search["max_regime_shift_pct_choices"]
+                _cb_ood_choices = _s62_search["codebook_ood_pct_choices"]
                 sampled_shift_pct = (
                     (trial.suggest_categorical("max_regime_shift_pct", _shift_choices) if len(_shift_choices) > 1 else _shift_choices[0])
                     if sampled_regime_axis == "low_entropy_d1_and_low_drift_d7"
                     else 100
+                )
+                sampled_cb_ood_pct = (
+                    (trial.suggest_categorical("max_codebook_ood_pct", _cb_ood_choices) if len(_cb_ood_choices) > 1 else _cb_ood_choices[0])
+                    if sampled_regime_axis in ("codebook_ood", "d9_and_codebook_ood")
+                    else 100
+                )
+                sampled_rx_interact = (
+                    bool(trial.suggest_categorical("use_regime_cross_interact", [False, True]))
+                    if (bool(_s62_search["enable_regime_cross_interact"]) and sampled_obj_mode != "binary")
+                    else False
                 )
                 # Only sample min_daily_z_margin when gate_mode == "daily_z" (Bỏ chiều rác khi dùng raw_gap12/none)
                 sampled_z_margin = (
@@ -4109,6 +4423,9 @@ class BaseStreamTrainer(ABC):
                     "select_top_day_pct":      sampled_top_day_pct,
                     "max_regime_entropy_pct":  sampled_ent_pct,
                     "max_regime_shift_pct":    sampled_shift_pct,
+                    "max_codebook_ood_pct":    sampled_cb_ood_pct,
+                    "codebook_n_clusters":     _s62_search["codebook_n_clusters"],
+                    "use_regime_cross_interact": sampled_rx_interact,
                 }
                 if self.module_name == "m2" and "match2" in str(self.stream_name).lower():
                     er_mode = trial.suggest_categorical("element_router_mode", ["off", "agreement_gate", "soft_boost", "hard_filter"])
@@ -4148,7 +4465,9 @@ class BaseStreamTrainer(ABC):
                         raise optuna.TrialPruned("Gene bị loại vì quá gần Nghĩa trang (Sudden Death Zone)!")
 
                 _prev_schema_attr = getattr(self, "_active_schema_profile", None)
+                _prev_rx_flag = getattr(self, "_use_regime_cross_interact", False)
                 self._active_schema_profile = sampled_schema
+                self._use_regime_cross_interact = sampled_rx_interact
                 try:
                     inner_results = self._inner_cv(
                         df_inner_train, target_col, params,
@@ -4157,6 +4476,7 @@ class BaseStreamTrainer(ABC):
                     )
                 finally:
                     self._active_schema_profile = _prev_schema_attr
+                    self._use_regime_cross_interact = _prev_rx_flag
                 net_pnl   = float(np.mean([r["net_pnl"]   for r in inner_results]))
                 kelly_pnl = float(np.mean([r["kelly_pnl"] for r in inner_results]))  # [BUG1 FIX] Lưu Kelly PnL
                 fitness   = float(np.mean([r["fitness"]   for r in inner_results]))
@@ -4348,7 +4668,10 @@ class BaseStreamTrainer(ABC):
                     return hp
                     
                 self.get_hyperparams = overridden_get_hyperparams_fold
+                _prev_fold_schema = getattr(self, "_active_schema_profile", None)
+                _prev_fold_rx = getattr(self, "_use_regime_cross_interact", False)
                 self._active_schema_profile = _fold_schema
+                self._use_regime_cross_interact = bool(gene.get("use_regime_cross_interact", False))
                 try:
                     X_tr, y_tr = self._prepare_data_compat(df_inner_train, target_col, fit_encoders=True, schema_profile=_fold_schema)
                     X_inner_val, y_inner_val, inner_val_kept = self._prepare_data_with_index_compat(
@@ -4367,6 +4690,8 @@ class BaseStreamTrainer(ABC):
                     self.train(X_tr, y_tr, X_inner_val, y_inner_val, loop_id=fold.fold_id, sample_weight_train=weights_tr)
                 finally:
                     self.get_hyperparams = original_get_hyperparams
+                    self._active_schema_profile = _prev_fold_schema
+                    self._use_regime_cross_interact = _prev_fold_rx
                 
                 from src.strategy.trainers.hierarchical_trainer import HierarchicalWrapper
                 if isinstance(self.model, HierarchicalWrapper):
@@ -4382,6 +4707,11 @@ class BaseStreamTrainer(ABC):
                     if len(_f_es_raw) == len(inner_val_kept) and len(inner_val_kept) > 0
                     else []
                 )
+                _f_cb = self._fit_regime_codebook_for_cutoff(
+                    df_inner_train,
+                    str(getattr(fold, "train_end", ""))[:10] or None,
+                    gene,
+                )
                 _f_gate_thrs = calibrate_l1_selective_thresholds(
                     es_dates=_f_es_dates,
                     es_raw_scores=_f_es_raw,
@@ -4391,6 +4721,8 @@ class BaseStreamTrainer(ABC):
                     select_top_day_pct=gene.get("select_top_day_pct", 100),
                     max_regime_entropy_pct=gene.get("max_regime_entropy_pct", 100),
                     max_regime_shift_pct=gene.get("max_regime_shift_pct", 100),
+                    codebook_model=_f_cb,
+                    max_codebook_ood_pct=gene.get("max_codebook_ood_pct", 100),
                 )
                 _f_router = self._fit_element_router_for_cutoff(df_full, str(getattr(fold, "train_end", ""))[:10], gene)
                 _f_ctx_map = getattr(self, "_element_ctx_dict_cache", None) or {}
@@ -4420,6 +4752,7 @@ class BaseStreamTrainer(ABC):
                         thr_pct=_thr_pct,
                         element_router=_f_router,
                         element_ctx_row=_f_ctx_map.get(str(ud)[:10]),
+                        codebook_model=_f_cb,
                     )
                     day_thresh_map[str(ud)] = day_th_val
                     val_allocated_mask[day_pos[sub_mask]] = True
@@ -4919,9 +5252,14 @@ class BaseStreamTrainer(ABC):
                             & (_df_active_pre["date"].astype(str) <= _usable_pre_days[-1])
                         ].copy()
                         _pv_schema = gene.get("schema_profile") or "v2.7_domain_clean"
-                        X_pv_tr, y_pv_tr = self._prepare_data_compat(_df_pv_tr, target_col, fit_encoders=True, schema_profile=_pv_schema)
-                        X_pv_iv, y_pv_iv, pv_iv_kept = self._prepare_data_with_index_compat(_df_pv_iv, target_col, fit_encoders=False, schema_profile=_pv_schema)
-                        X_pv_va, y_pv_va_raw, pv_va_kept = self._prepare_data_with_index_compat(_df_vault_sub, target_col, fit_encoders=False, schema_profile=_pv_schema)
+                        _prev_pv_rx = getattr(self, "_use_regime_cross_interact", False)
+                        self._use_regime_cross_interact = bool(gene.get("use_regime_cross_interact", False))
+                        try:
+                            X_pv_tr, y_pv_tr = self._prepare_data_compat(_df_pv_tr, target_col, fit_encoders=True, schema_profile=_pv_schema)
+                            X_pv_iv, y_pv_iv, pv_iv_kept = self._prepare_data_with_index_compat(_df_pv_iv, target_col, fit_encoders=False, schema_profile=_pv_schema)
+                            X_pv_va, y_pv_va_raw, pv_va_kept = self._prepare_data_with_index_compat(_df_vault_sub, target_col, fit_encoders=False, schema_profile=_pv_schema)
+                        finally:
+                            self._use_regime_cross_interact = _prev_pv_rx
                         _pv_weights = self._compute_causal_sample_weights(
                             _df_pv_tr,
                             X_pv_tr,
@@ -4962,6 +5300,7 @@ class BaseStreamTrainer(ABC):
                             if len(_pv_es_raw) == len(pv_iv_kept) and len(pv_iv_kept) > 0
                             else []
                         )
+                        _pv_cb = self._fit_regime_codebook_for_cutoff(_df_pv_tr, str(_vc_pre)[:10], gene)
                         _pv_gate_thrs = calibrate_l1_selective_thresholds(
                             es_dates=_pv_es_dates,
                             es_raw_scores=_pv_es_raw,
@@ -4971,6 +5310,8 @@ class BaseStreamTrainer(ABC):
                             select_top_day_pct=gene.get("select_top_day_pct", 100),
                             max_regime_entropy_pct=gene.get("max_regime_entropy_pct", 100),
                             max_regime_shift_pct=gene.get("max_regime_shift_pct", 100),
+                            codebook_model=_pv_cb,
+                            max_codebook_ood_pct=gene.get("max_codebook_ood_pct", 100),
                         )
                         _pv_router = self._fit_element_router_for_cutoff(df_full, _vc_pre, gene)
                         _pv_ctx_map = getattr(self, "_element_ctx_dict_cache", None) or {}
@@ -4989,6 +5330,7 @@ class BaseStreamTrainer(ABC):
                                 thr_pct=_thr_pct_pv,
                                 element_router=_pv_router,
                                 element_ctx_row=_pv_ctx_map.get(str(_ud)[:10]),
+                                codebook_model=_pv_cb,
                             )
                             _pv_alloc[_dpos[_sm]] = True
 
@@ -5163,7 +5505,10 @@ class BaseStreamTrainer(ABC):
                 )
             _df_final_val = _df_retrain_src[_df_retrain_src["date"].astype(str) >= _cutoff].copy()
             _final_schema = gene.get("schema_profile") or "v2.7_domain_clean"
+            _prev_final_schema = getattr(self, "_active_schema_profile", None)
+            _prev_final_rx = getattr(self, "_use_regime_cross_interact", False)
             self._active_schema_profile = _final_schema
+            self._use_regime_cross_interact = bool(gene.get("use_regime_cross_interact", False))
             X_full, y_full = self._prepare_data_compat(_df_final_train, target_col, fit_encoders=True, schema_profile=_final_schema)
             self.feature_columns_before_pca = [c for c in X_full.columns if not c.startswith("pca_dim_")]
             self.preprocessing_fit_date_range = (
@@ -5275,6 +5620,9 @@ class BaseStreamTrainer(ABC):
                 if len(_final_es_raw) == len(_df_final_val)
                 else []
             )
+            self.regime_codebook = self._fit_regime_codebook_for_cutoff(
+                _df_final_train, str(_cutoff)[:10], gene
+            )
             _final_gate_thrs = calibrate_l1_selective_thresholds(
                 es_dates=_final_es_dates,
                 es_raw_scores=_final_es_raw,
@@ -5284,6 +5632,8 @@ class BaseStreamTrainer(ABC):
                 select_top_day_pct=gene.get("select_top_day_pct", 100),
                 max_regime_entropy_pct=gene.get("max_regime_entropy_pct", 100),
                 max_regime_shift_pct=gene.get("max_regime_shift_pct", 100),
+                codebook_model=self.regime_codebook,
+                max_codebook_ood_pct=gene.get("max_codebook_ood_pct", 100),
             )
 
             promotion_evidence = {
@@ -5318,6 +5668,14 @@ class BaseStreamTrainer(ABC):
                 "gap_threshold":  float(_final_gate_thrs.get("gap_threshold", 0.0)),
                 "regime_entropy_threshold": _final_gate_thrs.get("regime_entropy_threshold"),
                 "regime_shift_threshold": _final_gate_thrs.get("regime_shift_threshold"),
+                "regime_spectral_flatness_threshold": _final_gate_thrs.get("regime_spectral_flatness_threshold"),
+                "regime_kurtosis_threshold": _final_gate_thrs.get("regime_kurtosis_threshold"),
+                "codebook_ood_threshold": _final_gate_thrs.get("codebook_ood_threshold"),
+                "codebook_artifact": (
+                    f"{prefix}_win_{int(pnl_10y)}_{gene_hash}_regime_codebook.joblib"
+                    if getattr(self, "regime_codebook", None) is not None
+                    else None
+                ),
                 "calibration_weight": float(
                     getattr(self, "_last_calibration_weight", None)
                     or self._resolve_calibration_weight()
@@ -5327,10 +5685,14 @@ class BaseStreamTrainer(ABC):
                 "train_end": str(_df_retrain_src["date"].max())[:10] if "date" in _df_retrain_src.columns and len(_df_retrain_src) > 0 else None,
                 "promotion_evidence": promotion_evidence,
             }
-            save_res = self._save_swarm_champion_with_audit(
-                pnl_10y, oos_log_gene, gene, df_full, len(folds), schema_hash,
-                gene_hash=gene_hash, gate_metrics=gate_metrics_dict
-            )
+            try:
+                save_res = self._save_swarm_champion_with_audit(
+                    pnl_10y, oos_log_gene, gene, df_full, len(folds), schema_hash,
+                    gene_hash=gene_hash, gate_metrics=gate_metrics_dict
+                )
+            finally:
+                self._active_schema_profile = _prev_final_schema
+                self._use_regime_cross_interact = _prev_final_rx
             _hook_disabled = os.environ.get("DISABLE_POST_PROMOTE_HOOK", "0").strip().lower() in ("1", "true", "yes")
             if save_res and enable_post_promote and not _hook_disabled:
                 _c_path, _c_hash = save_res

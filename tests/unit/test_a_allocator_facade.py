@@ -26,7 +26,9 @@ class TestAAllocatorFacade(unittest.TestCase):
         # (Cô lập A_ALLOCATOR_CACHE_FILE để pytest không ghi đè cache thật trên đĩa)
         self._tmpdir = tempfile.TemporaryDirectory()
         self._prev_cache_file = os.environ.get("A_ALLOCATOR_CACHE_FILE")
+        self._prev_drift_report = os.environ.get("DINHSO_DRIFT_REPORT_PATH")
         os.environ["A_ALLOCATOR_CACHE_FILE"] = os.path.join(self._tmpdir.name, "a_allocator_latest.json")
+        os.environ["DINHSO_DRIFT_REPORT_PATH"] = os.path.join(self._tmpdir.name, "no_drift.json")
         self.allocator = A_Allocator(region="MB", mode="offline", bankroll_vnd=10_000_000.0)
         
         np.random.seed(42)
@@ -50,6 +52,10 @@ class TestAAllocatorFacade(unittest.TestCase):
             os.environ.pop("A_ALLOCATOR_CACHE_FILE", None)
         else:
             os.environ["A_ALLOCATOR_CACHE_FILE"] = self._prev_cache_file
+        if self._prev_drift_report is None:
+            os.environ.pop("DINHSO_DRIFT_REPORT_PATH", None)
+        else:
+            os.environ["DINHSO_DRIFT_REPORT_PATH"] = self._prev_drift_report
         self._tmpdir.cleanup()
 
     def test_version_is_v2(self):

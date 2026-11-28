@@ -225,12 +225,18 @@ class FeatureEngineer:
 
                         regime_cols = [c for c in regime_df.columns if c == "date" or c.startswith("regime_dim_")]
 
-                        cols_to_use = ["date"] + [c for c in regime_cols if c != "date" and c not in cached_df.columns]
+                        reg_dim_cols = [c for c in regime_cols if c != "date"]
 
-                        if len(cols_to_use) > 1:
+                        if reg_dim_cols:
 
-                            cached_df = cached_df.merge(regime_df[cols_to_use], on="date", how="left")
-                            reg_dim_cols = [c for c in cols_to_use if c != 'date']
+                            existing_reg = [c for c in reg_dim_cols if c in cached_df.columns]
+
+                            if existing_reg:
+
+                                cached_df = cached_df.drop(columns=existing_reg)
+
+                            cached_df = cached_df.merge(regime_df[["date"] + reg_dim_cols], on="date", how="left")
+
                             cached_df[reg_dim_cols] = cached_df[reg_dim_cols].ffill()
 
                     except Exception as e:
@@ -1730,10 +1736,12 @@ class FeatureEngineer:
             try:
                 regime_df = pd.read_parquet(regime_cache_path)
                 regime_cols = [c for c in regime_df.columns if c == "date" or c.startswith("regime_dim_")]
-                cols_to_use = ["date"] + [c for c in regime_cols if c != "date" and c not in out.columns]
-                if len(cols_to_use) > 1:
-                    out = out.merge(regime_df[cols_to_use], on="date", how="left")
-                    reg_dim_cols = [c for c in cols_to_use if c != "date"]
+                reg_dim_cols = [c for c in regime_cols if c != "date"]
+                if reg_dim_cols:
+                    existing_reg = [c for c in reg_dim_cols if c in out.columns]
+                    if existing_reg:
+                        out = out.drop(columns=existing_reg)
+                    out = out.merge(regime_df[["date"] + reg_dim_cols], on="date", how="left")
                     out[reg_dim_cols] = out[reg_dim_cols].ffill()
 
                     # Inference date (T) exceeds historical regime_df (T-1): carry forward last valid T-1 row
@@ -1752,7 +1760,7 @@ class FeatureEngineer:
                                 if pd.notna(last_vals[rc]):
                                     out[rc] = out[rc].fillna(last_vals[rc])
 
-                    logger.info(f"✅ Đã merge {len(cols_to_use)-1} Regime Vector Features vào Feature Matrix.")
+                    logger.info(f"✅ Đã merge {len(reg_dim_cols)} Regime Vector Features vào Feature Matrix.")
             except Exception as e:
                 logger.warning(f"⚠️ Không thể merge Regime Vector Cache: {e}")
 

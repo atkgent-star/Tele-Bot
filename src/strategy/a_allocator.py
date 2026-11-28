@@ -183,7 +183,7 @@ class A_Allocator:
             pass
 
         drift_data: Dict[str, Any] = {}
-        drift_path = Path("cache/m1_match2_drift_report.json")
+        drift_path = Path(os.environ.get("DINHSO_DRIFT_REPORT_PATH", "cache/m1_match2_drift_report.json"))
         if drift_path.exists():
             try:
                 drift_data = json.loads(drift_path.read_text(encoding="utf-8")) or {}

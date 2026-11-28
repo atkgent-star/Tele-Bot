@@ -110,6 +110,14 @@ def prepare_champion_dmatrix_frame(
         except Exception as _cse:
             logger.debug(f"cs_z_* computation skipped for {model_path}: {_cse}")
 
+    rx_expected = [str(f) for f in fnames if str(f).startswith("rx_")]
+    if rx_expected:
+        try:
+            from src.strategy.trainers.base_stream_trainer import _append_regime_cross_interactions
+            work = _append_regime_cross_interactions(day_df, work, expected_rx_cols=rx_expected)
+        except Exception as _rxe:
+            logger.debug(f"rx_* computation skipped for {model_path}: {_rxe}")
+
     df_cols = set(work.columns)
     missing_non_pca = [f for f in fnames if not str(f).startswith("pca_dim_") and not str(f).startswith("pca_") and f not in df_cols]
     pca_cols = [f for f in fnames if str(f).startswith("pca_dim_") or str(f).startswith("pca_")]
@@ -187,7 +195,6 @@ def _check_feature_target_corr(
             "violations": [],
         }
 
-    X_num = df[numeric_feats].astype(np.float64)
     all_corrs: List[Dict[str, Any]] = []
     violations: List[Dict[str, Any]] = []
 
@@ -198,8 +205,16 @@ def _check_feature_target_corr(
         if not np.isfinite(y_norm) or y_norm == 0.0:
             continue
 
-        corr_series = X_num.loc[:, X_num.std(ddof=0) > 0].corrwith(y).dropna()
-        for col_name, corr_val in corr_series.items():
+        # Compute column-wise Pearson correlation to avoid large dense float64 allocations
+        # (Tính tương quan theo từng cột để tránh cấp phát khối float64 lớn gây tràn RAM)
+        for col_name in numeric_feats:
+            s = pd.to_numeric(df[col_name], errors="coerce").astype(np.float64)
+            s_std = s.std(ddof=0)
+            if not np.isfinite(s_std) or s_std <= 0.0:
+                continue
+            corr_val = s.corr(y)
+            if corr_val is None or not np.isfinite(corr_val):
+                continue
             abs_c = float(abs(corr_val))
             entry = {"feature": col_name, "target": tcol, "corr": round(float(corr_val), 6), "abs_corr": round(abs_c, 6)}
             all_corrs.append(entry)
@@ -352,14 +367,17 @@ def _check_regime_variance(df: pd.DataFrame, region: str, check_parquet: bool) -
     reg_stds: Dict[str, float] = {}
     dead: List[str] = []
     missing_cols: List[str] = []
-    for i in range(4, 13):
+    min_pca_unique = 15 if len(daily) >= 30 else min(15, max(2, len(daily) // 2))
+    for i in range(4, 16):
         col = f"regime_dim_{i}"
         if col not in df.columns:
             missing_cols.append(col)
             continue
-        std_val = float(pd.to_numeric(daily[col], errors="coerce").std())
+        series_num = pd.to_numeric(daily[col], errors="coerce")
+        std_val = float(series_num.std())
+        n_uniq = int(series_num.dropna().nunique())
         reg_stds[col] = round(std_val, 6) if np.isfinite(std_val) else 0.0
-        if not np.isfinite(std_val) or std_val <= 0.0:
+        if not np.isfinite(std_val) or std_val <= 1e-6 or (i >= 12 and n_uniq < min_pca_unique):
             dead.append(col)
 
     parquet_dead: List[str] = []
@@ -367,11 +385,14 @@ def _check_regime_variance(df: pd.DataFrame, region: str, check_parquet: bool) -
         reg_pq = ROOT / "cache" / f"regime_stats_12d_{region}.parquet"
         if reg_pq.exists():
             reg_df = pd.read_parquet(reg_pq).sort_values("date").tail(60)
-            for i in range(4, 13):
+            pq_min_unique = 15 if len(reg_df) >= 30 else min(15, max(2, len(reg_df) // 2))
+            for i in range(4, 16):
                 col = f"regime_dim_{i}"
                 if col in reg_df.columns:
-                    p_std = float(pd.to_numeric(reg_df[col], errors="coerce").std())
-                    if not np.isfinite(p_std) or p_std <= 0.0:
+                    p_series = pd.to_numeric(reg_df[col], errors="coerce")
+                    p_std = float(p_series.std())
+                    p_uniq = int(p_series.dropna().nunique())
+                    if not np.isfinite(p_std) or p_std <= 1e-6 or (i >= 12 and p_uniq < pq_min_unique):
                         parquet_dead.append(col)
 
     passed = (len(missing_cols) == 0) and (len(dead) == 0) and (len(parquet_dead) == 0)

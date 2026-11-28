@@ -625,6 +625,7 @@ BUNDLE_SIDECAR_SUFFIXES = (
     "_regime_scaler.pkl",
     "_element_router.joblib",
     "_element_router.pkl",
+    "_regime_codebook.joblib",
 )
 MODEL_WEIGHT_EXTS = (".joblib", ".ubj", ".json", ".pkl")
 

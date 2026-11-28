@@ -77,10 +77,23 @@ retrain_policy:
     - "m3_match2"
     - "m2_match2"
   sample_decay_half_life_options:
-    - 365
-    - 730
-    - 1095
-    - null                          # null = uniform weight (không suy giảm)
+    - null                          # null = uniform weight (uu tien cao nhat theo thuc chung A/B & POC-v2)
+    - 1095                          # Chu ky suy giam dai 3 nam (loai bo 365d/730d gay suy thoai)
+
+champion_refresh:
+  enabled: false                    # Hoan E-62A theo phan quyet POC-v2 NO-GO (AC-S62-19), giu KEEP_PARENT
+  status: "DEFERRED_POC_V2_NOGO"
+  cadence_days: 60
+  default_half_life_days: null
+  min_allowed_half_life_days: 730
+  default_post_refresh_gate_axis: "off"
+  multiseed_seeds:
+    - 42
+    - 137
+    - 2026
+  embargo_days: 7
+  vault_days: 60
+  shadow_staging_only: true
 
 drift_throttle:
   baseline_hitrate: 0.305           # Chuẩn đối chiếu thực tế cho match2 dưới bảng giá offline (BE 28.75%)
@@ -144,6 +157,23 @@ sprint60:
     - 98
     - 97
     - 95
+
+# Sprint 62: Arm C Cross-Interactions & Shift-Aware L1 Regime Gates (Optional Per-Stream in Optuna)
+sprint62:
+  enable_regime_cross_interact: true
+  codebook_n_clusters: 6
+  codebook_ood_pct_choices:
+    - 70
+    - 80
+    - 100
+  regime_gate_axis_allowlist:
+    - "off"
+    - "low_w1_d0"
+    - "low_entropy_d1"
+    - "low_spectral_flatness_d9"
+    - "low_kurtosis_d3"
+    - "codebook_ood"
+    - "d9_and_codebook_ood"
 
 
 

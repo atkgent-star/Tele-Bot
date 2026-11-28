@@ -1,0 +1,461 @@
+{
+  "contract_version": "1.2",
+  "sprint": "Sprint 62 — Champion Refresh Pipeline & Regime v2.9.0 Signal Upgrade (Council R2, POC-v2 Gated)",
+  "source_prd": "docs/stories/sprint62-champion-refresh-and-regime-v28-plan.md",
+  "created_at": "2026-11-28",
+  "scope_guardrails": {
+    "go_items": [
+      "In-place Gene+Schema-preserving Champion Refresh to models_staging/ with Uniform decay default, optional post-refresh L1 day gate (codebook_ood / d9) via gate_mode=none, 3-seed stability, v2 _preprocessing.json + _pca_encoder.pkl + promotion_evidence (Gate 13)",
+      "Parent-lineage-only Diversity Gate exemption + optional retire_parent archival on manual promotion",
+      "Causal 4D PCA restoration in build_regime_stats_cache.py + MonthlyVaultRotator pca_latest.pkl sync + FeatureEngineer cache-refresh overwrite fix (regime_dim_12..15)",
+      "Arm C causal within-day cross-interactions rx_<anchor>_x_d<k> surviving Poisson/Ranking + Cemetery rule bump s62_v28_regime_cross_interact",
+      "Optional per-stream L1 gates (low_spectral_flatness_d9, low_kurtosis_d3, codebook_ood, d9_and_codebook_ood)",
+      "MarketRegimeCodebook K=6 strictly as day-level OOD gate sensor (never raw L1 tree feature) wired across all 4 artifact lifecycle registries",
+      "Hermetic test isolation for 4 env-coupled unit tests + CatBoost allow_writing_files=False root cleanliness"
+    ],
+    "no_go_items": [
+      "Injecting Arm C (rx_*) cross-interactions onto existing xgb_binary Champions during Refresh (POC Arm 3 crashed -2080k to -5120k)",
+      "100x100 Transition/Co-occurrence Matrix SVD features in L1 trees",
+      "Pattern VQ-Codebook or raw Market Codebook columns in L1 trees",
+      "Short sample_decay_half_life_days <= 365d as default for Match2 Refresh/Retrain",
+      "7-day blind incremental overwrite via daily_top_k_updater.py"
+    ]
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-S62-01",
+      "epic": "E-62A",
+      "story": "US-621",
+      "requirement": "ChampionRefreshEngine refits existing Champion Gene+Schema on causal history (< vault_cutoff - embargo), writes refreshed bundle to models_staging/ with parent_champion_id & refresh_generation without mutating models_champion/.",
+      "priority": "P0",
+      "backend_evidence": {
+        "files": [
+          "src/mlops/champion_refresh.py",
+          "src/scripts/refresh_champion_weights.py"
+        ],
+        "grep_patterns": [
+          "class ChampionRefreshEngine",
+          "parent_champion_id",
+          "refresh_generation",
+          "models_staging"
+        ],
+        "test_command": ".\\.venv\\Scripts\\python.exe -m pytest tests/unit/test_sprint62_champion_refresh_and_regime.py -k refresh_staging_isolation"
+      },
+      "api_evidence": "",
+      "frontend_evidence": ""
+    },
+    {
+      "id": "AC-S62-02",
+      "epic": "E-62A",
+      "story": "US-621",
+      "requirement": "ChampionRefreshEngine defaults to Uniform weighting (sample_decay_half_life_days=None), rejects half_life < 730 unless explicitly overridden, and emits Blind Vault 60d incumbent_comparison (OFFLINE 23k/80k multi-hit).",
+      "priority": "P0",
+      "backend_evidence": {
+        "files": [
+          "src/mlops/champion_refresh.py"
+        ],
+        "grep_patterns": [
+          "allow_short_half_life",
+          "incumbent_comparison",
+          "sample_decay_half_life_days"
+        ],
+        "test_command": ".\\.venv\\Scripts\\python.exe -m pytest tests/unit/test_sprint62_champion_refresh_and_regime.py -k refresh_uniform_guard"
+      },
+      "api_evidence": "",
+      "frontend_evidence": ""
+    },
+    {
+      "id": "AC-S62-03",
+      "epic": "E-62A",
+      "story": "US-621",
+      "requirement": "Legacy dead 7-day updater daily_top_k_updater.py is formally deprecated and blocked from executing blind overwrites by default.",
+      "priority": "P1",
+      "backend_evidence": {
+        "files": [
+          "src/mlops/daily_top_k_updater.py"
+        ],
+        "grep_patterns": [
+          "DEPRECATED_LEGACY_UPDATER",
+          "daily_top_k_updater.py is permanently disabled"
+        ],
+        "test_command": ".\\.venv\\Scripts\\python.exe -m pytest tests/unit/test_sprint62_champion_refresh_and_regime.py -k legacy_updater_blocked"
+      },
+      "api_evidence": "",
+      "frontend_evidence": ""
+    },
+    {
+      "id": "AC-S62-04",
+      "epic": "E-62A",
+      "story": "US-622",
+      "requirement": "Diversity Gate exempts a refresh candidate ONLY against its own parent_champion_id via exclude_champion_ids while still enforcing corr < 0.85 against sibling Champions.",
+      "priority": "P0",
+      "backend_evidence": {
+        "files": [
+          "src/strategy/trainers/base_stream_trainer.py",
+          "src/mlops/champion_refresh.py"
+        ],
+        "grep_patterns": [
+          "exclude_champion_ids",
+          "parent_champion_id"
+        ],
+        "test_command": ".\\.venv\\Scripts\\python.exe -m pytest tests/unit/test_sprint62_champion_refresh_and_regime.py -k diversity_parent_exemption"
+      },
+      "api_evidence": "",
+      "frontend_evidence": ""
+    },
+    {
+      "id": "AC-S62-05",
+      "epic": "E-62A",
+      "story": "US-622",
+      "requirement": "POST /api/pipeline/refresh-champion and GET /api/pipeline/refresh-status validate champion_id, prevent path traversal (400), enforce single-flight FileLock (409), and expose incumbent_comparison.",
+      "priority": "P1",
+      "backend_evidence": {
+        "files": [
+          "src/dinhso_engine.py"
+        ],
+        "grep_patterns": [
+          "/api/pipeline/refresh-champion",
+          "/api/pipeline/refresh-status"
+        ],
+        "test_command": ".\\.venv\\Scripts\\python.exe -m pytest tests/unit/test_sprint62_champion_refresh_and_regime.py -k refresh_api"
+      },
+      "api_evidence": {
+        "endpoints": [
+          "POST /api/pipeline/refresh-champion",
+          "GET /api/pipeline/refresh-status"
+        ],
+        "expected_status": [200, 400, 409]
+      },
+      "frontend_evidence": ""
+    },
+    {
+      "id": "AC-S62-06",
+      "epic": "E-62A",
+      "story": "US-622",
+      "requirement": "ML Audit Hub UI provides Shadow Refresh trigger button, lineage badge (Gen #N / Parent), and Vault 60d Refresh vs Parent comparison before manual promotion.",
+      "priority": "P1",
+      "backend_evidence": "",
+      "api_evidence": {
+        "endpoints": [
+          "POST /api/pipeline/refresh-champion",
+          "GET /api/pipeline/refresh-status"
+        ],
+        "expected_status": [200]
+      },
+      "frontend_evidence": {
+        "files": [
+          "src/frontend_app/src/services/api.js",
+          "src/frontend_app/src/components/MlAuditHub.jsx",
+          "src/frontend_app/src/components/MlAuditHub.test.jsx"
+        ],
+        "grep_patterns": [
+          "triggerChampionRefresh",
+          "getChampionRefreshStatus",
+          "parent_champion_id"
+        ],
+        "test_command": "npm --prefix src/frontend_app run test:gate -- src/components/MlAuditHub.test.jsx"
+      }
+    },
+    {
+      "id": "AC-S62-07",
+      "epic": "E-62B",
+      "story": "US-623",
+      "requirement": "MarketRegimeVectorBuilder & build_regime_stats_cache.py fit/load strictly causal 4D PCA (date < cutoff) producing non-degenerate regime_dim_12..15 (nunique >= 15, std > 1e-6 over last 60d).",
+      "priority": "P0",
+      "backend_evidence": {
+        "files": [
+          "src/strategy/feature_builders/market_regime_builder.py",
+          "src/scripts/build_regime_stats_cache.py"
+        ],
+        "grep_patterns": [
+          "fit_pca_causal",
+          "pca_latest.pkl",
+          "pca_cutoff_date"
+        ],
+        "test_command": ".\\.venv\\Scripts\\python.exe -m pytest tests/unit/test_sprint62_champion_refresh_and_regime.py -k causal_pca"
+      },
+      "api_evidence": "",
+      "frontend_evidence": ""
+    },
+    {
+      "id": "AC-S62-08",
+      "epic": "E-62B",
+      "story": "US-623",
+      "requirement": "leakage_scan.py Check 5 (range(4,16)) verifies non-degenerate variance across regime_dim_4..15 including latent PCA dims 12..15: FAIL if std <= 1e-6 or nunique < 15 over the last 60 days (aligned with AC-S62-07).",
+      "priority": "P1",
+      "backend_evidence": {
+        "files": [
+          "src/scripts/leakage_scan.py"
+        ],
+        "grep_patterns": [
+          "range(4, 16)",
+          "regime_dim_{i}"
+        ],
+        "test_command": ".\\.venv\\Scripts\\python.exe -m pytest tests/unit/test_sprint62_champion_refresh_and_regime.py -k leakage_scan_pca"
+      },
+      "api_evidence": "",
+      "frontend_evidence": ""
+    },
+    {
+      "id": "AC-S62-09",
+      "epic": "E-62B",
+      "story": "US-623",
+      "requirement": "_PURE_BASE_ANCHORS includes regime_dim_3 (Kurtosis) and regime_dim_9 (Spectral_Flatness) so v2.7_m2_pure and v2.7_m3_pure support shift-aware L1 gates and cross-interactions.",
+      "priority": "P0",
+      "backend_evidence": {
+        "files": [
+          "src/strategy/trainers/base_stream_trainer.py"
+        ],
+        "grep_patterns": [
+          "\"regime_dim_3\"",
+          "\"regime_dim_9\""
+        ],
+        "test_command": ".\\.venv\\Scripts\\python.exe -m pytest tests/unit/test_sprint62_champion_refresh_and_regime.py -k pure_anchors"
+      },
+      "api_evidence": "",
+      "frontend_evidence": ""
+    },
+    {
+      "id": "AC-S62-10",
+      "epic": "E-62B",
+      "story": "US-624",
+      "requirement": "_append_regime_cross_interactions() generates causal within-day rx_<anchor>_x_d<k> features that survive _date_constant_cols pruning in Poisson/Ranking models with 0 NaN/Inf and Optuna toggle control.",
+      "priority": "P0",
+      "backend_evidence": {
+        "files": [
+          "src/strategy/trainers/base_stream_trainer.py"
+        ],
+        "grep_patterns": [
+          "def _append_regime_cross_interactions",
+          "use_regime_cross_interact",
+          "rx_"
+        ],
+        "test_command": ".\\.venv\\Scripts\\python.exe -m pytest tests/unit/test_sprint62_champion_refresh_and_regime.py -k cross_interact_trainer"
+      },
+      "api_evidence": "",
+      "frontend_evidence": ""
+    },
+    {
+      "id": "AC-S62-11",
+      "epic": "E-62B",
+      "story": "US-624",
+      "requirement": "4-way Train <-> Sandbox <-> Live <-> Audit parity for rx_* features (max abs diff < 1e-6) while keeping 5 legacy champions 100% backward-compatible.",
+      "priority": "P0",
+      "backend_evidence": {
+        "files": [
+          "src/strategy/trainers/base_stream_trainer.py",
+          "src/strategy/reality_gap_evaluator.py",
+          "src/pipeline/model_inference.py",
+          "src/scripts/leakage_scan.py",
+          "src/scripts/post_train_audit.py"
+        ],
+        "grep_patterns": [
+          "_append_regime_cross_interactions"
+        ],
+        "test_command": ".\\.venv\\Scripts\\python.exe -m pytest tests/unit/test_sprint62_champion_refresh_and_regime.py -k cross_interact_parity"
+      },
+      "api_evidence": "",
+      "frontend_evidence": ""
+    },
+    {
+      "id": "AC-S62-12",
+      "epic": "E-62C",
+      "story": "US-625",
+      "requirement": "MarketRegimeCodebook (K=6 KMeans) fits strictly causally (< cutoff), serializes to *_regime_codebook.joblib (< 50MB, harvested & SHA256-verified), and is strictly forbidden from entering L1 tree X_train features (Gate-Only sensor).",
+      "priority": "P0",
+      "backend_evidence": {
+        "files": [
+          "src/strategy/regime_codebook.py",
+          "src/mlops/candidate_harvester.py",
+          "src/mlops/preprocessing_bundle.py"
+        ],
+        "grep_patterns": [
+          "class MarketRegimeCodebook",
+          "cb_min_dist",
+          "_regime_codebook.joblib"
+        ],
+        "test_command": ".\\.venv\\Scripts\\python.exe -m pytest tests/unit/test_sprint62_champion_refresh_and_regime.py -k codebook_sensor"
+      },
+      "api_evidence": "",
+      "frontend_evidence": ""
+    },
+    {
+      "id": "AC-S62-13",
+      "epic": "E-62C",
+      "story": "US-625",
+      "requirement": "calibrate_l1_selective_thresholds() and evaluate_l1_selective_regime_gate() support optional per-stream axes (low_spectral_flatness_d9, low_kurtosis_d3, codebook_ood, d9_and_codebook_ood) with exact Train/Sandbox/Live parity and backward compatibility.",
+      "priority": "P0",
+      "backend_evidence": {
+        "files": [
+          "src/strategy/trainers/base_stream_trainer.py",
+          "src/strategy/reality_gap_evaluator.py",
+          "src/pipeline/model_inference.py"
+        ],
+        "grep_patterns": [
+          "low_spectral_flatness_d9",
+          "low_kurtosis_d3",
+          "codebook_ood",
+          "REGIME_SPECTRAL_FLATNESS_GATE",
+          "REGIME_CODEBOOK_OOD_GATE"
+        ],
+        "test_command": ".\\.venv\\Scripts\\python.exe -m pytest tests/unit/test_sprint62_champion_refresh_and_regime.py -k shift_aware_gate"
+      },
+      "api_evidence": "",
+      "frontend_evidence": ""
+    },
+    {
+      "id": "AC-S62-14",
+      "epic": "E-62C",
+      "story": "US-625",
+      "requirement": "config/evolution_engine.yaml prioritizes Uniform sample weighting [null, 1095], adds champion_refresh guard block, and configures sprint62 allowlists cleanly.",
+      "priority": "P1",
+      "backend_evidence": {
+        "files": [
+          "config/evolution_engine.yaml",
+          "src/strategy/trainers/base_stream_trainer.py"
+        ],
+        "grep_patterns": [
+          "champion_refresh:",
+          "sprint62:",
+          "enable_regime_cross_interact"
+        ],
+        "test_command": ".\\.venv\\Scripts\\python.exe -m pytest tests/unit/test_sprint62_champion_refresh_and_regime.py -k config_uniform_priority"
+      },
+      "api_evidence": "",
+      "frontend_evidence": ""
+    },
+    {
+      "id": "AC-S62-15",
+      "epic": "E-62D",
+      "story": "US-626",
+      "requirement": "All 4 pre-existing environment-coupled unit tests are properly isolated and CatBoost adapter/tests disable root catboost_info/ directory creation.",
+      "priority": "P1",
+      "backend_evidence": {
+        "files": [
+          "tests/unit/test_a_allocator_facade.py",
+          "tests/unit/test_sprint60_sota_selective_regime.py",
+          "tests/unit/test_match2_retrain_step1_hardening.py",
+          "src/strategy/trainers/sota_model_adapter.py"
+        ],
+        "grep_patterns": [
+          "allow_writing_files"
+        ],
+        "test_command": ".\\.venv\\Scripts\\python.exe -m pytest tests/unit/test_a_allocator_facade.py tests/unit/test_sprint60_sota_selective_regime.py tests/unit/test_match2_retrain_step1_hardening.py"
+      },
+      "api_evidence": "",
+      "frontend_evidence": ""
+    },
+    {
+      "id": "AC-S62-16",
+      "epic": "E-62D",
+      "story": "US-626",
+      "requirement": "Full QA Gate passes covering 19/19 ACs: 100% pytest unit suite, Frontend vitest & vite build, leakage_scan.py, taxonomy_guard --no-heal, and Cloud Payload ZIP < 500MB (0 jsonl/db, all files < 50MB).",
+      "priority": "P0",
+      "backend_evidence": {
+        "files": [
+          "tests/unit/test_sprint62_champion_refresh_and_regime.py",
+          "src/mlops/hub_client.py"
+        ],
+        "grep_patterns": [
+          "test_sprint62_"
+        ],
+        "test_command": ".\\.venv\\Scripts\\python.exe -m pytest tests/unit -q && .\\.venv\\Scripts\\python.exe tools/taxonomy_guard.py --no-heal && .\\.venv\\Scripts\\python.exe -m src.scripts.leakage_scan"
+      },
+      "api_evidence": "",
+      "frontend_evidence": {
+        "files": [
+          "src/frontend_app/src/components/MlAuditHub.test.jsx"
+        ],
+        "grep_patterns": [
+          "Refresh Weights (Shadow)"
+        ],
+        "test_command": "npm --prefix src/frontend_app run test:gate && npm --prefix src/frontend_app run build"
+      }
+    },
+    {
+      "id": "AC-S62-17",
+      "epic": "E-62B",
+      "story": "US-623",
+      "requirement": "FeatureEngineer refreshes/overwrites stale regime_dim_* from cache/regime_stats_12d_{region}.parquet even on use_cache=True; MonthlyVaultRotator syncs pca_latest.pkl; _regime_codebook.joblib is wired across hub_client, candidate_harvester, post_train_audit, and preprocessing_bundle; post_train_audit Check 1 validates rx_*; CemeteryAwareSampler rule_version bumps to s62_v28_regime_cross_interact.",
+      "priority": "P0",
+      "backend_evidence": {
+        "files": [
+          "src/strategy/feature_engineer.py",
+          "src/data/vault_rotator.py",
+          "src/mlops/hub_client.py",
+          "src/scripts/post_train_audit.py",
+          "src/strategy/trainers/base_stream_trainer.py"
+        ],
+        "grep_patterns": [
+          "pca_latest.pkl",
+          "_regime_codebook.joblib",
+          "s62_v28_regime_cross_interact",
+          "rx_"
+        ],
+        "test_command": ".\\.venv\\Scripts\\python.exe -m pytest tests/unit/test_sprint62_champion_refresh_and_regime.py -k \"cache_refresh_regime or artifact_lifecycle\""
+      },
+      "api_evidence": "",
+      "frontend_evidence": ""
+    },
+    {
+      "id": "AC-S62-18",
+      "epic": "E-62A",
+      "story": "US-621",
+      "requirement": "ChampionRefreshEngine locks parent feature_names immutably (blocks Arm C mutation on legacy xgb_binary), supports post_refresh_gate_axis (off by default; codebook_ood, d9_and_codebook_ood, low_spectral_flatness_d9 only after AC-S62-19 gate) with gate_mode=none when active, strips pca_dim_* from parent feature_names before refitting VectorGeneEncoder, runs 3-seed stability [42,137,2026] (pass only if positive_ratio >= 0.66 and mean_pnl > 0 else recommended_action=REJECT_MULTISEED_UNSTABLE; default recommendation KEEP_PARENT unless refresh beats the real parent on ROI per trading day), computes promotion_evidence from pre-Vault OOS (n_perm >= 200, min_active_days >= 120) separate from the Blind Vault comparison, emits v2 _preprocessing.json + _pca_encoder.pkl + promotion_evidence passing validate_live_preprocessing() & PromotionGate Gate 13, and promote-candidate supports optional retire_parent.",
+      "priority": "P0",
+      "backend_evidence": {
+        "files": [
+          "src/mlops/champion_refresh.py",
+          "src/dinhso_engine.py",
+          "src/mlops/preprocessing_bundle.py",
+          "src/mlops/promotion_gate.py"
+        ],
+        "grep_patterns": [
+          "post_refresh_gate_axis",
+          "multiseed_verdict",
+          "promotion_evidence",
+          "retire_parent"
+        ],
+        "test_command": ".\\.venv\\Scripts\\python.exe -m pytest tests/unit/test_sprint62_champion_refresh_and_regime.py -k \"refresh_production_readiness or retire_parent\""
+      },
+      "api_evidence": {
+        "endpoints": [
+          "POST /api/pipeline/refresh-champion",
+          "POST /api/pipeline/promote-candidate"
+        ],
+        "expected_status": [200, 400, 409]
+      },
+      "frontend_evidence": {
+        "files": [
+          "src/frontend_app/src/components/MlAuditHub.jsx"
+        ],
+        "grep_patterns": [
+          "retire_parent"
+        ],
+        "test_command": "npm --prefix src/frontend_app run test:gate -- src/components/MlAuditHub.test.jsx"
+      }
+    },
+    {
+      "id": "AC-S62-19",
+      "epic": "E-62A",
+      "story": "US-621",
+      "requirement": "Phase 0 POC-v2 GO/NO-GO gate: a leak-free rolling POC (scaler/PCA fit on in_tr only, aucpr + min_child_weight parity, fixed Arm 2 condition, OOS after harvested_at, seeds [42,137,2026], ROI per trading day, paired block-bootstrap block>=20d with Holm/BH) must show refresh ROI/day > real parent with LCB95 > 0 adjusted by N_eff and >= 3/5 champions with >= 2/3 positive seeds; otherwise E-62A is reduced to a minimal shadow CLI. No gate axis other than off may be enabled by default without q < 0.05 and >= 20/60 Vault trading days.",
+      "priority": "P0",
+      "backend_evidence": {
+        "files": [
+          ".abi_cache/tmp/poc_champion_refresh_v2.py",
+          "docs/analysis/features/sprint62-champion-refresh-poc-v2-report.md"
+        ],
+        "grep_patterns": [
+          "GO",
+          "NO-GO",
+          "N_eff",
+          "block_bootstrap"
+        ],
+        "test_command": ".\\.venv\\Scripts\\python.exe .abi_cache\\tmp\\poc_champion_refresh_v2.py"
+      },
+      "api_evidence": "",
+      "frontend_evidence": ""
+    }
+  ]
+}

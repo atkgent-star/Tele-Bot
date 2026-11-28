@@ -2,11 +2,11 @@
   "project_name": "Dinh So",
   "project_type": "python-backend",
   "created_at": "2026-05-29T15:53:50+07:00",
-  "phase": "sprint61-match2-cpcv-3x4h-and-quant-ab-verified",
+  "phase": "sprint62-phase2-regime-v28-complete-ready-for-cloud-wfo",
   "metadata": {
-    "last_updated": "2026-11-28T01:52:00+07:00",
-    "last_auto_save": "2026-11-28T01:52:00+07:00",
-    "auto_save_count": 229
+    "last_updated": "2026-11-28T10:44:00+07:00",
+    "last_auto_save": "2026-11-28T10:44:00+07:00",
+    "auto_save_count": 234
   },
   "tech_stack": [
     "python",
@@ -203,6 +203,10 @@
     "autotrain_audit_hub_bug_analysis": "docs/analysis/features/autotrain-audit-hub-bug-analysis.md",
     "sprint61_plan": "docs/stories/sprint61-autotrain-audit-hub-hardening-plan.md",
     "sprint61_contract": "docs/planning/requirement-contract-sprint61-autotrain-audit-hub.json",
+    "sprint62_plan": "docs/stories/sprint62-champion-refresh-and-regime-v28-plan.md",
+    "sprint62_contract": "docs/planning/requirement-contract-sprint62-champion-refresh-regime.json",
+    "sprint62_tasks": "docs/plans/sprint62-champion-refresh-regime-tasks.md",
+    "sprint62_poc_v2_report": "docs/analysis/features/sprint62-champion-refresh-poc-v2-report.md",
     "sprint61_task_tracker": "docs/plans/task.md",
     "qa_pro_report_sprint61": "docs/qa/qa-pro-report-20261126-sprint61-autotrain-audit-hub.md"
   },
@@ -4728,5 +4732,109 @@
       "Restart dinhso_engine.py (:8888) when convenient",
       "Optional /plan for v2.8 Feature & Gate upgrade: Arm C CrossInteract + Causal PCA fit in build_regime_stats_cache.py + optional d3/d9/OOD L1 gates + Uniform priority"
     ]
+  },
+  "sprint62_champion_refresh_and_regime_v28_plan_20261128": {
+    "status": "REVIEWED_READY_FOR_APPROVAL",
+    "version": "v2.8.1-poc-reviewed",
+    "created_at": "2026-11-28T07:55:00+07:00",
+    "reviewed_at": "2026-11-28T08:38:00+07:00",
+    "plan_doc": "docs/stories/sprint62-champion-refresh-and-regime-v28-plan.md",
+    "contract_json": "docs/planning/requirement-contract-sprint62-champion-refresh-regime.json",
+    "task_tracker": "docs/plans/sprint62-champion-refresh-regime-tasks.md",
+    "summary": {
+      "epics": 4,
+      "stories": 6,
+      "acceptance_criteria": 18,
+      "tasks": 12,
+      "qa_checkpoints": ["CP-0", "CP-1", "CP-2"]
+    },
+    "poc_480d_rolling_benchmark": {
+      "scripts": [
+        ".abi_cache/tmp/poc_champion_refresh_rolling.py",
+        ".abi_cache/tmp/poc_champion_refresh_gates.py"
+      ],
+      "window": "8 x 60d = 480 OOS days (2025-08-01..2026-11-27, embargo=7d, OFFLINE 23k/80k Multi-Hit) across all 5 Match2 Champions",
+      "results": {
+        "Arm0_Frozen_T0": "5-Champ SumPnL -5920.0k (-10.72% ROI, DD 1666.6k); Ensemble -1120.0k (-10.14%, p=0.7026)",
+        "Arm0_Frozen_plus_p_abs": "5-Champ SumPnL -6972.0k (-13.99% ROI) — legacy p_abs degrades performance",
+        "Arm2_Drift_Triggered": "5-Champ SumPnL -2640.0k (triggered 5-6/7 windows, worse than periodic)",
+        "Arm1_Periodic_Refresh_60d_Uniform": "5-Champ SumPnL -2080.0k (BeatFrozen 5/5, +3840k saved, DD -29%); Ensemble +160.0k (+1.45%)",
+        "Arm3_Refresh_plus_ArmC_on_legacy_xgb": "5-Champ SumPnL -5120.0k — DO NOT inject Arm C into existing xgb_binary Refresh",
+        "Arm1_plus_G1_CodebookOOD": "5-Champ SumPnL +180.0k (+0.37%, 420d, DD 924.4k); Ensemble +740.0k (+7.66%, DD 583k, p=0.0639)",
+        "Arm1_plus_G1_CB_and_G2_SpecFlatD9": "5-Champ SumPnL +585.0k (+2.30%, 221d, DD 696.8k); Ensemble +757.0k (+14.89%, Sharpe +1.46, DD 485k, p=0.0439)"
+      }
+    },
+    "comprehensive_review_findings_r1_to_r10": [
+      "R1: model_inference.py:L1899 & reality_gap_evaluator.py:L1122 bypass evaluate_l1_selective_regime_gate() unless gate_mode in (raw_gap12, none) -> Refresh with G1/G2 must emit gate_mode=none",
+      "R2: feature_engineer.py:L228 & L1733 skip merging regime_dim_* when already present in feature cache -> must drop & re-merge regime_dim_* from regime_stats_12d_MB.parquet",
+      "R3: vault_rotator.py only saved pca_YYYYMM.pkl & freshness_guard.py calls build_regime_stats_cache with zero args -> sync pca_latest.pkl & auto-fit/load causal PCA by default",
+      "R4: promotion_gate.py:L335 Gate 13 blocks new non-grandfathered candidate_ids lacking promotion_evidence -> ChampionRefreshEngine emits promotion_evidence + multiseed_verdict",
+      "R5: preprocessing_bundle.py:L49 requires v2 _preprocessing.json + _pca_encoder.pkl SHA256 for live models -> ChampionRefreshEngine fits causal VectorGeneEncoder & writes full v2 manifest",
+      "R6: Add _regime_codebook.joblib to all 4 suffix lists (hub_client:L613, candidate_harvester, post_train_audit:L47, preprocessing_bundle:L52) + whitelist rx_ in post_train_audit Check 1:L251",
+      "R7: Compute _append_regime_cross_interactions() before _date_constant_cols pruning (base_stream_trainer.py:L1293, L1600)",
+      "R8: Bump CemeteryAwareSampler.CURRENT_RULE_VERSION to s62_v28_regime_cross_interact",
+      "R9: Add optional retire_parent=False flag on POST /api/pipeline/promote-candidate to prevent lineage double-counting",
+      "R10: Add allow_writing_files=False to CatBoostRegressor at sota_model_adapter.py:L228-237 to stop catboost_info/ root pollution"
+    ],
+    "council_round2_20261128": {
+      "version": "v2.9.0-council-r2",
+      "headline": "Seed-42-only POC is insufficient: 3-seed avg Arm0 -3520k vs Arm1 -3600k (Refresh does not beat Frozen), +G1 -1020k, +G2 -985k (reviewer-reported, must be re-verified in POC-v2)",
+      "key_findings": [
+        "C1 multi-seed collapse; C2 Arm0 strawman vs real parent trained 2026-09 (W8 frozen +3100k vs Arm1 +1180k); C3 uncorrected multiple comparisons (Holm p_adj ~0.22)",
+        "C4 POC leakage/overlap (scaler+PCA fit before ES cut, 87.5% days inside gene-selection window, logloss vs aucpr); C5 N_eff G2~21.5, models~2.2",
+        "C7 Gate 13 circularity if promotion_evidence uses the same Vault; C8 real champions lack _preprocessing.json/_pca_encoder.pkl (strip pca_dim_* then refit)",
+        "C9 verified: load_evolution_config uses yaml.safe_load; C10 verified: gate_mode none selects Top-1 via thr_pct=99 like POC; C11 consensus ensemble not present in production src (headline +757k not reproducible)"
+      ],
+      "decisions": [
+        "Add Phase 0 T-62-00 POC-v2 as GO/NO-GO before building ChampionRefreshEngine",
+        "Default recommendation KEEP_PARENT, default post_refresh_gate_axis=off",
+        "Split delivery into 4 phases; API/UI deferred to Phase 3",
+        "Contract v1.2: 19 ACs (added AC-S62-19), fixed AC-S62-08 nunique>=15, frontend grep, multiseed thresholds"
+      ],
+      "reviewer_note": "Architecture and MLOps council reviewers failed on model errors; their points were self-verified on source (C9-C12)."
+    },
+    "phase0_poc_v2_20261128": {
+      "script": ".abi_cache/tmp/poc_champion_refresh_v2.py",
+      "raw_json": ".abi_cache/tmp/poc_v2_results.json",
+      "report": "docs/analysis/features/sprint62-champion-refresh-poc-v2-report.md",
+      "elapsed_sec": 236.9,
+      "verdict": "NO-GO",
+      "scope_a_vault60d_vs_real_parents": {
+        "real_disk_parents_5champs": "+3100.0k (+44.93% ROI/day, 5/5 positive)",
+        "refreshed_3seed_probavg": "-820.0k (-11.88% ROI/day, LCB95_Neff=-43.47%, 0/5 champs >=2/3 positive seeds)",
+        "delta_refresh_minus_parent": "-56.81% ROI (90% CI [-99.77%, -19.71%], p_boot=0.9875)"
+      },
+      "scope_b_480d_3seed_aucpr_leakfree": {
+        "Arm0_Frozen": "3S-Mean -4320.0k | 3S-ProbAvg -3440.0k (-6.23% ROI)",
+        "Arm1_Periodic": "3S-Mean -6160.0k | 3S-ProbAvg -5200.0k (-9.42% ROI, Delta=-3.19%, p_boot=0.7226)",
+        "Arm2_DriftFixed": "3S-Mean -4826.7k | 3S-ProbAvg -5680.0k (-10.29% ROI, Delta=-4.06%, p_boot=0.8016)",
+        "Arm1_G1_CodebookOOD": "3S-ProbAvg -2060.0k (-4.27% ROI, +5.16% lift vs Arm1, p_raw=0.0130, q_bh=0.1040, Vault 45/60d)",
+        "Arm1_G2_SpecFlatD9": "3S-ProbAvg -25.0k (-0.10% ROI, +9.32% lift, q_bh=0.1373, Vault 10/60d < 20)",
+        "neff_models": "1.81 / 5 (avg pairwise corr 0.442)"
+      },
+      "action_taken": "DEFER E-62A (T-62-07/09/10), KEEP_PARENT for 5 live champions, keep default_post_refresh_gate_axis=off; proceed to Phase 2 Regime v2.8 for new Optuna runs (T-62-01..06) + disarm daily_top_k_updater (T-62-08) + hygiene & QA (T-62-11..12)."
+    },
+    "phase2_implementation_20261128": {
+      "status": "DONE",
+      "completed_tasks": ["T-62-01", "T-62-02", "T-62-03", "T-62-04", "T-62-05", "T-62-06", "T-62-08", "T-62-11", "T-62-12"],
+      "deferred_tasks": ["T-62-07", "T-62-09", "T-62-10"],
+      "regime_cache_rebuild": {
+        "parquet": "cache/regime_stats_12d_MB.parquet",
+        "pca_snapshot": "cache/regime_pca/pca_latest.pkl",
+        "rows_days": 3770,
+        "last_date": "2026-11-27",
+        "causal_cutoff": "2026-09-28",
+        "regime_dim_12_15_nunique": [3432, 3462, 3472, 3432]
+      },
+      "verification": {
+        "full_unit_pytest": "509 passed, 1 skipped (0 failed)",
+        "targeted_catboost_s62_pytest": "56 passed",
+        "leakage_scan": "PASS (6/6, 377000 rows x 261 cols, 5 legacy champions compatible)",
+        "taxonomy_guard_no_heal": "PASS",
+        "ml_inference_dry_run": "PASS (m1_match2 & m3_match2 loaded cleanly)",
+        "catboost_info_at_root": false
+      }
+    },
+    "awaiting": "User ready to trigger new Cloud WFO training runs on s62_v28_regime_cross_interact (with E-62A kept deferred)"
   }
 }

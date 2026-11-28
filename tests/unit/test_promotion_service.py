@@ -12,6 +12,7 @@ test_promotion_service.py — Unit Tests for PromotionService & Post-Promote Hoo
 import os
 import json
 import pytest
+from datetime import datetime, timedelta
 from unittest.mock import patch, MagicMock
 
 from src.mlops.pipeline_contracts import PromotionState, ReasonCode
@@ -120,7 +121,7 @@ def test_promotion_service_prepares_eligible_and_keeps_staging_intact(service_en
         "audit_version": "v2",
         "settlement_version": "MULTI_HIT_PER_NUMBER",
         "units": "VND",
-        "as_of": "2026-09-30",
+        "as_of": (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d"),
         "status": "PASS",
         "production_safe": True,
         "net_pnl": 500_000.0,

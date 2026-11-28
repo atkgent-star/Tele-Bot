@@ -484,7 +484,7 @@ class CandidateHarvester:
                         "_calibration.json", "_macro_only.json", "_equity_curve.json",
                         "_xai_importance.json", "_preprocessing.json", "_activation.json",
                         "_pca_encoder.pkl", "_regime_scaler.pkl", "_oos_audit.jsonl",
-                        "_element_router.joblib", "_element_router.pkl"
+                        "_element_router.joblib", "_element_router.pkl", "_regime_codebook.joblib"
                     )):
                         return os.path.join(root, fname)
             return None
@@ -493,7 +493,7 @@ class CandidateHarvester:
             '_threshold.json', '_audit.json', '_encode_maps.json', 
             '_calibration.json', '_macro_only.json', '_equity_curve.json', '_xai_importance.json',
             '_preprocessing.json', '_activation.json', '_pca_encoder.pkl', '_regime_scaler.pkl', '_oos_audit.jsonl',
-            '_element_router.joblib', '_element_router.pkl'
+            '_element_router.joblib', '_element_router.pkl', '_regime_codebook.joblib'
         )
         for ext in ['.json', '.joblib', '.pkl', '.ubj']:
             p_staging = os.path.join(self.staging_dir, f"{candidate_id}{ext}")
@@ -603,6 +603,7 @@ class CandidateHarvester:
                     for sidecar_suf in (
                         "_preprocessing.json", "_encode_maps.json", "_pca_encoder.pkl",
                         "_regime_scaler.pkl", "_element_router.joblib", "_element_router.pkl",
+                        "_regime_codebook.joblib",
                         "_macro_only.json", "_calibration.json", "_equity_curve.json",
                         "_xai_importance.json", "_activation.json", "_threshold.json"
                     ):

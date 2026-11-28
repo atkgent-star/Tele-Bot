@@ -13,6 +13,9 @@ from src.strategy.trainers.base_stream_trainer import BaseStreamTrainer
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("DailyTopK-Updater")
 
+DEPRECATED_LEGACY_UPDATER = True
+
+
 def get_top_k_models(k: int):
     """Quét thư mục models_champion/ để tìm Top K model có PnL cao nhất"""
     champion_files = glob.glob("models_champion/MB_*_win_*.json")
@@ -47,7 +50,15 @@ def get_top_k_models(k: int):
     models = sorted(models, key=lambda x: x["pnl"], reverse=True)
     return models[:k]
 
-def run_daily_update():
+def run_daily_update(allow_legacy_override: bool = False):
+    """Permanently disabled 7-day incremental overwrite path (Vô hiệu hóa luồng ghi đè 7 ngày không qua Vault/Audit)."""
+    if DEPRECATED_LEGACY_UPDATER and not allow_legacy_override:
+        msg = (
+            "DEPRECATED_LEGACY_UPDATER: daily_top_k_updater.py is permanently disabled because "
+            "7-day blind overwrite bypasses Vault/Audit gates. Keep parent champions intact or use CPCV Cloud Train."
+        )
+        logger.warning(f"⚠️ {msg}")
+        raise RuntimeError(msg)
     logger.info("🚀 BẮT ĐẦU: Luồng Daily Top-K Incremental Learning (The Exploiter)")
     
     # 1. Đọc tham số top_k từ config

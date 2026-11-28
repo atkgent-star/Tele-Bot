@@ -22,6 +22,8 @@ from sklearn.decomposition import PCA
 
 logger = logging.getLogger(__name__)
 
+DEFAULT_PCA_SNAPSHOT_PATH = Path("cache/regime_pca/pca_latest.pkl")
+
 
 class MarketRegimeVectorBuilder:
     """
@@ -34,6 +36,8 @@ class MarketRegimeVectorBuilder:
         self.max_window = max(window_size, spectral_window_size)
         self.pca_model: Optional[PCA] = None
         self._pca_path: Optional[Path] = None
+        self.pca_cutoff_date: Optional[str] = None
+        self._warned_pca_fallback: bool = False
 
     def fit_pca(self, train_history_df: pd.DataFrame, n_components: int = 4):
         """
@@ -46,6 +50,72 @@ class MarketRegimeVectorBuilder:
         else:
             self.pca_model = PCA(n_components=n_components, random_state=42)
         self.pca_model.fit(freq_matrix)
+
+    def fit_pca_causal(
+        self,
+        df: pd.DataFrame,
+        cutoff_date: Optional[str] = None,
+        n_components: int = 4,
+    ) -> Optional[str]:
+        """Fit 4-D PCA strictly on causal dates < cutoff_date (no future lookahead).
+        (Khớp PCA 4 chiều thuần nhân quả trên dữ liệu trước ngày cutoff_date.)
+        """
+        resolved_cutoff: Optional[str] = str(cutoff_date)[:10] if cutoff_date else None
+        train_df = df
+
+        if df is not None and not df.empty and "date" in df.columns:
+            d_str = df["date"].astype(str).str.slice(0, 10)
+            if resolved_cutoff is None:
+                manifest_path = Path("cache/partition_manifest.json")
+                if manifest_path.exists():
+                    try:
+                        import json as _json
+                        m = _json.loads(manifest_path.read_text(encoding="utf-8"))
+                        vault_blk = m.get("vault") or m.get("holdout") or {}
+                        cand_cut = vault_blk.get("start") or m.get("vault_start") or m.get("train_end")
+                        if cand_cut:
+                            resolved_cutoff = str(cand_cut)[:10]
+                    except Exception:
+                        resolved_cutoff = None
+                if resolved_cutoff is None:
+                    u_dates = sorted(d_str.unique())
+                    if len(u_dates) >= 90:
+                        max_dt = pd.to_datetime(u_dates[-1], errors="coerce")
+                        if pd.notna(max_dt):
+                            resolved_cutoff = (max_dt - pd.Timedelta(days=60)).strftime("%Y-%m-%d")
+
+            if resolved_cutoff is not None:
+                sub = df[d_str < resolved_cutoff]
+                if not sub.empty:
+                    train_df = sub
+
+        self.fit_pca(train_df, n_components=n_components)
+        self.pca_cutoff_date = resolved_cutoff
+        self._warned_pca_fallback = False
+        return resolved_cutoff
+
+    def ensure_pca_fitted(
+        self,
+        df: pd.DataFrame,
+        snapshot_path: Optional[Union[str, Path]] = None,
+        cutoff_date: Optional[str] = None,
+        force_refit: bool = False,
+    ) -> Path:
+        """Load causal PCA snapshot or fit & save to cache/regime_pca/pca_latest.pkl.
+        (Nạp snapshot PCA nhân quả hoặc tự khớp và lưu vào pca_latest.pkl.)
+        """
+        target = Path(snapshot_path) if snapshot_path is not None else DEFAULT_PCA_SNAPSHOT_PATH
+        if target.exists() and not force_refit and cutoff_date is None:
+            try:
+                self.load_pca_snapshot(target)
+                if self.pca_model is not None:
+                    return target
+            except Exception as exc:
+                logger.warning(f"[REGIME-PCA] Không thể nạp {target}, sẽ fit lại PCA nhân quả: {exc}")
+
+        self.fit_pca_causal(df, cutoff_date=cutoff_date, n_components=4)
+        self.save_pca_snapshot(target)
+        return target
 
     def save_pca_snapshot(self, path: Union[str, Path]):
         """Lưu snapshot PCA model theo tháng."""
@@ -265,6 +335,11 @@ class MarketRegimeVectorBuilder:
             except Exception:
                 z1, z2, z3, z4 = 0.0, 0.0, 0.0, 0.0
         else:
+            if not getattr(self, "_warned_pca_fallback", False):
+                logger.warning(
+                    "⚠️ [REGIME-PCA] pca_model is None — falling back to tail quantile summary for regime_dim_12..15."
+                )
+                self._warned_pca_fallback = True
             # F1-R0 FIX: Avoid constant np.mean(p_30)=0.01; use 90th percentile tail concentration for z1
             # (Dùng phân vị 90 của p_30 thay vì mean=0.01 cố định)
             z1, z2, z3, z4 = float(np.percentile(p_30, 90)), float(np.std(p_30)), float(np.max(p_30)), float(np.min(p_30))

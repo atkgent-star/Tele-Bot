@@ -51,6 +51,8 @@ def validate_live_preprocessing(model_path: str) -> tuple[bool, str]:
             required["pca_encoder"] = path.with_name(path.stem + "_pca_encoder.pkl")
         if "element_router" in hashes:
             required["element_router"] = path.with_name(path.stem + "_element_router.joblib")
+        if "regime_codebook" in hashes:
+            required["regime_codebook"] = path.with_name(path.stem + "_regime_codebook.joblib")
         for key, artifact in required.items():
             if artifact.is_symlink() or not artifact.is_file() or hashes.get(key) != _sha256(artifact):
                 return False, f"missing or mismatched {key} artifact"

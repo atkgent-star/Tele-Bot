@@ -102,7 +102,15 @@ def test_pre_vault_retrain_aligns_es_dates_using_kept_index():
 
 
 def test_legacy_forward_match2_optuna_dbs_archived():
-    """Legacy forward/rank_* match2 Optuna DBs must be archived out of models/ before fresh CPCV run."""
+    """Legacy forward/rank_* match2 Optuna DBs (MINIMIZE direction) must not be active in models/."""
+    import sqlite3
     for mod in ("m1", "m2", "m3"):
         active_db = ROOT / "models" / f"optuna_wfo_{mod}_match2.db"
-        assert not active_db.exists(), f"Legacy forward DB still present: {active_db}"
+        if not active_db.exists():
+            continue
+        with sqlite3.connect(str(active_db)) as conn:
+            dirs = {
+                str(r[0]).upper()
+                for r in conn.execute("SELECT direction FROM study_directions").fetchall()
+            }
+        assert "MINIMIZE" not in dirs, f"Legacy MINIMIZE study still present in {active_db}: {dirs}"

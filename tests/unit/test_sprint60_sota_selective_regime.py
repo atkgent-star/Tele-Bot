@@ -357,13 +357,13 @@ def test_sprint60_wfo_integrity_n_trials_search_calendar_span():
 def test_sprint60_wfo_integrity_cemetery_s60_version_and_model_family_key(tmp_path):
     from src.strategy.trainers.base_stream_trainer import CemeteryAwareSampler
 
-    assert CemeteryAwareSampler.CURRENT_RULE_VERSION == "s60_v27_sota_selective"
+    assert CemeteryAwareSampler.CURRENT_RULE_VERSION == "s62_v28_regime_cross_interact"
 
     cem_file = tmp_path / "evolution_cemetery.jsonl"
     rows = [
         {"stream": "m3_match2", "rule_version": "s59_v27_offline_single_stage", "model_family": "catboost_poisson", "objective_mode": "poisson", "params": {"max_depth": 3}},
-        {"stream": "m3_match2", "rule_version": "s60_v27_sota_selective", "model_family": "catboost_poisson", "objective_mode": "poisson", "params": {"max_depth": 3}},
-        {"stream": "m3_match2", "rule_version": "s60_v27_sota_selective", "model_family": "lgbm_poisson", "objective_mode": "poisson", "params": {"max_depth": 2}},
+        {"stream": "m3_match2", "rule_version": "s62_v28_regime_cross_interact", "model_family": "catboost_poisson", "objective_mode": "poisson", "params": {"max_depth": 3}},
+        {"stream": "m3_match2", "rule_version": "s62_v28_regime_cross_interact", "model_family": "lgbm_poisson", "objective_mode": "poisson", "params": {"max_depth": 2}},
     ]
     cem_file.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
 
@@ -1205,7 +1205,8 @@ def test_sprint60_compat_loader_joblib_audit_and_harvester(tmp_path, monkeypatch
 # ---------------------------------------------------------------------------
 # CP-2 / T-60-09: Tier-2 Causal Regime Wiring + Observability (-k regime_wiring)
 # ---------------------------------------------------------------------------
-def test_sprint60_regime_wiring_allocator_executor_and_api(tmp_path):
+def test_sprint60_regime_wiring_allocator_executor_and_api(tmp_path, monkeypatch):
+    monkeypatch.setenv("DINHSO_DRIFT_REPORT_PATH", str(tmp_path / "no_drift.json"))
     from src.strategy.a_allocator import A_Allocator, compute_causal_regime_score
     from src.strategy.portfolio.portfolio_executor import PortfolioExecutor
     from src.pipeline.notifications import format_l1_gate_summary

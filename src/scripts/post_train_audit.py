@@ -53,6 +53,7 @@ _NON_MODEL_SIDECAR_SUFFIXES = (
     "_macro_only.json",
     "_element_router.joblib",
     "_element_router.pkl",
+    "_regime_codebook.joblib",
     "_pca_encoder.pkl",
     "_regime_scaler.pkl",
 )
@@ -248,9 +249,9 @@ def run_post_train_audit(
         leaked_targets = [f for f in fnames if f in FORBIDDEN_TARGET_COLS]
         missing_non_pca = [
             f for f in fnames
-            if not str(f).startswith(("pca_dim_", "pca_", "cs_z_")) and f not in df_cols
+            if not str(f).startswith(("pca_dim_", "pca_", "cs_z_", "rx_")) and f not in df_cols
         ]
-        # Verify base feature exists for any derived cs_z_<col> feature
+        # Verify base feature exists for any derived cs_z_<col> or rx_<anchor>_x_d<k> feature
         for f in fnames:
             if str(f).startswith("cs_z_"):
                 base_col = str(f)[5:]
@@ -258,6 +259,16 @@ def run_post_train_audit(
                     leaked_targets.append(f)
                 elif base_col not in df_cols:
                     missing_non_pca.append(f)
+            elif str(f).startswith("rx_") and "_x_d" in str(f):
+                anchor_part, dim_suffix = str(f)[3:].rsplit("_x_d", 1)
+                reg_col = f"regime_dim_{dim_suffix}"
+                if anchor_part in FORBIDDEN_TARGET_COLS or reg_col in FORBIDDEN_TARGET_COLS:
+                    leaked_targets.append(f)
+                else:
+                    if anchor_part not in df_cols:
+                        missing_non_pca.append(anchor_part)
+                    if reg_col not in df_cols:
+                        missing_non_pca.append(reg_col)
         ok = (len(fnames) > 0) and (len(leaked_targets) == 0) and (len(missing_non_pca) == 0)
         if not ok:
             c1_ok = False

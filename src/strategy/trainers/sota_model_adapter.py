@@ -233,6 +233,7 @@ class MultiFamilyModelAdapter:
                 l2_leaf_reg=max(1.0, reg_lambda),
                 random_seed=self.random_state,
                 thread_count=self.n_jobs,
+                allow_writing_files=False,
                 verbose=0,
             )
             fit_kw = {}

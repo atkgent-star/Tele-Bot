@@ -391,6 +391,7 @@ class M2ElementRouter:
                     l2_leaf_reg=5.0,
                     random_seed=self.random_state,
                     thread_count=1,
+                    allow_writing_files=False,
                     verbose=0,
                 )
             except Exception:

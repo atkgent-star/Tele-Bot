@@ -79,9 +79,11 @@ from src.data.database import SessionLocal, ModelSignal
 try:
     from src.strategy.trainers.base_stream_trainer import (
         _append_cross_sectional_day_features as _bst_append_cross_sectional_day_features,
+        _append_regime_cross_interactions as _bst_append_regime_cross_interactions,
     )
 except Exception:
     _bst_append_cross_sectional_day_features = None
+    _bst_append_regime_cross_interactions = None
 
 
 _DEFAULT_LEGACY_GRANDFATHERED_MODELS = (
@@ -417,6 +419,14 @@ def load_champion_by_filename(filename: str):
                     logger.info(f"[LOAD] Attached M2ElementRouter: {os.path.basename(router_path)}")
             except Exception as _re:
                 logger.warning(f"[LOAD] Failed attaching _element_router.joblib for {filename}: {_re}")
+            try:
+                cb_path = os.path.splitext(path)[0] + "_regime_codebook.joblib"
+                if os.path.exists(cb_path):
+                    from src.strategy.regime_codebook import MarketRegimeCodebook
+                    m_obj._regime_codebook = MarketRegimeCodebook.load(cb_path)
+                    logger.info(f"[LOAD] Attached MarketRegimeCodebook: {os.path.basename(cb_path)}")
+            except Exception as _cbe:
+                logger.warning(f"[LOAD] Failed attaching _regime_codebook.joblib for {filename}: {_cbe}")
             return m_obj
 
         try:
@@ -1481,6 +1491,24 @@ def run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_
                 current_X = _append_cross_sectional_day_features(_df_cs_ctx, current_X, expected_cs_cols=_expected_cs_cols)
                 _is_copied = True
 
+            _expected_rx_cols = list(dict.fromkeys(
+                c for c in (
+                    list(_manifest_columns or [])
+                    + list(_selected_features or [])
+                    + list(_model_feature_names or [])
+                )
+                if str(c).startswith("rx_")
+            ))
+            if _expected_rx_cols and current_X is not None and _bst_append_regime_cross_interactions is not None:
+                try:
+                    _df_rx_ctx = pd.DataFrame({"date": ["infer_day"] * len(current_X)}, index=current_X.index)
+                    current_X = _bst_append_regime_cross_interactions(_df_rx_ctx, current_X, expected_rx_cols=_expected_rx_cols)
+                    _is_copied = True
+                except Exception as _rx_err:
+                    logger.debug(f"[RX-PARITY] Bỏ qua tính rx_* trong Live Inference: {_rx_err}")
+
+            _regime_gate_snapshot_df = current_X.iloc[:1].copy() if (current_X is not None and len(current_X) > 0) else None
+
             if _is_manifest_bundle and _manifest_columns is not None:
                 _missing_columns = [c for c in _manifest_columns if c not in current_X.columns]
                 if _missing_columns:
@@ -1897,9 +1925,23 @@ def run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_
                 num_above_pabs = sum(1 for p in preds_arr if float(p) >= p_abs)
 
                 if _gate_mode in ("raw_gap12", "none"):
-                    _reg_d0 = float(pd.to_numeric(current_X["regime_dim_0"], errors="coerce").iloc[0]) if (current_X is not None and "regime_dim_0" in current_X.columns) else None
-                    _reg_d1 = float(pd.to_numeric(current_X["regime_dim_1"], errors="coerce").iloc[0]) if (current_X is not None and "regime_dim_1" in current_X.columns) else None
-                    _reg_d7 = float(pd.to_numeric(current_X["regime_dim_7"], errors="coerce").iloc[0]) if (current_X is not None and "regime_dim_7" in current_X.columns) else None
+                    _reg_gate_df = locals().get("_regime_gate_snapshot_df")
+                    if _reg_gate_df is None or len(_reg_gate_df) == 0:
+                        _reg_gate_df = current_X
+                    _reg_d0 = float(pd.to_numeric(_reg_gate_df["regime_dim_0"], errors="coerce").iloc[0]) if (_reg_gate_df is not None and "regime_dim_0" in _reg_gate_df.columns) else None
+                    _reg_d1 = float(pd.to_numeric(_reg_gate_df["regime_dim_1"], errors="coerce").iloc[0]) if (_reg_gate_df is not None and "regime_dim_1" in _reg_gate_df.columns) else None
+                    _reg_d3 = float(pd.to_numeric(_reg_gate_df["regime_dim_3"], errors="coerce").iloc[0]) if (_reg_gate_df is not None and "regime_dim_3" in _reg_gate_df.columns) else None
+                    _reg_d7 = float(pd.to_numeric(_reg_gate_df["regime_dim_7"], errors="coerce").iloc[0]) if (_reg_gate_df is not None and "regime_dim_7" in _reg_gate_df.columns) else None
+                    _reg_d9 = float(pd.to_numeric(_reg_gate_df["regime_dim_9"], errors="coerce").iloc[0]) if (_reg_gate_df is not None and "regime_dim_9" in _reg_gate_df.columns) else None
+                    _regime_codebook_obj = getattr(model, "_regime_codebook", None)
+                    _cb_min_dist = None
+                    if _regime_codebook_obj is not None and hasattr(_regime_codebook_obj, "transform_distance") and _reg_gate_df is not None and len(_reg_gate_df) > 0:
+                        try:
+                            _cb_dists = _regime_codebook_obj.transform_distance(_reg_gate_df.iloc[:1])
+                            if len(_cb_dists) > 0 and np.isfinite(float(_cb_dists[0])):
+                                _cb_min_dist = float(_cb_dists[0])
+                        except Exception:
+                            _cb_min_dist = None
                     _regime_gate_axis = str(
                         (_thr_meta.get("regime_gate_axis") if isinstance(_thr_meta, dict) else None)
                         or _best_g.get("regime_gate_axis")
@@ -1930,13 +1972,19 @@ def run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_
                         "gap_threshold": _thr_meta.get("gap_threshold", 0.0) if isinstance(_thr_meta, dict) else 0.0,
                         "regime_entropy_threshold": _thr_meta.get("regime_entropy_threshold") if isinstance(_thr_meta, dict) else None,
                         "regime_shift_threshold": _thr_meta.get("regime_shift_threshold") if isinstance(_thr_meta, dict) else None,
+                        "regime_spectral_flatness_threshold": _thr_meta.get("regime_spectral_flatness_threshold") if isinstance(_thr_meta, dict) else None,
+                        "regime_kurtosis_threshold": _thr_meta.get("regime_kurtosis_threshold") if isinstance(_thr_meta, dict) else None,
+                        "codebook_ood_threshold": _thr_meta.get("codebook_ood_threshold") if isinstance(_thr_meta, dict) else None,
                     }
                     _l1_gate_res = evaluate_l1_selective_regime_gate(
                         raw_scores=raw_preds_arr,
                         gate_cfg=_gate_cfg,
                         regime_dim_0=_reg_d0,
                         regime_dim_1=_reg_d1,
+                        regime_dim_3=_reg_d3,
                         regime_dim_7=_reg_d7,
+                        regime_dim_9=_reg_d9,
+                        cb_min_dist=_cb_min_dist,
                         element_router=_element_router_obj,
                         element_ctx_row=_elem_ctx_row,
                         numbers_arr=current_numbers,
