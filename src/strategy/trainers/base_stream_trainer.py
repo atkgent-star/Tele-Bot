@@ -2124,6 +2124,8 @@ class BaseStreamTrainer(ABC):
         X_in = self._align_X_for_estimator(X, estimator)
         if hasattr(estimator, "predict_raw"):
             return np.asarray(estimator.predict_raw(X_in), dtype=np.float64)
+        if estimator is getattr(self, "model", None):
+            return np.asarray(self.predict_proba_safe(X_in), dtype=np.float64)
         return np.asarray(self._predict_proba_for_estimator(estimator, X_in), dtype=np.float64)
 
     def predict_raw_safe(self, X) -> np.ndarray:

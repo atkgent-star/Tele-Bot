@@ -4,9 +4,9 @@
   "created_at": "2026-05-29T15:53:50+07:00",
   "phase": "sprint63-m2-rolling-gate-completed-pilot-active",
   "metadata": {
-    "last_updated": "2026-11-30T15:02:00+07:00",
-    "last_auto_save": "2026-11-30T15:02:00+07:00",
-    "auto_save_count": 238
+    "last_updated": "2026-11-30T16:53:00+07:00",
+    "last_auto_save": "2026-11-30T16:53:00+07:00",
+    "auto_save_count": 239
   },
   "tech_stack": [
     "python",
@@ -5004,7 +5004,7 @@
       "r63_03_verdict": "v2.7_m2_pure + 10 ASTRO_CORE (43 cols) +1.42% mean ON ROI (+18.28% peak); 145-col signal_full overfit (-8.82%/-19.05%) -> registered in VALID_SCHEMAS but Optuna m2_match2 prioritizes v2.7_m2_pure & v2.7_m2_global_core",
       "win15_unquarantine_audit": "PASS (production_safe=true, 0 issues, +1,980,000 VND / +61.49% ROI, 13 nhay / 28 trades, MaxLoseStreak=5, MaxDD=575,000 VND)",
       "sprint63_tests": "27 passed (25 core + leakage_scan compat shim + _inner_cv rolling_2gate None-model fix), 0 skipped",
-      "full_unit_tests": "535 passed, 1 skipped (0 failed, pre-2.19.1; 57/57 Sprint 60/62/63 passed post-2.19.1)",
+      "full_unit_tests": "536 passed, 1 skipped (0 failed, verified after _predict_raw_for_estimator predict_proba_safe delegation fix)",
       "contract_acs": "27/27 verified (Failures: 0)",
       "leakage_scan": "PASS 6/6 (377,200 rows x 261 cols; patched prepare_champion_dmatrix_frame with apply_m2_legacy_time_compat_shim)",
       "taxonomy_guard": "Exit 0",
