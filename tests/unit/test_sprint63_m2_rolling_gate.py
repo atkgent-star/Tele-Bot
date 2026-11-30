@@ -1418,3 +1418,46 @@ def test_inner_cv_rolling_2gate_with_none_self_model(tmp_path, monkeypatch):
         )
         assert isinstance(res, list) and len(res) >= 1
         assert trainer.model is None
+
+
+def test_component_snapshot_respects_rolling_2gate_no_trade(tmp_path, monkeypatch):
+    """Ensure rolling_2gate NO_TRADE blocks raw proba leak into LIVE portfolio snapshot, while T2 allows Top-1."""
+    from src.strategy.portfolio.component_snapshot import (
+        ComponentSnapshotStore,
+        save_daily_component_snapshot,
+    )
+
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "models_champion").mkdir()
+    full_100 = {f"{i:02d}": 0.50 + (0.01 if i == 51 else i * 1e-5) for i in range(100)}
+
+    snap_no_trade = save_daily_component_snapshot(
+        infer_date="2026-11-30",
+        proba_dict={
+            "m2_match2": full_100,
+            "_gate_metadata": {
+                "m2_match2": {"gate_mode": "rolling_2gate", "tier": "T0", "stake_multiplier": 0.0}
+            },
+        },
+        db_path=str(tmp_path / "missing.db"),
+        snapshot_dir=str(tmp_path / "snaps_nt"),
+    )
+    loaded_nt = ComponentSnapshotStore(str(tmp_path / "snaps_nt")).load("2026-11-30")
+    assert loaded_nt.components["m2_match2"].mode == "NO_TRADE"
+    assert loaded_nt.components["m2_match2"].predictions == []
+    assert loaded_nt.get_component_top_k("m2_match2", 4) == []
+
+    snap_t2 = save_daily_component_snapshot(
+        infer_date="2026-11-30",
+        proba_dict={
+            "m2_match2": full_100,
+            "_gate_metadata": {
+                "m2_match2": {"gate_mode": "rolling_2gate", "tier": "T2", "stake_multiplier": 1.0}
+            },
+        },
+        db_path=str(tmp_path / "missing.db"),
+        snapshot_dir=str(tmp_path / "snaps_t2"),
+    )
+    loaded_t2 = ComponentSnapshotStore(str(tmp_path / "snaps_t2")).load("2026-11-30")
+    assert loaded_t2.components["m2_match2"].mode == "LIVE"
+    assert loaded_t2.get_component_top_k("m2_match2", 1) == ["51"]

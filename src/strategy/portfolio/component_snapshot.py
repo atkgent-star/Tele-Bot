@@ -129,11 +129,28 @@ def save_daily_component_snapshot(
     components: Dict[str, ComponentSnapshotRecord] = {}
 
     # 1. Thêm components từ proba_dict nếu có (bỏ qua key nội bộ '_' và áp bộ lọc Gene max_k)
+    gate_meta_map = proba_dict.get("_gate_metadata") if isinstance(proba_dict, dict) else None
+    if not isinstance(gate_meta_map, dict):
+        gate_meta_map = {}
+
     if proba_dict:
         for model_name, probas in proba_dict.items():
             if str(model_name).startswith("_"):
                 continue
             if not isinstance(probas, dict):
+                continue
+            gm = gate_meta_map.get(model_name)
+            if (
+                isinstance(gm, dict)
+                and str(gm.get("gate_mode", "")).strip().lower() == "rolling_2gate"
+                and float(gm.get("stake_multiplier", 0.0) or 0.0) <= 0.0
+            ):
+                components[model_name] = ComponentSnapshotRecord(
+                    candidate_id=model_name,
+                    stream=model_name,
+                    mode="NO_TRADE",
+                    predictions=[],
+                )
                 continue
             preds = [
                 ComponentPrediction(number=str(num).zfill(2), proba=float(p))

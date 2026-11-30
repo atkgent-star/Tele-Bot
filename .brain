@@ -4,9 +4,9 @@
   "created_at": "2026-05-29T15:53:50+07:00",
   "phase": "sprint63-m2-rolling-gate-completed-pilot-active",
   "metadata": {
-    "last_updated": "2026-11-30T16:53:00+07:00",
-    "last_auto_save": "2026-11-30T16:53:00+07:00",
-    "auto_save_count": 239
+    "last_updated": "2026-11-30T17:09:00+07:00",
+    "last_auto_save": "2026-11-30T17:09:00+07:00",
+    "auto_save_count": 240
   },
   "tech_stack": [
     "python",
@@ -5008,9 +5008,10 @@
       "contract_acs": "27/27 verified (Failures: 0)",
       "leakage_scan": "PASS 6/6 (377,200 rows x 261 cols; patched prepare_champion_dmatrix_frame with apply_m2_legacy_time_compat_shim)",
       "taxonomy_guard": "Exit 0",
-      "dry_run_inference": "PASS (infer_date=2026-11-30, m1_match2 + m2_match2 + m3_match2 loaded, SHADOW production_safe=true)",
+      "dry_run_inference": "PASS (infer_date=2026-11-30, m1_match2 + m2_match2 + m3_match2 loaded; m2_match2 promoted to LIVE in PF_MB_pa3/x2/x7 with component_snapshot rolling_2gate NO_TRADE guard)",
       "qa_pro_report": "docs/qa/qa-pro-report-20261130-sprint63-m2-rolling-gate.md",
-      "release_version": "v2.19.1"
+      "release_version": "v2.19.1",
+      "live_m2_activation_20261130": "m2_match2 enabled LIVE (23,000 VND/contract) -> 2026-11-30 T2 [RG:sniper_2gate|T2|1.0x] pick=['51'], DB/Snapshot/Telegram updated (out_2026-11-30_39e5d319)"
     },
     "next_gate": "T-63-10 (Post-Sprint 63 30-day pilot observation: R-63-04..07 & Sprint 64 UI/Telegram)"
   }
