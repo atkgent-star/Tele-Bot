@@ -116,8 +116,9 @@ def run_full_pipeline(mode: str = "daily", process_tracker=None):
             PIPELINE_STATUS["progress_pct"] = 75
 
         if PIPELINE_STATUS.get("current_stage") != "idle":
-            # BƯỚC 4.0: MODULE 2 - The Exploiter (Cập nhật hàng ngày cho Top K Model Lõi)
-            run_subprocess(f'"{sys.executable}" -m src.mlops.daily_top_k_updater', "daily_top_k_update", process_tracker)
+            # BƯỚC 4.0: Bỏ qua daily_top_k_updater đã deprecate (giữ nguyên Champion qua Vault/Audit Gate)
+            # (Skip deprecated daily_top_k_updater so daily pipeline proceeds safely to Step 5 inference)
+            logger.info("⏭️  [DAILY UPDATE SKIP] Bỏ qua daily_top_k_updater (DEPRECATED_LEGACY_UPDATER=True — giữ nguyên Champion).")
             PIPELINE_STATUS["progress_pct"] = 80
 
         if PIPELINE_STATUS.get("current_stage") != "idle":

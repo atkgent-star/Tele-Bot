@@ -1641,6 +1641,40 @@ def m1_match2_drift_job():
         logger.error(f"[M1-DRIFT-SENTINEL] Lỗi chạy drift check: {e}")
 
 
+def _parse_hhmm_tuple(time_str: object, default: tuple[int, int] = (18, 40)) -> tuple[int, int]:
+    """Parse HH:MM string within [00:00..23:59], falling back cleanly on malformed values.
+    (Phân tích chuỗi HH:MM hợp lệ trong [00:00..23:59], trả về mặc định nếu sai định dạng.)
+    """
+    try:
+        parts = str(time_str or "").strip().split(":")
+        if len(parts) != 2:
+            return default
+        hour, minute = int(parts[0]), int(parts[1])
+        if 0 <= hour <= 23 and 0 <= minute <= 59:
+            return hour, minute
+    except (TypeError, ValueError):
+        pass
+    return default
+
+
+def _load_daily_pipeline_schedule_hm(
+    config_path: str = "config/schedule_config.json",
+    default: tuple[int, int] = (18, 40),
+) -> tuple[int, int]:
+    """Load persisted daily pipeline trigger time from schedule_config.json at startup.
+    (Đọc giờ kích hoạt pipeline hàng ngày từ schedule_config.json khi khởi động engine.)
+    """
+    if os.path.exists(config_path):
+        try:
+            with open(config_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, dict) and data.get("full_pipeline_time"):
+                return _parse_hhmm_tuple(data.get("full_pipeline_time"), default=default)
+        except Exception as exc:
+            logger.warning(f"⚠️ Không thể đọc {config_path}, dùng giờ mặc định {default[0]:02d}:{default[1]:02d}: {exc}")
+    return default
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # --- ZERO-HALT TAXONOMY SHIELD (SOP v2.10.2) ---
@@ -1688,16 +1722,18 @@ async def lifespan(app: FastAPI):
         logger.warning(f"⚠️ [Cloud Dispatch] Stale recovery lỗi (non-critical): {_cdr_err}")
 
     # Đăng ký các lịch trình chạy tự động
-    
-    # 1a. 18:40 hàng ngày: Thu thập draw_result mới và chạy dự báo
+    _daily_hour, _daily_minute = _load_daily_pipeline_schedule_hm()
+
+    # 1a. Lịch chính hàng ngày: Thu thập draw_result mới và chạy dự báo (đọc từ schedule_config.json, fallback 18:40)
     scheduler.add_job(
         scheduled_daily_job,
-        CronTrigger(hour=18, minute=40),
+        CronTrigger(hour=_daily_hour, minute=_daily_minute),
         id='daily_ingestion_and_inference_1',
         replace_existing=True,
         misfire_grace_time=43200,  # FIX: Cho phép chạy bù tối đa 12h nếu máy đang ngủ (sleep/hibernate)
         coalesce=True              # FIX: Gộp nhiều lần lỡ lịch thành 1 lần chạy duy nhất, tránh chạy trùng
     )
+    logger.info(f"📅 [Scheduler] Đã nạp lịch Daily Pipeline chính lúc {_daily_hour:02d}:{_daily_minute:02d}.")
     
     # 1b. 20:00 hàng ngày: Chạy dự phòng (Nếu 18:40 web lag chưa lên số)
     scheduler.add_job(
