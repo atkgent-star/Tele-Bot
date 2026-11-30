@@ -1838,6 +1838,7 @@ class BaseStreamTrainer(ABC):
             MultiFamilyModelAdapter,
             is_count_objective,
             objective_mode_for_family,
+            resolve_early_stopping_rounds,
         )
         if model_family:
             objective_mode = objective_mode_for_family(model_family)
@@ -1849,7 +1850,15 @@ class BaseStreamTrainer(ABC):
         # weights. Matching encoder maps alone does not prove PCA provenance.
         existing_model = None
         
-        base_params['early_stopping_rounds'] = 20
+        # Match Inner CV early_stopping_rounds across SOTA families vs legacy XGB/Ranker
+        # (Đồng bộ early_stopping_rounds giữa Inner CV và Outer/Final train)
+        if model_family and not getattr(self, "is_hierarchical", False):
+            base_params['early_stopping_rounds'] = resolve_early_stopping_rounds(
+                model_family,
+                base_params.get('early_stopping_rounds'),
+            )
+        else:
+            base_params['early_stopping_rounds'] = int(base_params.get('early_stopping_rounds') or 20)
 
         from src.strategy.trainers.daily_ranker import DailyRankerClassifierAdapter, is_ranking_objective
         use_sota_adapter = bool(model_family) and not getattr(self, "is_hierarchical", False)
@@ -2180,6 +2189,51 @@ class BaseStreamTrainer(ABC):
         except Exception:
             return {}
 
+    def _resolve_element_ctx_map(self, df_src) -> Dict[str, Dict[str, Any]]:
+        """Resolve causal 5-element daily context map without stale Fold-1 cache poisoning.
+        (Nạp map ngữ cảnh 5 Hành nhân quả, ưu tiên df_full liên tục và tự làm mới khi đổi tập ngày.)
+        """
+        if df_src is None or len(df_src) == 0 or "date" not in df_src.columns:
+            return {}
+        src_dates = sorted({str(d)[:10] for d in df_src["date"].unique()})
+        if not src_dates:
+            return {}
+
+        ctx_source = df_src
+        ctx_dates = src_dates
+        full_cache = getattr(self, "_df_cache", None)
+        if (
+            isinstance(full_cache, pd.DataFrame)
+            and len(full_cache) >= len(df_src)
+            and "date" in full_cache.columns
+        ):
+            if (
+                full_cache is getattr(self, "_element_full_cache_ref", None)
+                and len(full_cache) == getattr(self, "_element_full_cache_len", -1)
+            ):
+                cache_dates = self._element_full_cache_dates
+                cache_dates_set = self._element_full_cache_dates_set
+            else:
+                cache_dates = sorted({str(d)[:10] for d in full_cache["date"].unique()})
+                cache_dates_set = set(cache_dates)
+                self._element_full_cache_ref = full_cache
+                self._element_full_cache_len = len(full_cache)
+                self._element_full_cache_dates = cache_dates
+                self._element_full_cache_dates_set = cache_dates_set
+            if len(cache_dates) >= len(src_dates) and set(src_dates).issubset(cache_dates_set):
+                ctx_source = full_cache
+                ctx_dates = cache_dates
+
+        cache_sig = (len(ctx_source), len(ctx_dates), ctx_dates[0], ctx_dates[-1], hash(tuple(ctx_dates)))
+        cached_map = getattr(self, "_element_ctx_dict_cache", None)
+        if cached_map is not None and getattr(self, "_element_ctx_cache_sig", None) == cache_sig:
+            return cached_map
+
+        ctx_map = self._build_element_ctx_map_for_df(ctx_source)
+        self._element_ctx_dict_cache = ctx_map
+        self._element_ctx_cache_sig = cache_sig
+        return ctx_map
+
     def _fit_element_router_for_cutoff(self, df_src, cutoff_date: Optional[str], params: Dict[str, Any]):
         """Fit causal M2ElementRouter strictly on dates < cutoff_date (Huấn luyện M2ElementRouter nhân quả)."""
         mode = str((params or {}).get("element_router_mode", "off") or "off").strip().lower()
@@ -2187,10 +2241,7 @@ class BaseStreamTrainer(ABC):
             return None
         try:
             from src.strategy.trainers.m2_element_router import M2ElementRouter
-            ctx_map = getattr(self, "_element_ctx_dict_cache", None)
-            if ctx_map is None:
-                ctx_map = self._build_element_ctx_map_for_df(df_src)
-                self._element_ctx_dict_cache = ctx_map
+            ctx_map = self._resolve_element_ctx_map(df_src)
             if not ctx_map:
                 return None
             import pandas as _pd
@@ -2299,8 +2350,12 @@ class BaseStreamTrainer(ABC):
         # GAP-03: MUST score warmup days using predict_raw_safe() for Poisson/Ranking models
         raw_w = np.asarray(self._predict_raw_for_estimator(eval_model, X_w), dtype=np.float64)
         w_dates = np.asarray([str(df_w.loc[idx].get("date", ""))[:10] for idx in w_kept])
-        ctx_map = getattr(self, "_element_ctx_dict_cache", None) or {}
         er_mode = getattr(element_router, "router_mode", "off") if element_router is not None else "off"
+        ctx_map = (
+            self._resolve_element_ctx_map(df_src)
+            if (element_router is not None and er_mode in ("soft_boost", "hard_filter"))
+            else {}
+        )
 
         for wd in sorted(np.unique(w_dates)):
             if wd >= cut10:
@@ -2464,6 +2519,7 @@ class BaseStreamTrainer(ABC):
             MultiFamilyModelAdapter,
             is_count_objective,
             objective_mode_for_family,
+            resolve_early_stopping_rounds,
         )
         self._last_inner_model = None
 
@@ -2525,6 +2581,10 @@ class BaseStreamTrainer(ABC):
             adp_params.pop("eval_metric", None)
             if model_family in ("xgb_rankpair", "xgb_rankndcg"):
                 adp_params["eval_metric"] = "ndcg@5" if "match2" in str(self.stream_name).lower() else "ndcg@10"
+            adp_params["early_stopping_rounds"] = resolve_early_stopping_rounds(
+                str(model_family),
+                adp_params.get("early_stopping_rounds"),
+            )
             est = MultiFamilyModelAdapter(model_family=str(model_family), **adp_params)
             est.fit(
                 X_tr_fit,
@@ -2547,6 +2607,7 @@ class BaseStreamTrainer(ABC):
             rank_params.pop("objective_mode", None)
             rank_params.pop("eval_metric", None)
             rank_params.pop("scale_pos_weight", None)
+            rank_params.setdefault("early_stopping_rounds", 20)
             dates_tr = df_inner_tr.loc[X_tr_fit.index, "date"].astype(str).values if "date" in df_inner_tr.columns and set(X_tr_fit.index).issubset(df_inner_tr.index) else None
             dates_ev = df_eval_fit.loc[eval_kept, "date"].astype(str).values if df_eval_fit is not None and "date" in df_eval_fit.columns and set(eval_kept).issubset(df_eval_fit.index) else None
             rank_eval_metric = "ndcg@5" if "match2" in str(self.stream_name).lower() else "ndcg@10"
@@ -2575,6 +2636,8 @@ class BaseStreamTrainer(ABC):
         fit_params_model.pop("model_family", None)
         fit_params_model.pop("schema_profile", None)
         fit_params_model["scale_pos_weight"] = spw
+        if len(X_eval_in) > 0:
+            fit_params_model.setdefault("early_stopping_rounds", 20)
         tmp = self._make_inner_estimator(fit_params_model)
         inner_fit_kwargs = {
             "sample_weight": sample_weight_train,
@@ -2722,7 +2785,7 @@ class BaseStreamTrainer(ABC):
                     max_codebook_ood_pct=gene.get("max_codebook_ood_pct", 100),
                 )
                 _st_router = self._fit_element_router_for_cutoff(df_full, _in_cut, gene)
-                _st_ctx_map = getattr(self, "_element_ctx_dict_cache", None) or {}
+                _st_ctx_map = self._resolve_element_ctx_map(df_full) if _st_router is not None else {}
 
                 val_dates_arr = np.asarray([str(df_val.loc[idx].get("date", "")) for idx in va_kept])
                 _st_sorted_dates = sorted(np.unique(val_dates_arr))
@@ -2980,7 +3043,7 @@ class BaseStreamTrainer(ABC):
                     max_codebook_ood_pct=params.get("max_codebook_ood_pct", 100),
                 )
                 _in_router = self._fit_element_router_for_cutoff(df_train, _in_cutoff_d, params)
-                _in_ctx_map = getattr(self, "_element_ctx_dict_cache", None) or {}
+                _in_ctx_map = self._resolve_element_ctx_map(df_train) if _in_router is not None else {}
                 df_val_indexed = df_inner_val.loc[val_kept_idx]
 
                 unique_dates = sorted(np.unique(dates_v))
@@ -4980,7 +5043,7 @@ class BaseStreamTrainer(ABC):
                     max_codebook_ood_pct=gene.get("max_codebook_ood_pct", 100),
                 )
                 _f_router = self._fit_element_router_for_cutoff(df_full, str(getattr(fold, "train_end", ""))[:10], gene)
-                _f_ctx_map = getattr(self, "_element_ctx_dict_cache", None) or {}
+                _f_ctx_map = self._resolve_element_ctx_map(df_full) if _f_router is not None else {}
                 
                 gene_key = f"{cand.get('fold_id', 'unknown')}:{json.dumps(gene, sort_keys=True)}"
                 val_preds_map[gene_key] = val_preds
@@ -5609,7 +5672,7 @@ class BaseStreamTrainer(ABC):
                             max_codebook_ood_pct=gene.get("max_codebook_ood_pct", 100),
                         )
                         _pv_router = self._fit_element_router_for_cutoff(df_full, _vc_pre, gene)
-                        _pv_ctx_map = getattr(self, "_element_ctx_dict_cache", None) or {}
+                        _pv_ctx_map = self._resolve_element_ctx_map(df_full) if _pv_router is not None else {}
                         _thr_pct_pv = resolve_effective_thr_pct(gene.get("thr_pct", gene.get("threshold_pct", 50)), self.stream_name)
                         _min_z_pv = float(gene.get("min_daily_z_margin", 0.0))
                         _pv_dates_arr = np.asarray([str(_df_vault_sub.loc[idx].get("date", "")) for idx in pv_va_kept])

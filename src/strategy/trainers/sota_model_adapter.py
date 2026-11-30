@@ -51,6 +51,23 @@ def is_count_objective(mode_or_family: Optional[str]) -> bool:
     return val in COUNT_OBJECTIVE_FAMILIES or val.endswith("_poisson")
 
 
+def resolve_early_stopping_rounds(
+    model_family: Optional[str] = None,
+    explicit_rounds: Optional[Any] = None,
+) -> int:
+    """Resolve canonical early_stopping_rounds across Inner CV and Outer/Final train.
+    (Chuẩn hóa early_stopping_rounds đồng nhất giữa Inner CV và Outer/Final train.)
+    """
+    if explicit_rounds is not None:
+        try:
+            val = int(explicit_rounds)
+            if val > 0:
+                return val
+        except (TypeError, ValueError):
+            pass
+    return 40 if is_count_objective(model_family) else 25
+
+
 def objective_mode_for_family(model_family: Optional[str]) -> str:
     """Map canonical model_family to canonical objective_mode."""
     fam = str(model_family or "xgb_binary").strip().lower()
@@ -190,8 +207,7 @@ class MultiFamilyModelAdapter:
         min_child = int(self.params.get("min_child_weight") or 20)
         n_estimators = int(self.params.get("n_estimators") or 220)
         fam = self.model_family
-        default_es_rounds = 40 if is_count_objective(fam) else 25
-        es_rounds = int(self.params.get("early_stopping_rounds") or default_es_rounds)
+        es_rounds = resolve_early_stopping_rounds(fam, self.params.get("early_stopping_rounds"))
 
         if fam == "lgbm_poisson":
             from lightgbm import LGBMRegressor, early_stopping

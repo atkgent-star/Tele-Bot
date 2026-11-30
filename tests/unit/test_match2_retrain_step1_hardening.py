@@ -20,7 +20,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def _build_cell5_tasks(env_override=None):
+def _build_cell5_tasks(env_override=None, m2_env_override=None):
     nb = json.loads((ROOT / "cloud_train_pipeline.ipynb").read_text(encoding="utf-8"))
     cell5_src = "".join(nb["cells"][4]["source"])
     split_marker = "\nbudget_per_model"
@@ -28,11 +28,16 @@ def _build_cell5_tasks(env_override=None):
     prep_src = cell5_src.split(split_marker, maxsplit=1)[0]
 
     old_env = os.environ.get("MATCH2_FOLD_STRATEGY")
+    old_m2_env = os.environ.get("M2_MATCH2_FOLD_STRATEGY")
     try:
         if env_override is None:
             os.environ.pop("MATCH2_FOLD_STRATEGY", None)
         else:
             os.environ["MATCH2_FOLD_STRATEGY"] = env_override
+        if m2_env_override is None:
+            os.environ.pop("M2_MATCH2_FOLD_STRATEGY", None)
+        else:
+            os.environ["M2_MATCH2_FOLD_STRATEGY"] = m2_env_override
         ns = {"SELECTED_MODELS": None, "os": os, "subprocess": subprocess, "shlex": shlex}
         exec(prep_src, ns)
         return dict(ns["valid_tasks"]), cell5_src
@@ -41,25 +46,33 @@ def _build_cell5_tasks(env_override=None):
             os.environ.pop("MATCH2_FOLD_STRATEGY", None)
         else:
             os.environ["MATCH2_FOLD_STRATEGY"] = old_env
+        if old_m2_env is None:
+            os.environ.pop("M2_MATCH2_FOLD_STRATEGY", None)
+        else:
+            os.environ["M2_MATCH2_FOLD_STRATEGY"] = old_m2_env
 
 
 def test_match2_notebook_dispatches_cpcv_while_preserving_forward_for_other_streams():
-    """Match2 targets must default to --fold-strategy cpcv, support env override, and keep forward for non-match2."""
-    tasks_default, cell5_src = _build_cell5_tasks(env_override=None)
+    """m1_match2/m3_match2 default to cpcv, while rolling_2gate m2_match2 & non-match2 default to forward (both env-overridable)."""
+    tasks_default, cell5_src = _build_cell5_tasks(env_override=None, m2_env_override=None)
 
     assert "--fold-strategy forward" in cell5_src
-    for m2_target in ("m1_match2", "m2_match2", "m3_match2"):
-        assert "--fold-strategy cpcv" in tasks_default[m2_target], (
-            f"Expected {m2_target} to use --fold-strategy cpcv, got: {tasks_default[m2_target]}"
+    for m2_cpcv_target in ("m1_match2", "m3_match2"):
+        assert "--fold-strategy cpcv" in tasks_default[m2_cpcv_target], (
+            f"Expected {m2_cpcv_target} to use --fold-strategy cpcv, got: {tasks_default[m2_cpcv_target]}"
         )
+    assert "--fold-strategy forward" in tasks_default["m2_match2"], (
+        f"Expected rolling_2gate m2_match2 to default to --fold-strategy forward, got: {tasks_default['m2_match2']}"
+    )
 
     for non_m2 in ("m4_top2", "m1_top2", "m3_top2", "m1_match3"):
         assert "--fold-strategy forward" in tasks_default[non_m2], (
             f"Expected {non_m2} to keep --fold-strategy forward, got: {tasks_default[non_m2]}"
         )
 
-    tasks_override, _ = _build_cell5_tasks(env_override="forward")
+    tasks_override, _ = _build_cell5_tasks(env_override="forward", m2_env_override="cpcv")
     assert "--fold-strategy forward" in tasks_override["m1_match2"]
+    assert "--fold-strategy cpcv" in tasks_override["m2_match2"]
 
 
 def test_sprint60_match2_search_space_prevents_ultra_sparse_vault_collapse():

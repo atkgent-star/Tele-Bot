@@ -1494,3 +1494,113 @@ def test_resolve_p_abs_and_cio_respect_cio_override_disabled(tmp_path, monkeypat
     p_val, p_src = resolve_p_abs("m3_match2", best_champion_file=str(c_path))
     assert p_src == "champion_threshold_locked"
     assert pytest.approx(p_val, abs=1e-6) == 0.5025
+
+
+def test_element_ctx_cache_does_not_poison_cross_fold_or_vault_dates(monkeypatch):
+    """_resolve_element_ctx_map must prefer continuous _df_cache and invalidate when date coverage changes."""
+    from src.strategy.trainers.base_stream_trainer import BaseStreamTrainer
+
+    dates_full = pd.date_range("2026-08-01", periods=15, freq="D").strftime("%Y-%m-%d").tolist()
+    df_full = pd.DataFrame([{"date": d, "number": 10, "match_2_hits": 1} for d in dates_full])
+    df_fold1_tr = df_full.iloc[:5].copy()
+    df_fold1_va = df_full.iloc[5:10].copy()
+    df_vault = df_full.iloc[10:].copy()
+
+    build_calls = []
+
+    def _fake_build(df_src):
+        ds = sorted(df_src["date"].astype(str).str.slice(0, 10).unique())
+        build_calls.append(ds)
+        return {d: {"date": d} for d in ds}
+
+    trainer_cached = BaseStreamTrainer.__new__(BaseStreamTrainer)
+    trainer_cached.module_name = "m2"
+    trainer_cached._df_cache = df_full
+    monkeypatch.setattr(trainer_cached, "_build_element_ctx_map_for_df", _fake_build)
+
+    # First call passes Fold-1 train slice, but _resolve_element_ctx_map promotes to continuous _df_cache
+    ctx1 = trainer_cached._resolve_element_ctx_map(df_fold1_tr)
+    assert len(build_calls) == 1
+    assert build_calls[0] == dates_full
+    assert set(df_vault["date"]).issubset(set(ctx1.keys()))
+
+    # Subsequent Outer Val / Vault calls hit the valid continuous cache without extra rebuilds
+    ctx_va = trainer_cached._resolve_element_ctx_map(df_fold1_va)
+    ctx_vt = trainer_cached._resolve_element_ctx_map(df_vault)
+    assert len(build_calls) == 1
+    assert dates_full[-1] in ctx_vt and dates_full[6] in ctx_va
+
+    # Without _df_cache, switching to disjoint Outer Val/Vault dates invalidates the old cache cleanly
+    build_calls.clear()
+    trainer_nocache = BaseStreamTrainer.__new__(BaseStreamTrainer)
+    trainer_nocache.module_name = "m2"
+    trainer_nocache._df_cache = None
+    monkeypatch.setattr(trainer_nocache, "_build_element_ctx_map_for_df", _fake_build)
+
+    ctx_tr_only = trainer_nocache._resolve_element_ctx_map(df_fold1_tr)
+    assert len(build_calls) == 1
+    assert set(ctx_tr_only.keys()) == set(df_fold1_tr["date"])
+
+    ctx_va_only = trainer_nocache._resolve_element_ctx_map(df_fold1_va)
+    assert len(build_calls) == 2
+    assert set(ctx_va_only.keys()) == set(df_fold1_va["date"])
+
+
+def test_inner_cv_and_outer_train_early_stopping_rounds_parity(monkeypatch):
+    """Inner CV and Outer/Final train() must resolve identical early_stopping_rounds per family."""
+    import src.strategy.trainers.sota_model_adapter as sma
+    from src.strategy.trainers.base_stream_trainer import BaseStreamTrainer
+
+    assert sma.resolve_early_stopping_rounds("lgbm_poisson") == 40
+    assert sma.resolve_early_stopping_rounds("catboost_poisson") == 40
+    assert sma.resolve_early_stopping_rounds("xgb_binary") == 25
+    assert sma.resolve_early_stopping_rounds("lgbm_poisson", 15) == 15
+
+    recorded = []
+
+    class _FakeAdapter:
+        def __init__(self, model_family="xgb_binary", **kwargs):
+            recorded.append(("adapter", model_family, kwargs.get("early_stopping_rounds")))
+            self.objective_mode = sma.objective_mode_for_family(model_family)
+            self.best_iteration = 10
+
+        def fit(self, *args, **kwargs):
+            return self
+
+        def predict_raw(self, X):
+            return np.full(len(X), 0.5, dtype=np.float64)
+
+        def predict_proba(self, X):
+            p = np.full(len(X), 0.5, dtype=np.float64)
+            return np.column_stack([1.0 - p, p])
+
+    monkeypatch.setattr(sma, "MultiFamilyModelAdapter", _FakeAdapter)
+
+    X_tr = pd.DataFrame({"f1": [0.1, 0.2, 0.3, 0.4]}, index=[0, 1, 2, 3])
+    y_tr = pd.Series([0, 1, 0, 1], index=[0, 1, 2, 3])
+    X_ev = pd.DataFrame({"f1": [0.2, 0.3]}, index=[4, 5])
+    y_ev = pd.Series([0, 1], index=[4, 5])
+    df_tr = pd.DataFrame({"date": ["2026-08-01"] * 4, "match_2_hits": y_tr.values}, index=X_tr.index)
+    df_ev = pd.DataFrame({"date": ["2026-08-02"] * 2, "match_2_hits": y_ev.values}, index=X_ev.index)
+
+    for fam, expected_es in (("lgbm_poisson", 40), ("xgb_binary", 25)):
+        recorded.clear()
+        trainer = BaseStreamTrainer.__new__(BaseStreamTrainer)
+        trainer.module_name = "m2"
+        trainer.stream_name = "match2"
+        trainer.is_hierarchical = False
+        trainer._df_cache = None
+        trainer._date_constant_cols = []
+        trainer._compute_module_feature_weights = lambda cols: np.ones(len(cols), dtype=float)
+        trainer.get_target_col = lambda: "match_2_hits"
+        trainer.get_hyperparams = lambda f=fam: {"model_family": f, "objective_mode": sma.objective_mode_for_family(f)}
+        trainer._save_encode_maps_snapshot = lambda: None
+
+        trainer.train(X_tr, y_tr, X_ev, y_ev, loop_id=1)
+        trainer._fit_and_predict_inner_fold(
+            X_tr, y_tr, X_ev, y_ev,
+            df_tr, df_ev, X_ev.index,
+            {"model_family": fam, "objective_mode": sma.objective_mode_for_family(fam)},
+            X_es=X_ev, y_es=y_ev, df_inner_es=df_ev, es_kept_idx=X_ev.index,
+        )
+        assert recorded == [("adapter", fam, expected_es), ("adapter", fam, expected_es)]
