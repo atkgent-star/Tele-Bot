@@ -317,7 +317,7 @@ def test_cemetery_v2_versioned_and_reset_ml_memory(tmp_path):
     from src.scripts.reset_ml_memory import reset_ml_memory
     from src.strategy.trainers.base_stream_trainer import CemeteryAwareSampler
 
-    assert CemeteryAwareSampler.CURRENT_RULE_VERSION == "s62_v28_regime_cross_interact"
+    assert CemeteryAwareSampler.CURRENT_RULE_VERSION == "s63_v29_m2_rolling_gate"
 
     cem_file = tmp_path / "cemetery.jsonl"
     records = [

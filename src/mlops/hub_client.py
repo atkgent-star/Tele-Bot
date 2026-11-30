@@ -117,6 +117,7 @@ def _validate_packaged_zip(zip_path: str, required_paths: list) -> None:
             for name in names
             if name.lower().endswith(".bak")
             or "/db_backups/" in f"/{name}"
+            or "/rolling_gate_history/" in f"/{name}"
             or (name.startswith("models_champion/") and name.lower().endswith(".jsonl"))
         ]
         if leaked:
@@ -193,7 +194,8 @@ def _package_dataset() -> str:
             if os.path.exists("cache"):
                 shutil.copytree("cache", cache_dest, dirs_exist_ok=True, ignore=shutil.ignore_patterns(
                     'db_backups', '*.bak', '*.tmp', '*.pkl', '*.jsonl', '*.db', '*.sqlite',
-                    'evolution_cemetery*', 'features', 'feature_matrix*', 'swarm_predictions*', 'swarm_subchampions*'
+                    'evolution_cemetery*', 'features', 'feature_matrix*', 'swarm_predictions*', 'swarm_subchampions*',
+                    'rolling_gate_history'
                 ))
                 # Enforce <5MB cap for compact calibrated OOS summary parquet (Chặn file summary > 5MB)
                 oos_summary_dest = os.path.join(cache_dest, "oos_audit_summary.parquet")

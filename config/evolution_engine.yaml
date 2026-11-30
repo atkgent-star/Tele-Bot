@@ -175,6 +175,39 @@ sprint62:
     - "codebook_ood"
     - "d9_and_codebook_ood"
 
+# Sprint 63: M2 (m2_match2) Causal Rolling Confidence Gate & Optuna Search Space Lock (US-637 + R-63-03)
+sprint63:
+  m2_match2:
+    thr_pct_choices:
+      - 99
+    gate_mode_allowlist:
+      - "rolling_2gate"
+      - "raw_gap12"
+    schema_profile_allowlist:
+      - "v2.7_m2_pure"
+      - "v2.7_m2_global_core"
+    model_family_allowlist:
+      - "catboost_poisson"
+      - "xgb_binary"
+      - "xgb_poisson"
+      - "lgbm_poisson"
+    model_family_priority:
+      - "catboost_poisson"
+      - "xgb_binary"
+      - "xgb_poisson"
+      - "lgbm_poisson"
+    element_router_mode_choices:
+      - "soft_boost"
+      - "off"
+      - "agreement_gate"
+      - "hard_filter"
+    rolling_gate:
+      submode: "sniper_2gate"
+      window_days: 60
+      min_warmup_days: 20
+      p1_min_pct: 40.0
+      raw_gap12_min_pct: 50.0
+
 
 
 

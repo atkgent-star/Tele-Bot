@@ -257,33 +257,83 @@ class CIOConfidenceAdvisor:
         if breakeven_win_rate is None:
             breakeven_win_rate = self._infer_breakeven(trades)
 
-        probs = np.array([float(t.get("proba", t.get("prob", t.get("score", 0.0)))) for t in trades])
-        hits = np.array([1 if t.get("hit") else 0 for t in trades])
+        probs = np.array([float(t.get("proba", t.get("prob", t.get("score", 0.0)))) for t in trades], dtype=float)
+        hits = np.array([1.0 if t.get("hit") else 0.0 for t in trades], dtype=float)
+        nhays = np.array(
+            [
+                float(t.get("raw_hit_count")) if t.get("raw_hit_count") is not None else (1.0 if t.get("hit") else 0.0)
+                for t in trades
+            ],
+            dtype=float,
+        )
+        raw_pnls = np.array([float(t.get("pnl", 0.0) or 0.0) for t in trades], dtype=float)
+        has_real_pnl = bool(np.any(np.abs(raw_pnls) > 1e-9))
+        if has_real_pnl:
+            pnls = raw_pnls
+        else:
+            # Multi-hit EV reconstruction when audit lines only carry binary/raw_hit_count
+            # (Tái tạo PnL đa nháy khi log cũ thiếu trường pnl)
+            is_match2 = "match2" in str(stream).lower() or "match_2" in str(stream).lower()
+            default_win = 400.0 if is_match2 else (70.0)
+            default_cost = 115.0 if is_match2 else (23.0)
+            pnls = np.where(nhays > 0, nhays * default_win - default_cost, -default_cost)
 
-        # Scan qua các percentile từ thấp đến cao (5% -> 95%), tìm điểm THẤP NHẤT
-        # mà tại đó win-rate của {trade có prob >= ngưỡng} vượt breakeven.
-        candidate_percentiles = np.arange(5, 100, 5)
-        best_p_abs = 1.0  # Mặc định an toàn nếu không tìm được điểm nào đạt
+        # Scan percentiles 5..90 (inclusive) optimizing risk-adjusted multi-hit EV/Sharpe (NOT early breaking at P5)
+        # (Quét phân vị 5..90 tối ưu EV/Sharpe đa nháy thay vì break sớm tại đáy P5 binary-hit)
+        candidate_percentiles = np.arange(5, 95, 5)
+        best_p_abs = 1.0  # Mặc định an toàn nếu không tìm được điểm nào đạt kỳ vọng dương
+        best_score = -float("inf")
+        best_ev = 0.0
+        best_nhay_rate = 0.0
+        min_count = max(5, min_sample_size // 3)
+        explicit_be = breakeven_win_rate
 
         for pct in candidate_percentiles:
             threshold = float(np.percentile(probs, pct))
             mask = probs >= threshold
-            if mask.sum() < max(5, min_sample_size // 3):
+            n_sel = int(mask.sum())
+            if n_sel < min_count:
                 continue  # Không đủ mẫu ở ngưỡng này để tin cậy
-            win_rate_at_threshold = float(hits[mask].mean())
-            if win_rate_at_threshold >= breakeven_win_rate:
+
+            sel_pnls = pnls[mask]
+            sel_wr = float(hits[mask].mean())
+            ev_mean = float(np.mean(sel_pnls))
+            pnl_std = float(np.std(sel_pnls))
+            if ev_mean <= 0.0:
+                continue
+            if explicit_be is not None and sel_wr < float(explicit_be) and float(nhays[mask].mean()) <= sel_wr + 1e-6:
+                continue
+
+            sharpe_score = float(ev_mean / (pnl_std + 1e-9) * np.sqrt(n_sel))
+            if sharpe_score > best_score:
+                best_score = sharpe_score
                 best_p_abs = round(threshold, 4)
-                break  # Percentile scan từ thấp lên — điểm đầu tiên đạt là điểm THẤP NHẤT hợp lệ
+                best_ev = ev_mean
+                best_nhay_rate = float(nhays[mask].mean())
 
         # S47-Hotfix: Áp sàn an toàn tối thiểu theo stream type, triệt tiêu lỗi p_abs = 0.0
         min_safe_floor = 0.20 if ("combo" in stream.lower() or "cb" in stream.lower()) else 0.05
         if best_p_abs < min_safe_floor:
             best_p_abs = min_safe_floor
 
+        # Respect rolling_2gate governance metadata without altering M1/M3
+        gate_mode_active = None
+        if active_cid:
+            _thr_f = os.path.join("models_champion", f"{active_cid}_threshold.json")
+            if os.path.isfile(_thr_f):
+                try:
+                    with open(_thr_f, "r", encoding="utf-8") as tf:
+                        gate_mode_active = str((json.load(tf) or {}).get("gate_mode") or "").strip().lower() or None
+                except Exception:
+                    gate_mode_active = None
+
         res_ok = {
             "p_abs": best_p_abs,
-            "method": "oos_audit_win_rate_scan",
+            "method": "oos_multi_hit_ev_scan",
             "breakeven_win_rate_used": round(breakeven_win_rate, 4),
+            "expected_ev": round(best_ev, 4),
+            "sharpe_score": round(best_score, 4) if best_score > -float("inf") else 0.0,
+            "multi_hit_rate": round(best_nhay_rate, 4),
             "n_trades": len(trades),
             "lookback_months": lookback_months,
             "eval_holdout_days": holdout_days,
@@ -291,6 +341,9 @@ class CIOConfidenceAdvisor:
         }
         if active_cid:
             res_ok["champion_id"] = active_cid
+        if gate_mode_active == "rolling_2gate":
+            res_ok["gate_mode"] = "rolling_2gate"
+            res_ok["cio_bypassed"] = True
         return res_ok
 
     def run_full_advisory(self, streams: list = None) -> dict:

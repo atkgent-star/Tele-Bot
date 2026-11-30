@@ -48,6 +48,7 @@ VALID_SCHEMAS = frozenset({
     "v2.7_m1_core_plus",
     "v2.7_m2_pure",
     "v2.7_m2_global_core",
+    "v2.7_m2_signal_full",
     "v2.7_m3_pure",
     "v2.7_m3_hybrid",
 })

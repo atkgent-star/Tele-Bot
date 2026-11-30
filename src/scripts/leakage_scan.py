@@ -118,6 +118,15 @@ def prepare_champion_dmatrix_frame(
         except Exception as _rxe:
             logger.debug(f"rx_* computation skipped for {model_path}: {_rxe}")
 
+    # Sprint 63: Apply shared legacy M2 *-Time compat shim before checking missing_non_pca
+    # (Áp dụng shim tương thích cột legacy M2 *-Time từ m2_global_* giống production inference)
+    if fnames:
+        try:
+            from src.strategy.rolling_confidence_gate import apply_m2_legacy_time_compat_shim
+            work, _ = apply_m2_legacy_time_compat_shim(work, fnames, fill_pca=False)
+        except Exception as _m2e:
+            logger.debug(f"M2 compat shim skipped for {model_path}: {_m2e}")
+
     df_cols = set(work.columns)
     missing_non_pca = [f for f in fnames if not str(f).startswith("pca_dim_") and not str(f).startswith("pca_") and f not in df_cols]
     pca_cols = [f for f in fnames if str(f).startswith("pca_dim_") or str(f).startswith("pca_")]

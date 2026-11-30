@@ -269,6 +269,47 @@ def _get_active_champion_threshold(model_name: str) -> tuple:
         return (97, 0.0, 0.01, None)
 
 
+def _get_active_champion_gate_meta(model_name: str) -> dict:
+    """Resolve active champion gate_mode & rolling_gate config from threshold metadata (Sprint 63)."""
+    if model_name in _VERIFICATION_THRESHOLD_OVERRIDES:
+        ov = _VERIFICATION_THRESHOLD_OVERRIDES[model_name]
+        return {
+            "gate_mode": str(ov.get("gate_mode") or "").strip().lower(),
+            "rolling_gate": dict(ov.get("rolling_gate") or {}),
+        }
+    from pathlib import Path
+    from src.mlops.model_registry import ModelRegistry
+
+    module_name = "m3" if "m3_" in model_name else ("m2" if "m2_" in model_name else ("m4" if "m4_" in model_name else "m1"))
+    stream_name = model_name.replace(f"{module_name}_", "")
+    th_file = None
+    try:
+        active_p = ModelRegistry().get_best_model_path(module_name, stream_name)
+        if active_p:
+            p = Path(active_p)
+            cand = p.with_name(f"{p.stem}_threshold.json")
+            if cand.exists():
+                th_file = str(cand)
+    except Exception:
+        th_file = None
+    if not th_file:
+        cands = _glob.glob(f"models_champion/*{model_name}*_threshold.json") or _glob.glob(f"models_champion/*{module_name}*{stream_name}*win*_threshold.json")
+        if cands:
+            th_file = sorted(cands)[-1]
+    if th_file and os.path.exists(th_file):
+        try:
+            with open(th_file, "r", encoding="utf-8") as fp:
+                d = json.load(fp)
+            bg = d.get("best_gene") if isinstance(d.get("best_gene"), dict) else {}
+            return {
+                "gate_mode": str(d.get("gate_mode") or bg.get("gate_mode") or "").strip().lower(),
+                "rolling_gate": dict(d.get("rolling_gate") or {}),
+            }
+        except Exception:
+            pass
+    return {"gate_mode": "", "rolling_gate": {}}
+
+
 def _detect_flat_probas(probas_vals: list, model_name: str) -> bool:
     """
     Phát hiện khi probas bị phẳng hoàn toàn (variance ≈ 0).
@@ -417,8 +458,24 @@ def build_signal_rows(proba_dict=None, m3_allocation=None, infer_date=None, skip
 
         # Lấy thông số Gene của Champion đang active
         thr_pct, p_abs_threshold, kelly_frac, n_combos_target = _get_active_champion_threshold(model_name)
-        # Áp dụng sàn an toàn tối thiểu cho p_abs nếu <= 0.0
-        if p_abs_threshold <= 0.0:
+        _gate_meta_map = proba_dict.get("_gate_metadata") if isinstance(proba_dict, dict) else None
+        _rg_runtime = _gate_meta_map.get(model_name) if isinstance(_gate_meta_map, dict) else None
+        _rg_disk = _get_active_champion_gate_meta(model_name) if _rg_runtime is None else {}
+        _eff_gate_mode = str(
+            (_rg_runtime or {}).get("gate_mode") or _rg_disk.get("gate_mode") or ""
+        ).strip().lower()
+        _is_rolling_2gate = (_eff_gate_mode == "rolling_2gate")
+        _rg_tag = ""
+        if _is_rolling_2gate:
+            _rg_info = _rg_runtime if isinstance(_rg_runtime, dict) else {}
+            _rg_sub = str(_rg_info.get("submode") or (_rg_disk.get("rolling_gate") or {}).get("submode") or "sniper_2gate")
+            _rg_tier = str(_rg_info.get("tier") or ("T2" if probas else "T0"))
+            _rg_mult = float(_rg_info.get("stake_multiplier") if "stake_multiplier" in _rg_info else (1.0 if probas else 0.0))
+            _rg_tag = f"[RG:{_rg_sub}|{_rg_tier}|{_rg_mult:.1f}x]"
+            # Tách Day Gate khỏi chọn số: không áp p_abs tĩnh để tránh lặp nghịch lý 0..5
+            p_abs_threshold = 0.0
+        # Áp dụng sàn an toàn tối thiểu cho p_abs nếu <= 0.0 (chỉ cho non-rolling_2gate)
+        elif p_abs_threshold <= 0.0:
             p_abs_threshold = 0.20 if ("combo" in model_name.lower() or "cb" in model_name.lower()) else 0.05
 
         if not probas:
@@ -440,7 +497,7 @@ def build_signal_rows(proba_dict=None, m3_allocation=None, infer_date=None, skip
                 "predicted_numbers": json.dumps([]),
                 "confidence_score": actual_p_max,
                 "status": "NO_TRADE",
-                "tag": "",
+                "tag": _rg_tag,
             })
             continue
 
@@ -462,8 +519,8 @@ def build_signal_rows(proba_dict=None, m3_allocation=None, infer_date=None, skip
         is_flat = _detect_flat_probas(probas_vals, model_name)
         p_max = float(max(probas_vals)) if probas_vals else 0.0
 
-        # --- KIỂM TRA ĐIỀU KIỆN GENE SNIPER (P_max >= P_abs) ---
-        if p_abs_threshold > 0 and p_max < p_abs_threshold:
+        # --- KIỂM TRA ĐIỀU KIỆN GENE SNIPER (P_max >= P_abs, bỏ qua nếu rolling_2gate quản lý) ---
+        if not _is_rolling_2gate and p_abs_threshold > 0 and p_max < p_abs_threshold:
             rows.append({
                 "date": infer_date,
                 "region": "MB",
@@ -477,10 +534,10 @@ def build_signal_rows(proba_dict=None, m3_allocation=None, infer_date=None, skip
 
         is_combo = "combo" in model_name.lower() or "cb" in model_name.lower()
         is_3d = "top3" in model_name.lower() or "match3" in model_name.lower()
-        valid_p_abs = p_abs_threshold if (0.0 < p_abs_threshold <= 1.0) else 0.0
+        valid_p_abs = 0.0 if _is_rolling_2gate else (p_abs_threshold if (0.0 < p_abs_threshold <= 1.0) else 0.0)
 
         if is_flat:
-            top_nums = sorted(probas_items.items(), key=lambda x: x[1], reverse=True)[:1]
+            top_nums = sorted(probas_items.items(), key=lambda x: (-float(x[1]), str(x[0]).zfill(2)))[:1]
         elif is_combo:
             k_combo = 3 if ("combo3" in model_name.lower() or "cb3" in model_name.lower()) else 2
             from src.strategy.trainers.base_stream_trainer import _inverse_comb
@@ -525,19 +582,26 @@ def build_signal_rows(proba_dict=None, m3_allocation=None, infer_date=None, skip
                     "predicted_numbers": json.dumps([]),
                     "confidence_score": p_max,
                     "status": "NO_TRADE",
-                    "tag": "",
+                    "tag": _rg_tag,
                 })
                 continue
 
-            top_nums = sorted(top_nums, key=lambda x: x[1], reverse=True)
+            if _is_rolling_2gate:
+                # Deterministic tie-breaker matching _select_daily_mask_by_thr_pct (ascending number on exact tie)
+                top_nums = sorted(top_nums, key=lambda x: (-float(x[1]), str(x[0]).zfill(2)))
+            else:
+                top_nums = sorted(top_nums, key=lambda x: x[1], reverse=True)
             if is_3d:
                 max_k = 6
             elif "m4_top2" in model_name:
                 max_k = 2  # Sniper Top 2 số theo Sweet Spot ROI/Drawdown
             else:
                 thr_pct_int = int(round(float(thr_pct)))
-                target_k = max(1, 100 - thr_pct_int)
-                max_k = max(1, min(5, target_k))
+                if _is_rolling_2gate and thr_pct_int >= 99:
+                    max_k = 1
+                else:
+                    target_k = max(1, 100 - thr_pct_int)
+                    max_k = max(1, min(5, target_k))
             top_nums = top_nums[:max_k]
 
         if "top3" in model_name or "match3" in model_name:
@@ -553,7 +617,7 @@ def build_signal_rows(proba_dict=None, m3_allocation=None, infer_date=None, skip
             "predicted_numbers": json.dumps(numbers),
             "confidence_score": mean_proba,
             "status": "PENDING",
-            "tag": "",
+            "tag": _rg_tag,
         })
 
     # Save M3

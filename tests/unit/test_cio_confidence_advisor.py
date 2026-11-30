@@ -55,7 +55,7 @@ def test_cio_compute_p_abs_percentile_scan():
     # Breakeven = 48%. Chỉ khi lọc bỏ toàn bộ 50 trades thấp (threshold ở median ~0.3235),
     # win rate của tập lọc mới đạt 25/50 = 50% >= 48%.
     res = advisor.compute_p_abs("m1_match2", breakeven_win_rate=0.48, min_sample_size=20)
-    assert res["method"] == "oos_audit_win_rate_scan"
+    assert res["method"] == "oos_multi_hit_ev_scan"
     assert 0.25 <= res["p_abs"] <= 0.45
 
 def test_cio_run_full_advisory_persists_cache(tmp_path, monkeypatch):

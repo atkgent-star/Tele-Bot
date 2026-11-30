@@ -1,0 +1,784 @@
+{
+  "contract_version": "1.2",
+  "sprint_id": "sprint-63-m2-rolling-confidence-gate",
+  "sprint": "Sprint 63 — M2 Revival, Causal Rolling Confidence Gate & Next-Gen Training Fix",
+  "generated_at": "2026-11-30T07:05:00+07:00",
+  "plan_source": "docs/stories/sprint63-m2-rolling-confidence-gate-plan.md",
+  "research_source": "docs/analysis/features/sprint63-confidence-threshold-rolling-gate-research.md",
+  "scope_guardrails": {
+    "go_items": [
+      "Phase 0 research gate R-63-01 (Paired Circular Block-Bootstrap + Holm/BH-FDR on 760d M2 OOS) and R-63-02 (same-model 60d rolling buffer scale parity)",
+      "Shared legacy compatibility shim apply_m2_legacy_time_compat_shim reconstructing 90 m2_<hash>_{BZ,MH,QM}-Time_* cols from m2_global_* + pca_dim_0..4",
+      "True multi-hit (nhay) settlement in RealityGapEvaluator for match2 while preserving binary_hits telemetry and clean len>=2 prize parsing",
+      "CausalRollingConfidenceGate (W=60, shift(1) strict past-only, mid-rank ties, min_warmup_days=20 fail-closed) with configurable sniper_2gate (0/0/1) and smart_tier_rg (0/1B:1/T2:2)",
+      "Decoupled Day Gate / Stake Multiplier vs locked Top-1 (thr_pct=99) across model_inference.py, db_persistence.py, and reality_gap_evaluator.py with 0-day parity mismatch",
+      "Controlled un-quarantine of MB_m2_match2_win_15_0129_m2_match2 in sniper_2gate (1 HD 30d pilot) after 90d multi-hit PASS audit",
+      "CIOConfidenceAdvisor multi-hit EV/Sharpe scan (removing P5 early-break binary-hit) + rolling_2gate bypass guard in resolve_p_abs",
+      "Next-gen M2 Cloud Train schema fix (10 ASTRO_CORE cols in v2.7_m2_pure + optional v2.7_m2_signal_full gated by R-63-03) and Optuna M2 lock (thr_pct=99, rolling_2gate, catboost_poisson + soft_boost)"
+    ],
+    "no_go_items": [
+      "Modifying active Champions or gates of m1_match2 or m3_match2 in Sprint 63 before M2 pilot stabilizes and R-63-04 completes",
+      "Enabling any top2 (m4_top2, m1_top2, m2_top2, m3_top2) or combo2 streams for LIVE trading",
+      "Using daily_z (min_daily_z_margin) for m2_match2 (mathematically inverted due to corr(p_std, nh1) = +0.201)",
+      "Auto-refitting weights of win_15_0129 (Sprint 62 POC-v2 NO-GO)",
+      "Frontend UI displaying rolling gate / tier status on MlAuditHub.jsx (deferred Sprint 64) [CR1-F1]",
+      "Telegram bot notification format showing tier (T0/T1A/T1B/T2) and stake_multiplier (deferred Sprint 64) [CR1-F2]"
+    ]
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-S63-01",
+      "epic": "E-63A",
+      "story": "US-631",
+      "priority": "P0",
+      "requirement": "Shared helper apply_m2_legacy_time_compat_shim() exists in src/strategy/rolling_confidence_gate.py and is invoked by both model_inference.py and reality_gap_evaluator.py before SCHEMA-GUARD.",
+      "backend_evidence": {
+        "files": [
+          "src/strategy/rolling_confidence_gate.py",
+          "src/pipeline/model_inference.py",
+          "src/strategy/reality_gap_evaluator.py"
+        ],
+        "grep_patterns": [
+          "def apply_m2_legacy_time_compat_shim",
+          "apply_m2_legacy_time_compat_shim("
+        ],
+        "config_key": "",
+        "test_command": ".\\.venv\\Scripts\\python.exe -m pytest tests/unit/test_sprint63_m2_rolling_gate.py -k compat_shim"
+      },
+      "api_evidence": {
+        "endpoint": "",
+        "payload_field": ""
+      },
+      "frontend_evidence": {
+        "component": "",
+        "jsx_pattern": "",
+        "element_id": "",
+        "api_import_required": ""
+      }
+    },
+    {
+      "id": "AC-S63-02",
+      "epic": "E-63A",
+      "story": "US-631",
+      "priority": "P0",
+      "requirement": "Loading MB_m2_match2_win_15_0129_m2_match2.json yields still_missing == 0/244 after compat shim while preserving the 25% SCHEMA-GUARD abort threshold when m2_global_* is missing.",
+      "backend_evidence": {
+        "files": [
+          "src/strategy/rolling_confidence_gate.py",
+          "src/strategy/reality_gap_evaluator.py"
+        ],
+        "grep_patterns": [
+          "m2_global_",
+          "SCHEMA-GUARD"
+        ],
+        "config_key": "",
+        "test_command": ".\\.venv\\Scripts\\python.exe -m pytest tests/unit/test_sprint63_m2_rolling_gate.py -k compat_shim_zero_missing"
+      },
+      "api_evidence": {
+        "endpoint": "",
+        "payload_field": ""
+      },
+      "frontend_evidence": {
+        "component": "",
+        "jsx_pattern": "",
+        "element_id": "",
+        "api_import_required": ""
+      }
+    },
+    {
+      "id": "AC-S63-03",
+      "epic": "E-63A",
+      "story": "US-631",
+      "priority": "P0",
+      "requirement": "Compat shim is strict no-op on non-legacy models (m1_match2, m3_match2, new M2 models) and achieves LIVE vs Sandbox probability parity < 1e-6.",
+      "backend_evidence": {
+        "files": [
+          "src/strategy/rolling_confidence_gate.py"
+        ],
+        "grep_patterns": [
+          "apply_m2_legacy_time_compat_shim"
+        ],
+        "config_key": "",
+        "test_command": ".\\.venv\\Scripts\\python.exe -m pytest tests/unit/test_sprint63_m2_rolling_gate.py -k compat_shim_noop_and_parity"
+      },
+      "api_evidence": {
+        "endpoint": "",
+        "payload_field": ""
+      },
+      "frontend_evidence": {
+        "component": "",
+        "jsx_pattern": "",
+        "element_id": "",
+        "api_import_required": ""
+      }
+    },
+    {
+      "id": "AC-S63-04",
+      "epic": "E-63A",
+      "story": "US-632",
+      "priority": "P0",
+      "requirement": "RealityGapEvaluator parses clean 2D prize counts (len >= 2) and settles match2 tickets by true multi-hit nhay * unit_payout for both OFFLINE and ONLINE tables.",
+      "backend_evidence": {
+        "files": [
+          "src/strategy/reality_gap_evaluator.py"
+        ],
+        "grep_patterns": [
+          "prize_counts",
+          "total_nhay"
+        ],
+        "config_key": "",
+        "test_command": ".\\.venv\\Scripts\\python.exe -m pytest tests/unit/test_sprint63_m2_rolling_gate.py -k multi_hit_settlement"
+      },
+      "api_evidence": {
+        "endpoint": "",
+        "payload_field": ""
+      },
+      "frontend_evidence": {
+        "component": "",
+        "jsx_pattern": "",
+        "element_id": "",
+        "api_import_required": ""
+      }
+    },
+    {
+      "id": "AC-S63-05",
+      "epic": "E-63A",
+      "story": "US-632",
+      "priority": "P0",
+      "requirement": "Audit output JSON reports both binary_hits/win_rate_binary and total_nhay/nhay_rate without breaking top2 or combo ONCE_PER_DAY settlement.",
+      "backend_evidence": {
+        "files": [
+          "src/strategy/reality_gap_evaluator.py"
+        ],
+        "grep_patterns": [
+          "total_nhay",
+          "nhay_rate"
+        ],
+        "config_key": "",
+        "test_command": ".\\.venv\\Scripts\\python.exe -m pytest tests/unit/test_sprint63_m2_rolling_gate.py -k audit_telemetry_and_combo_untouched"
+      },
+      "api_evidence": {
+        "endpoint": "",
+        "payload_field": ""
+      },
+      "frontend_evidence": {
+        "component": "",
+        "jsx_pattern": "",
+        "element_id": "",
+        "api_import_required": ""
+      }
+    },
+    {
+      "id": "AC-S63-06",
+      "epic": "E-63A",
+      "story": "US-632",
+      "priority": "P0",
+      "requirement": "Re-auditing win_15_0129 over 2026-08-23..2026-11-20 captures the exact +16 extra nhay (+6,400,000 VND) compared to legacy binary-hit.",
+      "backend_evidence": {
+        "files": [
+          "src/strategy/reality_gap_evaluator.py"
+        ],
+        "grep_patterns": [
+          "prize_counts"
+        ],
+        "config_key": "",
+        "test_command": ".\\.venv\\Scripts\\python.exe -m pytest tests/unit/test_sprint63_m2_rolling_gate.py -k win15_extra_nhay_parity"
+      },
+      "api_evidence": {
+        "endpoint": "",
+        "payload_field": ""
+      },
+      "frontend_evidence": {
+        "component": "",
+        "jsx_pattern": "",
+        "element_id": "",
+        "api_import_required": ""
+      }
+    },
+    {
+      "id": "AC-S63-07",
+      "epic": "E-63B",
+      "story": "US-633",
+      "priority": "P0",
+      "requirement": "CausalRollingConfidenceGate computes strictly causal (date < infer_date, W=60) mid-rank percentiles r_p1 and r_raw_gap12 with zero future lookahead.",
+      "backend_evidence": {
+        "files": [
+          "src/strategy/rolling_confidence_gate.py"
+        ],
+        "grep_patterns": [
+          "class CausalRollingConfidenceGate",
+          "compute_midrank_percentile"
+        ],
+        "config_key": "",
+        "test_command": ".\\.venv\\Scripts\\python.exe -m pytest tests/unit/test_sprint63_m2_rolling_gate.py -k rolling_gate_zero_leakage"
+      },
+      "api_evidence": {
+        "endpoint": "",
+        "payload_field": ""
+      },
+      "frontend_evidence": {
+        "component": "",
+        "jsx_pattern": "",
+        "element_id": "",
+        "api_import_required": ""
+      }
+    },
+    {
+      "id": "AC-S63-08",
+      "epic": "E-63B",
+      "story": "US-633",
+      "priority": "P0",
+      "requirement": "CausalRollingConfidenceGate supports configurable sniper_2gate (0/0/1) and smart_tier_rg (0/1B:1/T2:2) modes via rolling_gate config block, failing closed on invalid/flat arrays or < min_warmup_days (20).",
+      "backend_evidence": {
+        "files": [
+          "src/strategy/rolling_confidence_gate.py"
+        ],
+        "grep_patterns": [
+          "sniper_2gate",
+          "smart_tier_rg",
+          "INSUFFICIENT_ROLLING_WARMUP"
+        ],
+        "config_key": "models_champion/*m2_match2*_threshold.json#rolling_gate.submode",
+        "test_command": ".\\.venv\\Scripts\\python.exe -m pytest tests/unit/test_sprint63_m2_rolling_gate.py -k rolling_gate_modes_and_failclosed"
+      },
+      "api_evidence": {
+        "endpoint": "",
+        "payload_field": ""
+      },
+      "frontend_evidence": {
+        "component": "",
+        "jsx_pattern": "",
+        "element_id": "",
+        "api_import_required": ""
+      }
+    },
+    {
+      "id": "AC-S63-09",
+      "epic": "E-63B",
+      "story": "US-633",
+      "priority": "P0",
+      "requirement": "Per-champion rolling history buffer persists atomically in cache/rolling_gate_history/<champion_id>.jsonl with idempotent date upsert and same-model 60d cold-start backfill.",
+      "backend_evidence": {
+        "files": [
+          "src/strategy/rolling_confidence_gate.py"
+        ],
+        "grep_patterns": [
+          "rolling_gate_history",
+          "upsert_history_record"
+        ],
+        "config_key": "",
+        "test_command": ".\\.venv\\Scripts\\python.exe -m pytest tests/unit/test_sprint63_m2_rolling_gate.py -k rolling_history_persistence"
+      },
+      "api_evidence": {
+        "endpoint": "",
+        "payload_field": ""
+      },
+      "frontend_evidence": {
+        "component": "",
+        "jsx_pattern": "",
+        "element_id": "",
+        "api_import_required": ""
+      }
+    },
+    {
+      "id": "AC-S63-10",
+      "epic": "E-63B",
+      "story": "US-634",
+      "priority": "P0",
+      "requirement": "model_inference.py dispatches gate_mode=='rolling_2gate' to CausalRollingConfidenceGate, persists tier/stake_multiplier/r_p1/r_raw_gap12 in gate_status_record, and clears proba_dict on PASS while retaining raw_proba_dict. [GAP-04] rolling_2gate branch MUST also run M2ElementRouter and optional evaluate_l1_selective_regime_gate() (currently only in raw_gap12/none branch at model_inference.py:L1927-2003).",
+      "backend_evidence": {
+        "files": [
+          "src/pipeline/model_inference.py"
+        ],
+        "grep_patterns": [
+          "rolling_2gate",
+          "CausalRollingConfidenceGate",
+          "stake_multiplier"
+        ],
+        "config_key": "",
+        "test_command": ".\\.venv\\Scripts\\python.exe -m pytest tests/unit/test_sprint63_m2_rolling_gate.py -k inference_rolling_gate_dispatch"
+      },
+      "api_evidence": {
+        "endpoint": "",
+        "payload_field": ""
+      },
+      "frontend_evidence": {
+        "component": "",
+        "jsx_pattern": "",
+        "element_id": "",
+        "api_import_required": ""
+      }
+    },
+    {
+      "id": "AC-S63-11",
+      "epic": "E-63B",
+      "story": "US-634",
+      "priority": "P0",
+      "requirement": "db_persistence.py skips per-number p_abs re-filtering when gate_mode=='rolling_2gate', locks max_k=1 for thr_pct=99, and preserves byte-identical behavior for legacy m1/m3 models.",
+      "backend_evidence": {
+        "files": [
+          "src/pipeline/db_persistence.py"
+        ],
+        "grep_patterns": [
+          "rolling_2gate",
+          "stake_multiplier"
+        ],
+        "config_key": "",
+        "test_command": ".\\.venv\\Scripts\\python.exe -m pytest tests/unit/test_sprint63_m2_rolling_gate.py -k db_persistence_top1_decoupled"
+      },
+      "api_evidence": {
+        "endpoint": "",
+        "payload_field": ""
+      },
+      "frontend_evidence": {
+        "component": "",
+        "jsx_pattern": "",
+        "element_id": "",
+        "api_import_required": ""
+      }
+    },
+    {
+      "id": "AC-S63-12",
+      "epic": "E-63B",
+      "story": "US-634",
+      "priority": "P0",
+      "requirement": "RealityGapEvaluator executes the exact same CausalRollingConfidenceGate branch and matches simulated LIVE picks & PASS/ACTIVE status across 90 days with 0 mismatches.",
+      "backend_evidence": {
+        "files": [
+          "src/strategy/reality_gap_evaluator.py"
+        ],
+        "grep_patterns": [
+          "rolling_2gate",
+          "CausalRollingConfidenceGate"
+        ],
+        "config_key": "",
+        "test_command": ".\\.venv\\Scripts\\python.exe -m pytest tests/unit/test_sprint63_m2_rolling_gate.py -k live_sandbox_90d_parity"
+      },
+      "api_evidence": {
+        "endpoint": "",
+        "payload_field": ""
+      },
+      "frontend_evidence": {
+        "component": "",
+        "jsx_pattern": "",
+        "element_id": "",
+        "api_import_required": ""
+      }
+    },
+    {
+      "id": "AC-S63-13",
+      "epic": "E-63B",
+      "story": "US-635",
+      "priority": "P0",
+      "requirement": "MB_m2_match2_win_15_0129_m2_match2_threshold.json is configured with thr_pct=99.0, gate_mode='rolling_2gate', submode='sniper_2gate', window_days=60 and passes 90d multi-hit RealityGapEvaluator audit (status=PASS, missing=0). [GAP-02] MUST set ALL THREE: best_gene.thr_pct=99.0, gene.thr_pct=99.0, root thr_pct=99.0 (BUG-FIX 62-C1 reads best_gene first at db_persistence.py:L223-230). [GAP-05] Direct file move bypasses PromotionGate; if API promote needed later, add promotion_evidence or add win_15_0129 to legacy_grandfathered_models.",
+      "backend_evidence": {
+        "files": [
+          "models_champion/MB_m2_match2_win_15_0129_m2_match2_threshold.json",
+          "models_champion/MB_m2_match2_win_15_0129_m2_match2_audit.json"
+        ],
+        "grep_patterns": [
+          "\"gate_mode\": \"rolling_2gate\"",
+          "\"submode\": \"sniper_2gate\""
+        ],
+        "config_key": "models_champion/MB_m2_match2_win_15_0129_m2_match2_threshold.json#rolling_gate.submode",
+        "test_command": ".\\.venv\\Scripts\\python.exe -m pytest tests/unit/test_sprint63_m2_rolling_gate.py -k m2_win15_audit_pass"
+      },
+      "api_evidence": {
+        "endpoint": "",
+        "payload_field": ""
+      },
+      "frontend_evidence": {
+        "component": "",
+        "jsx_pattern": "",
+        "element_id": "",
+        "api_import_required": ""
+      }
+    },
+    {
+      "id": "AC-S63-14",
+      "epic": "E-63B",
+      "story": "US-635",
+      "priority": "P0",
+      "requirement": "config/trade_champions.json restores m2_match2 to selected_models after PASS audit and dry-run daily inference produces valid ACTIVE (1 num) or PASS status without error.",
+      "backend_evidence": {
+        "files": [
+          "config/trade_champions.json"
+        ],
+        "grep_patterns": [
+          "\"m2_match2\""
+        ],
+        "config_key": "config/trade_champions.json#selected_models",
+        "test_command": ".\\.venv\\Scripts\\python.exe -m pytest tests/unit/test_sprint63_m2_rolling_gate.py -k m2_trade_champions_active"
+      },
+      "api_evidence": {
+        "endpoint": "",
+        "payload_field": ""
+      },
+      "frontend_evidence": {
+        "component": "",
+        "jsx_pattern": "",
+        "element_id": "",
+        "api_import_required": ""
+      }
+    },
+    {
+      "id": "AC-S63-15",
+      "epic": "E-63B",
+      "story": "US-635",
+      "priority": "P0",
+      "requirement": "M2 30-day pilot circuit-breaker thresholds (lose_streak >= 6 or drawdown >= 1.5x MaxDD) are configured and verified by unit test. Emergency rollback via UC-6304 (3-step: gate_mode→none, remove from selected_models, buffer read-only). [CR1-F4] Pilot is operational validation (MDE ≈ 44%); statistical evidence relies on 760d OOS + R-63-01 Bootstrap/FDR. Definition of Done for un-quarantine [CR1-REC-QA4]: ROI_ON >= 0%, nhay_rate >= 1.0, lose_streak_max <= 9, DD <= 2×MaxDD_OOS.",
+      "backend_evidence": {
+        "files": [
+          "src/strategy/rolling_confidence_gate.py"
+        ],
+        "grep_patterns": [
+          "check_pilot_circuit_breaker"
+        ],
+        "config_key": "models_champion/MB_m2_match2_win_15_0129_m2_match2_threshold.json#rolling_gate.pilot_guard",
+        "test_command": ".\\.venv\\Scripts\\python.exe -m pytest tests/unit/test_sprint63_m2_rolling_gate.py -k pilot_circuit_breaker"
+      },
+      "api_evidence": {
+        "endpoint": "",
+        "payload_field": ""
+      },
+      "frontend_evidence": {
+        "component": "",
+        "jsx_pattern": "",
+        "element_id": "",
+        "api_import_required": ""
+      }
+    },
+    {
+      "id": "AC-S63-16",
+      "epic": "E-63C",
+      "story": "US-636",
+      "priority": "P1",
+      "requirement": "resolve_schema_profile_columns() in base_stream_trainer.py restores all 10 ASTRO_CORE columns into v2.7_m2_pure.",
+      "backend_evidence": {
+        "files": [
+          "src/strategy/trainers/base_stream_trainer.py"
+        ],
+        "grep_patterns": [
+          "_M2_ASTRO_CORE_COLS",
+          "v2.7_m2_pure"
+        ],
+        "config_key": "",
+        "test_command": ".\\.venv\\Scripts\\python.exe -m pytest tests/unit/test_sprint63_m2_rolling_gate.py -k m2_pure_astro_restored"
+      },
+      "api_evidence": {
+        "endpoint": "",
+        "payload_field": ""
+      },
+      "frontend_evidence": {
+        "component": "",
+        "jsx_pattern": "",
+        "element_id": "",
+        "api_import_required": ""
+      }
+    },
+    {
+      "id": "AC-S63-17",
+      "epic": "E-63C",
+      "story": "US-636",
+      "priority": "P1",
+      "requirement": "v2.7_m2_signal_full profile is registered in resolve_schema_profile_columns() and CemeteryAwareSampler.CURRENT_RULE_VERSION is bumped to s63_v29_m2_rolling_gate. [GAP-01] MUST also add 'v2.7_m2_signal_full' to VALID_SCHEMAS frozenset in src/data/feature_cache.py:L45-53 to prevent silent schema drop. [GAP-06] Cemetery bump to s63_v29 affects ALL streams (M1/M3 Cemetery also resets).",
+      "backend_evidence": {
+        "files": [
+          "src/strategy/trainers/base_stream_trainer.py"
+        ],
+        "grep_patterns": [
+          "v2.7_m2_signal_full",
+          "s63_v29_m2_rolling_gate"
+        ],
+        "config_key": "",
+        "test_command": ".\\.venv\\Scripts\\python.exe -m pytest tests/unit/test_sprint63_m2_rolling_gate.py -k m2_signal_full_and_cemetery_bump"
+      },
+      "api_evidence": {
+        "endpoint": "",
+        "payload_field": ""
+      },
+      "frontend_evidence": {
+        "component": "",
+        "jsx_pattern": "",
+        "element_id": "",
+        "api_import_required": ""
+      }
+    },
+    {
+      "id": "AC-S63-18",
+      "epic": "E-63C",
+      "story": "US-636",
+      "priority": "P1",
+      "requirement": "leakage_scan.py passes 100% on updated M2 schema profiles with zero target or future column leakage.",
+      "backend_evidence": {
+        "files": [
+          "src/scripts/leakage_scan.py",
+          "src/strategy/trainers/base_stream_trainer.py"
+        ],
+        "grep_patterns": [
+          "v2.7_m2_pure"
+        ],
+        "config_key": "",
+        "test_command": ".\\.venv\\Scripts\\python.exe -m src.scripts.leakage_scan"
+      },
+      "api_evidence": {
+        "endpoint": "",
+        "payload_field": ""
+      },
+      "frontend_evidence": {
+        "component": "",
+        "jsx_pattern": "",
+        "element_id": "",
+        "api_import_required": ""
+      }
+    },
+    {
+      "id": "AC-S63-19",
+      "epic": "E-63C",
+      "story": "US-637",
+      "priority": "P1",
+      "requirement": "config/evolution_engine.yaml defines M2 Optuna overrides locking thr_pct=[99], gate_mode_allowlist=['rolling_2gate','raw_gap12'] (excluding daily_z), and prioritizing catboost_poisson + soft_boost. [GAP-04] MUST add 'rolling_2gate' to gate_mode_allowlist (currently only raw_gap12/none/daily_z at base_stream_trainer.py:L734) and ensure M2ElementRouter + L1 Regime Gate run inside rolling_2gate branch.",
+      "backend_evidence": {
+        "files": [
+          "config/evolution_engine.yaml",
+          "src/strategy/trainers/base_stream_trainer.py"
+        ],
+        "grep_patterns": [
+          "sprint63",
+          "rolling_2gate"
+        ],
+        "config_key": "config/evolution_engine.yaml#sprint63.m2_match2",
+        "test_command": ".\\.venv\\Scripts\\python.exe -m pytest tests/unit/test_sprint63_m2_rolling_gate.py -k m2_optuna_search_space_lock"
+      },
+      "api_evidence": {
+        "endpoint": "",
+        "payload_field": ""
+      },
+      "frontend_evidence": {
+        "component": "",
+        "jsx_pattern": "",
+        "element_id": "",
+        "api_import_required": ""
+      }
+    },
+    {
+      "id": "AC-S63-20",
+      "epic": "E-63C",
+      "story": "US-637",
+      "priority": "P1",
+      "requirement": "BaseStreamTrainer evaluates rolling_2gate causally inside WFO/Vault using CausalRollingConfidenceGate and persists rolling_gate metadata into harvested threshold JSON. [GAP-03] MUST use predict_raw_safe() (not predict_proba_safe()) for p1/raw_gap12 on Poisson/Ranking models to avoid min-max normalize clamping p1=1.0. [GAP-04] Wire rolling gate warmup into Vault holdout evaluation (base_stream_trainer.py:L4910-4918).",
+      "backend_evidence": {
+        "files": [
+          "src/strategy/trainers/base_stream_trainer.py"
+        ],
+        "grep_patterns": [
+          "rolling_2gate",
+          "rolling_gate"
+        ],
+        "config_key": "",
+        "test_command": ".\\.venv\\Scripts\\python.exe -m pytest tests/unit/test_sprint63_m2_rolling_gate.py -k trainer_rolling_2gate_wfo"
+      },
+      "api_evidence": {
+        "endpoint": "",
+        "payload_field": ""
+      },
+      "frontend_evidence": {
+        "component": "",
+        "jsx_pattern": "",
+        "element_id": "",
+        "api_import_required": ""
+      }
+    },
+    {
+      "id": "AC-S63-21",
+      "epic": "E-63C",
+      "story": "US-637",
+      "priority": "P1",
+      "requirement": "Cloud Train packaging via HubClient remains < 500MB with 0 forbidden files (.jsonl, .db, >50MB) from models_champion/ and excludes cache/rolling_gate_history/.",
+      "backend_evidence": {
+        "files": [
+          "src/mlops/hub_client.py"
+        ],
+        "grep_patterns": [
+          "FORBIDDEN_EXTENSIONS",
+          "MAX_FILE_SIZE_BYTES"
+        ],
+        "config_key": "",
+        "test_command": ".\\.venv\\Scripts\\python.exe -m pytest tests/unit/test_sprint63_m2_rolling_gate.py -k cloud_payload_guard"
+      },
+      "api_evidence": {
+        "endpoint": "",
+        "payload_field": ""
+      },
+      "frontend_evidence": {
+        "component": "",
+        "jsx_pattern": "",
+        "element_id": "",
+        "api_import_required": ""
+      }
+    },
+    {
+      "id": "AC-S63-22",
+      "epic": "E-63D",
+      "story": "US-638",
+      "priority": "P1",
+      "requirement": "CIOConfidenceAdvisor.compute_p_abs() optimizes multi-hit EV/Sharpe across percentiles 5..90 instead of early-breaking at P5 binary-hit.",
+      "backend_evidence": {
+        "files": [
+          "src/strategy/cio_confidence_advisor.py"
+        ],
+        "grep_patterns": [
+          "oos_multi_hit_ev_scan"
+        ],
+        "config_key": "",
+        "test_command": ".\\.venv\\Scripts\\python.exe -m pytest tests/unit/test_sprint63_m2_rolling_gate.py -k cio_multi_hit_ev_scan"
+      },
+      "api_evidence": {
+        "endpoint": "",
+        "payload_field": ""
+      },
+      "frontend_evidence": {
+        "component": "",
+        "jsx_pattern": "",
+        "element_id": "",
+        "api_import_required": ""
+      }
+    },
+    {
+      "id": "AC-S63-23",
+      "epic": "E-63D",
+      "story": "US-638",
+      "priority": "P1",
+      "requirement": "resolve_p_abs() returns bypass provenance ('rolling_2gate_managed') for champions running gate_mode=='rolling_2gate' so CIO static cache never overrides them.",
+      "backend_evidence": {
+        "files": [
+          "src/pipeline/model_inference.py"
+        ],
+        "grep_patterns": [
+          "rolling_2gate_managed"
+        ],
+        "config_key": "",
+        "test_command": ".\\.venv\\Scripts\\python.exe -m pytest tests/unit/test_sprint63_m2_rolling_gate.py -k resolve_pabs_rolling_bypass"
+      },
+      "api_evidence": {
+        "endpoint": "",
+        "payload_field": ""
+      },
+      "frontend_evidence": {
+        "component": "",
+        "jsx_pattern": "",
+        "element_id": "",
+        "api_import_required": ""
+      }
+    },
+    {
+      "id": "AC-S63-24",
+      "epic": "E-63D",
+      "story": "US-638",
+      "priority": "P1",
+      "requirement": "CIOConfidenceAdvisor.run_full_advisory() preserves valid m1_match2 and m3_match2 cache entries without regression.",
+      "backend_evidence": {
+        "files": [
+          "src/strategy/cio_confidence_advisor.py"
+        ],
+        "grep_patterns": [
+          "oos_multi_hit_ev_scan"
+        ],
+        "config_key": "",
+        "test_command": ".\\.venv\\Scripts\\python.exe -m pytest tests/unit/test_sprint63_m2_rolling_gate.py -k cio_non_regression"
+      },
+      "api_evidence": {
+        "endpoint": "",
+        "payload_field": ""
+      },
+      "frontend_evidence": {
+        "component": "",
+        "jsx_pattern": "",
+        "element_id": "",
+        "api_import_required": ""
+      }
+    },
+    {
+      "id": "AC-S63-25",
+      "epic": "E-63D",
+      "story": "US-639",
+      "priority": "P1",
+      "requirement": "Hermetic TDD suite tests/unit/test_sprint63_m2_rolling_gate.py covers all 27 Sprint 63 ACs with zero external side effects.",
+      "backend_evidence": {
+        "files": [
+          "tests/unit/test_sprint63_m2_rolling_gate.py"
+        ],
+        "grep_patterns": [
+          "test_rolling_gate_zero_leakage",
+          "test_live_sandbox_90d_parity"
+        ],
+        "config_key": "",
+        "test_command": ".\\.venv\\Scripts\\python.exe -m pytest tests/unit/test_sprint63_m2_rolling_gate.py -q"
+      },
+      "api_evidence": {
+        "endpoint": "",
+        "payload_field": ""
+      },
+      "frontend_evidence": {
+        "component": "",
+        "jsx_pattern": "",
+        "element_id": "",
+        "api_import_required": ""
+      }
+    },
+    {
+      "id": "AC-S63-26",
+      "epic": "E-63D",
+      "story": "US-639",
+      "priority": "P1",
+      "requirement": "Full regression QA gate passes (pytest tests/unit, taxonomy_guard --no-heal, leakage_scan, dry-run inference).",
+      "backend_evidence": {
+        "files": [
+          "tests/unit/test_sprint63_m2_rolling_gate.py"
+        ],
+        "grep_patterns": [
+          "test_m2_trade_champions_active"
+        ],
+        "config_key": "",
+        "test_command": ".\\.venv\\Scripts\\python.exe -m pytest tests/unit -q && .\\.venv\\Scripts\\python.exe tools/taxonomy_guard.py --no-heal && .\\.venv\\Scripts\\python.exe -m src.scripts.leakage_scan"
+      },
+      "api_evidence": {
+        "endpoint": "",
+        "payload_field": ""
+      },
+      "frontend_evidence": {
+        "component": "",
+        "jsx_pattern": "",
+        "element_id": "",
+        "api_import_required": ""
+      }
+    },
+    {
+      "id": "AC-S63-27",
+      "epic": "E-63D",
+      "story": "US-639",
+      "priority": "P1",
+      "requirement": "Workspace root directory remains clean with zero temporary, scratch, or log files outside .abi_cache/tmp/.",
+      "backend_evidence": {
+        "files": [
+          "tools/taxonomy_guard.py"
+        ],
+        "grep_patterns": [
+          "no-heal"
+        ],
+        "config_key": "",
+        "test_command": ".\\.venv\\Scripts\\python.exe tools/taxonomy_guard.py --no-heal"
+      },
+      "api_evidence": {
+        "endpoint": "",
+        "payload_field": ""
+      },
+      "frontend_evidence": {
+        "component": "",
+        "jsx_pattern": "",
+        "element_id": "",
+        "api_import_required": ""
+      }
+    }
+  ]
+}

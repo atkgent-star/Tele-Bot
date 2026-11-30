@@ -665,6 +665,18 @@ _PURE_BASE_ANCHORS = (
     "regime_dim_3",
     "regime_dim_9",
 )
+_M2_ASTRO_CORE_COLS = (
+    "bazi_day_stem",
+    "bazi_day_branch",
+    "bazi_hour_stem",
+    "bazi_hour_branch",
+    "bazi_day_element",
+    "tiet_khi_sin",
+    "tiet_khi_cos",
+    "qimen_ju",
+    "qimen_duty_star",
+    "qimen_duty_door",
+)
 
 
 def resolve_schema_profile_columns(
@@ -690,6 +702,12 @@ def resolve_schema_profile_columns(
     m1_extra = [c for c in cols if c in _M1_CAUSAL_EXTRA_SET and c not in _META_AND_TARGET_COLS]
     m2_all = [c for c in cols if c.startswith("m2_") and c not in _META_AND_TARGET_COLS]
     m2_global = [c for c in m2_all if not any(h in c for h in _M2_USER_HASHES)]
+    m2_astro = [c for c in _M2_ASTRO_CORE_COLS if c in cols and c not in _META_AND_TARGET_COLS]
+    m2_regime_stat = [
+        c for c in cols
+        if (c.startswith("regime_dim_") or c.startswith("cs_z_") or c.startswith("rx_"))
+        and c not in _META_AND_TARGET_COLS
+    ]
     m3_all = [c for c in cols if c.startswith("m3_") and c not in _META_AND_TARGET_COLS]
     pure_anchors = [c for c in _PURE_BASE_ANCHORS if c in cols and c not in _META_AND_TARGET_COLS]
 
@@ -698,9 +716,12 @@ def resolve_schema_profile_columns(
     elif profile == "v2.7_m1_core_plus":
         chosen = m1_clean + m1_extra
     elif profile == "v2.7_m2_pure":
-        chosen = m2_global + [c for c in pure_anchors if c not in m2_global]
+        # Restore 10 ASTRO_CORE columns into pure M2 profile (Khôi phục 10 cột ASTRO_CORE cho schema thuần M2)
+        chosen = m2_global + m2_astro + [c for c in pure_anchors if c not in m2_global and c not in m2_astro]
     elif profile == "v2.7_m2_global_core":
         chosen = m1_clean + m2_global
+    elif profile == "v2.7_m2_signal_full":
+        chosen = m2_all + m2_astro + m2_regime_stat + pure_anchors
     elif profile == "v2.7_m3_pure":
         chosen = m3_all + [c for c in pure_anchors if c not in m3_all]
     elif profile == "v2.7_m3_hybrid":
@@ -731,7 +752,11 @@ def _resolve_sprint60_gate_search_choices(evolution_cfg: Optional[Dict[str, Any]
     (Đọc các mức chọn lọc L1 gate từ evolution_engine.yaml nhằm chống tình trạng Vault 0 lệnh.)
     """
     s60 = (evolution_cfg or {}).get("sprint60", {}) if isinstance(evolution_cfg, dict) else {}
-    raw_modes = [str(m).strip() for m in (s60.get("gate_mode_allowlist") or []) if str(m).strip() in ("raw_gap12", "none", "daily_z")]
+    raw_modes = [
+        str(m).strip()
+        for m in (s60.get("gate_mode_allowlist") or [])
+        if str(m).strip() in ("rolling_2gate", "raw_gap12", "none", "daily_z")
+    ]
     raw_top_day = [int(x) for x in (s60.get("select_top_day_pct_choices") or []) if 1 <= int(x) <= 100]
     raw_ent = [int(x) for x in (s60.get("max_regime_entropy_pct_choices") or []) if 1 <= int(x) <= 100]
     raw_shift = [int(x) for x in (s60.get("max_regime_shift_pct_choices") or []) if 1 <= int(x) <= 100]
@@ -741,6 +766,27 @@ def _resolve_sprint60_gate_search_choices(evolution_cfg: Optional[Dict[str, Any]
         "max_regime_entropy_pct_choices": raw_ent or [25, 30, 40, 50, 70],
         "max_regime_shift_pct_choices": raw_shift or [60, 70, 85],
     }
+
+
+def _resolve_sprint63_stream_overrides(
+    evolution_cfg: Optional[Dict[str, Any]],
+    module_name: str = "",
+    stream_name: str = "",
+) -> Dict[str, Any]:
+    """Resolve Sprint 63 stream-specific Optuna overrides strictly scoped to m2_match2 (US-637).
+    (Đọc cấu hình Optuna riêng cho m2_match2 từ sprint63, không ảnh hưởng M1/M3.)
+    """
+    if not isinstance(evolution_cfg, dict):
+        return {}
+    s63 = evolution_cfg.get("sprint63") or {}
+    if not isinstance(s63, dict):
+        return {}
+    mod = str(module_name or "").strip().lower()
+    st = str(stream_name or "").strip().lower()
+    if mod == "m2" and ("match2" in st or "match_2" in st):
+        ov = s63.get("m2_match2") or {}
+        return dict(ov) if isinstance(ov, dict) else {}
+    return {}
 
 
 def _resolve_sprint62_search_choices(evolution_cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
@@ -841,7 +887,7 @@ class CemeteryAwareSampler(TPESampler):
     - Dùng Min-Max Normalized Euclidean Distance với ngưỡng mặc định 0.05.
     - Miễn trừ trial warm-start khỏi bị cắt tỉa.
     """
-    CURRENT_RULE_VERSION = "s62_v28_regime_cross_interact"
+    CURRENT_RULE_VERSION = "s63_v29_m2_rolling_gate"
     GENE_SEARCH_SPACE = {
         "max_depth":        (2, 8),
         "lr":               (0.01, 0.15),
@@ -2152,6 +2198,79 @@ class BaseStreamTrainer(ABC):
             logger.debug(f"[RegimeCodebook] fit fallback: {_cbe}")
             return None
 
+    def _create_rolling_gate_session(
+        self,
+        df_src,
+        cutoff_date: Optional[str],
+        params: Optional[Dict[str, Any]],
+        element_router=None,
+        schema_profile: Optional[str] = None,
+        target_col: str = "match_2_hits",
+    ) -> Tuple[Any, Optional[Dict[str, Any]], List[Dict[str, Any]]]:
+        """Build causal same-model warmup buffer (< cutoff_date) for WFO/Vault rolling_2gate (GAP-03 & GAP-04).
+        (Xây dựng bộ đệm lịch sử nhân quả cùng model < cutoff_date cho WFO/Vault khi dùng rolling_2gate.)
+        """
+        gate_mode = str((params or {}).get("gate_mode", "") or "").strip().lower()
+        if gate_mode != "rolling_2gate":
+            return None, None, []
+
+        from src.strategy.rolling_confidence_gate import (
+            CausalRollingConfidenceGate,
+            compute_day_p1_and_raw_gap12,
+            resolve_rolling_gate_config,
+        )
+
+        rg_cfg = resolve_rolling_gate_config(params or {})
+        rg_gate = CausalRollingConfidenceGate()
+        win_days = int(rg_cfg.get("window_days", 60) or 60)
+        history: List[Dict[str, Any]] = []
+
+        if df_src is None or len(df_src) == 0 or "date" not in df_src.columns or not cutoff_date:
+            return rg_gate, rg_cfg, history
+
+        cut10 = str(cutoff_date)[:10]
+        d10_series = df_src["date"].astype(str).str.slice(0, 10)
+        past_dates = sorted(d for d in d10_series.unique() if d < cut10)
+        if not past_dates:
+            return rg_gate, rg_cfg, history
+
+        warm_dates = past_dates[-win_days:]
+        df_w = df_src[d10_series.isin(set(warm_dates))].copy()
+        if df_w.empty:
+            return rg_gate, rg_cfg, history
+
+        eff_target = target_col if target_col in df_w.columns else (
+            "match_2_hits" if "match_2_hits" in df_w.columns else str(df_w.columns[-1])
+        )
+        X_w, _, w_kept = self._prepare_data_with_index_compat(
+            df_w, eff_target, fit_encoders=False, schema_profile=schema_profile
+        )
+        if len(w_kept) == 0:
+            return rg_gate, rg_cfg, history
+        from src.strategy.trainers.hierarchical_trainer import HierarchicalWrapper
+        if isinstance(self.model, HierarchicalWrapper):
+            _set_hierarchical_prediction_context(self.model, df_w, w_kept)
+
+        # GAP-03: MUST score warmup days using predict_raw_safe() for Poisson/Ranking models
+        raw_w = np.asarray(self.predict_raw_safe(X_w), dtype=np.float64)
+        w_dates = np.asarray([str(df_w.loc[idx].get("date", ""))[:10] for idx in w_kept])
+        ctx_map = getattr(self, "_element_ctx_dict_cache", None) or {}
+        er_mode = getattr(element_router, "router_mode", "off") if element_router is not None else "off"
+
+        for wd in sorted(np.unique(w_dates)):
+            if wd >= cut10:
+                continue
+            pos = np.flatnonzero(w_dates == wd)
+            day_scores = raw_w[pos]
+            if element_router is not None and er_mode in ("soft_boost", "hard_filter") and "number" in df_w.columns:
+                nums_arr = df_w.loc[[w_kept[p] for p in pos], "number"].values
+                day_scores, _, _ = element_router.apply_to_number_scores(nums_arr, day_scores, ctx_map.get(wd))
+            p1, rg, ok = compute_day_p1_and_raw_gap12(day_scores)
+            if ok:
+                history.append({"date": wd, "p1": float(p1), "raw_gap12": float(rg)})
+
+        return rg_gate, rg_cfg, history
+
     def _apply_daily_l1_selection(
         self,
         day_preds: np.ndarray,
@@ -2163,10 +2282,14 @@ class BaseStreamTrainer(ABC):
         element_router=None,
         element_ctx_row=None,
         codebook_model=None,
+        rolling_gate=None,
+        rolling_cfg: Optional[Dict[str, Any]] = None,
+        rolling_history: Optional[List[Dict[str, Any]]] = None,
+        day_date_str: Optional[str] = None,
     ) -> Tuple[np.ndarray, float]:
-        """Unified daily selection combining 2D L1 Gate & top-K quantile mask."""
+        """Unified daily selection combining 2D L1 Gate, optional Rolling 2-Gate, & top-K quantile mask."""
         gate_mode = str((params or {}).get("gate_mode", "daily_z") or "daily_z").strip().lower()
-        if gate_mode in ("raw_gap12", "none"):
+        if gate_mode in ("raw_gap12", "none", "rolling_2gate"):
             reg_d0 = None
             reg_d1 = None
             reg_d3 = None
@@ -2197,7 +2320,7 @@ class BaseStreamTrainer(ABC):
                 else None
             )
             gate_cfg = {
-                "gate_mode": gate_mode,
+                "gate_mode": "none" if gate_mode == "rolling_2gate" else gate_mode,
                 "regime_gate_axis": (gate_thresholds or {}).get(
                     "regime_gate_axis",
                     (params or {}).get("regime_gate_axis", "legacy_d0_d1"),
@@ -2225,6 +2348,35 @@ class BaseStreamTrainer(ABC):
             if not gate_res.get("allowed", True):
                 return np.zeros(len(day_preds), dtype=bool), float("inf")
             eff_scores = gate_res.get("scores", day_preds) if element_router is not None else day_preds
+
+            if gate_mode == "rolling_2gate" and rolling_gate is not None:
+                d_str = str(day_date_str)[:10] if day_date_str else (
+                    str(day_df_slice["date"].iloc[0])[:10]
+                    if (day_df_slice is not None and len(day_df_slice) > 0 and "date" in day_df_slice.columns)
+                    else ""
+                )
+                er_mode = getattr(element_router, "router_mode", "off") if element_router is not None else "off"
+                if element_router is not None and er_mode in ("soft_boost", "hard_filter"):
+                    rg_scores = np.asarray(gate_res.get("scores", day_raw_preds), dtype=np.float64)
+                else:
+                    rg_scores = np.asarray(day_raw_preds if day_raw_preds is not None and len(day_raw_preds) > 0 else day_preds, dtype=np.float64)
+                hist_list = rolling_history if rolling_history is not None else []
+                rg_res = rolling_gate.evaluate(
+                    infer_date=d_str,
+                    preds_arr=rg_scores,
+                    cfg=rolling_cfg,
+                    history=hist_list,
+                    auto_upsert=False,
+                )
+                if rolling_history is not None and d_str:
+                    rolling_history.append({
+                        "date": d_str,
+                        "p1": float(rg_res["p1"]),
+                        "raw_gap12": float(rg_res["raw_gap12"]),
+                    })
+                if not rg_res.get("allowed", False):
+                    return np.zeros(len(day_preds), dtype=bool), float("inf")
+
             return _select_daily_mask_by_thr_pct(eff_scores, thr_pct, min_z_margin=0.0)
         min_z = float((params or {}).get("min_daily_z_margin", 0.0))
         return _select_daily_mask_by_thr_pct(day_preds, thr_pct, min_z_margin=min_z)
@@ -2535,9 +2687,19 @@ class BaseStreamTrainer(ABC):
                 _st_ctx_map = getattr(self, "_element_ctx_dict_cache", None) or {}
 
                 val_dates_arr = np.asarray([str(df_val.loc[idx].get("date", "")) for idx in va_kept])
+                _st_sorted_dates = sorted(np.unique(val_dates_arr))
+                _st_cut_rg = str(_st_sorted_dates[0])[:10] if len(_st_sorted_dates) > 0 else _in_cut
+                _st_rg_gate, _st_rg_cfg, _st_rg_hist = self._create_rolling_gate_session(
+                    df_src=df_train,
+                    cutoff_date=_st_cut_rg,
+                    params=gene,
+                    element_router=_st_router,
+                    schema_profile=_schema_prof,
+                    target_col=target_col,
+                )
                 day_thresh_map = {}
                 val_alloc_mask = np.zeros(len(va_kept), dtype=bool)
-                for ud in np.unique(val_dates_arr):
+                for ud in _st_sorted_dates:
                     dp = np.flatnonzero(val_dates_arr == ud)
                     sm, dth = self._apply_daily_l1_selection(
                         day_preds=np.asarray([val_preds[p] for p in dp], dtype=np.float64),
@@ -2549,6 +2711,10 @@ class BaseStreamTrainer(ABC):
                         element_router=_st_router,
                         element_ctx_row=_st_ctx_map.get(str(ud)[:10]),
                         codebook_model=_st_cb,
+                        rolling_gate=_st_rg_gate,
+                        rolling_cfg=_st_rg_cfg,
+                        rolling_history=_st_rg_hist,
+                        day_date_str=str(ud)[:10],
                     )
                     day_thresh_map[str(ud)] = dth
                     val_alloc_mask[dp[sm]] = True
@@ -2778,7 +2944,15 @@ class BaseStreamTrainer(ABC):
                 _in_ctx_map = getattr(self, "_element_ctx_dict_cache", None) or {}
                 df_val_indexed = df_inner_val.loc[val_kept_idx]
 
-                unique_dates = np.unique(dates_v)
+                unique_dates = sorted(np.unique(dates_v))
+                _in_rg_gate, _in_rg_cfg, _in_rg_hist = self._create_rolling_gate_session(
+                    df_src=df_inner_fit,
+                    cutoff_date=str(unique_dates[0])[:10] if len(unique_dates) > 0 else _in_cutoff_d,
+                    params=params,
+                    element_router=_in_router,
+                    schema_profile=_schema_p,
+                    target_col=target_col,
+                )
                 allocated_mask = np.zeros(len(preds), dtype=bool)
                 for ud in unique_dates:
                     day_idx = np.flatnonzero(dates_v == ud)
@@ -2794,6 +2968,10 @@ class BaseStreamTrainer(ABC):
                         element_router=_in_router,
                         element_ctx_row=_in_ctx_map.get(str(ud)[:10]),
                         codebook_model=_in_cb,
+                        rolling_gate=_in_rg_gate,
+                        rolling_cfg=_in_rg_cfg,
+                        rolling_history=_in_rg_hist,
+                        day_date_str=str(ud)[:10],
                     )
                     allocated_mask[day_idx[sub_mask]] = True
 
@@ -3378,10 +3556,13 @@ class BaseStreamTrainer(ABC):
             else f"{df_full['date'].min()} → {df_full['date'].max()}"
         )
 
+        from src.strategy.rolling_confidence_gate import resolve_rolling_gate_config
+
+        _gate_mode_saved = str(gene.get("gate_mode", "daily_z"))
         meta_dict = {
             "model_family":    _resolved_model_family,
             "l1_sizing_mode":  "flat_1x",
-            "gate_mode":       str(gene.get("gate_mode", "daily_z")),
+            "gate_mode":       _gate_mode_saved,
             "regime_gate_axis": str(_gm.get("regime_gate_axis") or gene.get("regime_gate_axis") or "legacy_d0_d1"),
             "select_top_day_pct": int(gene.get("select_top_day_pct", 100)),
             "gap_threshold":   float(_gm.get("gap_threshold", 0.0)),
@@ -3426,6 +3607,8 @@ class BaseStreamTrainer(ABC):
             "wfo_certified":   True,
             "cpcv_certified":  True,
         }
+        if _gate_mode_saved == "rolling_2gate":
+            meta_dict["rolling_gate"] = resolve_rolling_gate_config(gene)
 
         # Bổ sung metrics chuẩn xác cho combo streams (Điểm 1 - MLOps Integrity Fix)
         if is_cb:
@@ -4287,6 +4470,23 @@ class BaseStreamTrainer(ABC):
             )
             _match2_thr_choices = [int(x) for x in (_s60_cfg.get("match2_thr_pct_choices") or DEFAULT_MATCH2_THR_PCT_CHOICES)]
 
+            _s63_ov = _resolve_sprint63_stream_overrides(evolution_cfg, self.module_name, self.stream_name)
+            if _s63_ov:
+                if _s63_ov.get("thr_pct_choices"):
+                    _match2_thr_choices = [int(x) for x in _s63_ov["thr_pct_choices"]]
+                if _s63_ov.get("schema_profile_allowlist"):
+                    from src.data.feature_cache import VALID_SCHEMAS as _VALID_S63
+                    _ov_schemas = [str(s).strip() for s in _s63_ov["schema_profile_allowlist"] if str(s).strip() in _VALID_S63]
+                    if _ov_schemas:
+                        _schema_choices = _ov_schemas
+                _prio_fams = _s63_ov.get("model_family_priority") or _s63_ov.get("model_family_allowlist")
+                if _prio_fams:
+                    from src.strategy.trainers.sota_model_adapter import get_available_families as _get_avail_s63
+                    _avail_set = set(_get_avail_s63())
+                    _ordered_fams = [str(f).strip() for f in _prio_fams if str(f).strip() in _avail_set]
+                    if _ordered_fams:
+                        _allowed_families = _ordered_fams
+
             from src.strategy.trainers.sota_model_adapter import objective_mode_for_family
 
             def optuna_objective(trial):
@@ -4347,7 +4547,11 @@ class BaseStreamTrainer(ABC):
                     sampled_obj_mode = "binary"
 
                 _gate_search = _resolve_sprint60_gate_search_choices(evolution_cfg)
-                _gate_modes = _gate_search["gate_mode_allowlist"]
+                _gate_modes = (
+                    [str(m).strip() for m in _s63_ov["gate_mode_allowlist"] if str(m).strip() in ("rolling_2gate", "raw_gap12", "none")]
+                    if (_s63_ov and _s63_ov.get("gate_mode_allowlist"))
+                    else _gate_search["gate_mode_allowlist"]
+                ) or _gate_search["gate_mode_allowlist"]
                 sampled_gate_mode = (
                     trial.suggest_categorical("gate_mode", _gate_modes)
                     if len(_gate_modes) > 1
@@ -4427,8 +4631,19 @@ class BaseStreamTrainer(ABC):
                     "codebook_n_clusters":     _s62_search["codebook_n_clusters"],
                     "use_regime_cross_interact": sampled_rx_interact,
                 }
+                if sampled_gate_mode == "rolling_2gate":
+                    _rg_ov = (_s63_ov.get("rolling_gate") if isinstance(_s63_ov, dict) else None) or {}
+                    params["rolling_gate"] = dict(_rg_ov) if isinstance(_rg_ov, dict) and _rg_ov else {
+                        "submode": "sniper_2gate", "window_days": 60, "min_warmup_days": 20
+                    }
+
                 if self.module_name == "m2" and "match2" in str(self.stream_name).lower():
-                    er_mode = trial.suggest_categorical("element_router_mode", ["off", "agreement_gate", "soft_boost", "hard_filter"])
+                    _er_choices = (
+                        [str(x).strip() for x in _s63_ov["element_router_mode_choices"]]
+                        if (_s63_ov and _s63_ov.get("element_router_mode_choices"))
+                        else ["off", "agreement_gate", "soft_boost", "hard_filter"]
+                    )
+                    er_mode = trial.suggest_categorical("element_router_mode", _er_choices)
                     params["element_router_mode"] = er_mode
                     if er_mode != "off":
                         params["element_router_family"] = trial.suggest_categorical("element_router_family", ["lgbm", "catboost", "ridge"])
@@ -4736,7 +4951,15 @@ class BaseStreamTrainer(ABC):
                 # [GAP-3 + BUG-ML-01 FIX] Tính threshold & chọn ứng viên theo ngày có tie-cap top-K + 2D L1 Gate cho Outer Gate
                 val_dates = [str(df_val.loc[idx].get("date", "")) for idx in val_kept_idx]
                 val_dates_arr = np.asarray(val_dates)
-                unique_val_dates = np.unique(val_dates_arr)
+                unique_val_dates = sorted(np.unique(val_dates_arr))
+                _f_rg_gate, _f_rg_cfg, _f_rg_hist = self._create_rolling_gate_session(
+                    df_src=df_train,
+                    cutoff_date=str(unique_val_dates[0])[:10] if len(unique_val_dates) > 0 else (str(getattr(fold, "train_end", ""))[:10] or None),
+                    params=gene,
+                    element_router=_f_router,
+                    schema_profile=gene.get("schema_profile"),
+                    target_col=target_col,
+                )
                 day_thresh_map = {}
                 val_allocated_mask = np.zeros(len(val_kept_idx), dtype=bool)
                 for ud in unique_val_dates:
@@ -4753,6 +4976,10 @@ class BaseStreamTrainer(ABC):
                         element_router=_f_router,
                         element_ctx_row=_f_ctx_map.get(str(ud)[:10]),
                         codebook_model=_f_cb,
+                        rolling_gate=_f_rg_gate,
+                        rolling_cfg=_f_rg_cfg,
+                        rolling_history=_f_rg_hist,
+                        day_date_str=str(ud)[:10],
                     )
                     day_thresh_map[str(ud)] = day_th_val
                     val_allocated_mask[day_pos[sub_mask]] = True
@@ -4902,17 +5129,45 @@ class BaseStreamTrainer(ABC):
                     if isinstance(self.model, HierarchicalWrapper):
                         _set_hierarchical_prediction_context(self.model, df_vault, vault_kept_idx)
                     vault_preds = self.predict_proba_safe(X_vault)
+                    vault_raw_preds = self.predict_raw_safe(X_vault)
                     vault_dates = [str(df_vault.loc[idx].get("date", "")) for idx in vault_kept_idx]
                     vault_dates_arr = np.asarray(vault_dates)
-                    unique_vault_dates = np.unique(vault_dates_arr)
+                    unique_vault_dates = sorted(np.unique(vault_dates_arr))
+                    _v_gate_mode = str(gene.get("gate_mode", "") or "").strip().lower()
+                    _v_rg_gate, _v_rg_cfg, _v_rg_hist = self._create_rolling_gate_session(
+                        df_src=df_full,
+                        cutoff_date=str(unique_vault_dates[0])[:10] if len(unique_vault_dates) > 0 else None,
+                        params=gene,
+                        element_router=_f_router,
+                        schema_profile=gene.get("schema_profile"),
+                        target_col=target_col,
+                    )
                     vault_day_thresh_map = {}
                     vault_allocated_mask = np.zeros(len(vault_kept_idx), dtype=bool)
                     for ud in unique_vault_dates:
                         day_pos = np.flatnonzero(vault_dates_arr == ud)
                         day_sub_preds = np.asarray([vault_preds[p] for p in day_pos], dtype=np.float64)
-                        sub_mask, day_th_val = _select_daily_mask_by_thr_pct(
-                            day_sub_preds, _thr_pct, min_z_margin=_min_z_margin
-                        )
+                        if _v_gate_mode == "rolling_2gate":
+                            day_sub_raw = np.asarray([vault_raw_preds[p] for p in day_pos], dtype=np.float64)
+                            sub_mask, day_th_val = self._apply_daily_l1_selection(
+                                day_preds=day_sub_preds,
+                                day_raw_preds=day_sub_raw,
+                                day_df_slice=df_vault.loc[[vault_kept_idx[p] for p in day_pos]],
+                                params=gene,
+                                gate_thresholds=_f_gate_thrs,
+                                thr_pct=_thr_pct,
+                                element_router=_f_router,
+                                element_ctx_row=_f_ctx_map.get(str(ud)[:10]),
+                                codebook_model=_f_cb,
+                                rolling_gate=_v_rg_gate,
+                                rolling_cfg=_v_rg_cfg,
+                                rolling_history=_v_rg_hist,
+                                day_date_str=str(ud)[:10],
+                            )
+                        else:
+                            sub_mask, day_th_val = _select_daily_mask_by_thr_pct(
+                                day_sub_preds, _thr_pct, min_z_margin=_min_z_margin
+                            )
                         vault_day_thresh_map[str(ud)] = day_th_val
                         vault_allocated_mask[day_pos[sub_mask]] = True
 
@@ -5318,8 +5573,17 @@ class BaseStreamTrainer(ABC):
                         _thr_pct_pv = resolve_effective_thr_pct(gene.get("thr_pct", gene.get("threshold_pct", 50)), self.stream_name)
                         _min_z_pv = float(gene.get("min_daily_z_margin", 0.0))
                         _pv_dates_arr = np.asarray([str(_df_vault_sub.loc[idx].get("date", "")) for idx in pv_va_kept])
+                        _pv_sorted_dates = sorted(np.unique(_pv_dates_arr))
+                        _pv_rg_gate, _pv_rg_cfg, _pv_rg_hist = self._create_rolling_gate_session(
+                            df_src=df_full,
+                            cutoff_date=str(_pv_sorted_dates[0])[:10] if len(_pv_sorted_dates) > 0 else _vc_pre,
+                            params=gene,
+                            element_router=_pv_router,
+                            schema_profile=_schema_ver if "_schema_ver" in locals() else gene.get("schema_profile"),
+                            target_col=target_col,
+                        )
                         _pv_alloc = np.zeros(len(pv_va_kept), dtype=bool)
-                        for _ud in np.unique(_pv_dates_arr):
+                        for _ud in _pv_sorted_dates:
                             _dpos = np.flatnonzero(_pv_dates_arr == _ud)
                             _sm, _ = self._apply_daily_l1_selection(
                                 day_preds=np.asarray([_pv_preds[p] for p in _dpos], dtype=np.float64),
@@ -5331,6 +5595,10 @@ class BaseStreamTrainer(ABC):
                                 element_router=_pv_router,
                                 element_ctx_row=_pv_ctx_map.get(str(_ud)[:10]),
                                 codebook_model=_pv_cb,
+                                rolling_gate=_pv_rg_gate,
+                                rolling_cfg=_pv_rg_cfg,
+                                rolling_history=_pv_rg_hist,
+                                day_date_str=str(_ud)[:10],
                             )
                             _pv_alloc[_dpos[_sm]] = True
 

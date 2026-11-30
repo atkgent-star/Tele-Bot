@@ -1077,6 +1077,12 @@ def resolve_p_abs(model_key: str, *args, **kwargs) -> ResolvedPAbs:
         try:
             with open(th_path, "r", encoding="utf-8") as f:
                 th_data = json.load(f)
+            _best_g_rpa = th_data.get("best_gene") if isinstance(th_data.get("best_gene"), dict) else {}
+            _gate_mode_rpa = str(
+                th_data.get("gate_mode") or _best_g_rpa.get("gate_mode") or ""
+            ).strip().lower()
+            if _gate_mode_rpa == "rolling_2gate":
+                return ResolvedPAbs(0.0, "rolling_2gate_managed")
             p_raw = float(
                 th_data.get(
                     "p_abs_oos_p10",
@@ -1192,6 +1198,100 @@ def _save_today_gate_status(model_key: str, status_record: dict):
     except Exception as e:
 
         logger.warning(f"[CONFIDENCE-GATE] Không thể ghi today_confidence_status.json: {e}")
+
+
+def _ensure_rolling_gate_history_if_needed(
+    gate,
+    champion_id: str,
+    model,
+    infer_date_str: str,
+    rg_cfg: dict,
+    thr_meta: dict,
+    pre_meta: dict,
+    encode_maps: Optional[dict],
+    is_ranking_mode: bool,
+    date_constant_cols: set,
+    model_feature_names: Optional[list],
+    selected_features: Optional[list],
+) -> list:
+    """Backfill W-day rolling history using the exact active model artifact when cold-started (REQ-F-6304)."""
+    history = gate.load_history(champion_id)
+    past_recs = [r for r in history if str(r.get("date", ""))[:10] < infer_date_str]
+    min_warmup = int(rg_cfg.get("min_warmup_days", 20) or 20)
+    win_days = int(rg_cfg.get("window_days", 60) or 60)
+
+    if len(past_recs) >= min_warmup:
+        return history
+    if os.environ.get("ROLLING_GATE_DISABLE_AUTO_BACKFILL", "0").strip().lower() in ("1", "true", "yes"):
+        return history
+    if not os.path.exists("dinhso.db"):
+        return history
+
+    try:
+        from src.strategy.reality_gap_evaluator import RealityGapEvaluator
+        from src.strategy.rolling_confidence_gate import apply_m2_legacy_time_compat_shim, get_rolling_gate_scores
+
+        ev = RealityGapEvaluator(db_path="dinhso.db", staging_dir="models_champion")
+        region = str((thr_meta or {}).get("region") or "MB")
+        as_of_dt = (pd.Timestamp(infer_date_str) - pd.Timedelta(days=1)).strftime("%Y-%m-%d")
+        draws_w = ev._load_draws_for_inference(region, win_days + 15, as_of=as_of_dt)
+        if not draws_w:
+            return history
+        df_w = ev._build_feature_matrix_90d(region, draws_w, encode_maps or {}, "m2_match2")
+        if df_w is None or df_w.empty:
+            return history
+
+        req_feats = list(dict.fromkeys(list(model_feature_names or []) + list(selected_features or [])))
+        df_w, _ = apply_m2_legacy_time_compat_shim(df_w, req_feats, fill_pca=True)
+        if encode_maps:
+            for col, cmap in encode_maps.items():
+                if col in df_w.columns and isinstance(cmap, dict) and (df_w[col].dtype == object or str(df_w[col].dtype) == "category"):
+                    df_w[col] = df_w[col].astype(str).map(cmap).fillna(-1).astype(int)
+
+        objective_mode = str(
+            (pre_meta or {}).get("objective_mode")
+            or (thr_meta or {}).get("objective_mode")
+            or getattr(model, "objective_mode", "binary")
+        ).strip().lower()
+
+        def _score_day_fn(day_df: pd.DataFrame) -> np.ndarray:
+            feats = model_feature_names or selected_features
+            if feats:
+                cols_use = [c for c in feats if not (is_ranking_mode and c in date_constant_cols)]
+                X_in = pd.DataFrame(
+                    {
+                        c: (
+                            pd.to_numeric(day_df[c], errors="coerce").fillna(0.0).astype("float32")
+                            if c in day_df.columns
+                            else np.zeros(len(day_df), dtype=np.float32)
+                        )
+                        for c in cols_use
+                    },
+                    index=day_df.index,
+                )
+            else:
+                X_in = day_df.copy()
+                _f64_cols = X_in.select_dtypes(include=["float64"]).columns
+                if len(_f64_cols) > 0:
+                    X_in[_f64_cols] = X_in[_f64_cols].astype("float32")
+            if hasattr(model, "predict_raw") or hasattr(model, "predict_proba"):
+                return get_rolling_gate_scores(model, X_in, objective_mode=objective_mode)
+            dmat = adapt_dmatrix_for_model(X_in, model)
+            p_arr = np.asarray(model.predict(dmat), dtype=np.float64)
+            return p_arr[:, 1] if p_arr.ndim == 2 else p_arr
+
+        gate.backfill_history_same_model(
+            champion_id=champion_id,
+            df_history=df_w,
+            score_fn=_score_day_fn,
+            target_date=infer_date_str,
+            window_days=win_days,
+            persist=True,
+        )
+        return gate.load_history(champion_id)
+    except Exception as _bf_err:
+        logger.warning(f"[ROLLING-GATE] Cold-start backfill lỗi cho {champion_id}: {_bf_err}")
+        return history
 
 
 
@@ -1725,6 +1825,27 @@ def run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_
 
             if _is_manifest_bundle and _requires_pca and not _pca_applied:
                 raise RuntimeError(f"Candidate mới thiếu PCA artifact: {_champion_path}")
+            # Sprint 63 US-631: Shared M2 legacy *-Time compat shim BEFORE [SCHEMA-GUARD] / feature alignment
+            _shim_req_feats = list(dict.fromkeys(list(_model_feature_names or []) + list(_effective_selected_features or [])))
+            if _shim_req_feats and current_X is not None:
+                from src.strategy.rolling_confidence_gate import apply_m2_legacy_time_compat_shim, _LEGACY_M2_TIME_RE
+                _has_legacy_time_req = any(_LEGACY_M2_TIME_RE.match(str(c)) for c in _shim_req_feats)
+                current_X, _shimmed_cnt = apply_m2_legacy_time_compat_shim(
+                    current_X,
+                    _shim_req_feats,
+                    fill_pca=not bool(_pca_applied),
+                )
+                if _shimmed_cnt > 0:
+                    _is_copied = True
+                if _has_legacy_time_req and _shim_req_feats:
+                    _still_missing_cnt = sum(1 for c in _shim_req_feats if c not in current_X.columns)
+                    _missing_ratio = _still_missing_cnt / float(max(len(_shim_req_feats), 1))
+                    if _missing_ratio > 0.25:
+                        logger.error(
+                            f"[SCHEMA-GUARD] Aborting LIVE inference (SCHEMA_DRIFT_MISSING_{_missing_ratio:.0%}) for {model_key}"
+                        )
+                        proba_dict[model_key] = {}
+                        continue
             if _effective_selected_features and current_X is not None and not _is_manifest_bundle:
                 # Align column order to selected_features (excluding date_constant_cols on ranking) when model metadata omits feature names
                 _aligned_cols = [c for c in _effective_selected_features if c in current_X.columns]
@@ -1923,8 +2044,9 @@ def run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_
                 _raw_gap12 = compute_raw_gap12(raw_preds_arr)
                 abstained_low_conviction = False
                 num_above_pabs = sum(1 for p in preds_arr if float(p) >= p_abs)
+                _rg_eval_res = None
 
-                if _gate_mode in ("raw_gap12", "none"):
+                if _gate_mode in ("raw_gap12", "none", "rolling_2gate"):
                     _reg_gate_df = locals().get("_regime_gate_snapshot_df")
                     if _reg_gate_df is None or len(_reg_gate_df) == 0:
                         _reg_gate_df = current_X
@@ -1942,10 +2064,11 @@ def run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_
                                 _cb_min_dist = float(_cb_dists[0])
                         except Exception:
                             _cb_min_dist = None
+                    _default_axis = "off" if _gate_mode == "rolling_2gate" else "legacy_d0_d1"
                     _regime_gate_axis = str(
                         (_thr_meta.get("regime_gate_axis") if isinstance(_thr_meta, dict) else None)
                         or _best_g.get("regime_gate_axis")
-                        or "legacy_d0_d1"
+                        or _default_axis
                     ).strip().lower()
                     _elem_ctx_row = None
                     if _element_router_obj is not None and _element_router_mode != "off":
@@ -1967,7 +2090,7 @@ def run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_
                         except Exception:
                             _elem_ctx_row = None
                     _gate_cfg = {
-                        "gate_mode": _gate_mode,
+                        "gate_mode": "none" if _gate_mode == "rolling_2gate" else _gate_mode,
                         "regime_gate_axis": _regime_gate_axis,
                         "gap_threshold": _thr_meta.get("gap_threshold", 0.0) if isinstance(_thr_meta, dict) else 0.0,
                         "regime_entropy_threshold": _thr_meta.get("regime_entropy_threshold") if isinstance(_thr_meta, dict) else None,
@@ -1994,13 +2117,54 @@ def run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_
                         _gate_reason = str(_l1_gate_res.get("reason", "LOW_GAP_CONVICTION"))
                         abstained_low_conviction = True
                     else:
-                        _gate_status = "ACTIVE"
-                        _gate_reason = "OK"
                         if _element_router_obj is not None and _element_router_mode in ("soft_boost", "hard_filter"):
                             _adj = np.asarray(_l1_gate_res.get("scores", preds_arr), dtype=np.float64)
                             _mn, _mx = float(np.min(_adj)), float(np.max(_adj))
                             if _mx > _mn:
                                 preds = np.clip((_adj - _mn) / (_mx - _mn), 1e-6, 1.0 - 1e-6)
+                        if _gate_mode == "rolling_2gate":
+                            from src.strategy.rolling_confidence_gate import (
+                                CausalRollingConfidenceGate,
+                                resolve_rolling_gate_config,
+                            )
+                            _infer_d_rg = str(infer_date)[:10] if infer_date else str(pd.Timestamp.now().date())
+                            _champ_id_rg = Path(_champion_path).stem if _champion_path else model_key
+                            _rg_cfg = resolve_rolling_gate_config(_thr_meta)
+                            _rg_hist_dir = os.environ.get("ROLLING_GATE_HISTORY_DIR", "cache/rolling_gate_history")
+                            _rg_gate = CausalRollingConfidenceGate(history_dir=_rg_hist_dir)
+                            _rg_hist = _ensure_rolling_gate_history_if_needed(
+                                gate=_rg_gate,
+                                champion_id=_champ_id_rg,
+                                model=model,
+                                infer_date_str=_infer_d_rg,
+                                rg_cfg=_rg_cfg,
+                                thr_meta=_thr_meta,
+                                pre_meta=_pre_meta,
+                                encode_maps=encode_maps,
+                                is_ranking_mode=_is_ranking_mode,
+                                date_constant_cols=_date_constant_cols,
+                                model_feature_names=_model_feature_names,
+                                selected_features=_effective_selected_features,
+                            )
+                            # GAP-03: For Poisson/Ranking or ElementRouter-adjusted scores, use unscaled scores
+                            if _element_router_obj is not None and _element_router_mode in ("soft_boost", "hard_filter"):
+                                _rg_scores_arr = np.asarray(_l1_gate_res.get("scores", raw_preds_arr), dtype=np.float64)
+                            else:
+                                _rg_scores_arr = raw_preds_arr if raw_preds is not None else preds_arr
+                            _rg_eval_res = _rg_gate.evaluate(
+                                infer_date=_infer_d_rg,
+                                preds_arr=_rg_scores_arr,
+                                cfg=_rg_cfg,
+                                history=_rg_hist,
+                                champion_id=_champ_id_rg,
+                                auto_upsert=True,
+                            )
+                            _gate_status = "ACTIVE" if _rg_eval_res["allowed"] else "PASS"
+                            _gate_reason = str(_rg_eval_res["reason"])
+                            abstained_low_conviction = not bool(_rg_eval_res["allowed"])
+                        else:
+                            _gate_status = "ACTIVE"
+                            _gate_reason = "OK"
                 else:
                     abstained_low_conviction = bool(_min_daily_z_margin > 0.0 and daily_z < _min_daily_z_margin)
                     if abstained_low_conviction:
@@ -2052,6 +2216,33 @@ def run_m1_m2_inference(loaded_models, day_data_X, day_data_numbers, day_data_X_
                     "updated_at": str(pd.Timestamp.now())
 
                 }
+
+                if _rg_eval_res is not None:
+                    gate_status_record.update({
+                        "tier": _rg_eval_res.get("tier", "T0"),
+                        "stake_multiplier": _rg_eval_res.get("stake_multiplier", 0.0),
+                        "r_p1": _rg_eval_res.get("r_p1", 0.0),
+                        "r_raw_gap12": _rg_eval_res.get("r_raw_gap12", 0.0),
+                        "rolling_submode": _rg_eval_res.get("submode", "sniper_2gate"),
+                        "rolling_history_len": _rg_eval_res.get("history_len", 0),
+                    })
+                    proba_dict.setdefault("_gate_metadata", {})[model_key] = {
+                        "gate_mode": "rolling_2gate",
+                        "submode": _rg_eval_res.get("submode", "sniper_2gate"),
+                        "tier": _rg_eval_res.get("tier", "T0"),
+                        "stake_multiplier": _rg_eval_res.get("stake_multiplier", 0.0),
+                        "r_p1": _rg_eval_res.get("r_p1", 0.0),
+                        "r_raw_gap12": _rg_eval_res.get("r_raw_gap12", 0.0),
+                    }
+                elif _gate_mode == "rolling_2gate":
+                    proba_dict.setdefault("_gate_metadata", {})[model_key] = {
+                        "gate_mode": "rolling_2gate",
+                        "submode": "sniper_2gate",
+                        "tier": "T0",
+                        "stake_multiplier": 0.0,
+                        "r_p1": 0.0,
+                        "r_raw_gap12": 0.0,
+                    }
 
                 _save_today_gate_status(model_key, gate_status_record)
 

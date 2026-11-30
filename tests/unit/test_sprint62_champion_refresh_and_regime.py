@@ -166,7 +166,7 @@ def test_sprint62_cross_interact_trainer():
         _append_regime_cross_interactions,
     )
 
-    assert CemeteryAwareSampler.CURRENT_RULE_VERSION == "s62_v28_regime_cross_interact"
+    assert CemeteryAwareSampler.CURRENT_RULE_VERSION == "s63_v29_m2_rolling_gate"
 
     panel = _make_synthetic_panel(n_days=25, n_nums=20)
     # Inject NaN in regime_dim_3 and zero-std anchor on day 0

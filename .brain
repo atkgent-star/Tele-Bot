@@ -2,11 +2,11 @@
   "project_name": "Dinh So",
   "project_type": "python-backend",
   "created_at": "2026-05-29T15:53:50+07:00",
-  "phase": "sprint62-phase2-regime-v28-complete-ready-for-cloud-wfo",
+  "phase": "sprint63-m2-rolling-gate-completed-pilot-active",
   "metadata": {
-    "last_updated": "2026-11-28T10:44:00+07:00",
-    "last_auto_save": "2026-11-28T10:44:00+07:00",
-    "auto_save_count": 234
+    "last_updated": "2026-11-30T12:07:00+07:00",
+    "last_auto_save": "2026-11-30T12:07:00+07:00",
+    "auto_save_count": 237
   },
   "tech_stack": [
     "python",
@@ -208,7 +208,12 @@
     "sprint62_tasks": "docs/plans/sprint62-champion-refresh-regime-tasks.md",
     "sprint62_poc_v2_report": "docs/analysis/features/sprint62-champion-refresh-poc-v2-report.md",
     "sprint61_task_tracker": "docs/plans/task.md",
-    "qa_pro_report_sprint61": "docs/qa/qa-pro-report-20261126-sprint61-autotrain-audit-hub.md"
+    "qa_pro_report_sprint61": "docs/qa/qa-pro-report-20261126-sprint61-autotrain-audit-hub.md",
+    "qa_pro_report_sprint62": "docs/qa/qa-pro-report-20261128-sprint62-regime-v28.md",
+    "sprint63_research": "docs/analysis/features/sprint63-confidence-threshold-rolling-gate-research.md",
+    "sprint63_plan": "docs/stories/sprint63-m2-rolling-confidence-gate-plan.md",
+    "sprint63_contract": "docs/planning/requirement-contract-sprint63-m2-rolling-gate.json",
+    "sprint63_tasks": "docs/plans/sprint63-m2-rolling-gate-tasks.md"
   },
   "key_files": {
     "feature_engineer": "src/strategy/feature_engineer.py",
@@ -645,10 +650,13 @@
       "Sprint 59 Phase 1 (T-59-D0..D4): Sửa tận gốc domain M3 (Hà Đồ, Quẻ Biến/Hỗ, Kinh Dịch 00..99), M2 (14 Chính Tinh Tử Vi majorStars, Ngũ Hành số x Ngày, Kỳ Môn 9 cung), M1 (6 cột MN/MT per-number, Nhịp/Động lượng/G1, khóa biên regime_dim_8), rebuild v2.7_domain_clean (376,700x254), leakage_scan 6/6 PASS, 14/14 unit tests PASS",
       "Sprint 59 Phase 2 (T-59-B1) & Hội đồng /abi Re-Audit v5.2: Đối chứng 2,000x ngẫu nhiên, phát hiện 5 lỗi/bias của B1 v1, kiểm toán 76d OOS & Live PF_MB_pa3 (+4.907M VND, WR 38.55%, z=+4.66), bổ sung T-59-B2, T-59-15 (Shift/Regime + UnifiedDriftMonitor + Graduated Throttle) và T-59-16 (Retrain 3 tầng 14 ngày + Time-Decay) vào Plan & Contract FEAT-RC-59G",
       "2026-11-26: [SPRINT 61 - AUTOTRAIN & ML AUDIT HUB HARDENING] Hoan tat T-61-01..T-61-14 (CP-0..CP-2, 20/20 ACs): xoa bay STRICT_OOS_ZERO_DAYS & HORIZON_NOT_EVALUABLE (turnover-ROI normalization + AUDIT_INCONCLUSIVE), noi M2ElementRouter real astro cache parquet (Train/Sandbox/Live), thuc thi Gate 13 (evidence_required_streams), don sach models_staging (xoa kaggle.json, luu tru 52 file rac), cung co CloudDispatchCoordinator (RLock/abort_reserved_intent), webhook, Quick-Train shell=False/HTTP 400, sua MlAuditHub.jsx (SYNTHETIC_FALLBACK/useRef polling/?? 0 grid) & AutoTrainManager.jsx (Local/Cloud doc lap, Emergency Reset Cloud Lock, error banners, unique shard IDs), dong bo 4 tai lieu SOP/Architecture/PRD. Khong tu restart :8888 (Decision D5).",
-      "2026-11-26: [/qa-pro v4.0] Hoan tat kiem dinh 10 tang Sprint 61 (20/20 ACs, 18/18 UI DOM, SLA < 4ms, Cloud ZIP 46.34MB, bad_champ=0, 118/118 regression PASS, ml_inference_runner --dry-run exit 0). Luu tai docs/qa/qa-pro-report-20261126-sprint61-autotrain-audit-hub.md."
+      "2026-11-26: [/qa-pro v4.0] Hoan tat kiem dinh 10 tang Sprint 61 (20/20 ACs, 18/18 UI DOM, SLA < 4ms, Cloud ZIP 46.34MB, bad_champ=0, 118/118 regression PASS, ml_inference_runner --dry-run exit 0). Luu tai docs/qa/qa-pro-report-20261126-sprint61-autotrain-audit-hub.md.",
+      "2026-11-29: [SPRINT 62 PHASE 2 & QA PRO v4.0 PASSED 10/10 LAYERS] Hoàn tất T-62-01..06, T-62-08, T-62-11, T-62-12 (12 Active ACs PASS, 7 E-62A ACs DEFERRED theo POC-v2 NO-GO). Sửa is_fitted_ trong MarketRegimeCodebook, _regime_codebook.joblib trong candidate_harvester.py, tối ưu O(col) leakage_scan.py (< 5MB). QA Pro 10/10 layers PASSED (509 passed, 1 skipped; Vite build 2,375 modules 4.18s; leakage_scan 6/6 PASS; taxonomy_guard PASS; Cloud ZIP 46.49MB bad_champ=0). Cloud WFO master_20261128_173114 COMPLETED_NO_CHAMP (3/3 shards). Báo cáo: docs/qa/qa-pro-report-20261128-sprint62-regime-v28.md.",
+      "2026-11-30: [SPRINT 63 RESEARCH & PLAN v2.10.2-m2-plan-cr1-gaps COUNCIL APPROVED] Hoàn tất nghiên cứu kiểm toán 5 lỗi ngưỡng tự tin tĩnh và kiểm chứng Causal Rolling 2-Gate (W=60, p1>=P40 & raw_gap12>=P50, khóa Top-1 thr_pct=99) trên 760d OOS M2 (+24.4% OFF / +31.1% ON Sniper, +22.0% / +28.6% Smart Tier). Hoàn tất Hội đồng Review Round 1 (6 BLOCKs resolved + CP-1 + UC-6304 + 2 NO-GOs UI/Telegram deferred Sprint 64) và kiểm toán 7 Gaps tích hợp SP62<->SP63 (VALID_SCHEMAS, best_gene.thr_pct, predict_proba_safe Poisson, M2ElementRouter/Optuna/Vault wiring, Gate 13, Cemetery L844 scope). Kế hoạch Contract-Driven hoàn chỉnh: 4 Epics, 9 Stories, 12 Tasks (T-63-00..T-63-10 + T-63-04b), 27 ACs, 6 NO-GO (chưa sửa code)."
     ],
     "in_progress": [
-      "ML Forensic Remediation v2.1 — Release-1 (21 tasks: F0-00..F0-08, F1-R0..F1-R1, R1-CT) READY TO IMPLEMENT"
+      "Sprint 63 — Phase 0 (T-63-00: R-63-01 Paired Circular Block-Bootstrap + Holm/BH-FDR & R-63-02 60d Same-Model Rolling Buffer Parity) READY TO EXECUTE",
+      "Sprint 62 Phase 2 — /release v2.18.0 pending optional tag/package"
     ],
     "recent_changes": [
       "VÆ°á»£t qua 10/10 táº§ng kiá»ƒm thá»­ QA Pro theo tiÃªu chuáº©n ABI Framework",
@@ -1568,6 +1576,30 @@
       "date": "2026-11-26",
       "decision": "Calibrate Outer Gate statistics to Bailey & Lopez de Prado Eq.8 with M_eff = max(K_stitched, sqrt(avg_fold_trials), 10), observed cross-candidate sr_trials_std (floor 0.35*sr_std), cluster LCB sqrt(M_eff), min_dsr=0.80, min_active_days=120, always-on p_perm (n=500), and Multi-Seed Stability Gate.",
       "rationale": "Summing 597 correlated TPE trials across 5 folds created a mathematically impossible 5-Sigma barrier (requiring HR>=39% for 833d on 27% base-rate game) that rejected even Sprint 60's verified Golden Winner (+14.83% TurnROI, p=0.002)."
+    },
+    {
+      "date": "2026-11-29",
+      "topic": "Sprint 62 Phase 2 QA Pro Sign-off & Cloud WFO Outcome",
+      "decision": "Hoàn tất Sprint 62 Phase 2 (Regime v2.8 + Safety & Hygiene) đạt QA Pro 10/10 layers PASSED (509 passed, 1 skipped), giữ nhánh E-62A ChampionRefreshEngine ở trạng thái DEFERRED (POC-v2 NO-GO), archive Optuna DBs & reset cemetery, ghi nhận Cloud WFO master_20261128_173114 COMPLETED_NO_CHAMP (3/3 shards).",
+      "rationale": "Kiểm chứng thực chiến cho thấy Regime v2.8 sạch 100% không leak và đạt SLA 8.67ms, trong khi trọng số đóng băng hiện tại vượt trội auto-refit trên 3-seed POC-v2; sẵn sàng phát hành v2.18.0 hoặc chuyển sang sửa gốc M2 ở Sprint 63."
+    },
+    {
+      "date": "2026-11-30",
+      "topic": "Sprint 63 Strict M2 Pilot Architecture (Causal Rolling 2-Gate + Top-1 Lock)",
+      "decision": "Khoanh vùng 100% Sprint 63 cho luồng M2 (m2_match2) làm pilot: sửa M2 bằng Shared Compat Shim (90 cột *-Time từ m2_global_* + pca_dim=0), Multi-Hit Settlement trong RealityGapEvaluator, module CausalRollingConfidenceGate (W=60, strict shift(1), mid-rank, min_warmup=20 fail-closed) tách biệt Day Gate/Stake Multiplier (sniper_2gate 0/0/1 hoặc smart_tier_rg 0/1B:1/T2:2) khỏi chọn số (khóa Top-1 thr_pct=99), khôi phục win_15_0129 chạy pilot 30 ngày 1 HĐ sau Audit 90d PASS, sửa CIOConfidenceAdvisor (multi-hit EV scan + bypass guard), và vá v2.7_m2_pure (+10 ASTRO_CORE) + Optuna M2 cho Cloud Train mới. Giữ M1/M3/top2/auto-refit và Frontend UI (MlAuditHub.jsx)/Telegram tier formatting trong danh sách NO-GO Sprint 63 (UI/Telegram defer Sprint 64).",
+      "rationale": "Loại bỏ cùng lúc 5 lỗi cấu trúc của ngưỡng tự tin tĩnh và cô lập rủi ro về duy nhất M2 (nâng kỳ vọng M2 trên 760d OOS từ +5.4% lên +24.4% OFF / +31.1% ON với Max Streak 9 ngày), bảo toàn 100% bất biến cho M1 và M3 đang vận hành."
+    },
+    {
+      "date": "2026-11-30",
+      "topic": "Sprint 63 Council Review Round 1 (6 BLOCKs) & SP62<->SP63 7 Integration Gaps",
+      "decision": "Phê duyệt Plan v2.10.2-m2-plan-cr1-gaps (COUNCIL_REVIEW_R1_APPROVED) tích hợp đủ CR1-01..06 (4 giả thuyết bootstrap + Holm FWER primary + BH-FDR, sub-period Y1/Y2/FWD stability, _gate_status SSoT tại 3 điểm tiêu thụ, khóa buffer .jsonl tại cache/rolling_gate_history/, Emergency Rollback UC-6304, cổng CP-1 T-63-04b) và 7 GAPs tích hợp code thực tế SP62<->SP63 (GAP-01 VALID_SCHEMAS, GAP-02 best_gene.thr_pct=99.0, GAP-03 predict_raw_safe cho Poisson, GAP-04 M2ElementRouter/Optuna allowlist/Vault wiring, GAP-05 Gate 13 direct move note, GAP-06 Cemetery L844 & scope all-stream).",
+      "rationale": "Rà soát code SP62 trước khi code SP63 phát hiện sớm 3 lỗi chí mạng âm thầm (drop schema mới, ép Top-5 thay Top-1 từ best_gene, kẹt p1=1.0 trên CatBoost Poisson) và đảm bảo chuẩn thống kê lẫn vận hành trước Phase 0."
+    },
+    {
+      "date": "2026-11-30",
+      "topic": "Sprint 63 Implementation Complete — M2 Revival Pilot & Causal Rolling Confidence Gate",
+      "decision": "Hoàn tất triển khai T-63-00..T-63-09 (Phase 0 GO p_holm=0.0340, R-63-02/R-63-03, E-63A..E-63D): CausalRollingConfidenceGate (W=60, Top-1 thr=99), compat shim 95 cột legacy, multi-hit match2 audit +1,980,000 VNĐ (+61.49% ROI, 13 nháy/28 lệnh, MaxLoseStreak=5), mở khóa win_15_0129 vào models_champion/ & trade_champions.json (giữ M1 572 & M3 207 nguyên vẹn), vá CIOConfidenceAdvisor (oos_multi_hit_ev_scan), phục hồi 10 ASTRO_CORE vào v2.7_m2_pure & đăng ký v2.7_m2_signal_full, khóa Optuna sprint63.m2_match2 (thr=[99], ưu tiên v2.7_m2_pure/global_core theo R-63-03, catboost_poisson + soft_boost).",
+      "rationale": "Vượt full QA Gate CP-2: 27/27 Contract ACs PASSED, 25/25 Sprint 63 tests PASSED (0 skipped), 534 passed / 1 skipped full tests/unit (exit 0), leakage_scan PASS 6/6, taxonomy_guard exit 0, dry-run inference sạch."
     }
   ],
   "learnings": [
@@ -2618,16 +2650,44 @@
       "cause": "n_trials_effective summed 597 correlated TPE trials across 5 folds and compute_deflated_sharpe_ratio ignored cross-candidate sr_trials_std while double-penalizing Bonferroni in roi_lcb.",
       "prevention": "Use effective independent trials M_eff, 2-pass cross-candidate sr_trials_std (Bailey-LdP Eq.8 with 0.35*sr_std floor), always-on p_perm (n=500), min_active_days>=120, and Multi-Seed Stability Gate.",
       "scope": "src/strategy/trainers/base_stream_trainer.py"
+    },
+    {
+      "date": "2026-11-29",
+      "issue": "leakage_scan.py _ArrayMemoryError (457 MiB float64 matrix trên 377,100 rows) và 2 bug thực thi RegimeCodebook tại QA Pro L5/L6",
+      "cause": "_check_feature_target_corr() tạo ma trận float64 toàn phần trong RAM; MarketRegimeCodebook thiếu @property is_fitted_; candidate_harvester._find_weights_file() nhánh local thiếu '_regime_codebook.joblib'.",
+      "prevention": "Tính Pearson từng cột (< 5MB) trong leakage_scan.py; luôn đồng bộ property kiểm tra fit và toàn bộ 4 danh sách sidecar suffix giữa Local và Cloud.",
+      "scope": "sprint62/qa_pro_fixes"
+    },
+    {
+      "date": "2026-11-30",
+      "issue": "M2 (m2_match2) kẹt 0 lệnh & 5 lỗi cấu trúc của Confidence Threshold Pipeline hiện hành",
+      "cause": "(1) Binary-hit audit bỏ mất 16 nháy phụ (+6.4M VND trên 414 vé); (2) FeatureMatrix gộp 90 cột *-Time thành 15 cột m2_global_* gây missing 38.9%; (3) CIOConfidenceAdvisor break sớm ở P5 binary-hit; (4) LIVE lọc từng số max(pct, p_abs) nhồi 4.62 con/ngày ở ngày tự tin cao (4 con #2..#5 âm -16% xóa sạch lãi #1 +55.9%); (5) daily_z=(p1-med)/p_std ngược dấu toán học do corr(p_std, nh1)=+0.201; (6) Xác suất nén [0.481,0.513] và trôi theo tháng; (7) v2.7_m2_pure cắt sạch 10 cột ASTRO_CORE + M2_PERSONAL_USER.",
+      "prevention": "Dùng Multi-Hit Settlement cho match2, Shared Compat Shim cho legacy *-Time, tách Day Gate + Stake Multiplier khỏi chọn số (khóa Top-1 thr_pct=99), dùng CausalRollingConfidenceGate (W=60, p1 + raw_gap12 = gap12_z * p_std) theo từng champion_id, và phục hồi 10 ASTRO_CORE + A/B v2.7_m2_signal_full.",
+      "scope": "sprint63/m2_forensic_and_rolling_gate"
+    },
+    {
+      "date": "2026-11-30",
+      "issue": "3 bẫy tích hợp âm thầm giữa mã nguồn Sprint 62 đã implement và thiết kế Sprint 63 (GAP-01, GAP-02, GAP-03, GAP-04)",
+      "cause": "(GAP-01) feature_cache.VALID_SCHEMAS frozenset chặn schema mới nếu không khai báo thêm dù đã sửa resolve_schema_profile_columns(); (GAP-02) BUG-FIX 62-C1 tại db_persistence.py:L223-230 và reality_gap_evaluator.py đọc best_gene.thr_pct (=95.0 trong win_15_0129 quarantine) trước gene.thr_pct; (GAP-03) base_stream_trainer.predict_proba_safe() L2241-2245 min-max normalize regressors làm p1 luôn = 1.0, phá hỏng rolling gate của CatBoost Poisson; (GAP-04) M2ElementRouter & L1 Regime Gate chỉ chạy trong nhánh gate_mode in ('raw_gap12', 'none').",
+      "prevention": "Đăng ký v2.7_m2_signal_full vào VALID_SCHEMAS; cập nhật đủ 3 nơi (best_gene.thr_pct, gene.thr_pct, root thr_pct = 99.0); dùng predict_raw_safe() cho rolling_2gate trên Poisson/Ranking; giữ M2ElementRouter + L1 Regime Gate trong nhánh rolling_2gate và nối Vault holdout + Optuna allowlist.",
+      "scope": "sprint63/sp62_integration_gaps"
+    },
+    {
+      "date": "2026-11-30",
+      "issue": "Sai khác float32 vs float64 giữa LIVE run_m1_m2_inference và Sandbox RealityGapEvaluator + Kết quả R-63-03 về m2_personal",
+      "cause": "(1) run_m1_m2_inference downcast input X về float32 trong khi Sandbox và backfill dùng float64, gây lệch midrank tại ties raw_gap12=0.0065; (2) R-63-03 3-seed trên 520d cho thấy 90 cột m2_personal trong v2.7_m2_signal_full (145 cols) gây overfitting (-8.82% xgb / -19.05% catboost ON), trong khi v2.7_m2_pure (43 cols gồm 10 ASTRO_CORE) dương 2/3 seeds (+1.42% mean, đỉnh +18.28%).",
+      "prevention": "Đồng bộ float32 cho rolling_2gate ở cả Sandbox warmup/backtest và LIVE backfill để đạt 0-mismatch 90d; ưu tiên v2.7_m2_pure và v2.7_m2_global_core trong sprint63.m2_match2 Optuna allowlist và giữ v2.7_m2_signal_full làm schema đăng ký nghiên cứu.",
+      "scope": "sprint63/implementation_learnings"
     }
   ],
   "continuity": {
-    "active_goal": "Chạy chiến dịch Cloud ML dài ngày (Sprint 60.1 clean space + Multi-Seed Gate) cho m1_match2, m2_match2, m3_match2 để sinh thế hệ Champion SOTA mới (đặc biệt bổ sung m2_match2 và m3_pure)",
-    "current_task": "Sẵn sàng khởi động backend :8888 (nếu cần) và đẩy vòng Cloud Train mới (6h-8h/model) trên nền Optuna DB & Cemetery vừa reset sạch",
-    "just_completed": "Hoàn tất Deep /ml-analyze vòng Cloud 4h (1,470 trials), Phán quyết Hội đồng không gian Optuna, triển khai & nghiệm thu TDD Sprint 60.1 (461 passed, 1 skipped, 0 failed; leakage_scan 6/6 PASS; taxonomy_guard PASS; benchmark local active_days 24 -> 652-867d), reconcile cloud_job_state.json và reset_ml_memory.py --execute (.abi_cache/tmp/ml_memory_archive_20261126_161515)",
+    "active_goal": "Sprint 63 M2 Revival & Causal Rolling Confidence Gate đã hoàn thành 100% (T-63-00..T-63-09) — theo dõi M2 pilot 30 ngày sniper_2gate và chuẩn bị research hậu Sprint 63 (T-63-10) / Sprint 64 UI-Telegram",
+    "current_task": "Sprint 63 COMPLETED & VERIFIED (CP-2 QA Gate PASSED: 27/27 ACs, 534 passed / 1 skipped full tests/unit, 25/25 SP63 tests, leakage_scan PASS, taxonomy_guard PASS, dry-run PASS)",
+    "just_completed": "Hoàn tất T-63-00..T-63-09: R-63-01 GO (p_holm=0.0340), R-63-02, R-63-03 (520d 3-seed), CausalRollingConfidenceGate, compat shim + multi-hit audit (+1,980,000 VNĐ, +61.49% ROI), un-quarantine win_15_0129, 10 ASTRO_CORE + v2.7_m2_signal_full + Optuna sprint63.m2_match2 + HubClient rolling_gate_history exclusion, CIOConfidenceAdvisor oos_multi_hit_ev_scan, full QA gate CP-2",
     "next_actions": [
-      "1. Đẩy vòng Cloud Train Sprint 60.1 (6h-8h/model cho m1_match2, m2_match2, m3_match2) — có thể chạy nhiều vòng nối tiếp nhờ Optuna DB resume & không gian sạch",
-      "2. Sau khi 3 shards DONE, chạy /ml-analyze để kiểm tra DSR/M_eff, p_perm thật, Multi-Seed verdict và số Champion promote",
-      "3. Nếu có Champion mới promote, chạy /ml-audit (Sandbox Backtest độc lập) và cập nhật A_Allocator / PF_MB_pa3"
+      "1. Theo dõi vận hành pilot 30 ngày M2 (sniper_2gate, circuit breaker streak>=6 hoặc DD>=2.36M) — cân nhắc nâng PF_MB_x7 required_mode từ SHADOW sang LIVE nếu muốn allocator cấp vốn thật trên PF_MB_x7",
+      "2. Sau khi tích lũy dữ liệu pilot, chạy T-63-10 (R-63-04 synergy M1+M2+M3, R-63-05 CIO Peak vs Gap, R-63-06 top2 ONLINE 1:99, R-63-07 DD throttle) và Sprint 64 (Frontend MlAuditHub.jsx / Telegram tier formatting)",
+      "3. Kích hoạt Cloud GPU Train M2 mới sử dụng config sprint63.m2_match2 (thr=99, rolling_2gate, catboost_poisson + soft_boost, v2.7_m2_pure)"
     ]
   },
   "metrics": {
@@ -2747,13 +2807,15 @@
     "completed_at": "2026-08-18T01:16:00"
   },
   "planning": {
-    "total_epics": 5,
-    "total_stories": 11,
-    "current_sprint": 50,
-    "sprint_velocity": "100% Complete",
+    "total_epics": 4,
+    "total_stories": 9,
+    "current_sprint": 63,
+    "sprint_velocity": "Plan Approved (Ready for Phase 0 T-63-00)",
     "critical_path": [
-      "Cloud Train Stage 1 (5 Shards)",
-      "Local Meta-Learning Stage 2 Execution"
+      "T-63-00 (Phase 0 Bootstrap/FDR + Buffer Parity)",
+      "E-63A (Compat Shim + Multi-Hit Audit)",
+      "E-63B (CausalRollingConfidenceGate + CP-1 + Pilot)",
+      "E-63C/D (Next-Gen M2 Schema/Optuna + CIO + CP-2 QA)"
     ]
   },
   "version": "2.17.0",
@@ -4734,7 +4796,7 @@
     ]
   },
   "sprint62_champion_refresh_and_regime_v28_plan_20261128": {
-    "status": "REVIEWED_READY_FOR_APPROVAL",
+    "status": "PHASE2_QA_PASSED_READY_FOR_RELEASE_OR_SPRINT63",
     "version": "v2.8.1-poc-reviewed",
     "created_at": "2026-11-28T07:55:00+07:00",
     "reviewed_at": "2026-11-28T08:38:00+07:00",
@@ -4746,7 +4808,11 @@
       "stories": 6,
       "acceptance_criteria": 18,
       "tasks": 12,
-      "qa_checkpoints": ["CP-0", "CP-1", "CP-2"]
+      "qa_checkpoints": [
+        "CP-0",
+        "CP-1",
+        "CP-2"
+      ]
     },
     "poc_480d_rolling_benchmark": {
       "scripts": [
@@ -4816,15 +4882,34 @@
     },
     "phase2_implementation_20261128": {
       "status": "DONE",
-      "completed_tasks": ["T-62-01", "T-62-02", "T-62-03", "T-62-04", "T-62-05", "T-62-06", "T-62-08", "T-62-11", "T-62-12"],
-      "deferred_tasks": ["T-62-07", "T-62-09", "T-62-10"],
+      "completed_tasks": [
+        "T-62-01",
+        "T-62-02",
+        "T-62-03",
+        "T-62-04",
+        "T-62-05",
+        "T-62-06",
+        "T-62-08",
+        "T-62-11",
+        "T-62-12"
+      ],
+      "deferred_tasks": [
+        "T-62-07",
+        "T-62-09",
+        "T-62-10"
+      ],
       "regime_cache_rebuild": {
         "parquet": "cache/regime_stats_12d_MB.parquet",
         "pca_snapshot": "cache/regime_pca/pca_latest.pkl",
         "rows_days": 3770,
         "last_date": "2026-11-27",
         "causal_cutoff": "2026-09-28",
-        "regime_dim_12_15_nunique": [3432, 3462, 3472, 3432]
+        "regime_dim_12_15_nunique": [
+          3432,
+          3462,
+          3472,
+          3432
+        ]
       },
       "verification": {
         "full_unit_pytest": "509 passed, 1 skipped (0 failed)",
@@ -4835,6 +4920,98 @@
         "catboost_info_at_root": false
       }
     },
-    "awaiting": "User ready to trigger new Cloud WFO training runs on s62_v28_regime_cross_interact (with E-62A kept deferred)"
+    "awaiting": "Phase 2 DONE & verified (chưa /release v2.18.0); trọng tâm kế tiếp là Sprint 63 Phase 0 cho M2 (T-63-00).",
+    "qa_pro_and_cloud_wfo_20261129": {
+      "qa_pro_report": "docs/qa/qa-pro-report-20261128-sprint62-regime-v28.md",
+      "qa_verdict": "QA PASSED (10/10 Layers, 12 Active ACs PASSED, 7 E-62A ACs DEFERRED)",
+      "full_unit_pytest": "509 passed, 1 skipped (0 failed)",
+      "leakage_scan": "PASS 6/6 (377,100 rows x 261 cols, < 5MB O(col))",
+      "frontend_gate": "21 tests passed, Vite build 2,375 modules in 4.18s",
+      "cloud_zip_mb": 46.49,
+      "cloud_wfo_post_sp62": {
+        "master_job_id": "master_20261128_173114_xgboost_optuna_wfo_v1",
+        "dispatched_date": "2026-11-29",
+        "status": "COMPLETED_NO_CHAMP",
+        "shards_count": 3
+      }
+    }
+  },
+  "sprint63_m2_rolling_confidence_gate_plan_20261130": {
+    "status": "COMPLETED_QA_VERIFIED",
+    "version": "v2.10.2-m2-plan-cr1-gaps",
+    "created_at": "2026-11-30T07:05:00+07:00",
+    "updated_at": "2026-11-30T11:16:30+07:00",
+    "scope": "Strict M2 (m2_match2) only — pilot revival + CausalRollingConfidenceGate + next-gen M2 Cloud Train fix (T-63-00..T-63-09 DONE, T-63-10 BACKLOG)",
+    "plan_doc": "docs/stories/sprint63-m2-rolling-confidence-gate-plan.md",
+    "research_doc": "docs/analysis/features/sprint63-confidence-threshold-rolling-gate-research.md",
+    "contract_json": "docs/planning/requirement-contract-sprint63-m2-rolling-gate.json",
+    "task_tracker": "docs/plans/sprint63-m2-rolling-gate-tasks.md",
+    "council_review_artifact": "C:/Users/newss/.gemini/antigravity/brain/6f6a5719-cfd6-456f-ab4b-e744006e0b80/sprint63-council-review-round1.md",
+    "summary": {
+      "epics": 4,
+      "stories": 9,
+      "tasks": 12,
+      "task_ids": [
+        "T-63-00",
+        "T-63-01",
+        "T-63-02",
+        "T-63-03",
+        "T-63-04",
+        "T-63-04b",
+        "T-63-05",
+        "T-63-06",
+        "T-63-07",
+        "T-63-08",
+        "T-63-09",
+        "T-63-10"
+      ],
+      "acceptance_criteria": 27,
+      "go_items": 8,
+      "no_go_items": 6,
+      "checkpoints": [
+        "Phase-0 (T-63-00)",
+        "CP-1 (T-63-04b)",
+        "CP-2 (T-63-09)"
+      ]
+    },
+    "research_evidence_760d_oos": {
+      "window": "760 strict OOS days (Y1 309d + Y2 369d + Blind FWD 82d)",
+      "win_15_0129_90d_multihit": "+16 extra nhay (+6,400,000 VND) missed by binary-hit; 90d +1,990k (+4.18% OFF / +9.82% ON)",
+      "static_p_abs_top1": "+4,455k (+5.4% OFF / +11.1% ON), ROE +77.4%, Max Streak 22d",
+      "sniper_2gate_0_0_1": "+7,690k (+24.4% OFF / +31.1% ON), MaxDD 1,575k, ROE +369.0% OFF / +533.3% ON, Max Streak 9d, z=+2.81 (descriptive pre-FDR)",
+      "smart_tier_0_1B_2": "+16,505k (+22.0% OFF / +28.6% ON), MaxDD 2,775k, ROE +446.2% OFF / +607.0% ON, Max Streak 11d, z=+2.94 (descriptive pre-FDR)",
+      "sensitivity_12_cells_82d": "12/12 positive across W in {30,60,90} x models {0129, 0328} x {OOS1, OOS2}"
+    },
+    "council_r1_blocks_resolved": [
+      "CR1-01 (B-Q1): Enumerate m=4 bootstrap hypotheses (H1..H4) + Holm FWER primary (GO if >=1 p_holm<0.05) + BH-FDR supplementary",
+      "CR1-02 (B-Q2): Sub-period stability check Y1 (309d) / Y2 (369d) / FWD (82d) in T-63-00",
+      "CR1-03 (B-A1): SSoT _gate_status returned by CausalRollingConfidenceGate.evaluate(), consumed at model_inference:L2070, db_persistence:L508-541, reality_gap_evaluator:L1183-1196",
+      "CR1-04 (B-A2): Lock rolling buffer format .jsonl at cache/rolling_gate_history/<champion_id>.jsonl (blocked automatically by hub_client FORBIDDEN_EXTENSIONS)",
+      "CR1-05 (B-M1): UC-6304 3-step Emergency Rollback (< 1 min, buffer retained read-only)",
+      "CR1-06 (B-QA1): CP-1 Integration Checkpoint (T-63-04b) mandatory PASS before T-63-05 un-quarantine; plus 2 NO-GOs UI/Telegram deferred Sprint 64 & operational validation framing CR1-F4"
+    ],
+    "sp62_sp63_integration_gaps": [
+      "GAP-01 [CRITICAL]: Add 'v2.7_m2_signal_full' to VALID_SCHEMAS frozenset in src/data/feature_cache.py:L45-53 (T-63-06, AC-S63-17)",
+      "GAP-02 [CRITICAL]: Set ALL THREE best_gene.thr_pct=99.0, gene.thr_pct=99.0, root thr_pct=99.0 in win_15_0129_threshold.json due to BUG-FIX 62-C1 priority in db_persistence.py:L223-230 (T-63-05, AC-S63-13)",
+      "GAP-03 [CRITICAL]: Rolling gate MUST use predict_raw_safe() (not predict_proba_safe() which min-max normalizes regressors to p1=1.0) for Poisson/Ranking models (T-63-07, AC-S63-20)",
+      "GAP-04 [IMPORTANT]: Keep M2ElementRouter + optional L1 Regime Gate inside rolling_2gate branch (inference & sandbox), add 'rolling_2gate' to Optuna allowlist at base_stream_trainer.py:L734, wire Vault warmup at L4910-4918 (T-63-04, T-63-07, AC-S63-10/19/20)",
+      "GAP-05 [LOW]: Gate 13 PromotionGate lacks promotion_evidence for win_15_0129; US-635 direct file move bypasses API check (T-63-05 note)",
+      "GAP-06 [LOW]: Fixed Seam Map line L645 -> L844 for CURRENT_RULE_VERSION; bump s63_v29 resets Cemetery for all streams (recently reset 2026-11-29)",
+      "GAP-07 [OK]: SP62 E-62A DEFERRED aligns with SP63 NO-GO #4; Cloud Payload Guard compatible with .jsonl buffer"
+    ],
+    "implementation_verification": {
+      "phase0_verdict": "GO (p_holm=0.0340 < 0.05, q_bh=0.0145, 12/12 sub-periods positive, 18/18 sensitivity positive)",
+      "r63_03_verdict": "v2.7_m2_pure + 10 ASTRO_CORE (43 cols) +1.42% mean ON ROI (+18.28% peak); 145-col signal_full overfit (-8.82%/-19.05%) -> registered in VALID_SCHEMAS but Optuna m2_match2 prioritizes v2.7_m2_pure & v2.7_m2_global_core",
+      "win15_unquarantine_audit": "PASS (production_safe=true, 0 issues, +1,980,000 VND / +61.49% ROI, 13 nhay / 28 trades, MaxLoseStreak=5, MaxDD=575,000 VND)",
+      "sprint63_tests": "26 passed (25 core + 1 leakage_scan compat shim regression test), 0 skipped",
+      "full_unit_tests": "535 passed, 1 skipped (0 failed)",
+      "contract_acs": "27/27 verified (Failures: 0)",
+      "leakage_scan": "PASS 6/6 (377,200 rows x 261 cols; patched prepare_champion_dmatrix_frame with apply_m2_legacy_time_compat_shim)",
+      "taxonomy_guard": "Exit 0",
+      "dry_run_inference": "PASS (infer_date=2026-11-30, m1_match2 + m2_match2 + m3_match2 loaded, SHADOW production_safe=true)",
+      "qa_pro_report": "docs/qa/qa-pro-report-20261130-sprint63-m2-rolling-gate.md",
+      "release_version": "v2.19.0"
+    },
+    "next_gate": "T-63-10 (Post-Sprint 63 30-day pilot observation: R-63-04..07 & Sprint 64 UI/Telegram)"
   }
 }

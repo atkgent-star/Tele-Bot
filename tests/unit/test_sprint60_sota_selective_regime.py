@@ -357,13 +357,13 @@ def test_sprint60_wfo_integrity_n_trials_search_calendar_span():
 def test_sprint60_wfo_integrity_cemetery_s60_version_and_model_family_key(tmp_path):
     from src.strategy.trainers.base_stream_trainer import CemeteryAwareSampler
 
-    assert CemeteryAwareSampler.CURRENT_RULE_VERSION == "s62_v28_regime_cross_interact"
+    assert CemeteryAwareSampler.CURRENT_RULE_VERSION == "s63_v29_m2_rolling_gate"
 
     cem_file = tmp_path / "evolution_cemetery.jsonl"
     rows = [
-        {"stream": "m3_match2", "rule_version": "s59_v27_offline_single_stage", "model_family": "catboost_poisson", "objective_mode": "poisson", "params": {"max_depth": 3}},
         {"stream": "m3_match2", "rule_version": "s62_v28_regime_cross_interact", "model_family": "catboost_poisson", "objective_mode": "poisson", "params": {"max_depth": 3}},
-        {"stream": "m3_match2", "rule_version": "s62_v28_regime_cross_interact", "model_family": "lgbm_poisson", "objective_mode": "poisson", "params": {"max_depth": 2}},
+        {"stream": "m3_match2", "rule_version": "s63_v29_m2_rolling_gate", "model_family": "catboost_poisson", "objective_mode": "poisson", "params": {"max_depth": 3}},
+        {"stream": "m3_match2", "rule_version": "s63_v29_m2_rolling_gate", "model_family": "lgbm_poisson", "objective_mode": "poisson", "params": {"max_depth": 2}},
     ]
     cem_file.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
 
@@ -396,6 +396,7 @@ def test_sprint60_schema_valid_schemas_and_cache_version_intact():
         "v2.7_m1_core_plus",
         "v2.7_m2_pure",
         "v2.7_m2_global_core",
+        "v2.7_m2_signal_full",
         "v2.7_m3_pure",
         "v2.7_m3_hybrid",
     })
