@@ -1461,3 +1461,36 @@ def test_component_snapshot_respects_rolling_2gate_no_trade(tmp_path, monkeypatc
     loaded_t2 = ComponentSnapshotStore(str(tmp_path / "snaps_t2")).load("2026-11-30")
     assert loaded_t2.components["m2_match2"].mode == "LIVE"
     assert loaded_t2.get_component_top_k("m2_match2", 1) == ["51"]
+
+
+def test_resolve_p_abs_and_cio_respect_cio_override_disabled(tmp_path, monkeypatch):
+    """When champion *_threshold.json sets cio_override_disabled=True (e.g. M1/M3 grandfathered),
+    resolve_p_abs preserves the champion's calibrated threshold even when CIO cache has a matching champion_id override.
+    """
+    from src.pipeline.model_inference import resolve_p_abs
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("CIO_P_ABS_M3_MATCH2", raising=False)
+    (tmp_path / "models_champion").mkdir()
+    (tmp_path / "cache").mkdir()
+
+    c_path = tmp_path / "models_champion" / "MB_m3_match2_win_207_0421_m3_match2.json"
+    c_path.write_text("{}", encoding="utf-8")
+    (tmp_path / "models_champion" / "MB_m3_match2_win_207_0421_m3_match2_threshold.json").write_text(
+        json.dumps({"p_abs_oos_p10": 0.5025, "p_abs": 0.5025, "cio_override_disabled": True}),
+        encoding="utf-8",
+    )
+    (tmp_path / "cache" / "cio_confidence_thresholds.json").write_text(
+        json.dumps({
+            "m3_match2": {
+                "p_abs": 0.5044,
+                "champion_id": "MB_m3_match2_win_207_0421_m3_match2",
+                "computed_at": pd.Timestamp.now().isoformat(),
+            }
+        }),
+        encoding="utf-8",
+    )
+
+    p_val, p_src = resolve_p_abs("m3_match2", best_champion_file=str(c_path))
+    assert p_src == "champion_threshold_locked"
+    assert pytest.approx(p_val, abs=1e-6) == 0.5025

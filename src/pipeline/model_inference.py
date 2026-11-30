@@ -1073,6 +1073,7 @@ def resolve_p_abs(model_key: str, *args, **kwargs) -> ResolvedPAbs:
                 champion_stem = Path(th_path).stem.replace("_threshold", "")
 
     champion_p_abs = 0.0
+    cio_override_disabled = False
     if th_path and os.path.exists(th_path):
         try:
             with open(th_path, "r", encoding="utf-8") as f:
@@ -1083,6 +1084,7 @@ def resolve_p_abs(model_key: str, *args, **kwargs) -> ResolvedPAbs:
             ).strip().lower()
             if _gate_mode_rpa == "rolling_2gate":
                 return ResolvedPAbs(0.0, "rolling_2gate_managed")
+            cio_override_disabled = bool(th_data.get("cio_override_disabled", False))
             p_raw = float(
                 th_data.get(
                     "p_abs_oos_p10",
@@ -1095,6 +1097,11 @@ def resolve_p_abs(model_key: str, *args, **kwargs) -> ResolvedPAbs:
                 champion_p_abs = p_raw
         except Exception as e:
             logger.warning(f"[CONFIDENCE-GATE] Lỗi đọc {th_path}: {e}")
+
+    # Respect champion-level opt-out from CIO dynamic overrides (e.g. M1/M3 grandfathered champions)
+    # (Tôn trọng cờ khóa ngưỡng gốc của champion để CIO không tự ghi đè từ audit cũ)
+    if cio_override_disabled and champion_p_abs > 0.0:
+        return ResolvedPAbs(champion_p_abs, "champion_threshold_locked")
 
     # 3. Check CIO Advisor cache with Stale & Provenance Guard
     cio_cache_path = "cache/cio_confidence_thresholds.json"
