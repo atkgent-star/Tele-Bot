@@ -1340,3 +1340,81 @@ def test_leakage_scan_legacy_m2_compat_shim(tmp_path):
         day_df, booster_bad, str(tmp_path / "MB_m2_match2_win_15_bad.json")
     )
     assert missing_bad == ["genuinely_missing_feature"]
+
+
+def test_inner_cv_rolling_2gate_with_none_self_model(tmp_path, monkeypatch):
+    """Cloud Kaggle regression fix: _inner_cv with self.model=None & rolling_2gate scores warmup using _last_inner_model without AttributeError."""
+    from src.strategy.trainers.base_stream_trainer import BaseStreamTrainer
+
+    monkeypatch.chdir(tmp_path)
+    dates_all = pd.date_range("2026-06-01", periods=105, freq="D").strftime("%Y-%m-%d").tolist()
+    rows = []
+    for di, ds in enumerate(dates_all):
+        for num in range(12):
+            sig = 0.9 if num == (di % 12) else 0.1 + 0.02 * num
+            rows.append({
+                "date": ds,
+                "number": f"{num:02d}",
+                "sig": sig,
+                "sig_dc": float(di % 5),
+                "match_2_hits": 1 if num == (di % 12) else 0,
+                "regime_dim_0": 0.1,
+                "regime_dim_1": 0.2,
+                "regime_dim_3": 0.1,
+                "regime_dim_7": 0.1,
+                "regime_dim_9": 0.2,
+            })
+    df_all = pd.DataFrame(rows)
+
+    class _InnerTrainer(BaseStreamTrainer):
+        def __init__(self):
+            self.module_name = "m2"
+            self.stream_name = "match2"
+            self.region = "MB"
+            self.model = None
+            self.feature_cols = ["sig", "sig_dc"]
+            self.encode_maps = {}
+            self.scaler = None
+            self._date_constant_cols = ["sig_dc"]
+
+        def get_hyperparams(self):
+            return {"n_estimators": 8, "max_depth": 2}
+
+        def prepare_data(self, df, target_col, fit_encoders=False, schema_profile=None):
+            return df[["sig", "sig_dc"]].copy(), pd.Series(df["match_2_hits"].values, index=df.index)
+
+        def prepare_data_with_index(self, df, target_col, fit_encoders=False, schema_profile=None):
+            return df[["sig", "sig_dc"]].copy(), pd.Series(df["match_2_hits"].values, index=df.index), df.index
+
+    trainer = _InnerTrainer()
+    # 1. Fail-closed when both self.model and model_override are None
+    _, _, empty_hist = trainer._create_rolling_gate_session(
+        df_src=df_all,
+        cutoff_date="2026-08-15",
+        params={"gate_mode": "rolling_2gate"},
+        target_col="match_2_hits",
+        model_override=None,
+    )
+    assert empty_hist == []
+
+    # 2. _inner_cv succeeds with xgb_poisson (count objective drops sig_dc) and binary fallback
+    for fam in ("xgb_poisson", None):
+        params = {
+            "thr_pct": 90,
+            "gate_mode": "rolling_2gate",
+            "regime_gate_axis": "off",
+            "element_router_mode": "off",
+            "model_family": fam,
+            "n_estimators": 8,
+            "max_depth": 2,
+            "min_child_weight": 1,
+            "lr": 0.1,
+            "sub": 0.9,
+            "col": 0.9,
+            "lambda": 1.0,
+        }
+        res = trainer._inner_cv(
+            df_all, "match_2_hits", params, cost=23000.0, win_payout=80000.0, n_inner=2, return_detail=True
+        )
+        assert isinstance(res, list) and len(res) >= 1
+        assert trainer.model is None

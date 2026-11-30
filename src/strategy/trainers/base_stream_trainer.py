@@ -2075,19 +2075,21 @@ class BaseStreamTrainer(ABC):
             
         return self.model.predict_proba(X_infer)[:, 1]
 
-    def _align_X_for_model(self, X):
+    def _align_X_for_estimator(self, X, estimator):
+        """Align feature columns to the given estimator's expected schema (Khớp cột X theo đúng schema của estimator)."""
         from src.strategy.trainers.sota_model_adapter import MultiFamilyModelAdapter
         X_in = X
-        if isinstance(X_in, pd.DataFrame) and self.model is not None:
+        if isinstance(X_in, pd.DataFrame) and estimator is not None:
             expected_cols = None
-            if hasattr(self.model, "feature_names_in_") and self.model.feature_names_in_ is not None:
-                expected_cols = list(self.model.feature_names_in_)
+            f_in = getattr(estimator, "feature_names_in_", None)
+            if f_in is not None and len(f_in) > 0:
+                expected_cols = list(f_in)
             elif (
-                not isinstance(self.model, MultiFamilyModelAdapter)
-                and hasattr(self.model, "get_booster")
+                not isinstance(estimator, MultiFamilyModelAdapter)
+                and hasattr(estimator, "get_booster")
             ):
                 try:
-                    booster = self.model.get_booster()
+                    booster = estimator.get_booster()
                     if booster is not None and getattr(booster, "feature_names", None):
                         expected_cols = list(booster.feature_names)
                 except Exception:
@@ -2096,12 +2098,37 @@ class BaseStreamTrainer(ABC):
                 X_in = X_in.reindex(columns=expected_cols, fill_value=0.0)
         return X_in
 
+    def _align_X_for_model(self, X):
+        return self._align_X_for_estimator(X, getattr(self, "model", None))
+
+    def _predict_proba_for_estimator(self, estimator, X) -> np.ndarray:
+        """Unified probability interface for a specific estimator (Dự đoán xác suất cho estimator cụ thể)."""
+        if estimator is None:
+            raise RuntimeError("Estimator chưa được khởi tạo/fit trước khi predict_proba.")
+        X_in = self._align_X_for_estimator(X, estimator)
+        if hasattr(estimator, "predict_proba"):
+            probas = estimator.predict_proba(X_in)
+            if len(probas.shape) == 2:
+                return probas[:, 1]
+            return probas
+        raw = estimator.predict(X_in)
+        mn, mx = raw.min(), raw.max()
+        if mx > mn:
+            return (raw - mn) / (mx - mn)
+        return raw
+
+    def _predict_raw_for_estimator(self, estimator, X) -> np.ndarray:
+        """Unified raw-score interface for a specific estimator (Trích xuất điểm thô cho estimator cụ thể)."""
+        if estimator is None:
+            raise RuntimeError("Estimator chưa được khởi tạo/fit trước khi predict_raw.")
+        X_in = self._align_X_for_estimator(X, estimator)
+        if hasattr(estimator, "predict_raw"):
+            return np.asarray(estimator.predict_raw(X_in), dtype=np.float64)
+        return np.asarray(self._predict_proba_for_estimator(estimator, X_in), dtype=np.float64)
+
     def predict_raw_safe(self, X) -> np.ndarray:
         """Unified raw-score prediction interface (for raw_gap12 and multi-family ranking)."""
-        X_in = self._align_X_for_model(X)
-        if hasattr(self.model, "predict_raw"):
-            return np.asarray(self.model.predict_raw(X_in), dtype=np.float64)
-        return np.asarray(self.predict_proba_safe(X_in), dtype=np.float64)
+        return self._predict_raw_for_estimator(getattr(self, "model", None), X)
 
     def _prepare_data_compat(self, df, target_col: str, fit_encoders: bool = True, schema_profile: Optional[str] = None):
         """Call self.prepare_data passing schema_profile only when signature supports it (tương thích mock cũ)."""
@@ -2206,6 +2233,7 @@ class BaseStreamTrainer(ABC):
         element_router=None,
         schema_profile: Optional[str] = None,
         target_col: str = "match_2_hits",
+        model_override: Any = None,
     ) -> Tuple[Any, Optional[Dict[str, Any]], List[Dict[str, Any]]]:
         """Build causal same-model warmup buffer (< cutoff_date) for WFO/Vault rolling_2gate (GAP-03 & GAP-04).
         (Xây dựng bộ đệm lịch sử nhân quả cùng model < cutoff_date cho WFO/Vault khi dùng rolling_2gate.)
@@ -2225,6 +2253,11 @@ class BaseStreamTrainer(ABC):
         win_days = int(rg_cfg.get("window_days", 60) or 60)
         history: List[Dict[str, Any]] = []
 
+        eval_model = model_override if model_override is not None else getattr(self, "model", None)
+        if eval_model is None:
+            logger.debug("[rolling_2gate] Bo qua warmup rolling_2gate vi chua co model/model_override.")
+            return rg_gate, rg_cfg, history
+
         if df_src is None or len(df_src) == 0 or "date" not in df_src.columns or not cutoff_date:
             return rg_gate, rg_cfg, history
 
@@ -2242,17 +2275,27 @@ class BaseStreamTrainer(ABC):
         eff_target = target_col if target_col in df_w.columns else (
             "match_2_hits" if "match_2_hits" in df_w.columns else str(df_w.columns[-1])
         )
-        X_w, _, w_kept = self._prepare_data_with_index_compat(
-            df_w, eff_target, fit_encoders=False, schema_profile=schema_profile
-        )
+        _prev_rg_schema = getattr(self, "_active_schema_profile", None)
+        _prev_rg_rx = getattr(self, "_use_regime_cross_interact", False)
+        if schema_profile is not None:
+            self._active_schema_profile = schema_profile
+        if params is not None and "use_regime_cross_interact" in params:
+            self._use_regime_cross_interact = bool(params.get("use_regime_cross_interact", False))
+        try:
+            X_w, _, w_kept = self._prepare_data_with_index_compat(
+                df_w, eff_target, fit_encoders=False, schema_profile=schema_profile
+            )
+        finally:
+            self._active_schema_profile = _prev_rg_schema
+            self._use_regime_cross_interact = _prev_rg_rx
         if len(w_kept) == 0:
             return rg_gate, rg_cfg, history
         from src.strategy.trainers.hierarchical_trainer import HierarchicalWrapper
-        if isinstance(self.model, HierarchicalWrapper):
-            _set_hierarchical_prediction_context(self.model, df_w, w_kept)
+        if isinstance(eval_model, HierarchicalWrapper):
+            _set_hierarchical_prediction_context(eval_model, df_w, w_kept)
 
         # GAP-03: MUST score warmup days using predict_raw_safe() for Poisson/Ranking models
-        raw_w = np.asarray(self.predict_raw_safe(X_w), dtype=np.float64)
+        raw_w = np.asarray(self._predict_raw_for_estimator(eval_model, X_w), dtype=np.float64)
         w_dates = np.asarray([str(df_w.loc[idx].get("date", ""))[:10] for idx in w_kept])
         ctx_map = getattr(self, "_element_ctx_dict_cache", None) or {}
         er_mode = getattr(element_router, "router_mode", "off") if element_router is not None else "off"
@@ -2383,18 +2426,7 @@ class BaseStreamTrainer(ABC):
 
     def predict_proba_safe(self, X):
         """Unified predict interface cho cả Classifier và Regressor"""
-        X_in = self._align_X_for_model(X)
-        if hasattr(self.model, 'predict_proba'):
-            probas = self.model.predict_proba(X_in)
-            if len(probas.shape) == 2:
-                return probas[:, 1]
-            return probas
-        else:
-            raw = self.model.predict(X_in)
-            mn, mx = raw.min(), raw.max()
-            if mx > mn:
-                return (raw - mn) / (mx - mn)
-            return raw
+        return self._predict_proba_for_estimator(getattr(self, "model", None), X)
 
     def _get_schema_hash(self, df) -> str:
         import hashlib
@@ -2431,6 +2463,7 @@ class BaseStreamTrainer(ABC):
             is_count_objective,
             objective_mode_for_family,
         )
+        self._last_inner_model = None
 
         model_family = tmp_params.get("model_family", None)
         objective_mode = (
@@ -2500,6 +2533,7 @@ class BaseStreamTrainer(ABC):
                 eval_dates=dates_ev,
                 feature_weights=fw,
             )
+            self._last_inner_model = est
             self._last_inner_raw_preds = est.predict_raw(X_v_pred)
             self._last_inner_es_raw_preds = est.predict_raw(X_eval_in) if use_es else None
             return est.predict_proba(X_v_pred)[:, 1]
@@ -2529,6 +2563,7 @@ class BaseStreamTrainer(ABC):
                 feature_weights=fw,
                 verbose=False,
             )
+            self._last_inner_model = est
             self._last_inner_raw_preds = est.predict_raw(X_v_pred)
             self._last_inner_es_raw_preds = est.predict_raw(X_eval_in) if use_es else None
             return est.predict_proba(X_v_pred)[:, 1]
@@ -2554,6 +2589,7 @@ class BaseStreamTrainer(ABC):
                 pass
         tmp.fit(X_tr_fit, y_tr_fit, **inner_fit_kwargs)
         p_out = tmp.predict_proba(X_v_pred)[:, 1] if hasattr(tmp, "predict_proba") else tmp.predict(X_v_pred)
+        self._last_inner_model = tmp
         self._last_inner_raw_preds = p_out
         self._last_inner_es_raw_preds = (tmp.predict_proba(X_eval_in)[:, 1] if hasattr(tmp, "predict_proba") else tmp.predict(X_eval_in)) if use_es else None
         return p_out
@@ -2902,6 +2938,7 @@ class BaseStreamTrainer(ABC):
                     sample_decay_half_life_days=params.get("sample_decay_half_life_days"),
                 )
 
+                self._last_inner_model = None
                 if supports_es_kw:
                     preds = self._fit_and_predict_inner_fold(
                         X_tr, y_tr, X_v, y_v, df_inner_fit, df_inner_val, val_kept_idx,
@@ -2952,6 +2989,7 @@ class BaseStreamTrainer(ABC):
                     element_router=_in_router,
                     schema_profile=_schema_p,
                     target_col=target_col,
+                    model_override=getattr(self, "_last_inner_model", None),
                 )
                 allocated_mask = np.zeros(len(preds), dtype=bool)
                 for ud in unique_dates:
