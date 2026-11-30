@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.19.0] - 2026-11-30
+
+### Added — Sprint 63: M2 (`m2_match2`) Revival, `CausalRollingConfidenceGate` & Next-Gen Optuna Search Space
+- **SSoT Causal Rolling Gate ([`rolling_confidence_gate.py`](file:///e:/GrowMindset/Dinh%20so/src/strategy/rolling_confidence_gate.py)):** Cổng trượt nhân quả `W=60d` (`shift(1)` strict `date < infer_date`, mid-rank percentile `p1 >= P40` và `raw_gap12 >= P50`), hỗ trợ `sniper_2gate` (`0/0/1`) & `smart_tier_rg` (`0/1B:1/T2:2`), telemetry buffer `.jsonl` (`cache/rolling_gate_history/`, tự động chặn khỏi Cloud ZIP), và cầu chì `PilotCircuitBreaker`.
+- **Legacy M2 Compat Shim & Multi-Hit Parity ([`model_inference.py`](file:///e:/GrowMindset/Dinh%20so/src/pipeline/model_inference.py), [`reality_gap_evaluator.py`](file:///e:/GrowMindset/Dinh%20so/src/strategy/reality_gap_evaluator.py), [`db_persistence.py`](file:///e:/GrowMindset/Dinh%20so/src/pipeline/db_persistence.py)):** Tái tạo 90 cột `m2_<hash>_{BZ,MH,QM}-Time_*` từ `m2_global_*`, tính `float32` + tie-breaker Top-1, settlement đa nháy (`hit_count * payout`), đạt 0 mismatch trên đối soát 90 ngày LIVE↔Sandbox.
+- **Un-quarantine `MB_m2_match2_win_15_0129_m2_match2` & Pilot 30d:** Khôi phục mô hình vào `models_champion/` (`SHADOW` mode, Audit 90d `PASS`, `+1,980,000 VND`, `+61.49% ROI`, `13 nháy / 28 trades`), bảo toàn nguyên trạng M1 (`572`/`588`) & M3 (`207`/`215`).
+- **R-63-03 Schema & Next-Gen M2 Search Space ([`feature_cache.py`](file:///e:/GrowMindset/Dinh%20so/src/data/feature_cache.py), [`evolution_engine.yaml`](file:///e:/GrowMindset/Dinh%20so/config/evolution_engine.yaml), [`base_stream_trainer.py`](file:///e:/GrowMindset/Dinh%20so/src/strategy/trainers/base_stream_trainer.py)):** Khôi phục 10 cột `ASTRO_CORE` vào `v2.7_m2_pure` (43 cột), thêm `v2.7_m2_signal_full` vào `VALID_SCHEMAS`, bump `CURRENT_RULE_VERSION = "s63_v29_m2_rolling_gate"`, khóa Optuna `sprint63.m2_match2` (`thr_pct=[99]`, `rolling_2gate`, `predict_raw_safe()`), loại `rolling_gate_history` trong [`hub_client.py`](file:///e:/GrowMindset/Dinh%20so/src/mlops/hub_client.py).
+- **CIO Confidence Advisor ([`cio_confidence_advisor.py`](file:///e:/GrowMindset/Dinh%20so/src/strategy/cio_confidence_advisor.py)):** Thêm `oos_multi_hit_ev_scan` tích hợp định giá đa nháy vào đánh giá OOS.
+
+### Fixed (QA Pro v4.0)
+- **Zero-Leakage Champion Compatibility ([`leakage_scan.py`](file:///e:/GrowMindset/Dinh%20so/src/scripts/leakage_scan.py)):** Áp dụng `apply_m2_legacy_time_compat_shim` trong `prepare_champion_dmatrix_frame()` để tương thích legacy M2 (đạt `PASS 6/6` cho cả 6 model M1/M2/M3) + test hồi quy `test_leakage_scan_legacy_m2_compat_shim`.
+
 ## [2.18.0] - 2026-11-29
 
 ### Added
