@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.19.1] - 2026-11-30
+
+### Fixed (Cloud Optuna Hotfix)
+- **WFO Inner-CV `rolling_2gate` Estimator Handoff ([`base_stream_trainer.py`](file:///e:/GrowMindset/Dinh%20so/src/strategy/trainers/base_stream_trainer.py)):** Sửa lỗi `AttributeError: 'NoneType' object has no attribute 'predict'` trên Kaggle Optuna khi trial đầu tiên lấy mẫu `gate_mode="rolling_2gate"` (`_inner_cv()` gọi `_create_rolling_gate_session()` lúc `self.model` vẫn là `None`). Lưu estimator nội bộ `_last_inner_model` ở cả 3 nhánh `_fit_and_predict_inner_fold()`, tách helper `_align_X_for_estimator()` / `_predict_raw_for_estimator()`, truyền `model_override` vào `_create_rolling_gate_session()`, đồng thời giữ nguyên cấu hình `_active_schema_profile` & `_use_regime_cross_interact` khi chấm warmup + bổ sung test hồi quy `test_inner_cv_rolling_2gate_with_none_self_model`.
+
 ## [2.19.0] - 2026-11-30
 
 ### Added — Sprint 63: M2 (`m2_match2`) Revival, `CausalRollingConfidenceGate` & Next-Gen Optuna Search Space
